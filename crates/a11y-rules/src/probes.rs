@@ -586,6 +586,7 @@ pub(crate) const METAS: &[Meta] = &[
         tier: Tier::Rendering,
         scope: Scope::Rendered,
         wcag: &["1.4.12"],
+        primary_wcag: Some("1.4.12"),
         severity: Severity::Medium,
         help: "No content or function may be lost when line height is at least 1.5, paragraph \
                spacing 2, letter spacing 0.12 and word spacing 0.16 times the font size. Seen: \
@@ -611,6 +612,7 @@ pub(crate) const METAS: &[Meta] = &[
         tier: Tier::Rendering,
         scope: Scope::Rendered,
         wcag: &["2.4.12"],
+        primary_wcag: Some("2.4.12"),
         severity: Severity::Low,
         help: "Enhanced (AAA): no part of a focused control may be hidden by fixed or sticky \
                content. Seen: Rendering::focus_cover, sample points under such an element after \
@@ -631,6 +633,7 @@ pub(crate) const METAS: &[Meta] = &[
         tier: Tier::Rendering,
         scope: Scope::Rendered,
         wcag: &["3.3.8"],
+        primary_wcag: Some("3.3.8"),
         severity: Severity::High,
         help: "A password or one-time-code field must accept pasted text, so that a password \
                manager can fill it: a handler that cancels the paste event without inserting \
@@ -653,6 +656,7 @@ pub(crate) const METAS: &[Meta] = &[
         tier: Tier::Rendering,
         scope: Scope::Rendered,
         wcag: &["1.3.4"],
+        primary_wcag: Some("1.3.4"),
         severity: Severity::High,
         help: "A page that rotates its root (html or body) by a quarter turn may force one \
                display orientation (1.3.4); a person checks, orientation/locked compares both \
@@ -675,6 +679,7 @@ pub(crate) const METAS: &[Meta] = &[
         tier: Tier::Rendering,
         scope: Scope::Rendered,
         wcag: &[],
+        primary_wcag: None,
         severity: Severity::Low,
         help: "A frame whose document the tool cannot read (cross-origin, or still navigating) \
            was not tested. Not a conformance check and tied to no success criterion: a \
@@ -693,6 +698,7 @@ pub(crate) const METAS: &[Meta] = &[
         // Ton spielt auch, wenn das Element versteckt ist.
         scope: Scope::Markup,
         wcag: &["1.4.2"],
+        primary_wcag: Some("1.4.2"),
         severity: Severity::Medium,
         help: "Audio that plays automatically for more than three seconds needs a way to pause \
                or turn it down (ACT 80f0bf). Seen: the host's measurement after load (playing, \

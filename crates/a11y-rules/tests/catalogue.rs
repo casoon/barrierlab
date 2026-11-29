@@ -76,3 +76,54 @@ fn meta_is_serialisable() {
     fn assert_serialize<T: serde::Serialize>() {}
     assert_serialize::<a11y_rules::Meta>();
 }
+
+#[test]
+fn primary_wcag_and_level_cover_catalogue_consistently() {
+    use a11y_report::WcagLevel;
+    use a11y_rules::{primary_wcag_of, wcag_level_of};
+
+    for meta in catalogue() {
+        if meta.wcag.is_empty() {
+            assert_eq!(meta.primary_wcag, None, "{:?}", meta.ids);
+            assert_eq!(meta.level(), None, "{:?}", meta.ids);
+        } else if meta.wcag.len() == 1 {
+            assert_eq!(meta.primary_wcag, Some(meta.wcag[0]), "{:?}", meta.ids);
+            assert!(meta.level().is_some(), "{:?}", meta.ids);
+        } else if let Some(primary) = meta.primary_wcag {
+            assert!(
+                meta.wcag.contains(&primary),
+                "primary_wcag {primary} not in wcag {:?} for {:?}",
+                meta.wcag,
+                meta.ids
+            );
+            assert!(WcagLevel::of_criterion(primary).is_some(), "{primary}");
+        }
+
+        for &id in meta.ids {
+            let primary = primary_wcag_of(id);
+            if meta.wcag.is_empty() {
+                assert_eq!(primary, None, "best-practice id {id} must have None");
+                assert_eq!(wcag_level_of(id), None, "{id}");
+            } else {
+                let c = primary.unwrap_or_else(|| panic!("id {id} missing primary_wcag_of"));
+                assert!(
+                    meta.wcag.contains(&c),
+                    "primary_wcag_of({id}) = {c} not in {:?}",
+                    meta.wcag
+                );
+                assert_eq!(wcag_level_of(id), WcagLevel::of_criterion(c), "{id}");
+            }
+        }
+    }
+
+    // Spot-check multi-criterion & multi-ID overrides (barrierlab#278)
+    assert_eq!(primary_wcag_of("headings/empty"), Some("2.4.6"));
+    assert_eq!(wcag_level_of("headings/empty"), Some(WcagLevel::AA));
+    assert_eq!(primary_wcag_of("headings/none"), Some("2.4.1"));
+    assert_eq!(primary_wcag_of("landmarks/main-missing"), Some("2.4.1"));
+    assert_eq!(primary_wcag_of("forms/label-missing"), Some("3.3.2"));
+    assert_eq!(primary_wcag_of("links/name-missing"), Some("4.1.2"));
+    assert_eq!(primary_wcag_of("manual/timing"), Some("2.2.1"));
+    assert_eq!(primary_wcag_of("frames/cross-origin"), None);
+    assert_eq!(primary_wcag_of("no/such-rule"), None);
+}

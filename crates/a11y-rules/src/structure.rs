@@ -1990,6 +1990,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::Markup,
         wcag: &["3.1.1"],
+        primary_wcag: Some("3.1.1"),
         severity: Severity::High,
         help: "The <html> element needs a valid lang attribute.",
         help_de: de_text!("Das <html>-Element braucht ein gültiges lang-Attribut."),
@@ -1999,6 +2000,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::Markup,
         wcag: &["2.4.2"],
+        primary_wcag: Some("2.4.2"),
         severity: Severity::High,
         help: "Every page needs a meaningful <title>.",
         help_de: de_text!("Jede Seite braucht einen aussagekräftigen <title>."),
@@ -2012,6 +2014,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::Markup,
         wcag: &["1.4.4"],
+        primary_wcag: Some("1.4.4"),
         severity: Severity::High,
         help: "A viewport must be present and must not prevent zooming.",
         help_de: de_text!("Der Viewport muss vorhanden sein und darf Zoomen nicht verhindern."),
@@ -2027,6 +2030,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["1.3.1", "2.4.1", "2.4.6"],
+        primary_wcag: Some("1.3.1"),
         severity: Severity::Medium,
         help: "Headings form the outline; do not skip levels.",
         help_de: de_text!("Überschriften bilden die Gliederung; Ebenen nicht überspringen."),
@@ -2036,6 +2040,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["1.1.1"],
+        primary_wcag: Some("1.1.1"),
         severity: Severity::High,
         help: "Informative images need descriptive alt text.",
         help_de: de_text!("Informative Bilder brauchen einen beschreibenden Alt-Text."),
@@ -2045,6 +2050,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["1.3.1", "3.3.2", "4.1.2"],
+        primary_wcag: Some("3.3.2"),
         severity: Severity::Critical,
         help: "Every input needs an associated label.",
         help_de: de_text!("Jedes Eingabefeld braucht ein zugeordnetes Label."),
@@ -2054,6 +2060,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["4.1.2"],
+        primary_wcag: Some("4.1.2"),
         severity: Severity::High,
         help: "Use only roles from the ARIA specification.",
         help_de: de_text!("Nur Rollen aus der ARIA-Spezifikation verwenden."),
@@ -2063,6 +2070,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::Markup,
         wcag: &["1.3.1", "4.1.2"],
+        primary_wcag: Some("4.1.2"),
         severity: Severity::High,
         help: "ARIA references must point to IDs that exist.",
         help_de: de_text!("ARIA-Verweise müssen auf vorhandene IDs zeigen."),
@@ -2072,6 +2080,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["4.1.2"],
+        primary_wcag: Some("4.1.2"),
         severity: Severity::High,
         help: "A role that announces a state needs the attribute carrying it.",
         help_de: de_text!(
@@ -2083,6 +2092,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::Markup,
         wcag: &["4.1.2"],
+        primary_wcag: Some("4.1.2"),
         severity: Severity::Medium,
         help: "An ID that another element references must be unique.",
         help_de: de_text!("Eine ID, auf die ein anderes Element verweist, muss eindeutig sein."),
@@ -2092,6 +2102,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::Rendered,
         wcag: &["2.4.3"],
+        primary_wcag: Some("2.4.3"),
         severity: Severity::High,
         help: "Positive tabindex values break the tab order.",
         help_de: de_text!("Positive tabindex-Werte brechen die Tabreihenfolge."),
@@ -2101,6 +2112,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::Rendered,
         wcag: &["1.3.1", "4.1.2"],
+        primary_wcag: Some("4.1.2"),
         severity: Severity::High,
         help: "Focusable elements must not be aria-hidden.",
         help_de: de_text!("Fokussierbare Elemente dürfen nicht aria-hidden sein."),
@@ -2115,6 +2127,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["1.3.1"],
+        primary_wcag: Some("1.3.1"),
         severity: Severity::Medium,
         help: "<ul> and <ol> may only have <li> as direct children and must not be empty; \
                a list item must stand inside a list.",
@@ -2132,6 +2145,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["1.3.1"],
+        primary_wcag: Some("1.3.1"),
         severity: Severity::High,
         help: "Data tables need <th> header cells.",
         help_de: de_text!("Datentabellen brauchen <th>-Kopfzellen."),
@@ -2147,6 +2161,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["1.3.1", "2.4.1"],
+        primary_wcag: Some("1.3.1"),
         severity: Severity::High,
         help: "Landmarks structure the page for everyone who cannot see it.",
         help_de: de_text!("Landmarks gliedern die Seite für alle, die sie nicht sehen können."),
@@ -2156,6 +2171,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["2.4.1"],
+        primary_wcag: Some("2.4.1"),
         severity: Severity::Medium,
         help: "A skip link bypasses blocks that repeat before the content.",
         help_de: de_text!("Ein Sprunglink überspringt wiederkehrende Bereiche vor dem Inhalt."),
@@ -2165,6 +2181,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["4.1.2"],
+        primary_wcag: Some("4.1.2"),
         severity: Severity::High,
         help: "Use only aria-* attributes defined by WAI-ARIA.",
         help_de: de_text!("Nur aria-*-Attribute verwenden, die WAI-ARIA definiert."),
@@ -2174,6 +2191,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["4.1.2"],
+        primary_wcag: Some("4.1.2"),
         severity: Severity::High,
         help: "ARIA attributes need a value of their type.",
         help_de: de_text!("ARIA-Attribute brauchen einen Wert ihres Typs."),
@@ -2183,6 +2201,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["1.3.1", "4.1.2"],
+        primary_wcag: Some("4.1.2"),
         severity: Severity::Medium,
         help: "An element marked as decorative needs no global ARIA attribute and no focus.",
         help_de: de_text!(
@@ -2196,6 +2215,7 @@ pub const METAS: &[Meta] = &[
         // Auch unter aria-hidden hält die Tastatur an.
         scope: Scope::Rendered,
         wcag: &["1.3.1", "4.1.2"],
+        primary_wcag: Some("4.1.2"),
         severity: Severity::High,
         help: "Buttons, checkboxes, tabs and similar roles must not contain focusable elements.",
         help_de: de_text!(
@@ -2208,6 +2228,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["4.1.2"],
+        primary_wcag: Some("4.1.2"),
         severity: Severity::High,
         help: "An element may be owned by only one aria-owns.",
         help_de: de_text!("Ein Element darf nur einem aria-owns gehören."),
@@ -2221,6 +2242,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["1.3.1", "4.1.2"],
+        primary_wcag: Some("4.1.2"),
         severity: Severity::Medium,
         help: "Tabs mark the selected tab; an expanded combobox references its popup.",
         help_de: de_text!(
@@ -2232,6 +2254,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::Markup,
         wcag: &["4.1.2"],
+        primary_wcag: Some("4.1.2"),
         severity: Severity::Medium,
         help: "popovertarget must reference an element with the popover attribute.",
         help_de: de_text!("popovertarget muss auf ein Element mit popover-Attribut verweisen."),
@@ -2241,6 +2264,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::Rendered,
         wcag: &["2.1.1", "4.1.2"],
+        primary_wcag: Some("4.1.2"),
         severity: Severity::High,
         help: "An open dialog must not be inert.",
         help_de: de_text!("Ein offener Dialog darf nicht inert sein."),
@@ -2252,6 +2276,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["1.3.5"],
+        primary_wcag: Some("1.3.5"),
         severity: Severity::Low,
         help: "autocomplete must use the autofill tokens of the HTML standard.",
         help_de: de_text!("autocomplete muss die Autofill-Angaben des HTML-Standards verwenden."),
@@ -2261,6 +2286,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["3.3.1"],
+        primary_wcag: Some("3.3.1"),
         severity: Severity::Medium,
         help: "A field marked aria-invalid needs an error description via aria-describedby or aria-errormessage.",
         help_de: de_text!(
@@ -2272,6 +2298,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["1.3.1"],
+        primary_wcag: Some("1.3.1"),
         severity: Severity::Medium,
         help: "Radio buttons and checkboxes sharing a name belong in a fieldset with legend or a named group.",
         help_de: de_text!(
@@ -2283,6 +2310,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["3.2.2"],
+        primary_wcag: Some("3.2.2"),
         severity: Severity::Medium,
         help: "A form that collects input needs an explicit submit control.",
         help_de: de_text!(
@@ -2294,6 +2322,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["3.3.7"],
+        primary_wcag: Some("3.3.7"),
         severity: Severity::Medium,
         help: "Information entered once is prefilled, autofillable or selectable when asked again.",
         help_de: de_text!(
@@ -2305,6 +2334,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["3.2.2"],
+        primary_wcag: Some("3.2.2"),
         severity: Severity::Medium,
         help: "Changing a selection must not submit, navigate or open a window by itself.",
         help_de: de_text!(
@@ -2316,6 +2346,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::Rendered,
         wcag: &["3.2.1"],
+        primary_wcag: Some("3.2.1"),
         severity: Severity::High,
         help: "Receiving focus must not change the context.",
         help_de: de_text!("Der Fokus allein darf den Kontext nicht wechseln."),
@@ -2325,6 +2356,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::Rendered,
         wcag: &["3.3.8"],
+        primary_wcag: Some("3.3.8"),
         severity: Severity::Medium,
         help: "A CAPTCHA in a sign-in form needs an alternative without a cognitive function test.",
         help_de: de_text!(
@@ -2336,6 +2368,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::Rendered,
         wcag: &["2.1.1"],
+        primary_wcag: Some("2.1.1"),
         severity: Severity::High,
         help: "An element with a click handler must be a control: a <button> or <a href>, or a \
                role and tabindex with keyboard handling.",
@@ -2349,6 +2382,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["4.1.2"],
+        primary_wcag: Some("4.1.2"),
         severity: Severity::Low,
         help: "A link that triggers an action instead of navigating should be a <button>.",
         help_de: de_text!(
@@ -2360,6 +2394,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["2.4.8"],
+        primary_wcag: Some("2.4.8"),
         severity: Severity::Low,
         help: "Show users where they are: a breadcrumb trail or aria-current=\"page\" in the \
                navigation.",
@@ -2373,6 +2408,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["1.1.1"],
+        primary_wcag: Some("1.1.1"),
         severity: Severity::High,
         help: "An image map <area> with href needs alt text naming its target.",
         help_de: de_text!("Ein <area> mit href braucht einen Alt-Text, der sein Ziel nennt."),
@@ -2382,6 +2418,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["1.1.1"],
+        primary_wcag: Some("1.1.1"),
         severity: Severity::High,
         help: "An <input type=\"image\"> needs alt text describing its action.",
         help_de: de_text!(
@@ -2393,6 +2430,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["2.1.1"],
+        primary_wcag: Some("2.1.1"),
         severity: Severity::Medium,
         help: "Do not use server-side image maps (ismap); use a client-side map or text links.",
         help_de: de_text!(
@@ -2405,6 +2443,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["1.1.1"],
+        primary_wcag: Some("1.1.1"),
         severity: Severity::High,
         help: "An <object> needs a text alternative: fallback content, aria-label or title.",
         help_de: de_text!(
@@ -2418,6 +2457,7 @@ pub const METAS: &[Meta] = &[
         // Accessibility-Tree genommen ist (`hidden`, `aria-hidden`).
         scope: Scope::Markup,
         wcag: &["1.4.2"],
+        primary_wcag: Some("1.4.2"),
         severity: Severity::Medium,
         help: "Audio that plays automatically must stop within three seconds or be pausable.",
         help_de: de_text!(
@@ -2430,6 +2470,7 @@ pub const METAS: &[Meta] = &[
         // Die Spuren (`<track>`) stehen nicht im Accessibility-Tree.
         scope: Scope::Markup,
         wcag: &["1.2.2"],
+        primary_wcag: Some("1.2.2"),
         severity: Severity::Medium,
         help: "A video with speech needs captions.",
         help_de: de_text!("Ein Video mit Sprache braucht Untertitel."),
@@ -2439,6 +2480,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::Markup,
         wcag: &["1.1.1"],
+        primary_wcag: Some("1.1.1"),
         severity: Severity::High,
         help: "Every visualisation (figure[data-viz]) needs a non-empty text layer \
                [data-viz-text] with its statement.",
@@ -2452,6 +2494,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::Markup,
         wcag: &["1.1.1"],
+        primary_wcag: Some("1.1.1"),
         severity: Severity::High,
         help: "Never put hidden, aria-hidden=\"true\" or inert on [data-viz-text] or its \
                ancestors; hide it visually instead.",
@@ -2465,6 +2508,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::Markup,
         wcag: &["1.1.1"],
+        primary_wcag: Some("1.1.1"),
         severity: Severity::Low,
         help: "Every visualisation (figure[data-viz]) needs a <figcaption> that names it.",
         help_de: de_text!(
@@ -2477,6 +2521,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::Markup,
         wcag: &["2.2.2"],
+        primary_wcag: Some("2.2.2"),
         severity: Severity::Medium,
         help: "A 3d or interactive visualisation needs a still image [data-viz-static] for calm \
                mode.",
@@ -2490,6 +2535,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::Markup,
         wcag: &["1.3.1"],
+        primary_wcag: Some("1.3.1"),
         severity: Severity::Low,
         help: "A chart (data-viz=\"chart\") should give its values as a <table>.",
         help_de: de_text!(
@@ -2501,6 +2547,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::Markup,
         wcag: &["2.2.2"],
+        primary_wcag: Some("2.2.2"),
         severity: Severity::Medium,
         help: "A page with visualisations needs a display-mode toggle marked \
                [data-display-toggle].",
@@ -2514,6 +2561,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::Markup,
         wcag: &["2.2.2"],
+        primary_wcag: Some("2.2.2"),
         severity: Severity::Low,
         help: "Set html[data-display] in a small blocking script in <head>, before <body>.",
         help_de: de_text!(
@@ -2526,6 +2574,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["1.3.1"],
+        primary_wcag: Some("1.3.1"),
         severity: Severity::High,
         help: "Header cells need data cells to label; a table of headers only labels nothing.",
         help_de: de_text!(
@@ -2541,6 +2590,7 @@ pub const METAS: &[Meta] = &[
         // vermittelt in diesem Zustand keine Zuordnung.
         scope: Scope::AccessibilityTree,
         wcag: &["1.3.1"],
+        primary_wcag: Some("1.3.1"),
         severity: Severity::High,
         help: "The headers attribute of a cell must list the ids of header cells in the same \
                table.",
@@ -2554,6 +2604,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::Markup,
         wcag: &["3.1.1"],
+        primary_wcag: Some("3.1.1"),
         severity: Severity::Medium,
         help: "lang and xml:lang on <html> must name the same language.",
         help_de: de_text!("lang und xml:lang am <html>-Element müssen dieselbe Sprache nennen."),
@@ -2565,6 +2616,7 @@ pub const METAS: &[Meta] = &[
         // gelesen oder gezeichnet (ACT de46e4, Failed Examples 4 und 5).
         scope: Scope::Rendered,
         wcag: &["3.1.2"],
+        primary_wcag: Some("3.1.2"),
         severity: Severity::Medium,
         help: "The lang attribute of a passage must name a language as a valid BCP 47 tag.",
         help_de: de_text!(
@@ -2577,6 +2629,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["3.1.2"],
+        primary_wcag: Some("3.1.2"),
         severity: Severity::Medium,
         help: "A passage in another language than the page needs its own lang attribute.",
         help_de: de_text!(
@@ -2589,6 +2642,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["3.1.4"],
+        primary_wcag: Some("3.1.4"),
         severity: Severity::Low,
         help: "Make the expansion of an abbreviation available, e.g. in the title of <abbr>.",
         help_de: de_text!(
@@ -2600,6 +2654,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::Markup,
         wcag: &["2.2.1"],
+        primary_wcag: Some("2.2.1"),
         severity: Severity::High,
         help: "Do not reload or redirect with a delayed <meta http-equiv=\"refresh\">; redirect \
                on the server or let users trigger it.",
@@ -2613,6 +2668,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::Markup,
         wcag: &["2.2.4", "3.2.5"],
+        primary_wcag: Some("2.2.4"),
         severity: Severity::Medium,
         help: "Do not reload or redirect with a delayed <meta http-equiv=\"refresh\"> at all, \
                not even after more than 20 hours (AAA, no exception; ACT bisz58).",
@@ -2627,6 +2683,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["2.4.10"],
+        primary_wcag: Some("2.4.10"),
         severity: Severity::Low,
         help: "Give articles and named sections a heading so users can find their content.",
         help_de: de_text!(
@@ -2639,6 +2696,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &[],
+        primary_wcag: None,
         severity: Severity::Low,
         help: "Do not set a role the element already has implicitly.",
         help_de: de_text!("Keine Rolle setzen, die das Element ohnehin implizit hat."),
@@ -2648,6 +2706,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["4.1.2"],
+        primary_wcag: Some("4.1.2"),
         severity: Severity::Medium,
         help: "Do not rely on the title attribute as a control's only name.",
         help_de: de_text!(
@@ -2659,6 +2718,7 @@ pub const METAS: &[Meta] = &[
         tier: Tier::Structure,
         scope: Scope::Markup,
         wcag: &[],
+        primary_wcag: None,
         severity: Severity::Low,
         help: "Reference a role=\"tooltip\" from its trigger with aria-describedby.",
         help_de: de_text!(

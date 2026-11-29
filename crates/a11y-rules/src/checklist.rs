@@ -513,6 +513,7 @@ pub(crate) const META: Meta = Meta {
         "2.1.2", "2.1.4", "2.2.1", "2.2.3", "2.2.4", "2.2.5", "2.4.5", "2.5.1", "2.5.2", "2.5.7",
         "3.1.3", "3.2.3", "3.2.4", "3.2.6", "3.3.1", "3.3.3", "3.3.4", "3.3.5", "3.3.8",
     ],
+    primary_wcag: None,
     severity: Severity::Medium,
     help: "Criteria no machine can decide. Each appears once per page when the page contains \
            something it applies to, as UNTESTED — a checklist, not a verdict.",
@@ -522,6 +523,14 @@ pub(crate) const META: Meta = Meta {
               kein Urteil."
     ),
 };
+
+/// Primäres WCAG-Kriterium eines Checklistenpunkts (`manual/*`).
+pub(crate) fn primary_wcag_of(id: &str) -> Option<&'static str> {
+    POINTS
+        .iter()
+        .find(|p| p.id == id)
+        .and_then(|p| p.wcag.first().copied())
+}
 
 pub(crate) fn checklist<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
     let trigger = Trigger::survey(doc);
@@ -546,6 +555,7 @@ pub(crate) const META_MOTION: Meta = Meta {
     tier: Tier::Structure,
     scope: Scope::Markup,
     wcag: &["2.5.4"],
+    primary_wcag: Some("2.5.4"),
     severity: Severity::Medium,
     help: "Checklist item for motion actuation, shown when an inline script listens to \
            device motion or orientation.",

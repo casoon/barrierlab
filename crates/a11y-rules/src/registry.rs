@@ -8,7 +8,7 @@
 //! [`Semantics`]: a11y_dom::Semantics
 
 use a11y_dom::{Document, Rendering, Semantics, Tier};
-use a11y_report::{Finding, Severity};
+use a11y_report::{Finding, Severity, WcagLevel};
 
 use crate::locale::{Locale, pick};
 use crate::visibility::Scope;
@@ -36,6 +36,10 @@ pub struct Meta {
     pub scope: Scope,
     /// WCAG-Erfolgskriterien, z. B. `["1.1.1"]`.
     pub wcag: &'static [&'static str],
+    /// Primäres WCAG-Erfolgskriterium dieser Regel (`None` bei Best-Practice-Regeln
+    /// oder Sammelregeln ohne einzelnes Hauptkriterium; für die kennungsgenaue
+    /// Zuordnung siehe [`crate::primary_wcag_of`]).
+    pub primary_wcag: Option<&'static str>,
     /// Vorgabeschwere. Einzelne Befunde dürfen davon abweichen.
     pub severity: Severity,
     /// Hinweis zur Regel, englisch. Für andere Sprachen [`Meta::help_in`].
@@ -53,6 +57,11 @@ impl Meta {
     /// Der Hinweis in der gewählten Sprache.
     pub fn help_in(&self, locale: Locale) -> &'static str {
         pick!(locale, self.help, self.help_de)
+    }
+
+    /// Konformitätsstufe (A/AA/AAA) des primären WCAG-Kriteriums dieser Regel.
+    pub fn level(&self) -> Option<WcagLevel> {
+        self.primary_wcag.and_then(WcagLevel::of_criterion)
     }
 }
 

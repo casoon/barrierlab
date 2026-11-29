@@ -560,6 +560,7 @@ pub(crate) const METAS: [Meta; 4] = [
         tier: Tier::Rendering,
         scope: Scope::AccessibilityTree,
         wcag: &[],
+        primary_wcag: None,
         severity: Severity::Low,
         help: "role=\"list\" on a <ul> or <ol> is only needed when list-style-type is none.",
         help_de: de_text!(
@@ -571,6 +572,7 @@ pub(crate) const METAS: [Meta; 4] = [
         tier: Tier::Rendering,
         scope: Scope::AccessibilityTree,
         wcag: &["1.4.1"],
+        primary_wcag: Some("1.4.1"),
         severity: Severity::Medium,
         help: "A link in running text needs more than colour to stand out: an underline, or \
                a different weight, style, border or background.",
@@ -585,6 +587,7 @@ pub(crate) const METAS: [Meta; 4] = [
         tier: Tier::Rendering,
         scope: Scope::AccessibilityTree,
         wcag: &["2.1.1"],
+        primary_wcag: Some("2.1.1"),
         severity: Severity::High,
         help: "A scrollable region needs keyboard access: tabindex=\"0\" on the region or a \
                focusable element inside it.",
@@ -598,6 +601,7 @@ pub(crate) const METAS: [Meta; 4] = [
         tier: Tier::Rendering,
         scope: Scope::AccessibilityTree,
         wcag: &["1.1.1"],
+        primary_wcag: Some("1.1.1"),
         severity: Severity::Low,
         help: "An image inserted by CSS has no text alternative: if it carries information, \
                the element needs a name or text.",

@@ -1332,6 +1332,7 @@ pub(crate) const METAS: &[Meta] = &[
         tier: Tier::Stylesheets,
         scope: Scope::Markup,
         wcag: &["2.4.7"],
+        primary_wcag: Some("2.4.7"),
         severity: Severity::High,
         help: "Keep a visible focus indicator: do not remove the outline on :focus without a \
                replacement, or limit the removal to :focus:not(:focus-visible).",
@@ -1346,6 +1347,7 @@ pub(crate) const METAS: &[Meta] = &[
         tier: Tier::Stylesheets,
         scope: Scope::Rendered,
         wcag: &["2.3.3"],
+        primary_wcag: Some("2.3.3"),
         severity: Severity::Medium,
         help: "Switch off movement under @media (prefers-reduced-motion: reduce).",
         help_de: de_text!("Bewegung unter @media (prefers-reduced-motion: reduce) abschalten."),
@@ -1355,6 +1357,7 @@ pub(crate) const METAS: &[Meta] = &[
         tier: Tier::Stylesheets,
         scope: Scope::Rendered,
         wcag: &["1.3.4"],
+        primary_wcag: Some("1.3.4"),
         severity: Severity::Medium,
         help: "Content must work in portrait and landscape; do not hide it per orientation.",
         help_de: de_text!(
@@ -1367,6 +1370,7 @@ pub(crate) const METAS: &[Meta] = &[
         tier: Tier::Stylesheets,
         scope: Scope::Rendered,
         wcag: &["1.3.4"],
+        primary_wcag: Some("1.3.4"),
         severity: Severity::High,
         help: "Do not rotate an element by a quarter turn in only one orientation: it then \
                stays in place when the device turns and locks the other orientation (ACT \
@@ -1388,6 +1392,7 @@ pub(crate) const METAS: &[Meta] = &[
         tier: Tier::Stylesheets,
         scope: Scope::Rendered,
         wcag: &["1.4.12"],
+        primary_wcag: Some("1.4.12"),
         severity: Severity::Medium,
         help: "Do not fix letter spacing, word spacing or line height below the 1.4.12 values \
                with !important in a style attribute.",
@@ -1401,6 +1406,7 @@ pub(crate) const METAS: &[Meta] = &[
         tier: Tier::Stylesheets,
         scope: Scope::AccessibilityTree,
         wcag: &["1.4.8"],
+        primary_wcag: Some("1.4.8"),
         severity: Severity::Low,
         help: "Running text: no justified alignment, line height at least 1.5.",
         help_de: de_text!("Fließtext: kein Blocksatz, Zeilenhöhe mindestens 1,5."),

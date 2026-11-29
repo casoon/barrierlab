@@ -34,3 +34,27 @@ pub fn catalogue() -> &'static [Meta] {
 pub fn meta_for(id: &str) -> Option<&'static Meta> {
     catalogue().iter().find(|m| m.ids.contains(&id))
 }
+
+/// Primäres WCAG-Erfolgskriterium für die einzelne Befund-Kennung `id`.
+///
+/// Löst Sammelregeln (`headings/*`, `landmarks/*`, `manual/*`) kennungsgenau auf
+/// und fällt ansonsten auf [`Meta::primary_wcag`] zurück. `None` für Best-Practice-
+/// und Abdeckungs-Kennungen ohne Erfolgskriterium sowie unbekannte Kennungen.
+pub fn primary_wcag_of(id: &str) -> Option<&'static str> {
+    match id {
+        "headings/empty" => return Some("2.4.6"),
+        "headings/none" => return Some("2.4.1"),
+        "landmarks/main-missing" => return Some("2.4.1"),
+        _ => {}
+    }
+    if let Some(c) = crate::checklist::primary_wcag_of(id) {
+        return Some(c);
+    }
+    meta_for(id)?.primary_wcag
+}
+
+/// Konformitätsstufe (A/AA/AAA) für die einzelne Befund-Kennung `id`,
+/// abgeleitet aus [`primary_wcag_of`] über [`a11y_report::WcagLevel::of_criterion`].
+pub fn wcag_level_of(id: &str) -> Option<a11y_report::WcagLevel> {
+    primary_wcag_of(id).and_then(a11y_report::WcagLevel::of_criterion)
+}

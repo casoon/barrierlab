@@ -893,6 +893,7 @@ const CONTRAST_CONTROL: Meta = Meta {
     tier: Tier::Rendering,
     scope: Scope::Rendered,
     wcag: &["1.4.11"],
+    primary_wcag: Some("1.4.11"),
     severity: Severity::Medium,
     help: "A custom-drawn checkbox, radio button, switch or slider (appearance: none) needs \
            a boundary with a contrast ratio of at least 3:1 against its background.",
@@ -908,6 +909,7 @@ const CONTRAST: Meta = Meta {
     tier: Tier::Rendering,
     scope: Scope::Rendered,
     wcag: &["1.4.3"],
+    primary_wcag: Some("1.4.3"),
     severity: Severity::High,
     help: "Text needs a contrast ratio against its background of at least 4.5:1, \
            or 3:1 for large text. Large text starts at 18 pt, or 14 pt when bold.",
@@ -923,6 +925,7 @@ const CONTRAST_ENHANCED: Meta = Meta {
     tier: Tier::Rendering,
     scope: Scope::Rendered,
     wcag: &["1.4.6"],
+    primary_wcag: Some("1.4.6"),
     severity: Severity::Medium,
     help: "Enhanced contrast (AAA): at least 7:1, or 4.5:1 for large text.",
     help_de: de_text!("Erhöhter Kontrast (AAA): mindestens 7:1, bei großem Text 4,5:1."),

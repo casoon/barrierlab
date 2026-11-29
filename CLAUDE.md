@@ -8,10 +8,6 @@ Architektur, Konventionen und je Paket eine Seite: [`docs/`](docs/).
 Stand und offene Punkte: GitHub-Issues (kein lokales `plan/`), Überblick in
 [`docs/project-state.md`](docs/project-state.md).
 
-**Pflegemodus (seit 2026-11-11):** nur Fehlerbehebungen, Updates, Doku. Keine neuen Features,
-keine Umbauten, bis die abhängigen Werkzeuge die Pakete übernommen haben; Ideen als Issues
-sammeln.
-
 ## Feste Regeln
 
 - **Abhängigkeiten nur nach unten** (Schichten L0–L3: [`docs/architecture.md`](docs/architecture.md)).

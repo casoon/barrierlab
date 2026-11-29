@@ -845,6 +845,7 @@ pub(crate) const METAS: [Meta; 8] = [
         tier: Tier::Rendering,
         scope: Scope::Rendered,
         wcag: &["1.3.2", "2.4.3"],
+        primary_wcag: Some("1.3.2"),
         severity: Severity::Medium,
         help: "Visual order and tab order should match; CSS reordering (flex-direction: \
                *-reverse, order) over focusable content is a hint they do not.",
@@ -858,6 +859,7 @@ pub(crate) const METAS: [Meta; 8] = [
         tier: Tier::Rendering,
         scope: Scope::Rendered,
         wcag: &["2.2.2"],
+        primary_wcag: Some("2.2.2"),
         severity: Severity::Medium,
         help: "Movement that lasts longer than five seconds needs a way to pause, stop or \
                hide it.",
@@ -871,6 +873,7 @@ pub(crate) const METAS: [Meta; 8] = [
         tier: Tier::Rendering,
         scope: Scope::Rendered,
         wcag: &["1.4.10"],
+        primary_wcag: Some("1.4.10"),
         severity: Severity::Medium,
         help: "Content must reflow at 320 CSS pixels wide; a min-width above that forces \
                horizontal scrolling.",
@@ -884,6 +887,7 @@ pub(crate) const METAS: [Meta; 8] = [
         tier: Tier::Rendering,
         scope: Scope::Rendered,
         wcag: &["2.1.1", "4.1.2"],
+        primary_wcag: Some("2.1.1"),
         severity: Severity::High,
         help: "Whatever reacts to a click must be a control: a <button> or <a>, or a role and \
                tabindex with keyboard handling.",
@@ -897,6 +901,7 @@ pub(crate) const METAS: [Meta; 8] = [
         tier: Tier::Rendering,
         scope: Scope::Rendered,
         wcag: &["2.4.11"],
+        primary_wcag: Some("2.4.11"),
         severity: Severity::Medium,
         help: "A focused control must not be entirely hidden by fixed or sticky content. \
                Seen: the bits obscured and hides_focus, and, when the host ran a focus pass, \
@@ -921,6 +926,7 @@ pub(crate) const METAS: [Meta; 8] = [
         tier: Tier::Rendering,
         scope: Scope::Rendered,
         wcag: &["2.5.8"],
+        primary_wcag: Some("2.5.8"),
         severity: Severity::Medium,
         help: "Targets need at least 24 × 24 CSS pixels, or enough spacing to their \
                neighbours.",
@@ -934,6 +940,7 @@ pub(crate) const METAS: [Meta; 8] = [
         tier: Tier::Rendering,
         scope: Scope::Rendered,
         wcag: &["2.5.5"],
+        primary_wcag: Some("2.5.5"),
         severity: Severity::Low,
         help: "Enhanced target size (AAA): targets of at least 44 × 44 CSS pixels.",
         help_de: de_text!("Erhöhte Zielgröße (AAA): Ziele von mindestens 44 × 44 CSS-Pixeln."),
@@ -943,6 +950,7 @@ pub(crate) const METAS: [Meta; 8] = [
         tier: Tier::Rendering,
         scope: Scope::Rendered,
         wcag: &["2.4.7"],
+        primary_wcag: Some("2.4.7"),
         severity: Severity::High,
         help: "Keyboard focus must be visible on every control.",
         help_de: de_text!("Der Tastaturfokus muss an jedem Bedienelement sichtbar sein."),

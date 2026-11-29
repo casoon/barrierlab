@@ -10,6 +10,10 @@ abweichen, steht je Schritt in
 
 ## [Unreleased]
 
+### Added
+
+- **Regelkatalog (`Meta`):** `Meta::primary_wcag: Option<&'static str>`, `Meta::level() -> Option<WcagLevel>` sowie `primary_wcag_of(id)` und `wcag_level_of(id)` für die kennungsgenaue Zuordnung des primären WCAG-2.2-Erfolgskriteriums und der Konformitätsstufe (`None` für Best-Practice- und Abdeckungs-Kennungen ohne Erfolgskriterium; casoon/barrierlab#278).
+
 ## [0.31.3] - 2026-11-26
 
 ### Changed

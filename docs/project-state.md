@@ -4,7 +4,7 @@ description: "Was im Repository liegt und wo die offenen Aufgaben stehen."
 order: 5
 ---
 
-**Stand: 2026-11-24**
+**Stand: 2026-11-29**
 
 ## Was ist das
 
@@ -39,17 +39,14 @@ Schichten und Regeln: [Architektur](architecture.md). Je Paket eine Seite unter
 └── release-plz.toml # ein Tag je Paket: <paket>-vX.Y.Z
 ```
 
-## Pflegemodus (seit 2026-11-11)
+## Status
 
-Der Bibliotheksstand ist **eingefroren und wird gepflegt**: Fehlerbehebungen, Sicherheits- und
-Abhängigkeitsupdates, Doku. **Keine neuen Features und keine Umbauten**, bis die abhängigen
-Werkzeuge (auditmysite, astro-post-audit, liveaudit, barrierlab-cli) die Pakete von hier
-übernommen haben. Wünsche und Ideen werden als Issues gesammelt, nicht umgesetzt. Ausnahme
-nur auf ausdrückliche Entscheidung des Maintainers.
-
-Ausgesetzt am 2026-11-22 für #228 (Fokusindikator je Element, F91, F73) und #260 (Beschreibung
-wiederholt den Namen); beide sind umgesetzt und veröffentlicht (a11y-* 0.31.x). Danach gilt der
-Pflegemodus weiter, bis #256 abgeschlossen ist.
+Der zwischenzeitliche Pflegemodus (2026-11-11 bis 2026-11-29, #256) ist beendet:
+`auditmysite` (v2.3.0), `barrierlab-cli`, `liveaudit` (`@casoon/a11y-wasm`) und
+`web-checks` (0.10.0) laufen auf den aktuellen Releases; die noch ausstehende
+Übernahme der älteren Crates in `astro-post-audit` wird dort separat verfolgt
+(`casoon/astro-post-audit#120`). Neue Aufgaben werden wie gewohnt über GitHub-Issues
+gesteuert.
 
 ## Wo die Aufgaben stehen
 
