@@ -125,6 +125,10 @@ impl Scan {
     /// Getrennt vom Konstruktor, weil der Durchgang teuer ist und nicht zu
     /// jedem Scan gehört — siehe `packages/browser/src/rendering.ts`. Ohne ihn
     /// bleibt der Scan auf Tier 2.
+    ///
+    /// `flags`: Bit 0 = `display: none`, Bit 1 = `visibility: hidden`, Bit 2 =
+    /// Stil erfasst, Bit 3 = optisch verborgen (`.sr-only`-Muster); Text darin
+    /// bekommt keinen Kontrastbefund.
     #[wasm_bindgen(js_name = withRendering)]
     pub fn with_rendering(
         &mut self,
@@ -486,6 +490,11 @@ mod tests {
             "focus/obscured",
             "keyboard/scrollable-region-not-focusable",
             "images/css-image-text-alternative",
+            // Dem Collector fehlen Textauszeichnung, Schnitt, Schrift, Unterkante und
+            // `appearance` (casoon/barrierlab#291).
+            "color/link-indistinct",
+            "contrast/control-insufficient",
+            "contrast/control-undetermined",
         ];
         let offen = report
             .rule_runs

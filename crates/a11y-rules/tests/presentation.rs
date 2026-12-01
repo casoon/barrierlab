@@ -286,6 +286,14 @@ fn without_text_markup_unchecked() {
     assert_not_run(&r, "color/link-indistinct");
 }
 
+/// casoon/barrierlab#291: Ohne Messung ist die Regel auch auf einer Seite ohne
+/// Link im Fließtext nicht gelaufen, nicht „gelaufen ohne Befund".
+#[test]
+fn without_text_markup_unchecked_even_without_links() {
+    let (_, r) = check("<main><p>Plain text, no link.</p></main>", false);
+    assert_not_run(&r, "color/link-indistinct");
+}
+
 // --- keyboard/scrollable-region-not-focusable -------------------------------
 
 /// Korpusfall `scrollable_region_focusable` (auditmysite#717, gov.si

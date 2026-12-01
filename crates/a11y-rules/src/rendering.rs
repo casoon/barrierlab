@@ -30,6 +30,7 @@ use a11y_report::{Evidence, Finding, Location, Severity};
 
 use crate::heuristics;
 use crate::locale::{Locale, de_text, pick, tr};
+use crate::not_run;
 use crate::presentation;
 use crate::probes;
 use crate::registry::{Meta, RenderingRule};
@@ -818,6 +819,29 @@ fn is_select_element<'a, N: Node<'a>>(n: N) -> bool {
 /// durchsichtig, gibt es keine Grenze zu messen. Kein Hintergrund am
 /// Elternelement heißt `UNTESTED`, nicht ein Vergleich gegen Weiß.
 fn control_contrast<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
+    // Ohne berechnetes `appearance` weiß die Regel auf keiner Seite, welches
+    // Bedienelement der Autor selbst zeichnet: nicht gelaufen, nicht
+    // „gelaufen ohne Befund" (casoon/barrierlab#291).
+    let has_appearance = elements(doc).any(|n| {
+        doc.computed_style(n)
+            .is_some_and(|s| s.appearance.is_some())
+    });
+    if !has_appearance {
+        let reason = pick!(
+            locale,
+            "The host provides no computed appearance; whether custom-drawn controls reach \
+             3:1 against their background was not checked.",
+            "Der Host liefert kein berechnetes appearance; ob selbst gezeichnete \
+             Bedienelemente 3:1 gegenüber ihrem Hintergrund erreichen, wurde nicht geprüft.",
+        );
+        for id in [
+            "contrast/control-insufficient",
+            "contrast/control-undetermined",
+        ] {
+            out.push(not_run::note(id, reason));
+        }
+        return;
+    }
     for n in elements(doc) {
         if !is_select_element(n) || inactive(n) || doc.bounds(n).is_some_and(|b| b.is_empty()) {
             continue;

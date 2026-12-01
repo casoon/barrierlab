@@ -405,6 +405,21 @@ fn without_background_behind_not_determinable() {
     assert!(verdicts(&r, "contrast/control-insufficient").is_empty());
 }
 
+/// casoon/barrierlab#291: Liefert der Host kein `appearance`, ist die Regel
+/// auf jeder Seite nicht gelaufen, auch auf einer ohne Bedienelement.
+#[test]
+fn control_without_appearance_is_not_run() {
+    let r = check(&checkbox_arena(&[]), false);
+    for id in [
+        "contrast/control-insufficient",
+        "contrast/control-undetermined",
+    ] {
+        let run = r.rule_runs.iter().find(|x| x.rule_id == id).unwrap();
+        assert_eq!(run.not_run, Some(a11y_report::NotRun::CapabilityMissing));
+        assert!(run.reason.is_some());
+    }
+}
+
 fn evidence<'r>(r: &'r Report, id: &str, field: &str) -> Option<&'r str> {
     r.findings
         .iter()

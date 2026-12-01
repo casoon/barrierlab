@@ -271,6 +271,17 @@ pub(crate) fn link_color_only<D: Rendering>(doc: &D, locale: Locale, out: &mut V
         || doc.computed_style(doc.root()).is_some(),
         |b| doc.computed_style(b).is_some(),
     );
+    // Fehlt dem Host die Messung (Textauszeichnung, Schnitt, Schrift,
+    // Unterkante), kann die Regel auf keiner Seite entscheiden, auch nicht auf
+    // einer ohne Link im Fließtext: Dann steht sie als nicht gelaufen im
+    // Bericht, nicht als gelaufen mit null Befunden (casoon/barrierlab#291).
+    let probe = elements(doc)
+        .find(|n| n.is_element("body"))
+        .and_then(|b| doc.computed_style(b))
+        .or_else(|| doc.computed_style(doc.root()));
+    if !probe.is_some_and(|s| s.text_decoration_line.is_some() && comparison_values(&s).is_some()) {
+        unmeasured = true;
+    }
     let is_link = |n: &D::N<'_>| match explicit_role(*n) {
         Some(r) => r == "link",
         None => n.is_element("a") && n.has_attr("href"),

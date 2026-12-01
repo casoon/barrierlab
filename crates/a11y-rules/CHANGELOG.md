@@ -10,6 +10,10 @@ abweichen, steht je Schritt in
 
 ## [Unreleased]
 
+### Fixed
+
+- **Regeln `color/link-indistinct`, `contrast/control-*`:** Ohne die nötige Messung des Hosts (Textauszeichnung, Schnitt, Schrift, Unterkante bzw. `appearance`) stehen sie jetzt immer als `not_run: capability_missing` im Bericht, auch auf Seiten ohne Link im Fließtext oder ohne selbst gezeichnetes Bedienelement; vorher erschienen sie dort als gelaufen mit null Befunden (casoon/barrierlab#291).
+
 ### Added
 
 - **Regelkatalog (`Meta`):** `Meta::primary_wcag: Option<&'static str>`, `Meta::level() -> Option<WcagLevel>` sowie `primary_wcag_of(id)` und `wcag_level_of(id)` für die kennungsgenaue Zuordnung des primären WCAG-2.2-Erfolgskriteriums und der Konformitätsstufe (`None` für Best-Practice- und Abdeckungs-Kennungen ohne Erfolgskriterium; casoon/barrierlab#278).

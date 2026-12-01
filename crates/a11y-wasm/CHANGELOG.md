@@ -4,6 +4,14 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **`withRendering`:** Bit 3 der `flags` markiert einen Knoten als optisch verborgen (`.sr-only`-Muster); `contrast/*` überspringt ihn, ohne dass der Host Farben fälschen muss (casoon/barrierlab#292). Ohne das Bit ändert sich nichts.
+
+### Changed
+
+- **Regeln:** `color/link-indistinct` und `contrast/control-*` stehen ohne Messung als `not_run: capability_missing` im Bericht, auch auf Seiten ohne passenden Link oder Bedienelement, statt als gelaufen mit null Befunden (casoon/barrierlab#291).
+
 ## [0.17.4] - 2026-11-26
 
 ### Changed

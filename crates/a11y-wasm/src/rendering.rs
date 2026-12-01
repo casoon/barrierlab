@@ -24,9 +24,12 @@ use crate::probes::ProbeColumns;
 use crate::semantics::SemanticArena;
 
 /// Bit 0: `display: none`. Bit 1: `visibility: hidden`. Bit 2: Stil erfasst.
+/// Bit 3: optisch verborgen (`.sr-only`-Muster), siehe
+/// `Rendering::visually_hidden`.
 const FLAG_DISPLAY_NONE: u8 = 1;
 const FLAG_VISIBILITY_HIDDEN: u8 = 2;
 const FLAG_ERFASST: u8 = 4;
+const FLAG_VISUELL_VERBORGEN: u8 = 8;
 
 /// Ein Farbwert aus dem Collector, gepackt als `0xRRGGBBAA`. `0` heißt
 /// „nicht bestimmbar" — nicht „schwarz und durchsichtig".
@@ -185,6 +188,18 @@ impl Rendering for RenderArena<'_> {
         })
     }
 
+    /// Bit 3 der Rendering-Flags. Der Collector erkennt das Muster (Kasten von
+    /// höchstens 1 px mit `overflow: hidden`, `clip` oder weit außerhalb);
+    /// ein Collector, der das Bit nicht setzt, meldet `Some(false)` wie bisher
+    /// in der Wirkung, weil die Kontrastregel nur auf `Some(true)` reagiert.
+    fn visually_hidden<'n>(&'n self, node: Self::N<'n>) -> Option<bool> {
+        let index = node.id().0 as usize;
+        if !self.erfasst(index) {
+            return None;
+        }
+        Some(self.spalten.flags[index] & FLAG_VISUELL_VERBORGEN != 0)
+    }
+
     /// Nur an Bedienelementen erhoben, und nur mit Layout-Spalten.
     fn bounds<'n>(&'n self, node: Self::N<'n>) -> Option<Rect> {
         let i = node.id().0 as usize * 4;
@@ -294,6 +309,25 @@ mod tests {
         })
     }
 
+    /// casoon/barrierlab#292: Mit Bit 3 gilt der Text als optisch verborgen und
+    /// bekommt keinen Kontrastbefund.
+    #[test]
+    fn optisch_verborgener_text_bekommt_keinen_kontrastbefund() {
+        let arena = dokument();
+        let mut s = spalten(arena.len(), 0x9999_99ff, 0xffff_ffff);
+        s.flags = vec![FLAG_ERFASST | FLAG_VISUELL_VERBORGEN; arena.len()];
+        let host = RenderArena::new(&arena, &s);
+        let report = a11y_rules::run_full(&host);
+        assert!(
+            !report
+                .findings
+                .iter()
+                .any(|f| f.rule_id == "contrast/text-insufficient"),
+            "unerwartet: {:?}",
+            report.findings
+        );
+    }
+
     #[test]
     fn schwacher_kontrast_wird_gemeldet() {
         let arena = dokument();
@@ -374,6 +408,11 @@ mod tests {
                     "focus/obscured",
                     "keyboard/scrollable-region-not-focusable",
                     "images/css-image-text-alternative",
+                    // Dem Collector fehlen Textauszeichnung, Schnitt, Schrift, Unterkante und
+                    // `appearance` (casoon/barrierlab#291).
+                    "color/link-indistinct",
+                    "contrast/control-insufficient",
+                    "contrast/control-undetermined",
                 ]
                 .contains(&r.rule_id.as_str())
             })
