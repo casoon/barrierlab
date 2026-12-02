@@ -38,7 +38,10 @@
     },
     {
       "rule_id": "landmarks/content-outside",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "landmarks/main-missing",

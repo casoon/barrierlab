@@ -7,12 +7,18 @@
     },
     {
       "rule_id": "forms/instructions-missing",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/purpose-missing",
       "selector": "input#dob",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "manual/no-timing",

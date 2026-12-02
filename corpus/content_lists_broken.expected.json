@@ -80,11 +80,17 @@
       "rule_id": "aria/required-parent-missing",
       "selector": "div#orphan-aria-item",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "lists/role-redundant",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "lists/invalid-structure",
@@ -96,7 +102,10 @@
       "rule_id": "aria/required-children-missing",
       "selector": "div#branch-list",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     }
   ]
 }

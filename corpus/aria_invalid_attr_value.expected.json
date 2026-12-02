@@ -19,7 +19,10 @@
     },
     {
       "rule_id": "targets/size-enhanced",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

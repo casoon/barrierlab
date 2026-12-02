@@ -20,7 +20,10 @@
     {
       "rule_id": "lists/role-redundant",
       "selector": "ul#branch-list",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

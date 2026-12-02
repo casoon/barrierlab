@@ -3,7 +3,10 @@
   "expectations": [
     {
       "rule_id": "focus/outline-removed",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "keyboard/skip-link-missing",
@@ -15,11 +18,17 @@
     },
     {
       "rule_id": "targets/size",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "targets/size-enhanced",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

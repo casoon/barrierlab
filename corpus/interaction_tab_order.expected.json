@@ -50,33 +50,51 @@
       "rule_id": "keyboard/focusable-no-role",
       "selector": "div#fnr-div",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/focusable-no-role",
       "selector": "div#fnr-region",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/focusable-no-role",
       "selector": "div#fnr-minus",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/interactive-not-focusable",
       "selector": "span#inf-button",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/interactive-not-focusable",
       "selector": "div#slot-1",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/interactive-not-focusable",
       "selector": "div#slot-2",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/hidden-focusable",
@@ -115,38 +133,59 @@
     },
     {
       "rule_id": "targets/size",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "targets/size-enhanced",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "keyboard/focusable-no-role",
       "selector": "div#fnr-hidden",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/focusable-no-role",
       "selector": "div#fnr-dynamic",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/interactive-not-focusable",
       "selector": "button#inf-native",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/interactive-not-focusable",
       "selector": "span#inf-hidden",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/interactive-not-focusable",
       "selector": "span#inf-dynamic",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/hidden-focusable",
@@ -173,11 +212,17 @@
     },
     {
       "rule_id": "focus/outline-removed",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "order/visual-mismatch",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

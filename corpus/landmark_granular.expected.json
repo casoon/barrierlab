@@ -4,15 +4,24 @@
     {
       "rule_id": "landmarks/not-top-level",
       "verdict": "needs_review",
-      "occurrences": 2
+      "occurrences": 2,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "landmarks/banner-duplicate",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "landmarks/contentinfo-duplicate",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "landmarks/main-duplicate",
@@ -20,7 +29,10 @@
     },
     {
       "rule_id": "landmarks/not-unique",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/skip-link-missing",

@@ -3,19 +3,31 @@
   "expectations": [
     {
       "rule_id": "status/live-overridden",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "dialog/name-missing",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "dialog/modal-unmarked",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "dialog/focusable-missing",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "inert/dialog-inert",
@@ -35,7 +47,10 @@
     },
     {
       "rule_id": "targets/size-enhanced",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

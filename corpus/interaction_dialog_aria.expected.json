@@ -16,17 +16,26 @@
     },
     {
       "rule_id": "targets/size",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "targets/size-enhanced",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "dialog/modal-unmarked",
       "selector": "div#dlg-plain",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     }
   ]
 }

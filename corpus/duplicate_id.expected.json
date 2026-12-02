@@ -14,7 +14,10 @@
     {
       "rule_id": "forms/purpose-missing",
       "selector": "input#email",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "zoom/viewport-missing",
@@ -24,12 +27,18 @@
     {
       "rule_id": "targets/size-enhanced",
       "selector": "button",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "targets/size-enhanced",
       "selector": "input#email",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "landmarks/banner-missing",

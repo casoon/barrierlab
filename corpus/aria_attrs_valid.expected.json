@@ -3,7 +3,10 @@
   "expectations": [
     {
       "rule_id": "names/indicator-name-missing",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/attribute-unknown",
@@ -19,11 +22,17 @@
     },
     {
       "rule_id": "aria/attribute-not-allowed",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/attribute-prohibited",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/owns-conflict",
@@ -31,7 +40,10 @@
     },
     {
       "rule_id": "forms/instructions-missing",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "headings/section-without-heading",
@@ -59,7 +71,10 @@
     },
     {
       "rule_id": "targets/size-enhanced",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

@@ -16,26 +16,41 @@
     },
     {
       "rule_id": "targets/size",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "targets/size-enhanced",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "contrast/text-undetermined",
       "selector": "a",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "contrast/text-undetermined",
       "selector": "h1",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "contrast/text-undetermined",
       "selector": "p",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

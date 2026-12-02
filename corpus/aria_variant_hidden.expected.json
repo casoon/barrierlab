@@ -14,12 +14,18 @@
     {
       "rule_id": "aria/attribute-not-allowed",
       "verdict": "pass",
-      "selector": "li#h-notallowed"
+      "selector": "li#h-notallowed",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/attribute-prohibited",
       "verdict": "pass",
-      "selector": "p#h-prohibited"
+      "selector": "p#h-prohibited",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/role-invalid",
@@ -39,12 +45,18 @@
     {
       "rule_id": "aria/required-parent-missing",
       "verdict": "pass",
-      "selector": "div#h-tab"
+      "selector": "div#h-tab",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/required-children-missing",
       "verdict": "pass",
-      "selector": "div#h-tablist"
+      "selector": "div#h-tablist",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/required-attribute-missing",
@@ -69,15 +81,24 @@
     },
     {
       "rule_id": "patterns/accordion-controls-missing",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "names/required-missing",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "names/symbol-only",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "names/title-only",
@@ -87,40 +108,67 @@
       "rule_id": "label-in-name/mismatch",
       "verdict": "violation",
       "selector": "button#ah-lin",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "label-in-name/mismatch",
       "verdict": "pass",
-      "selector": "button#h-lin"
+      "selector": "button#h-lin",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "names/description-duplicates-name",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "summary/name-missing",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "svg/name-missing",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "status/live-overridden",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "dialog/name-missing",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "dialog/modal-unmarked",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "dialog/focusable-missing",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "inert/dialog-inert",
@@ -166,7 +214,10 @@
     },
     {
       "rule_id": "targets/size-enhanced",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "manual/interruptions",

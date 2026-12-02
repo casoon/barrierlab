@@ -6,6 +6,7 @@
       "verdict": "violation",
       "occurrences": 6,
       "requires": [
+        "tier:rendering",
         "probe:paste"
       ]
     },

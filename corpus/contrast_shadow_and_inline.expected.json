@@ -4,7 +4,10 @@
     {
       "rule_id": "contrast/text-insufficient",
       "verdict": "violation",
-      "occurrences": 4
+      "occurrences": 4,
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "keyboard/skip-link-missing",
@@ -25,7 +28,10 @@
     {
       "rule_id": "targets/size-enhanced",
       "selector": "a",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

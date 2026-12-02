@@ -17,7 +17,10 @@
       "rule_id": "forms/title-only-label",
       "selector": "input#dy-titled",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/autocomplete-invalid",
@@ -29,7 +32,10 @@
       "rule_id": "forms/purpose-missing",
       "selector": "input#dy-mail",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/error-unidentified",
@@ -47,19 +53,28 @@
       "rule_id": "forms/group-name-missing",
       "selector": "fieldset#dy-fieldset",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/required-unmarked",
       "selector": "input#dy-required",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/instructions-missing",
       "selector": "input#dy-date",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "context/on-input",
@@ -83,13 +98,19 @@
       "rule_id": "forms/purpose-missing",
       "selector": "input#dy-m1",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/purpose-missing",
       "selector": "input#dy-m2",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "auth/paste-blocked",
@@ -97,6 +118,7 @@
       "verdict": "violation",
       "occurrences": 1,
       "requires": [
+        "tier:rendering",
         "probe:paste"
       ]
     },
@@ -122,43 +144,64 @@
       "rule_id": "links/name-missing",
       "selector": "a#dy-empty-link",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "buttons/name-missing",
       "selector": "button#dy-empty-button",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/generic-name",
       "selector": "a#dy-generic",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/purpose-link-only",
       "selector": "a#dy-generic",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/url-name",
       "selector": "a#dy-url",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/single-character-name",
       "selector": "a#dy-single",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/new-window-unannounced",
       "selector": "a#dy-new-window",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/used-as-button",
@@ -170,7 +213,10 @@
       "rule_id": "color/link-indistinct",
       "selector": "a#dy-color",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "forms/label-missing",
@@ -188,7 +234,10 @@
       "rule_id": "forms/title-only-label",
       "selector": "input#mo-titled",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/autocomplete-invalid",
@@ -200,7 +249,10 @@
       "rule_id": "forms/purpose-missing",
       "selector": "input#mo-mail",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/error-unidentified",
@@ -218,19 +270,28 @@
       "rule_id": "forms/group-name-missing",
       "selector": "fieldset#mo-fieldset",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/required-unmarked",
       "selector": "input#mo-required",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/instructions-missing",
       "selector": "input#mo-date",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "context/on-input",
@@ -254,13 +315,19 @@
       "rule_id": "forms/purpose-missing",
       "selector": "input#mo-m1",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/purpose-missing",
       "selector": "input#mo-m2",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "auth/paste-blocked",
@@ -268,6 +335,7 @@
       "verdict": "violation",
       "occurrences": 1,
       "requires": [
+        "tier:rendering",
         "probe:paste"
       ]
     },
@@ -293,43 +361,64 @@
       "rule_id": "links/name-missing",
       "selector": "a#mo-empty-link",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "buttons/name-missing",
       "selector": "button#mo-empty-button",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/generic-name",
       "selector": "a#mo-generic",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/purpose-link-only",
       "selector": "a#mo-generic",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/url-name",
       "selector": "a#mo-url",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/single-character-name",
       "selector": "a#mo-single",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/new-window-unannounced",
       "selector": "a#mo-new-window",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/used-as-button",
@@ -341,7 +430,10 @@
       "rule_id": "color/link-indistinct",
       "selector": "a#mo-color",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "forms/label-missing",
@@ -351,7 +443,10 @@
     {
       "rule_id": "links/name-missing",
       "selector": "a#fix-link",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/label-missing",
@@ -363,7 +458,10 @@
       "rule_id": "color/link-indistinct",
       "selector": "a#wide-color",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "manual/no-timing",

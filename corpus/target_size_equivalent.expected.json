@@ -4,52 +4,82 @@
     {
       "rule_id": "targets/size",
       "selector": "a#eq-small",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "targets/size",
       "selector": "a#hidden-only",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "targets/size",
       "selector": "a#both-small",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "targets/size",
       "selector": "a#no-eq",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "targets/size",
       "selector": "a#doc-fragment",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "targets/size",
       "selector": "a#page-fragment",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "targets/size",
       "selector": "a#hash",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "targets/size-enhanced",
       "selector": "a#eq-small",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "targets/size-enhanced",
       "selector": "a#doc-fragment",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "targets/size-enhanced",
       "selector": "a#contact-lone",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "landmarks/banner-missing",
@@ -84,7 +114,10 @@
     {
       "rule_id": "text-spacing/clipped",
       "selector": "a#hash",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

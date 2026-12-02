@@ -6,6 +6,7 @@
       "selector": "input#pw-blocked",
       "verdict": "violation",
       "requires": [
+        "tier:rendering",
         "probe:paste"
       ]
     },
@@ -14,6 +15,7 @@
       "selector": "input#otp-blocked",
       "verdict": "violation",
       "requires": [
+        "tier:rendering",
         "probe:paste"
       ]
     },
@@ -22,6 +24,7 @@
       "selector": "input#pw-ok",
       "verdict": "pass",
       "requires": [
+        "tier:rendering",
         "probe:paste"
       ]
     },
@@ -30,6 +33,7 @@
       "selector": "input#pw-sanitised",
       "verdict": "pass",
       "requires": [
+        "tier:rendering",
         "probe:paste"
       ]
     },

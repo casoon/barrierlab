@@ -3,7 +3,10 @@
   "expectations": [
     {
       "rule_id": "contrast/text-insufficient",
-      "verdict": "violation"
+      "verdict": "violation",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "landmarks/banner-missing",

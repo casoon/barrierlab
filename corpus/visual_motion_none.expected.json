@@ -3,11 +3,17 @@
   "expectations": [
     {
       "rule_id": "motion/reduced-motion-ignored",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "motion/infinite-animation",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

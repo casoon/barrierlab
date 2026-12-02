@@ -7,4 +7,4 @@ Alle nennenswerten Änderungen an `a11y-corpus` stehen hier. Das Format folgt
 
 ### Added
 
-- **Korpus:** Neue Crate mit 231 Fällen aus `auditmysite/tests/fixtures/detection_corpus` (Regelkennungen aus `a11y-rules`), eingebettet aus `corpus/`; `cases()` liefert Name, HTML und typisierte Erwartungen (`Verdict`, `occurrences`, `requires`). Hostspezifische Kennungen und `audit_exclude_*` bleiben beim Host (casoon/barrierlab#293).
+- **Korpus:** Neue Crate mit 231 Fällen aus `auditmysite/tests/fixtures/detection_corpus` (Regelkennungen aus `a11y-rules`), eingebettet aus `corpus/`; `cases()` liefert Name, HTML und typisierte Erwartungen (`Verdict`, `occurrences`, `requires`). Hostspezifische Kennungen und `audit_exclude_*` bleiben beim Host `requires` nennt die Datenschicht der Regel (`tier:semantics`, `tier:rendering`, `tier:stylesheets`) und Sonden (`probe:paste`) (casoon/barrierlab#293).

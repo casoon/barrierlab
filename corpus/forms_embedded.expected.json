@@ -17,7 +17,10 @@
       "rule_id": "forms/title-only-label",
       "selector": "input#sd-titled",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/autocomplete-invalid",
@@ -29,7 +32,10 @@
       "rule_id": "forms/purpose-missing",
       "selector": "input#sd-mail",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/error-unidentified",
@@ -47,19 +53,28 @@
       "rule_id": "forms/group-name-missing",
       "selector": "fieldset#sd-fieldset",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/required-unmarked",
       "selector": "input#sd-required",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/instructions-missing",
       "selector": "input#sd-date",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "context/on-input",
@@ -83,13 +98,19 @@
       "rule_id": "forms/purpose-missing",
       "selector": "input#sd-m1",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/purpose-missing",
       "selector": "input#sd-m2",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "auth/paste-blocked",
@@ -97,6 +118,7 @@
       "verdict": "violation",
       "occurrences": 1,
       "requires": [
+        "tier:rendering",
         "probe:paste"
       ]
     },
@@ -122,43 +144,64 @@
       "rule_id": "links/name-missing",
       "selector": "a#sd-empty-link",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "buttons/name-missing",
       "selector": "button#sd-empty-button",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/generic-name",
       "selector": "a#sd-generic",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/purpose-link-only",
       "selector": "a#sd-generic",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/url-name",
       "selector": "a#sd-url",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/single-character-name",
       "selector": "a#sd-single",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/new-window-unannounced",
       "selector": "a#sd-new-window",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/used-as-button",
@@ -170,13 +213,19 @@
       "rule_id": "color/link-indistinct",
       "selector": "a#sd-color",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "color/link-indistinct",
       "selector": "iframe#embedded-frame [frame] a#fr-color",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "forms/label-missing",
@@ -194,7 +243,10 @@
       "rule_id": "forms/title-only-label",
       "selector": "iframe#embedded-frame [frame] input#fr-titled",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/autocomplete-invalid",
@@ -206,7 +258,10 @@
       "rule_id": "forms/purpose-missing",
       "selector": "iframe#embedded-frame [frame] input#fr-mail",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/error-unidentified",
@@ -224,19 +279,28 @@
       "rule_id": "forms/group-name-missing",
       "selector": "iframe#embedded-frame [frame] fieldset#fr-fieldset",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/required-unmarked",
       "selector": "iframe#embedded-frame [frame] input#fr-required",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/instructions-missing",
       "selector": "iframe#embedded-frame [frame] input#fr-date",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "context/on-input",
@@ -260,13 +324,19 @@
       "rule_id": "forms/purpose-missing",
       "selector": "iframe#embedded-frame [frame] input#fr-m1",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/purpose-missing",
       "selector": "iframe#embedded-frame [frame] input#fr-m2",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "auth/paste-blocked",
@@ -274,6 +344,7 @@
       "verdict": "violation",
       "occurrences": 1,
       "requires": [
+        "tier:rendering",
         "probe:paste"
       ]
     },
@@ -299,43 +370,64 @@
       "rule_id": "links/name-missing",
       "selector": "iframe#embedded-frame [frame] a#fr-empty-link",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "buttons/name-missing",
       "selector": "iframe#embedded-frame [frame] button#fr-empty-button",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/generic-name",
       "selector": "iframe#embedded-frame [frame] a#fr-generic",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/purpose-link-only",
       "selector": "iframe#embedded-frame [frame] a#fr-generic",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/url-name",
       "selector": "iframe#embedded-frame [frame] a#fr-url",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/single-character-name",
       "selector": "iframe#embedded-frame [frame] a#fr-single",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/new-window-unannounced",
       "selector": "iframe#embedded-frame [frame] a#fr-new-window",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/used-as-button",

@@ -3,7 +3,10 @@
   "expectations": [
     {
       "rule_id": "landmarks/content-outside",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "headings/none",
@@ -37,7 +40,10 @@
     },
     {
       "rule_id": "frames/name-missing",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:semantics"
+      ]
     }
   ]
 }

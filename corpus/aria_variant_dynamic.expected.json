@@ -22,13 +22,19 @@
       "rule_id": "aria/attribute-prohibited",
       "verdict": "violation",
       "selector": "p#break-prohibited",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/attribute-not-allowed",
       "verdict": "violation",
       "selector": "li#break-notallowed",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/role-invalid",
@@ -57,7 +63,10 @@
       "rule_id": "aria/required-parent-missing",
       "verdict": "violation",
       "selector": "div#break-orphan-tab",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/required-attribute-missing",
@@ -103,7 +112,10 @@
       "rule_id": "patterns/accordion-controls-missing",
       "verdict": "needs_review",
       "selector": "button#break-acc",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "patterns/tooltip-unreferenced",
@@ -127,13 +139,19 @@
       "rule_id": "names/required-missing",
       "verdict": "violation",
       "selector": "div#break-slider",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "names/symbol-only",
       "verdict": "needs_review",
       "selector": "button#break-symbol",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "names/title-only",
@@ -145,60 +163,90 @@
       "rule_id": "label-in-name/mismatch",
       "verdict": "violation",
       "selector": "button#break-lin",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "names/description-duplicates-name",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "summary/name-missing",
       "verdict": "violation",
       "selector": "summary#break-summary",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "svg/name-missing",
       "verdict": "violation",
       "selector": "svg#break-svg",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "status/live-overridden",
       "verdict": "violation",
       "selector": "div#break-status",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "dialog/name-missing",
       "verdict": "violation",
       "selector": "div#break-modal",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "dialog/name-missing",
       "verdict": "violation",
       "selector": "dialog#break-native",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "dialog/modal-unmarked",
       "verdict": "needs_review",
       "selector": "div#break-modal",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "dialog/focusable-missing",
       "verdict": "needs_review",
       "selector": "div#break-modal",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "dialog/focusable-missing",
       "verdict": "needs_review",
       "selector": "dialog#break-native",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "inert/dialog-inert",
@@ -210,23 +258,35 @@
       "rule_id": "aria/required-children-missing",
       "selector": "div#break-menu",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/attribute-prohibited",
       "selector": "div#break-abstract",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/attribute-prohibited",
       "selector": "div#break-role",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/interactive-not-focusable",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/skip-link-missing",
@@ -254,11 +314,17 @@
     },
     {
       "rule_id": "targets/size",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "targets/size-enhanced",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

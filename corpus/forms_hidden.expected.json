@@ -11,7 +11,10 @@
     },
     {
       "rule_id": "forms/purpose-missing",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/error-unidentified",
@@ -23,19 +26,31 @@
     },
     {
       "rule_id": "forms/group-name-missing",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/required-unmarked",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/instructions-missing",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/title-only-label",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/no-submit",
@@ -47,23 +62,38 @@
     },
     {
       "rule_id": "links/generic-name",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/url-name",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/single-character-name",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/new-window-unannounced",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/purpose-link-only",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/used-as-button",
@@ -87,12 +117,16 @@
     },
     {
       "rule_id": "color/link-indistinct",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "auth/paste-blocked",
       "verdict": "absent",
       "requires": [
+        "tier:rendering",
         "probe:paste"
       ]
     },
@@ -106,13 +140,19 @@
       "rule_id": "links/name-missing",
       "selector": "a#sr-empty-link",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "buttons/name-missing",
       "selector": "button#sr-empty-button",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "manual/no-timing",

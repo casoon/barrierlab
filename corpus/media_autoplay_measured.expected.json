@@ -5,28 +5,43 @@
       "rule_id": "media/audio-autoplay-measured",
       "selector": "audio#tone",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "media/audio-autoplay-measured",
       "selector": "audio#tone-controls",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "media/audio-autoplay-measured",
       "selector": "audio#tone-muted",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "media/audio-autoplay-measured",
       "selector": "audio#jingle",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "media/audio-autoplay-measured",
       "selector": "audio#silence",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "media/audio-autoplay",

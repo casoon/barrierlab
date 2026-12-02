@@ -3,7 +3,10 @@
   "expectations": [
     {
       "rule_id": "motion/reduced-motion-ignored",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "landmarks/banner-missing",

@@ -3,7 +3,10 @@
   "expectations": [
     {
       "rule_id": "text-spacing/clipped",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

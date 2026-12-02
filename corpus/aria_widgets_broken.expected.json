@@ -35,7 +35,10 @@
       "rule_id": "patterns/accordion-controls-missing",
       "verdict": "needs_review",
       "selector": "button#care-btn",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "patterns/tooltip-unreferenced",
@@ -47,11 +50,17 @@
       "rule_id": "patterns/accordion-controls-missing",
       "selector": "div#fit-btn",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/interactive-not-focusable",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/skip-link-missing",
@@ -75,11 +84,17 @@
     },
     {
       "rule_id": "targets/size",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "targets/size-enhanced",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

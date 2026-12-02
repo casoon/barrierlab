@@ -3,7 +3,10 @@
   "expectations": [
     {
       "rule_id": "images/role-img-name-missing",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "lists/invalid-structure",
@@ -23,7 +26,10 @@
     },
     {
       "rule_id": "lists/role-redundant",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "tables/header-missing",
@@ -79,7 +85,10 @@
     },
     {
       "rule_id": "media/audio-autoplay-measured",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "viz/text-missing",
@@ -103,7 +112,10 @@
     },
     {
       "rule_id": "frames/cross-origin",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

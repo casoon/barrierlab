@@ -7,7 +7,10 @@
     },
     {
       "rule_id": "aria/attribute-prohibited",
-      "verdict": "violation"
+      "verdict": "violation",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/presentation-conflict",
@@ -15,7 +18,10 @@
     },
     {
       "rule_id": "aria/attribute-not-allowed",
-      "verdict": "violation"
+      "verdict": "violation",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/role-invalid",
@@ -27,7 +33,10 @@
     },
     {
       "rule_id": "aria/required-parent-missing",
-      "verdict": "violation"
+      "verdict": "violation",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/hidden-focusable",
@@ -39,7 +48,10 @@
     },
     {
       "rule_id": "forms/purpose-missing",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "landmarks/banner-missing",
@@ -67,7 +79,10 @@
     },
     {
       "rule_id": "targets/size-enhanced",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

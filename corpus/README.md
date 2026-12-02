@@ -24,7 +24,7 @@ Ein Fall sind zwei Dateien: `<name>.html` und `<name>.expected.json`.
 
 - `verdict`: `violation`, `pass`, `needs_review`, `absent`, `not_applicable`, `errored`.
 - `selector` und `occurrences` sind optional.
-- `requires`: was ein Host können muss (z. B. `probe:paste`); ohne das überspringt er die Erwartung.
+- `requires`: was ein Host können muss, sonst überspringt er die Erwartung. `tier:semantics`, `tier:rendering`, `tier:stylesheets` (Datenschicht der Regel in `a11y-rules`; bei `structure` steht nichts) und `probe:paste`. Ein Test in `a11y-corpus` hält die `tier:`-Einträge mit dem Regelkatalog im Gleichschritt.
 - Unbekannte Felder sind ein Fehler.
 
 ## Was hier nicht steht

@@ -35,25 +35,37 @@
       "rule_id": "aria/attribute-not-allowed",
       "verdict": "violation",
       "selector": "input#agree",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/attribute-not-allowed",
       "verdict": "violation",
       "selector": "li#sec-overview",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/attribute-prohibited",
       "verdict": "violation",
       "selector": "p#lead",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/attribute-prohibited",
       "verdict": "violation",
       "selector": "p#lead-2",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/owns-conflict",
@@ -83,7 +95,10 @@
     },
     {
       "rule_id": "targets/size-enhanced",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

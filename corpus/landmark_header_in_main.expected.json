@@ -3,15 +3,24 @@
   "expectations": [
     {
       "rule_id": "landmarks/not-unique",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "landmarks/banner-duplicate",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "landmarks/contentinfo-duplicate",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/skip-link-missing",
@@ -26,7 +35,10 @@
     {
       "rule_id": "targets/size-enhanced",
       "selector": "a",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "zoom/viewport-missing",
@@ -35,7 +47,10 @@
     },
     {
       "rule_id": "landmarks/not-top-level",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     }
   ]
 }

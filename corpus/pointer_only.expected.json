@@ -4,12 +4,18 @@
     {
       "rule_id": "keyboard/pointer-only",
       "selector": "div#search",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "keyboard/pointer-only",
       "selector": "div#card",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "landmarks/banner-missing",
@@ -40,7 +46,10 @@
       "rule_id": "targets/size-enhanced",
       "selector": "a",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

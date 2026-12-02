@@ -10,13 +10,19 @@
       "rule_id": "label-in-name/mismatch",
       "verdict": "violation",
       "selector": "a#pricing-link",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "names/required-missing",
       "verdict": "violation",
       "selector": "ul#folders",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/skip-link-missing",
@@ -28,11 +34,17 @@
     },
     {
       "rule_id": "targets/size",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "targets/size-enhanced",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

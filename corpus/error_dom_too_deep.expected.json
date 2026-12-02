@@ -115,7 +115,10 @@
     },
     {
       "rule_id": "svg/name-missing",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "images/alt-missing",
@@ -127,31 +130,52 @@
     },
     {
       "rule_id": "links/name-missing",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/generic-name",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/url-name",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/single-character-name",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/new-window-unannounced",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/purpose-link-only",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "buttons/name-missing",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/skip-link-missing",
@@ -211,55 +235,94 @@
     },
     {
       "rule_id": "aria/attribute-not-allowed",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/attribute-prohibited",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/required-parent-missing",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/required-children-missing",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "names/required-missing",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "names/indicator-name-missing",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "images/role-img-name-missing",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "names/symbol-only",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "dialog/name-missing",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "dialog/modal-unmarked",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "summary/name-missing",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "status/live-overridden",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "label-in-name/mismatch",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/label-missing",
@@ -275,7 +338,10 @@
     },
     {
       "rule_id": "forms/purpose-missing",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/error-unidentified",
@@ -287,19 +353,31 @@
     },
     {
       "rule_id": "forms/group-name-missing",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/required-unmarked",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/instructions-missing",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/title-only-label",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/no-submit",
@@ -323,23 +401,38 @@
     },
     {
       "rule_id": "landmarks/not-unique",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "landmarks/not-top-level",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "landmarks/banner-duplicate",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "landmarks/contentinfo-duplicate",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "landmarks/content-outside",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "headings/none",
@@ -347,19 +440,31 @@
     },
     {
       "rule_id": "keyboard/focusable-no-role",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/interactive-not-focusable",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "dialog/focusable-missing",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "patterns/accordion-controls-missing",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/click-handler-not-focusable",
@@ -395,7 +500,10 @@
     },
     {
       "rule_id": "media/audio-autoplay-measured",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "media/video-captions-missing",
@@ -403,7 +511,10 @@
     },
     {
       "rule_id": "frames/name-missing",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "tables/header-without-data",
@@ -459,7 +570,10 @@
     },
     {
       "rule_id": "names/description-duplicates-name",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "patterns/tooltip-unreferenced",
@@ -467,51 +581,87 @@
     },
     {
       "rule_id": "lists/role-redundant",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "color/link-indistinct",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "keyboard/scrollable-region-not-focusable",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "contrast/text-insufficient",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "contrast/text-undetermined",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "contrast/text-enhanced",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "focus/outline-removed",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "motion/reduced-motion-ignored",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "orientation/content-hidden",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "orientation/locked",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "text/justified",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "text/line-height-tight",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "display/toggle-missing",
@@ -535,23 +685,38 @@
     },
     {
       "rule_id": "targets/size",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "targets/size-enhanced",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "order/visual-mismatch",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "motion/infinite-animation",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "keyboard/pointer-only",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "manual/pointer-gestures",
@@ -587,54 +752,88 @@
     },
     {
       "rule_id": "contrast/control-insufficient",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "contrast/control-undetermined",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "frames/cross-origin",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "orientation/root-rotated",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "text-spacing/clipped",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "text-spacing/letter-important",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "text-spacing/word-important",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "text-spacing/line-height-important",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "focus/obscured",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "focus/obscured-enhanced",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "auth/paste-blocked",
       "verdict": "errored",
       "requires": [
+        "tier:rendering",
         "probe:paste"
       ]
     },
     {
       "rule_id": "focus/indicator-missing",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

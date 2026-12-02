@@ -5,49 +5,76 @@
       "rule_id": "focus/indicator-missing",
       "selector": "button#fi-bare",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "focus/indicator-missing",
       "selector": "a#fi-bare-link",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "focus/indicator-missing",
       "selector": "input#fi-bare-input",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "focus/indicator-missing",
       "selector": "button#fi-default",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "focus/indicator-missing",
       "selector": "a#fi-default-link",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "focus/indicator-missing",
       "selector": "button#fi-ring",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "focus/indicator-missing",
       "selector": "button#fi-fill",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "focus/indicator-missing",
       "selector": "button#fi-glow",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "focus/indicator-missing",
       "selector": "button#fi-skipped",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "manual/help",

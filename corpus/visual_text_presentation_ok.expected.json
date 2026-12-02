@@ -3,11 +3,17 @@
   "expectations": [
     {
       "rule_id": "text/justified",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "text/line-height-tight",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:stylesheets"
+      ]
     }
   ]
 }

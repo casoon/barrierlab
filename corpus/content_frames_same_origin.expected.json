@@ -3,7 +3,10 @@
   "expectations": [
     {
       "rule_id": "frames/cross-origin",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

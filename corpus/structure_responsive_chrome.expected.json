@@ -11,7 +11,10 @@
     },
     {
       "rule_id": "landmarks/not-unique",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "headings/h1-multiple",
@@ -19,11 +22,17 @@
     },
     {
       "rule_id": "landmarks/banner-duplicate",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "landmarks/content-outside",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "headings/h1-missing",

@@ -16,7 +16,10 @@
     },
     {
       "rule_id": "forms/title-only-label",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/redundant-entry",
@@ -29,22 +32,34 @@
     {
       "rule_id": "forms/purpose-missing",
       "selector": "input",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/purpose-missing",
       "selector": "input#billing-email",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/purpose-missing",
       "selector": "input#email1",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/focusable-no-role",
       "selector": "div",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "tables/name-missing",
@@ -54,12 +69,18 @@
     {
       "rule_id": "targets/size",
       "selector": "div",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "targets/size-enhanced",
       "selector": "div",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "manual/no-timing",

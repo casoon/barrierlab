@@ -4,15 +4,24 @@
     {
       "rule_id": "orientation/content-hidden",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "orientation/root-rotated",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "orientation/locked",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:stylesheets"
+      ]
     }
   ]
 }

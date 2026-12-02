@@ -3,7 +3,10 @@
   "expectations": [
     {
       "rule_id": "landmarks/not-unique",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "headings/section-without-heading",

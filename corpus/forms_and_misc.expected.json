@@ -11,7 +11,10 @@
     },
     {
       "rule_id": "forms/purpose-missing",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "manual/help",
@@ -23,7 +26,10 @@
     },
     {
       "rule_id": "label-in-name/mismatch",
-      "verdict": "violation"
+      "verdict": "violation",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "images/server-side-map",
@@ -39,7 +45,10 @@
     },
     {
       "rule_id": "forms/title-only-label",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "patterns/tooltip-unreferenced",
@@ -59,7 +68,10 @@
     {
       "rule_id": "targets/size-enhanced",
       "selector": "a",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

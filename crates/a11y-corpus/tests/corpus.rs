@@ -24,3 +24,24 @@ fn no_orphan_files() {
     let named: HashSet<String> = cases().into_iter().map(|c| c.name).collect();
     assert_eq!(pages, named);
 }
+
+/// `requires` names the data tier of the rule, so a host that has no
+/// rendering or semantics layer skips the expectation instead of failing it.
+#[test]
+fn requires_names_the_tier_of_each_rule() {
+    for c in cases() {
+        for e in &c.expectations {
+            let meta = a11y_rules::meta_for(&e.rule_id)
+                .unwrap_or_else(|| panic!("{}: unknown rule {}", c.name, e.rule_id));
+            let tier: Vec<&String> = e
+                .requires
+                .iter()
+                .filter(|r| r.starts_with("tier:"))
+                .collect();
+            match meta.tier.as_str() {
+                "structure" => assert!(tier.is_empty(), "{}: {}", c.name, e.rule_id),
+                t => assert_eq!(tier, [&format!("tier:{t}")], "{}: {}", c.name, e.rule_id),
+            }
+        }
+    }
+}

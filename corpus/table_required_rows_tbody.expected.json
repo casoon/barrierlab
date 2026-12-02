@@ -4,12 +4,18 @@
     {
       "rule_id": "aria/required-children-missing",
       "selector": "table#keys",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/required-children-missing",
       "selector": "table#empty",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "zoom/viewport-missing",

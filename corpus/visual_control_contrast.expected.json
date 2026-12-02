@@ -5,50 +5,77 @@
       "rule_id": "contrast/control-insufficient",
       "selector": "input#cb-faint",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "contrast/control-insufficient",
       "selector": "input#cb-ok",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "contrast/control-insufficient",
       "selector": "input#cb-edge-pass",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "contrast/control-insufficient",
       "selector": "input#cb-edge-fail",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "contrast/control-insufficient",
       "selector": "input#cb-native",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "contrast/control-insufficient",
       "selector": "input#cb-hidden",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "contrast/control-undetermined",
       "selector": "input#cb-gradient",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "contrast/control-undetermined",
       "selector": "input#cb-faint",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "contrast/control-insufficient",
       "selector": "span#sw-faint",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "manual/help",

@@ -3,7 +3,10 @@
   "expectations": [
     {
       "rule_id": "landmarks/not-unique",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "zoom/viewport-missing",

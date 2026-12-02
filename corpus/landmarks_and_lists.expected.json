@@ -3,11 +3,17 @@
   "expectations": [
     {
       "rule_id": "landmarks/not-top-level",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/required-parent-missing",
-      "verdict": "violation"
+      "verdict": "violation",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "landmarks/navigation-missing",

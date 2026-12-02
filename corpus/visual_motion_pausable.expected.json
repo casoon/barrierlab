@@ -3,15 +3,24 @@
   "expectations": [
     {
       "rule_id": "images/role-img-name-missing",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "motion/infinite-animation",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "motion/reduced-motion-ignored",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:stylesheets"
+      ]
     }
   ]
 }

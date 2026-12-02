@@ -5,25 +5,37 @@
       "rule_id": "names/required-missing",
       "verdict": "violation",
       "selector": "div#volume",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "names/required-missing",
       "verdict": "violation",
       "selector": "div#autoplay",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "names/required-missing",
       "verdict": "violation",
       "selector": "input#station",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "names/symbol-only",
       "verdict": "needs_review",
       "selector": "button#close-player",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "names/title-only",
@@ -35,54 +47,81 @@
       "rule_id": "label-in-name/mismatch",
       "verdict": "violation",
       "selector": "button#play",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "label-in-name/mismatch",
       "verdict": "violation",
       "selector": "button#skip",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "names/description-duplicates-name",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "summary/name-missing",
       "verdict": "violation",
       "selector": "summary#lyrics-summary",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "svg/name-missing",
       "verdict": "violation",
       "selector": "svg#cover",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "svg/name-missing",
       "verdict": "needs_review",
       "selector": "svg#waveform",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "label-in-name/mismatch",
       "selector": "button#rewind",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "label-in-name/mismatch",
       "selector": "button#continue",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "label-in-name/mismatch",
       "selector": "a#show-card",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/skip-link-missing",
@@ -106,11 +145,17 @@
     },
     {
       "rule_id": "targets/size",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "targets/size-enhanced",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

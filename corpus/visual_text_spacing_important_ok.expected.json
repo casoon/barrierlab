@@ -3,15 +3,24 @@
   "expectations": [
     {
       "rule_id": "text-spacing/letter-important",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "text-spacing/word-important",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "text-spacing/line-height-important",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:stylesheets"
+      ]
     }
   ]
 }

@@ -4,12 +4,18 @@
     {
       "rule_id": "contrast/text-insufficient",
       "selector": "p#fill-faint",
-      "verdict": "violation"
+      "verdict": "violation",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "contrast/text-insufficient",
       "selector": "p#fill-dark",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "landmarks/banner-missing",

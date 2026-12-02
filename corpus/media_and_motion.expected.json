@@ -8,15 +8,24 @@
     },
     {
       "rule_id": "orientation/content-hidden",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "motion/reduced-motion-ignored",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "focus/outline-removed",
-      "verdict": "violation"
+      "verdict": "violation",
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "zoom/viewport-missing",
@@ -37,12 +46,18 @@
     {
       "rule_id": "motion/infinite-animation",
       "selector": "div.spinner",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "focus/indicator-missing",
       "selector": "button",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

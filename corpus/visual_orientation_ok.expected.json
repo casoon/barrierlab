@@ -3,15 +3,24 @@
   "expectations": [
     {
       "rule_id": "orientation/content-hidden",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "orientation/root-rotated",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "orientation/locked",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:stylesheets"
+      ]
     }
   ]
 }

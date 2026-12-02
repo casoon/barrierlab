@@ -7,6 +7,7 @@
       "verdict": "violation",
       "occurrences": 1,
       "requires": [
+        "tier:rendering",
         "probe:paste"
       ]
     },
@@ -16,6 +17,7 @@
       "verdict": "violation",
       "occurrences": 1,
       "requires": [
+        "tier:rendering",
         "probe:paste"
       ]
     },
@@ -24,6 +26,7 @@
       "selector": "input#pw-shadow-ok",
       "verdict": "pass",
       "requires": [
+        "tier:rendering",
         "probe:paste"
       ]
     },
@@ -32,6 +35,7 @@
       "selector": "iframe#signin-frame [frame] input#pw-frame-ok",
       "verdict": "pass",
       "requires": [
+        "tier:rendering",
         "probe:paste"
       ]
     },

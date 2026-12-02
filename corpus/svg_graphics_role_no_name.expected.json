@@ -3,7 +3,10 @@
   "expectations": [
     {
       "rule_id": "svg/name-missing",
-      "verdict": "violation"
+      "verdict": "violation",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "landmarks/banner-missing",

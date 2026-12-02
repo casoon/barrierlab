@@ -3,7 +3,10 @@
   "expectations": [
     {
       "rule_id": "landmarks/not-unique",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "headings/section-without-heading",
@@ -24,7 +27,10 @@
     {
       "rule_id": "targets/size-enhanced",
       "selector": "a",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "zoom/viewport-missing",

@@ -3,47 +3,80 @@
   "expectations": [
     {
       "rule_id": "contrast/text-insufficient",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "contrast/text-undetermined",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "contrast/text-enhanced",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "contrast/control-insufficient",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "contrast/control-undetermined",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "text/justified",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "text/line-height-tight",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "text-spacing/clipped",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "orientation/content-hidden",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "motion/reduced-motion-ignored",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "motion/infinite-animation",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "timing/meta-refresh",

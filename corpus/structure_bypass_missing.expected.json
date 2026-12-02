@@ -52,7 +52,10 @@
       "rule_id": "landmarks/content-outside",
       "selector": "div.content",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "landmarks/banner-missing",
@@ -72,7 +75,10 @@
     },
     {
       "rule_id": "landmarks/not-unique",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "language/part-undetermined",
@@ -90,7 +96,10 @@
     },
     {
       "rule_id": "frames/name-missing",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "navigation/location-missing",

@@ -7,6 +7,7 @@
       "verdict": "violation",
       "occurrences": 1,
       "requires": [
+        "tier:rendering",
         "probe:paste"
       ]
     },
@@ -16,6 +17,7 @@
       "verdict": "violation",
       "occurrences": 1,
       "requires": [
+        "tier:rendering",
         "probe:paste"
       ]
     },
@@ -25,6 +27,7 @@
       "verdict": "violation",
       "occurrences": 1,
       "requires": [
+        "tier:rendering",
         "probe:paste"
       ]
     },
@@ -34,6 +37,7 @@
       "verdict": "violation",
       "occurrences": 1,
       "requires": [
+        "tier:rendering",
         "probe:paste"
       ]
     },
@@ -42,6 +46,7 @@
       "selector": "input#pw-ok",
       "verdict": "pass",
       "requires": [
+        "tier:rendering",
         "probe:paste"
       ]
     },
@@ -50,6 +55,7 @@
       "selector": "input#pw-sanitise",
       "verdict": "pass",
       "requires": [
+        "tier:rendering",
         "probe:paste"
       ]
     },
@@ -58,6 +64,7 @@
       "selector": "input#pw-readonly",
       "verdict": "pass",
       "requires": [
+        "tier:rendering",
         "probe:paste"
       ]
     },

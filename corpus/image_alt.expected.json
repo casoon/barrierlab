@@ -55,7 +55,10 @@
     },
     {
       "rule_id": "landmarks/content-outside",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:semantics"
+      ]
     }
   ]
 }

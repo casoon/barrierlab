@@ -27,12 +27,18 @@
     {
       "rule_id": "forms/instructions-missing",
       "selector": "input#booking-date",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "forms/instructions-missing",
       "selector": "textarea#report-what",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:semantics"
+      ]
     }
   ]
 }

@@ -3,7 +3,10 @@
   "expectations": [
     {
       "rule_id": "frames/name-missing",
-      "verdict": "violation"
+      "verdict": "violation",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "zoom/viewport-missing",

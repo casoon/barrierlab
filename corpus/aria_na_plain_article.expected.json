@@ -3,7 +3,10 @@
   "expectations": [
     {
       "rule_id": "names/indicator-name-missing",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/reference-missing",
@@ -55,19 +58,31 @@
     },
     {
       "rule_id": "aria/attribute-not-allowed",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/attribute-prohibited",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/required-parent-missing",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/required-children-missing",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/role-redundant",
@@ -75,11 +90,17 @@
     },
     {
       "rule_id": "names/required-missing",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "names/symbol-only",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "names/title-only",
@@ -87,19 +108,31 @@
     },
     {
       "rule_id": "dialog/name-missing",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "dialog/modal-unmarked",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "dialog/focusable-missing",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "patterns/accordion-controls-missing",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "patterns/tooltip-unreferenced",
@@ -115,15 +148,24 @@
     },
     {
       "rule_id": "status/live-overridden",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "summary/name-missing",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "svg/name-missing",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "inert/dialog-inert",
@@ -131,11 +173,17 @@
     },
     {
       "rule_id": "label-in-name/mismatch",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "names/description-duplicates-name",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/skip-link-missing",

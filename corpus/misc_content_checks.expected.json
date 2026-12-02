@@ -19,7 +19,10 @@
     },
     {
       "rule_id": "color/link-indistinct",
-      "verdict": "violation"
+      "verdict": "violation",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "document/lang-mismatch",
@@ -76,7 +79,10 @@
     },
     {
       "rule_id": "forms/purpose-missing",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:semantics"
+      ]
     }
   ]
 }

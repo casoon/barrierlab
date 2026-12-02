@@ -4,12 +4,18 @@
     {
       "rule_id": "lists/role-redundant",
       "selector": "ul#cards",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "lists/role-redundant",
       "selector": "ol#chips",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "lists/invalid-structure",

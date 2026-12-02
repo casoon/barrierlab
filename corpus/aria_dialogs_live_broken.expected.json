@@ -5,49 +5,73 @@
       "rule_id": "status/live-overridden",
       "verdict": "violation",
       "selector": "div#cart-status",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "status/live-overridden",
       "verdict": "needs_review",
       "selector": "div#stock-alert",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "status/live-overridden",
       "verdict": "needs_review",
       "selector": "output#total",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "dialog/name-missing",
       "verdict": "violation",
       "selector": "div#coupon-dlg",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "dialog/name-missing",
       "verdict": "violation",
       "selector": "dialog#saved-dlg",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "dialog/modal-unmarked",
       "verdict": "needs_review",
       "selector": "div#coupon-dlg",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "dialog/focusable-missing",
       "verdict": "needs_review",
       "selector": "dialog#saved-dlg",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "dialog/focusable-missing",
       "verdict": "needs_review",
       "selector": "div#timeout-dlg",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "inert/dialog-inert",
@@ -75,7 +99,10 @@
     },
     {
       "rule_id": "targets/size-enhanced",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

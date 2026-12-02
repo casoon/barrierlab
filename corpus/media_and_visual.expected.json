@@ -7,19 +7,31 @@
     },
     {
       "rule_id": "contrast/control-insufficient",
-      "verdict": "violation"
+      "verdict": "violation",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "text-spacing/clipped",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "focus/obscured",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "focus/obscured-enhanced",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "zoom/viewport-missing",
@@ -55,7 +67,10 @@
     },
     {
       "rule_id": "contrast/text-undetermined",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

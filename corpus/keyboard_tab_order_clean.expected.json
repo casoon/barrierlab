@@ -14,7 +14,10 @@
     {
       "rule_id": "keyboard/focusable-no-role",
       "selector": "div#fnr-region",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/hidden-focusable",
@@ -31,11 +34,17 @@
     },
     {
       "rule_id": "targets/size",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "targets/size-enhanced",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

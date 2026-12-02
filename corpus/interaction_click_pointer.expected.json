@@ -28,50 +28,77 @@
       "rule_id": "keyboard/pointer-only",
       "selector": "div#po-filter",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "keyboard/pointer-only",
       "selector": "div#po-card",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "keyboard/pointer-only",
       "selector": "span#po-child",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "keyboard/pointer-only",
       "selector": "div#po-parent",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "keyboard/pointer-only",
       "selector": "div#po-hidden",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "keyboard/pointer-only",
       "selector": "button#po-button",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "keyboard/pointer-only",
       "selector": "div#po-mobile",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "keyboard/pointer-only",
       "selector": "div#po-dynamic",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "keyboard/pointer-only",
       "selector": "div#ch-div",
-      "verdict": "absent"
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "keyboard/skip-link-missing",
@@ -87,11 +114,17 @@
     },
     {
       "rule_id": "focus/obscured",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "focus/obscured-enhanced",
-      "verdict": "not_applicable"
+      "verdict": "not_applicable",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

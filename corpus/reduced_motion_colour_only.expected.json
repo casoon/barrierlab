@@ -3,7 +3,10 @@
   "expectations": [
     {
       "rule_id": "motion/reduced-motion-ignored",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:stylesheets"
+      ]
     },
     {
       "rule_id": "keyboard/skip-link-missing",
@@ -24,17 +27,26 @@
     {
       "rule_id": "links/generic-name",
       "selector": "a",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "links/purpose-link-only",
       "selector": "a",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "targets/size-enhanced",
       "selector": "button",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "zoom/viewport-missing",

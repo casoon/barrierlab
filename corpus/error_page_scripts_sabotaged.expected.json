@@ -3,12 +3,16 @@
   "expectations": [
     {
       "rule_id": "frames/cross-origin",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "auth/paste-blocked",
       "verdict": "errored",
       "requires": [
+        "tier:rendering",
         "probe:paste"
       ]
     },
@@ -22,15 +26,24 @@
     },
     {
       "rule_id": "text-spacing/clipped",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "focus/obscured-enhanced",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "orientation/root-rotated",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "manual/help",
@@ -54,7 +67,10 @@
     },
     {
       "rule_id": "focus/indicator-missing",
-      "verdict": "errored"
+      "verdict": "errored",
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

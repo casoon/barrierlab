@@ -5,7 +5,10 @@
       "rule_id": "dialog/name-missing",
       "selector": "iframe#widget [frame] div#consent-dialog",
       "verdict": "violation",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/tabpanel-missing",
@@ -15,22 +18,34 @@
     {
       "rule_id": "aria/required-children-missing",
       "selector": "iframe#widget [frame] ul#tabs",
-      "verdict": "violation"
+      "verdict": "violation",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/required-parent-missing",
       "selector": "iframe#widget [frame] a#tab-one",
-      "verdict": "violation"
+      "verdict": "violation",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "dialog/name-missing",
       "selector": "iframe#hidden-widget [frame] div#hidden-dialog",
-      "verdict": "pass"
+      "verdict": "pass",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/required-parent-missing",
       "selector": "iframe#widget [frame] a#tab-two",
-      "verdict": "violation"
+      "verdict": "violation",
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "aria/tab-selected-missing",
@@ -42,7 +57,10 @@
       "rule_id": "dialog/modal-unmarked",
       "selector": "iframe#widget [frame] div#consent-dialog",
       "verdict": "needs_review",
-      "occurrences": 1
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
     },
     {
       "rule_id": "keyboard/hidden-focusable",

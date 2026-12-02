@@ -3,7 +3,10 @@
   "expectations": [
     {
       "rule_id": "motion/infinite-animation",
-      "verdict": "needs_review"
+      "verdict": "needs_review",
+      "requires": [
+        "tier:rendering"
+      ]
     },
     {
       "rule_id": "landmarks/banner-missing",

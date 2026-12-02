@@ -6,6 +6,7 @@ version = 4
 name = "a11y-corpus"
 version = "0.0.0"
 dependencies = [
+ "a11y-rules",
  "include_dir",
  "serde",
  "serde_json",
