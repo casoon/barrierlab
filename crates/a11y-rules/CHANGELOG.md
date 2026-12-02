@@ -10,6 +10,10 @@ abweichen, steht je Schritt in
 
 ## [Unreleased]
 
+### Changed
+
+- **Regelkatalog (`primary_wcag_of`, `wcag_level_of`):** Die acht Kennungen `landmarks/not-top-level`, `landmarks/banner-duplicate`, `landmarks/contentinfo-duplicate`, `landmarks/content-outside`, `aria/role-redundant`, `lists/role-redundant`, `patterns/tooltip-unreferenced` und `frames/cross-origin` sind bewusst Best Practice bzw. Abdeckungshinweis ohne Erfolgskriterium und liefern `None`; Hosts führen sie ohne Kriterium. Nur Dokumentation und Test, kein Verhalten geändert (casoon/barrierlab#294).
+
 ## [0.31.4] - 2026-12-02
 
 ### Fixed

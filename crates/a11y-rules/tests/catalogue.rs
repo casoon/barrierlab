@@ -124,6 +124,19 @@ fn primary_wcag_and_level_cover_catalogue_consistently() {
     assert_eq!(primary_wcag_of("forms/label-missing"), Some("3.3.2"));
     assert_eq!(primary_wcag_of("links/name-missing"), Some("4.1.2"));
     assert_eq!(primary_wcag_of("manual/timing"), Some("2.2.1"));
-    assert_eq!(primary_wcag_of("frames/cross-origin"), None);
+    // Bewusst ohne Kriterium (barrierlab#294): Best Practice bzw. Abdeckungshinweis.
+    for id in [
+        "landmarks/not-top-level",
+        "landmarks/banner-duplicate",
+        "landmarks/contentinfo-duplicate",
+        "landmarks/content-outside",
+        "aria/role-redundant",
+        "lists/role-redundant",
+        "patterns/tooltip-unreferenced",
+        "frames/cross-origin",
+    ] {
+        assert_eq!(primary_wcag_of(id), None, "{id}");
+        assert_eq!(wcag_level_of(id), None, "{id}");
+    }
     assert_eq!(primary_wcag_of("no/such-rule"), None);
 }
