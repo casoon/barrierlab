@@ -11,8 +11,9 @@ auditmysite via a live page in Chrome, astro-post-audit via a built
 ## Status
 
 On [crates.io](https://crates.io/crates/web-checks), used by auditmysite and
-astro-post-audit. Families `robots`, `meta`, `social`, `structured_data`, `hreflang` and
-`third_party`. More follow individually; render-blocking was examined and stays out (shared, it would be about
+astro-post-audit. Families `robots`, `meta`, `social`, `structured_data`, `hreflang`,
+`third_party`, `tech` and `site_structure`. The last two serve the site profile of
+auditmysite (casoon/auditmysite#1291) and so far have one consumer. More follow individually; render-blocking was examined and stays out (shared, it would be about
 five lines, the rest are different checks).
 
 ## What the package does not do
@@ -189,6 +190,13 @@ Confirmed as intended (casoon/barrierlab#280): `has_self_reference` ignores `x-d
 | `third_party::classify_storage_name` | cookie or web-storage name → provider (exact or prefix, case-sensitive) |
 | `third_party::host_of` | host of an absolute or scheme-relative URL; credentials, port and trailing dot stripped |
 | `third_party::PROVIDERS`, `RULESET_VERSION` | the provider list, every entry with a `source`; version of the list |
+| `tech::detect(&PageSignals)` → `Vec<Detection>` | technologies of one page from generator values (incl. `X-Generator`), asset URLs and response headers, each with `Confidence` and the matching input as `Evidence` |
+| `tech::summarize` → `SiteStack` | technologies over several pages (page count, highest confidence, versions) and a `Classification` by `SiteKind`; `None` when nothing determines the kind |
+| `tech::TECHNOLOGIES`, `RULESET_VERSION` | the fingerprint list, every fingerprint with a `source`; version of the list |
+| `site_structure::analyze(&[Entry], &Options)` → `Structure` | total, duplicates, invalid and foreign entries, sections (`Cluster`), single pages, language prefixes, dated paths, child sitemaps, media, `lastmod` distribution |
+| `site_structure::select_sample` → `Sample` | up to N URLs spread over the sections (homepage first), or the first N when there are fewer than two sections; names the `SampleMethod` |
+| `site_structure::classify_sitemap_name` → `SitemapKind` | kind of a child sitemap from its file name (WordPress core, Yoast/Rank Math, Jetpack, Shopify) |
+| `site_structure::Date` | calendar date of a W3C `lastmod`, day differences |
 
 ## Limits
 
@@ -197,6 +205,18 @@ The provider list is a documented snapshot, not a census. An unknown host is
 provider's own statement and says nothing about where data actually flows.
 Whether a provider may load before consent is a legal question the package
 does not answer.
+
+Technology detection only sees what a site states about itself. A static
+generator is evidenced by its generator value; a heavily cached CMS without
+fingerprints looks static from outside, so no detection is "not determinable",
+never "static". Every fingerprint is backed by an observed site
+(`tests/fixtures/tech_observations.json`); unlisted technologies stay unknown.
+
+Sitemap structure is structure, not meaning: a blog shows as dated paths or as
+a posts sitemap, not by its content. A two-letter first segment counts as a
+language only with pages beneath it and either its own start page or a second
+language prefix — `/it/` of an IT service provider or the single page `/ki/`
+would otherwise be languages.
 
 The bot registries are a snapshot: vendors rename crawlers and
 add new ones. An unknown name is `Unknown`, not "harmless".

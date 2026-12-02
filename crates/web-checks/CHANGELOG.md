@@ -5,6 +5,11 @@ Alle nennenswerten Änderungen an `web-checks` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Added
+
+- **tech:** Technik-Erkennung ohne Browser: `detect(&PageSignals)` erkennt aus Generator-Werten (auch `X-Generator`), Asset-URLs und Antwort-Headern CMS, Baukästen, Static-Site-Generatoren, Frameworks, Shops, Hosting, CDN und Webserver mit `Confidence` und Beleg je Treffer; `summarize` fasst mehrere Seiten zu `SiteStack` mit Einordnung (`SiteKind`) zusammen. Jeder Fingerabdruck ist an einer beobachteten Seite belegt (`tests/fixtures/tech_observations.json`) (casoon/barrierlab#295).
+- **site_structure:** Sitemap-Auswertung ohne Abruf: `analyze` liefert Gesamtzahl, Bereiche aus den Pfaden, Sprachpräfixe, datierte URLs, Teil-Sitemaps nach Art (`classify_sitemap_name`), Medienzahlen und `lastmod`-Verteilung; `select_sample` wählt eine über die Bereiche verteilte Stichprobe, sonst die ersten N (casoon/barrierlab#295).
+
 ## [0.10.0] - 2026-11-28
 
 ### Breaking

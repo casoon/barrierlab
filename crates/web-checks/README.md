@@ -31,6 +31,16 @@ Two rules keep it small:
 - `third_party` — classify third parties: host or URL, and cookie/storage name →
   provider, category, seat (EU / US / other / unknown), each entry with a
   documented source. Data, no verdict; an unknown host is `None`, not a finding.
+- `tech` — technology fingerprints from generator values, asset URLs and response
+  headers: CMS, site builder, static site generator, framework, shop, hosting, CDN,
+  server, each with confidence and the input that matched. Every fingerprint is
+  evidenced by an observed site. `summarize` merges several pages into one stack
+  and a site classification; no detection means "not determinable", never "static".
+- `site_structure` — size and layout of a site from its sitemap entries, without
+  fetching a page: total and per-section counts from URL paths, language prefixes,
+  dated paths, child sitemaps by kind (WordPress core, Yoast/Rank Math, Jetpack,
+  Shopify names), image/video/news counts, `lastmod` distribution, and a sample
+  spread across sections (falling back to the first N URLs).
 
 More families follow one at a time, each checked first for whether it really
 asks the same question. "Security" looked like duplication by name; in fact one

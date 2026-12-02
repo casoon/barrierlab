@@ -1,0 +1,489 @@
+[
+  {
+    "url": "https://www.casoon.de/",
+    "observed": "2026-12-02",
+    "generators": [
+      "Astro v7.3.3"
+    ],
+    "asset_urls": [
+      "/_astro/ClientRouter.astro_astro_type_script_index_0_lang.P6-eYW-C.js"
+    ],
+    "headers": [
+      [
+        "server",
+        "cloudflare"
+      ],
+      [
+        "cf-ray",
+        "a63b45060ee023ae-FRA"
+      ]
+    ],
+    "expected": [
+      "astro",
+      "cloudflare"
+    ]
+  },
+  {
+    "url": "https://astro.build/",
+    "observed": "2026-12-02",
+    "generators": [
+      "Astro v7.4.13"
+    ],
+    "asset_urls": [
+      "/_astro/tailwind.QfH26gv7.css"
+    ],
+    "headers": [
+      [
+        "server",
+        "cloudflare"
+      ],
+      [
+        "cf-ray",
+        "a63b45364b54dc6c-FRA"
+      ]
+    ],
+    "expected": [
+      "astro",
+      "cloudflare"
+    ]
+  },
+  {
+    "url": "https://wordpress.org/",
+    "observed": "2026-12-02",
+    "generators": [
+      "WordPress 7.3-alpha-65859"
+    ],
+    "asset_urls": [
+      "https://wordpress.org/wp-content/mu-plugins/pub-sync/global-fonts/Inter/Inter-latin.woff2",
+      "https://wordpress.org/wp-includes/css/dashicons.min.css?ver=7.3-alpha-65859"
+    ],
+    "headers": [
+      [
+        "server",
+        "nginx"
+      ],
+      [
+        "link",
+        "<https://wordpress.org/wp-json/>; rel=\"https://api.w.org/\""
+      ]
+    ],
+    "expected": [
+      "nginx",
+      "wordpress"
+    ]
+  },
+  {
+    "url": "https://woocommerce.com/",
+    "observed": "2026-12-02",
+    "generators": [
+      "WordPress 7.1.5",
+      "WooCommerce 11.5.0-dev.20261201"
+    ],
+    "asset_urls": [
+      "https://woocommerce.com/wp-content/themes/woo/fonts/font-awesome/css/core.min.css?v=7.2",
+      "https://woocommerce.com/_static/??/wp-includes/blocks/cover/style.min.css,/wp-includes/blocks/gallery/style.min.css?m=5d021deb1979",
+      "https://woocommerce.com/wp-content/plugins/woocommerce/assets/js/js-cookie/js.cookie.min.js?m=0bed5b8f5f98g"
+    ],
+    "headers": [
+      [
+        "server",
+        "nginx"
+      ],
+      [
+        "x-powered-by",
+        "WordPress VIP <https://wpvip.com>"
+      ],
+      [
+        "link",
+        "<https://woocommerce.com/wp-json/>; rel=\"https://api.w.org/\""
+      ]
+    ],
+    "expected": [
+      "nginx",
+      "woocommerce",
+      "wordpress"
+    ]
+  },
+  {
+    "url": "https://www.drupal.de/",
+    "observed": "2026-12-02",
+    "generators": [
+      "Drupal 11 (https://www.drupal.org)"
+    ],
+    "asset_urls": [
+      "/sites/default/files/css/css_IU2coS8PPXWqEKjKx5qDghYbqVLxKYJZkOQPucVcUog.css?delta=0&amp;language=de&amp;theme=themekit&amp;include=eJyFU22WgyAMvJC0R-qLOGpWIDwI27qnX-z3Vrv9ZTIzhmQCLVSRDjhFyegOPbua5v2AgESusY5ynvctZdxij5xpQG6sJOy7VCK5HX3R6QIESZ4c_6BBOViRiVE_PjqmYLHfAg8tJTSREg2J4phvRR_IroRYWsd5RNfkOSv8pScd4TGxvmRLbQkIaoytRDbZcYf0RqAYJHGdaIsexcO0FMKb3x2FoVQ_TOvETveMQ_WxJ7vdlOMwmQ49FaebgkDfPJCyhA907V-8L4F1_qjsRfTNFM8yT_z51CyW6_3YlOH4r-F1rVrd3LY7g5IdNynFSc2RdTQeHdND42iWoq-5WW0tSIdaZo44u3atG5d1mb4496r8ZhyNP4cfaEW9ZU8nLTUfWcLw5L9pRVX8W1olrrkR9MdOpZME8fP9-taoB2lJ6FbdLI3m60tYocu2VuB9Ref8gu7qqMXhF9ASnBE"
+    ],
+    "headers": [
+      [
+        "server",
+        "nginx"
+      ],
+      [
+        "x-drupal-dynamic-cache",
+        "MISS"
+      ],
+      [
+        "x-generator",
+        "Drupal 11 (https://www.drupal.org)"
+      ],
+      [
+        "x-drupal-cache",
+        "HIT"
+      ]
+    ],
+    "expected": [
+      "drupal",
+      "nginx"
+    ]
+  },
+  {
+    "url": "https://www.unicef.org/",
+    "observed": "2026-12-02",
+    "generators": [],
+    "asset_urls": [
+      "/sites/default/files/css/css_oAQODdKLFAJCSEO8UBhlfWMUBf4fqyfiXxNz0shb3Ks.css?delta=0&amp;language=en&amp;theme=unicef_base&amp;include=eJx1kQGO4yAMRS8E5UiRATex6mBkQ7ed0w_NqNul05UQ-rwPxvoGCkDLyhKBXcTWUBe8VTHMy5l4HC2sWFAfNsPXPbBAprK6C4NKOPZ_tZcrqlJGV0FhVaibhay9Ap9e5NRL7ZHJNszOEDRtC1RaoDdJslfGhuE_3NkGim0jC3-VM6Z0CZASmlFk9AdwdreGe4hg6HqhhOfloQdIF99krDrxBJpnIKVhab7d61whS-r7cCaIO-pIK909MOqbd6ssij6yrI9_Kdnk70BlBpgJfIQy0v9gnDvzB3wd0cvMxYDShIpk_F3goGMm7Y2OnAzK3G2FlQo0krlnRYaG2T9jG-OB6YJh-vXIkAfVtx5NEgH7Y8Sz0fKnVBre2iPcMfUJbyoxvu5m2MNLPuk51XAl_GO-Su3VHfqHnHbJnfEbz4A4cg"
+    ],
+    "headers": [
+      [
+        "server",
+        "cloudflare"
+      ],
+      [
+        "x-drupal-dynamic-cache",
+        "MISS"
+      ],
+      [
+        "cf-ray",
+        "a63b45a30a4d2ed6-FRA"
+      ]
+    ],
+    "expected": [
+      "cloudflare",
+      "drupal"
+    ]
+  },
+  {
+    "url": "https://www.joomla.org/",
+    "observed": "2026-12-02",
+    "generators": [
+      "Joomla! - Open Source Content Management"
+    ],
+    "asset_urls": [
+      "/media/system/js/core.min.js?d808b0",
+      "/media/templates/site/joomla/css/custom.min.css?d808b0"
+    ],
+    "headers": [
+      [
+        "server",
+        "cloudflare"
+      ],
+      [
+        "cf-ray",
+        "a63b450eeaf8d35e-FRA"
+      ]
+    ],
+    "expected": [
+      "cloudflare",
+      "joomla"
+    ]
+  },
+  {
+    "url": "https://typo3.org/",
+    "observed": "2026-12-02",
+    "generators": [
+      "TYPO3 CMS"
+    ],
+    "asset_urls": [
+      "/typo3temp/assets/bootstrappackage/fonts/a22bb640f45e613f8ebc2d9959299b0b37bcaacc/webfont.css?1796196259"
+    ],
+    "headers": [
+      [
+        "server",
+        "Apache"
+      ]
+    ],
+    "expected": [
+      "apache",
+      "typo3"
+    ]
+  },
+  {
+    "url": "https://blog.ghost.org/",
+    "observed": "2026-12-02",
+    "generators": [
+      "Ghost 6.80"
+    ],
+    "asset_urls": [
+      "https://ghost.org/resources/assets/built/screen.css?v=TdYXDCwF_EPEumrw"
+    ],
+    "headers": [
+      [
+        "ghost-fastly",
+        "true;production"
+      ],
+      [
+        "server",
+        "Netlify"
+      ],
+      [
+        "x-nf-request-id",
+        "01M8VN1JNHGBV7DY39NMBV9DS8"
+      ]
+    ],
+    "expected": [
+      "ghost",
+      "netlify"
+    ]
+  },
+  {
+    "url": "https://www.allbirds.com/",
+    "observed": "2026-12-02",
+    "generators": [],
+    "asset_urls": [
+      "https://cdn.shopify.com/s/files/1/1104/4168/files/jsEncrypt.js?v=1756910700",
+      "//www.allbirds.com/cdn/shop/files/favicon.png?v=1719584207"
+    ],
+    "headers": [
+      [
+        "powered-by",
+        "Shopify"
+      ],
+      [
+        "server",
+        "cloudflare"
+      ],
+      [
+        "cf-ray",
+        "a63b45112d83d278-FRA"
+      ]
+    ],
+    "expected": [
+      "cloudflare",
+      "shopify"
+    ]
+  },
+  {
+    "url": "https://www.wix.com/",
+    "observed": "2026-12-02",
+    "generators": [
+      "Wix.com Website Builder"
+    ],
+    "asset_urls": [
+      "//static.parastorage.com/services/wix-header/71e562f4248237184031e02d056025e0cd2983e20b1b0fbe49c32484/app.min.css"
+    ],
+    "headers": [
+      [
+        "cf-ray",
+        "a63b4523084937d7-FRA"
+      ],
+      [
+        "server",
+        "cloudflare"
+      ],
+      [
+        "x-wix-request-id",
+        "1796224348.6791021826131472"
+      ]
+    ],
+    "expected": [
+      "cloudflare",
+      "wix"
+    ]
+  },
+  {
+    "url": "https://www.squarespace.com/",
+    "observed": "2026-12-02",
+    "generators": [],
+    "asset_urls": [
+      "https://static1.squarespace.com"
+    ],
+    "headers": [
+      [
+        "server",
+        "Squarespace"
+      ]
+    ],
+    "expected": [
+      "squarespace"
+    ]
+  },
+  {
+    "url": "https://webflow.com/",
+    "observed": "2026-12-02",
+    "generators": [
+      "Webflow"
+    ],
+    "asset_urls": [
+      "https://cdn.prod.website-files.com"
+    ],
+    "headers": [
+      [
+        "cf-ray",
+        "a63b44bd88488982-IAD"
+      ]
+    ],
+    "expected": [
+      "cloudflare",
+      "webflow"
+    ]
+  },
+  {
+    "url": "https://ghost.org/",
+    "observed": "2026-12-02",
+    "generators": [
+      "Hugo 0.119.0"
+    ],
+    "asset_urls": [],
+    "headers": [
+      [
+        "server",
+        "Netlify"
+      ],
+      [
+        "x-nf-request-id",
+        "01M8VN0V7FQHXEBSNM7K01ZGEF"
+      ]
+    ],
+    "expected": [
+      "hugo",
+      "netlify"
+    ]
+  },
+  {
+    "url": "https://gohugo.io/",
+    "observed": "2026-12-02",
+    "generators": [],
+    "asset_urls": [],
+    "headers": [
+      [
+        "server",
+        "Netlify"
+      ],
+      [
+        "x-nf-request-id",
+        "01M8VN0TS10FT24VKV1W02JZHX"
+      ]
+    ],
+    "expected": [
+      "netlify"
+    ]
+  },
+  {
+    "url": "https://jekyllrb.com/",
+    "observed": "2026-12-02",
+    "generators": [
+      "Jekyll v4.4.1"
+    ],
+    "asset_urls": [],
+    "headers": [
+      [
+        "server",
+        "GitHub.com"
+      ],
+      [
+        "x-github-request-id",
+        "C692:1D44EF:D2B8B:D3EF0:6B075888"
+      ],
+      [
+        "x-fastly-request-id",
+        "02df076648c05ccbbaba10aa26c1211d2fdd577b"
+      ]
+    ],
+    "expected": [
+      "fastly",
+      "github-pages",
+      "jekyll"
+    ]
+  },
+  {
+    "url": "https://www.gatsbyjs.com/",
+    "observed": "2026-12-02",
+    "generators": [
+      "Gatsby 4.24.6"
+    ],
+    "asset_urls": [
+      "/webpack-runtime-b419743dabe34cbed2bd.js"
+    ],
+    "headers": [
+      [
+        "server",
+        "Netlify"
+      ],
+      [
+        "x-nf-request-id",
+        "01M8VN0W4YGN45YXB5W1C49E2K"
+      ]
+    ],
+    "expected": [
+      "gatsby",
+      "netlify"
+    ]
+  },
+  {
+    "url": "https://vercel.com/",
+    "observed": "2026-12-02",
+    "generators": [],
+    "asset_urls": [
+      "/vc-ap-vercel-marketing/_next/static/immutable/media/07a39a8a4660cc7c.p.1v5bejj26fx9h.woff2"
+    ],
+    "headers": [
+      [
+        "server",
+        "Vercel"
+      ],
+      [
+        "x-powered-by",
+        "Next.js, Payload"
+      ],
+      [
+        "x-vercel-id",
+        "fra1::t4w66-1796224370033-b211660577da"
+      ]
+    ],
+    "expected": [
+      "nextjs",
+      "vercel"
+    ]
+  },
+  {
+    "url": "https://nuxt.com/",
+    "observed": "2026-12-02",
+    "generators": [],
+    "asset_urls": [
+      "/_nuxt/entry.DZQjQQAG.css"
+    ],
+    "headers": [
+      [
+        "server",
+        "Vercel"
+      ],
+      [
+        "x-powered-by",
+        "Nuxt"
+      ],
+      [
+        "x-vercel-id",
+        "fra1::cdg1::62g6s-1796224346373-b562a8a95902"
+      ]
+    ],
+    "expected": [
+      "nuxt",
+      "vercel"
+    ]
+  },
+  {
+    "url": "https://www.tesla.com/",
+    "observed": "2026-12-02",
+    "generators": [],
+    "asset_urls": [],
+    "headers": [
+      [
+        "server",
+        "AkamaiGHost"
+      ]
+    ],
+    "expected": [
+      "akamai"
+    ]
+  }
+]
