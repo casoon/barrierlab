@@ -38,6 +38,16 @@
 //! [`third_party`] — Drittanbieter einordnen: Host oder URL und Cookie-/Storage-Name
 //! → Anbieter, Kategorie, Sitz, jeweils mit Quelle. Daten, kein Urteil.
 //!
+//! [`tech`] — Technik einer Website aus Generator-Werten, Asset-URLs und
+//! Antwort-Headern: CMS, Baukasten, Generator, Framework, Shop, Hosting, CDN,
+//! Server, jeweils mit Sicherheit und Beleg; über mehrere Seiten
+//! zusammengefasst zu einer Einordnung der Website.
+//!
+//! [`site_structure`] — Umfang und Aufbau einer Website aus den Einträgen
+//! ihrer Sitemap: Gesamtzahl, Bereiche aus den Pfaden, Sprachpräfixe,
+//! datierte URLs, Teil-Sitemaps nach Art, Medien, `lastmod`-Verteilung, und
+//! eine über die Bereiche verteilte Stichprobe.
+//!
 //! Weitere Familien folgen einzeln. Jede wird vorher darauf geprüft, ob sie
 //! wirklich dieselbe Frage stellt: bei „Security" etwa sah die Namensgleichheit
 //! nach Doppelung aus, tatsächlich prüft ein Werkzeug HTTP-Header und das
@@ -49,6 +59,8 @@ pub mod hreflang;
 pub mod meta;
 pub mod render_blocking;
 pub mod robots;
+pub mod site_structure;
 pub mod social;
 pub mod structured_data;
+pub mod tech;
 pub mod third_party;

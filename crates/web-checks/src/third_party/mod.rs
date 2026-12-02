@@ -188,7 +188,7 @@ fn host_in(host: &str, domain: &str) -> bool {
 }
 
 /// Zerlegt eine URL in Host und Rest (Pfad plus Query).
-fn split_url(url: &str) -> Option<(String, &str)> {
+pub(crate) fn split_url(url: &str) -> Option<(String, &str)> {
     let url = url.trim();
     let after_scheme = match url.find("://") {
         Some(i)

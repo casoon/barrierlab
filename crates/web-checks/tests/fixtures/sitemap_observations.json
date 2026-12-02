@@ -1,0 +1,1641 @@
+{
+ "observed": "2026-12-02",
+ "casoon": [
+  {
+   "loc": "https://www.casoon.de/agenturen/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/arbeitsweise/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/astro-enterprise/",
+   "lastmod": "2026-05-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/astro-entwicklung-rostock/",
+   "lastmod": "2026-06-09",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/b2b-grosshandel-shop/",
+   "lastmod": "2026-05-03",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/b2b-marketing-rostock/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/barrierefreiheit/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/barrierefreiheit-check/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/barrierefreiheitserklaerung/",
+   "lastmod": "2026-10-31",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/branchen/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/branding-rostock/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/chatgpt-werbung/",
+   "lastmod": "2026-10-30",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/cloud-entwicklung/referenzarchitektur/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/cloud-entwicklung/",
+   "lastmod": "2026-11-29",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/datenbank-entwicklung/",
+   "lastmod": "2026-11-28",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/dienstleister/rostock/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/dienstleister/schwerin/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/direktvertrieb-manufaktur/",
+   "lastmod": "2026-05-03",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/e-commerce/professional/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/e-commerce/starter/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/e-commerce/",
+   "lastmod": "2026-11-28",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/edge-hosting/",
+   "lastmod": "2026-11-28",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/existenzgruendung-webdesign-foerderung/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/ferienwohnung/mecklenburg-vorpommern/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/ferienwohnung/rostock/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/ferienwohnung/schwerin/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/gastronomie/rostock/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/gastronomie/schwerin/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/google-ads-rostock/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/handwerker/rostock/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/handwerker/schwerin/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/headless-cms/",
+   "lastmod": "2026-11-28",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/hotellerie/rostock/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/hotellerie/schwerin/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/impressum/",
+   "lastmod": "2026-09-12",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/joern-seidel/",
+   "lastmod": "2026-11-15",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/kanzlei/rostock/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/kanzlei/schwerin/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/ki/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/ki-automatisierung/automatisierung/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/ki-automatisierung/prozess-audit/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/ki-automatisierung/",
+   "lastmod": "2026-11-29",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/ki-beratung-rostock/",
+   "lastmod": "2026-06-09",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/kollaboration/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/kontakt/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/lebensmittel-getraenke-shop/",
+   "lastmod": "2026-05-03",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/leistungskatalog/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/lokale-seo-rostock/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/mehr-kunden-rostock/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/mittelstand/rostock/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/mittelstand/schwerin/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/mode-lifestyle-shop/",
+   "lastmod": "2026-05-03",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/online-marketing-rostock/",
+   "lastmod": "2026-06-09",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/performance-optimierung/",
+   "lastmod": "2026-11-28",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/picks/",
+   "lastmod": "2026-05-03",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/plattform-apps/richclients-tauri/",
+   "lastmod": "2026-05-03",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/plattform-apps/webanwendungen-rust-docker/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/plattform-apps/",
+   "lastmod": "2026-11-28",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/praxis/rostock/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/praxis/schwerin/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/praxissoftware/",
+   "lastmod": "2026-10-11",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/ratgeber/bfsg-2025-mv/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/ratgeber/festpreis-unternehmenswebseite/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/ratgeber/onlineshop-rechtliche-pflichten-deutschland/",
+   "lastmod": "2026-06-13",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/ratgeber/shopsystem-beratung-vergleich/",
+   "lastmod": "2026-06-13",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/ratgeber/was-kostet-eine-website-rostock/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/ratgeber/webseiten-check-was-wird-geprueft/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/ratgeber/wordpress-vs-astro-rostock/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/ratgeber/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/technik/astro/",
+   "lastmod": "2026-10-28",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/technik/wordpress/",
+   "lastmod": "2026-10-28",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/technik/woocommerce/",
+   "lastmod": "2026-10-28",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/technik/php/",
+   "lastmod": "2026-10-28",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/absolventenboerse/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/agrarportal/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/alumni-portal/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/autohaus-probefahrt-landingpage/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/autohaus-verbund-website/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/autohaus-website/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/baustoffhandel-website/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/bestattungshaus-website/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/bildplattform/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/buchungsportal-ferienunterkuenfte/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/configuration-management/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/ersatzteile-website/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/eventlocation-website/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/feriencamp-website/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/fliesenleger-landingpage/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/gastronomie-website/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/gesundheits-website/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/handwerksbetrieb-website/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/hausbau-vertriebssystem/",
+   "lastmod": "2026-11-28",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/industrie-website/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/ingenieurbuero-website/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/ingenieurgruppe-websites/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/it-systemhaus-website/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/kabinentrainer-bedienteil/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/kanzlei-website/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/karriereservice-website/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/kommunikation-website/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/labordaten-konverter/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/landingpage-geschaeft/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/messe-website/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/mosterei-verwaltungstool/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/mosterei-website/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/onlineshop-bestellverwaltung/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/personalberatung-website/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/praxisplanung/",
+   "lastmod": "2026-11-28",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/preisvergleichsportal/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/projektplattform-vergabepakete/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/pruefanlagen-kataster/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/remote-application-providing/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/restrukturierung-website/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/schlosshotel-website/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/schulungsplattform-maritim/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/seebestattungsreederei-website/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/seehafen-website/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/surfcamp-website/",
+   "lastmod": "2026-11-15",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/telefonanlagen-module/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/tischlerei-website/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/universitaet-website/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/woocommerce-betreuung/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/woocommerce-shop-regional/",
+   "lastmod": "2026-11-20",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/referenzen/",
+   "lastmod": "2026-11-07",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/schulsoftware/architektur/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/schulsoftware/roster/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/schulsoftware/score/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/schulsoftware/timbra/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/schulsoftware/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/seo-agentur-rostock/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/seo-marketing/blog-strategie-unternehmen/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/seo-marketing/content-aufarbeitung/",
+   "lastmod": "2026-05-15",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/seo-marketing/google-maps-optimierung-rostock/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/seo-marketing/ki-agenten/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/seo-marketing/ki-content-eeat/",
+   "lastmod": "2026-05-15",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/seo-marketing/laufender-betrieb/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/seo-marketing/linkaufbau-rostock/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/seo-marketing/schwerin/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/seo-marketing/seo-audit-rostock/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/seo-marketing/seo-fuer-handwerker/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/seo-marketing/system-aufbau/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/seo-marketing/was-kostet-seo/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/seo-marketing/greifswald/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/seo-marketing/stralsund/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/seo-marketing/",
+   "lastmod": "2026-11-28",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/shopify-woocommerce-migration/",
+   "lastmod": "2026-05-03",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/sicherheit/",
+   "lastmod": "2026-11-18",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/social-media-rostock/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/software-entwickeln-lassen/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/softwareentwicklung/",
+   "lastmod": "2026-11-29",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/softwareentwicklung-rostock/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/strategieberatung/",
+   "lastmod": "2026-11-28",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/systemintegration/",
+   "lastmod": "2026-11-10",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/technologien/",
+   "lastmod": "2026-05-03",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/tool-engineering/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/unterlagen/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/usp/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/ux-design-rostock/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/wartung-und-support/",
+   "lastmod": "2026-11-28",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/barrierefreie-website/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/kosten/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/landingpage/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/onepager-rostock/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/schwerin/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/unternehmenswebsite/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/webseite-relaunch/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/website-mit-cms/",
+   "lastmod": "2026-10-23",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/website-pflege-rostock/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/website-planen/",
+   "lastmod": "2026-10-23",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/greifswald/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/stralsund/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/wismar/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/neubrandenburg/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/neustrelitz/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/torgelow/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/ueckermuende/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/pasewalk/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/guestrow/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/bad-doberan/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/satow/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/kuehlungsborn/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/kritzmow/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/mirow/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/warnemuende/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webentwicklung/",
+   "lastmod": "2026-11-29",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webplattform-architektur/",
+   "lastmod": "2026-05-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webseite-uebernehmen/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/webseiten-check/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/website-funktioniert-nicht/",
+   "lastmod": "2026-10-24",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/website-optimierung-rostock/",
+   "lastmod": "2026-11-16",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/wordpress-rostock/",
+   "lastmod": "2026-05-26",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://www.casoon.de/",
+   "lastmod": "2026-11-26",
+   "sitemap": "https://www.casoon.de/sitemap.xml",
+   "images": 0
+  }
+ ],
+ "make_wordpress_core": [
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/08/updated-trunk-to-the-recently-released-j/",
+   "lastmod": "2018-05-18T01:39:44+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/08/new-api-for-adding-boxes-to-edit-page-a/",
+   "lastmod": "2008-02-08T19:17:30+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/08/driving-toward-a-feature-freeze-this-wee/",
+   "lastmod": "2008-02-08T19:33:57+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/08/bulk-tag-delete-from-jhodgdon-added-to-m/",
+   "lastmod": "2008-02-08T19:40:45+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/08/trying-to-get-automatic-plugin-upgrades/",
+   "lastmod": "2008-02-08T19:42:51+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/08/writing-up-the-wordpress-233-digest/",
+   "lastmod": "2008-02-08T21:49:43+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/09/by-popular-demand-feeds-now-include-the/",
+   "lastmod": "2008-02-09T00:58:55+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/09/avatar-support-is-now-baked-in-themes/",
+   "lastmod": "2015-07-10T15:43:27+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/09/todo-audit-dashboard-for-proper-escapin/",
+   "lastmod": "2008-02-09T06:56:15+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/09/considering-march-10th-as-the-release-da/",
+   "lastmod": "2008-02-09T08:45:31+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/09/ticket-5797-needs-attention/",
+   "lastmod": "2008-02-09T08:48:09+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/09/the-upgrade-to-tinymce-30-is-complete/",
+   "lastmod": "2008-02-09T08:56:39+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/09/restore-ays-for-deletes/",
+   "lastmod": "2008-02-09T21:05:12+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/10/implementation-of-the-new-design-for-the/",
+   "lastmod": "2008-02-10T20:11:20+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/11/committed-automatic-plugin-upgrade-we/",
+   "lastmod": "2015-07-10T17:03:16+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/11/propagating-latest-round-of-design-updat/",
+   "lastmod": "2008-02-11T22:37:45+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/12/updated-page-and-link-management-ui-wo/",
+   "lastmod": "2008-02-12T08:05:40+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/12/manage-category-ui-updated-added-categ/",
+   "lastmod": "2008-02-12T09:02:54+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/12/manage-tags-ui-updated/",
+   "lastmod": "2008-02-12T09:26:26+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/12/with-the-kids-on-a-field-trip-hacking-r/",
+   "lastmod": "2008-02-12T23:11:58+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/13/working-on-wp-lists-colors-fades/",
+   "lastmod": "2008-02-13T00:02:56+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/13/manage-link-categories-ui-updated-added/",
+   "lastmod": "2008-02-13T07:34:48+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/13/update-howdy-menu-and-save-notificat/",
+   "lastmod": "2008-02-13T07:45:07+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/13/updated-salutation-menu-to-contain-handy/",
+   "lastmod": "2008-02-13T08:23:17+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/13/dashboard-css/",
+   "lastmod": "2008-02-13T10:59:35+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/13/getting-the-bug-hunt-started/",
+   "lastmod": "2008-02-13T18:19:22+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/13/clearing-up-after-rboren/",
+   "lastmod": "2008-02-13T22:04:35+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/13/hooking-up-bulk-date-for-all-manage-page/",
+   "lastmod": "2008-02-13T23:56:16+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/14/restyled-settings-pages/",
+   "lastmod": "2008-02-14T05:31:10+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/14/hooked-up-bulk-delete-for-links/",
+   "lastmod": "2008-02-14T05:31:38+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/14/try-out-the-full-screen-button-in-the-ti/",
+   "lastmod": "2008-02-14T05:59:43+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/14/bulk-delete-hooked-up-for-all-manage-pag/",
+   "lastmod": "2008-02-14T09:36:08+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/14/pages-still-under-constructionupl/",
+   "lastmod": "2008-02-14T17:43:58+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/14/some-tweaks-to-manage-users/",
+   "lastmod": "2008-02-14T21:47:34+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/15/sifting-through-tickets-applying-patche/",
+   "lastmod": "2008-02-15T18:19:15+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/16/trawling-through-tickets-applying-patch/",
+   "lastmod": "2008-02-16T15:17:02+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/16/manage-users-redesigned-added-ability/",
+   "lastmod": "2008-02-16T22:16:51+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/16/theme-editor-redesigned-props-to-hanse/",
+   "lastmod": "2008-02-16T22:18:04+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/16/a-bunch-of-media-upload-updates-from-and/",
+   "lastmod": "2008-02-16T22:18:53+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://make.wordpress.org/core/2008/02/17/avatars-now-show-in-the-admin-on-the-var/",
+   "lastmod": "2015-07-10T15:43:26+00:00",
+   "sitemap": "https://make.wordpress.org/core/wp-sitemap-posts-post-1.xml",
+   "images": 0
+  }
+ ],
+ "yoast_posts": [
+  {
+   "loc": "https://yoast.com/seo-blog/",
+   "lastmod": "2026-12-02T14:15:40+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 0
+  },
+  {
+   "loc": "https://yoast.com/how-to-remove-www-from-your-url/",
+   "lastmod": "2018-11-13T13:37:51+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 1
+  },
+  {
+   "loc": "https://yoast.com/google-analytics-segments-blog/",
+   "lastmod": "2018-11-30T08:53:59+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 8
+  },
+  {
+   "loc": "https://yoast.com/sequence-segments-google-analytics/",
+   "lastmod": "2018-11-30T08:56:02+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 5
+  },
+  {
+   "loc": "https://yoast.com/secondary-dimensions-in-google-analytics/",
+   "lastmod": "2018-11-30T08:57:20+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 6
+  },
+  {
+   "loc": "https://yoast.com/3-exercises-google-analytics-fun/",
+   "lastmod": "2018-11-30T08:58:55+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 5
+  },
+  {
+   "loc": "https://yoast.com/email-performance-in-google-analytics/",
+   "lastmod": "2018-11-30T09:03:40+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 8
+  },
+  {
+   "loc": "https://yoast.com/technology-report-in-google-analytics/",
+   "lastmod": "2018-11-30T09:04:05+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 4
+  },
+  {
+   "loc": "https://yoast.com/google-analytics-dashboards/",
+   "lastmod": "2018-11-30T09:04:55+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 6
+  },
+  {
+   "loc": "https://yoast.com/online-marketing-tools/",
+   "lastmod": "2019-01-07T11:41:54+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 13
+  },
+  {
+   "loc": "https://yoast.com/pressing-questions-about-gutenberg-the-new-editor-in-wordpress-5-0/",
+   "lastmod": "2019-01-21T12:30:04+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 3
+  },
+  {
+   "loc": "https://yoast.com/on-gutenberg-and-wordpress-5-0/",
+   "lastmod": "2019-01-21T13:12:38+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 1
+  },
+  {
+   "loc": "https://yoast.com/should-you-update-to-wordpress-5-0/",
+   "lastmod": "2019-01-25T15:03:58+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 1
+  },
+  {
+   "loc": "https://yoast.com/7-reasons-to-come-to-yoastcon/",
+   "lastmod": "2019-01-28T08:23:35+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 1
+  },
+  {
+   "loc": "https://yoast.com/facebook-traffic-the-current-status/",
+   "lastmod": "2019-03-07T15:24:29+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 1
+  },
+  {
+   "loc": "https://yoast.com/facebook-changes-make-seo-important/",
+   "lastmod": "2019-03-07T15:25:07+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 1
+  },
+  {
+   "loc": "https://yoast.com/facebook-traffic-decreasing-what-to-do/",
+   "lastmod": "2019-03-07T15:25:34+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 1
+  },
+  {
+   "loc": "https://yoast.com/assisted-conversions-google-analytics/",
+   "lastmod": "2019-03-08T09:20:02+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 7
+  },
+  {
+   "loc": "https://yoast.com/one-page-website-seo/",
+   "lastmod": "2019-03-08T10:21:10+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 2
+  },
+  {
+   "loc": "https://yoast.com/live-indexing-bing-google-yoast-seo/",
+   "lastmod": "2019-03-18T09:42:50+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 2
+  },
+  {
+   "loc": "https://yoast.com/conversion-rate-optimization-hypothesise-test/",
+   "lastmod": "2019-03-20T09:34:04+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 1
+  },
+  {
+   "loc": "https://yoast.com/what-is-http2/",
+   "lastmod": "2019-03-20T09:54:53+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 2
+  },
+  {
+   "loc": "https://yoast.com/launching-my-yoast-com/",
+   "lastmod": "2019-03-20T14:48:07+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 2
+  },
+  {
+   "loc": "https://yoast.com/what-are-user-signals/",
+   "lastmod": "2019-03-21T10:47:43+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 1
+  },
+  {
+   "loc": "https://yoast.com/explaining-seo-grandparents/",
+   "lastmod": "2019-03-21T10:47:52+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 1
+  },
+  {
+   "loc": "https://yoast.com/future-of-voice-search/",
+   "lastmod": "2019-04-05T07:38:29+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 1
+  },
+  {
+   "loc": "https://yoast.com/should-i-write-longer-meta-descriptions-our-research-results/",
+   "lastmod": "2019-04-05T11:03:20+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 1
+  },
+  {
+   "loc": "https://yoast.com/create-your-first-report-in-google-data-studio/",
+   "lastmod": "2019-04-10T13:17:17+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 10
+  },
+  {
+   "loc": "https://yoast.com/how-to-handle-comments-on-your-blog/",
+   "lastmod": "2019-04-26T12:15:58+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 1
+  },
+  {
+   "loc": "https://yoast.com/wordpress-archive-pages/",
+   "lastmod": "2019-05-08T11:54:12+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 3
+  },
+  {
+   "loc": "https://yoast.com/interview-roy-huiskes/",
+   "lastmod": "2019-05-09T14:45:26+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 1
+  },
+  {
+   "loc": "https://yoast.com/how-we-designed-yoast-seo-for-gutenberg/",
+   "lastmod": "2019-05-20T14:24:26+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 9
+  },
+  {
+   "loc": "https://yoast.com/documenting-javascript-wordpress/",
+   "lastmod": "2019-05-20T14:59:27+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 1
+  },
+  {
+   "loc": "https://yoast.com/ask-yoast-case-study-seo-quality-brand/",
+   "lastmod": "2019-05-21T08:10:15+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 7
+  },
+  {
+   "loc": "https://yoast.com/what-is-a-soft-404-error/",
+   "lastmod": "2019-06-27T13:13:31+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 3
+  },
+  {
+   "loc": "https://yoast.com/link-building-dixon-jones-majestic/",
+   "lastmod": "2019-07-01T09:05:00+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 3
+  },
+  {
+   "loc": "https://yoast.com/what-is-an-exit-survey-and-why-should-you-use-it/",
+   "lastmod": "2019-07-04T07:02:47+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 2
+  },
+  {
+   "loc": "https://yoast.com/meet-yoast/",
+   "lastmod": "2019-07-15T14:39:49+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 1
+  },
+  {
+   "loc": "https://yoast.com/panel-research-benefits-and-tips/",
+   "lastmod": "2019-08-10T11:42:16+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 1
+  },
+  {
+   "loc": "https://yoast.com/wordpress-search/",
+   "lastmod": "2019-09-26T12:14:56+00:00",
+   "sitemap": "https://yoast.com/post-sitemap.xml",
+   "images": 1
+  }
+ ]
+}
