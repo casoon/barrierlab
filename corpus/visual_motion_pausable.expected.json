@@ -1,0 +1,17 @@
+{
+  "case": "visual_motion_pausable",
+  "expectations": [
+    {
+      "rule_id": "images/role-img-name-missing",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "motion/infinite-animation",
+      "verdict": "absent"
+    },
+    {
+      "rule_id": "motion/reduced-motion-ignored",
+      "verdict": "pass"
+    }
+  ]
+}

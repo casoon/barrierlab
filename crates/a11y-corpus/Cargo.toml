@@ -1,0 +1,16 @@
+[package]
+name = "a11y-corpus"
+description = "Shared conformance corpus: HTML fixtures with the findings every host should report, embedded and typed."
+version = "0.0.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+# Erst veröffentlichen, wenn das Schema stabil ist (#293).
+publish = false
+
+[dependencies]
+include_dir = "0.7"
+serde = { workspace = true }
+serde_json = { workspace = true }

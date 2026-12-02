@@ -1,0 +1,9 @@
+{
+  "case": "content_video_muted",
+  "expectations": [
+    {
+      "rule_id": "media/video-captions-missing",
+      "verdict": "not_applicable"
+    }
+  ]
+}

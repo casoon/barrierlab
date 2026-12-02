@@ -1,0 +1,29 @@
+{
+  "case": "visual_display_text_mode_broken",
+  "expectations": [
+    {
+      "rule_id": "display/text-hidden",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "display/init-missing",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "display/toggle-missing",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "manual/help",
+      "verdict": "needs_review"
+    },
+    {
+      "rule_id": "manual/no-timing",
+      "verdict": "needs_review"
+    },
+    {
+      "rule_id": "manual/timing",
+      "verdict": "needs_review"
+    }
+  ]
+}

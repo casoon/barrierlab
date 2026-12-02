@@ -1,0 +1,43 @@
+# Konformitätskorpus
+
+Eine Quelle für „was soll eine Regel auf dieser Seite melden", für alle Hosts
+(`auditmysite`, `liveaudit`, `astro-post-audit`). Rust-Hosts nehmen die Crate
+[`a11y-corpus`](../crates/a11y-corpus), die diese Dateien einbettet; `liveaudit`
+liest das Verzeichnis aus einer festgehaltenen Revision (`LIVEAUDIT_CORPUS`
+überschreibt den Ort).
+
+## Format
+
+Ein Fall sind zwei Dateien: `<name>.html` und `<name>.expected.json`.
+
+```json
+{
+  "case": "<name>",
+  "expectations": [
+    { "rule_id": "contrast/text-insufficient", "selector": ".hero h1",
+      "verdict": "violation", "occurrences": 1 },
+    { "rule_id": "auth/paste-blocked", "verdict": "violation",
+      "requires": ["probe:paste"] }
+  ]
+}
+```
+
+- `verdict`: `violation`, `pass`, `needs_review`, `absent`, `not_applicable`, `errored`.
+- `selector` und `occurrences` sind optional.
+- `requires`: was ein Host können muss (z. B. `probe:paste`); ohne das überspringt er die Erwartung.
+- Unbekannte Felder sind ein Fehler.
+
+## Was hier nicht steht
+
+Fälle mit Regelkennungen, die `a11y-rules` nicht kennt, und Konfigurationsfälle
+(`audit_exclude_*`) bleiben beim Host. Ebenso die bekannten Abweichungen je Host:
+das Korpus sagt, was gelten soll, die Baseline, was der Host noch nicht kann.
+
+## Herkunft
+
+Übernommen am 2026-12-02 aus `auditmysite/tests/fixtures/detection_corpus`
+(231 von 236 Fällen; in 75 davon fehlen die Erwartungen mit hostspezifischen
+Kennungen: `focus-visible`, `document-title`, `html-has-lang`, `video-caption`,
+`media-alt`, `keyboard-trap`, `html-content-model`, `modern-attribute-misuse`,
+`css-overflow-hidden`, `display/text-not-visible`, `display/text-media-visible`).
+Nicht übernommen: `audit_exclude_*` und `visual_reflow_*`.

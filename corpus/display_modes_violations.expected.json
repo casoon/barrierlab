@@ -1,0 +1,47 @@
+{
+  "case": "display_modes_violations",
+  "expectations": [
+    {
+      "rule_id": "display/toggle-missing",
+      "selector": "html",
+      "verdict": "violation"
+    },
+    {
+      "rule_id": "display/init-missing",
+      "selector": "html",
+      "verdict": "violation"
+    },
+    {
+      "rule_id": "display/text-hidden",
+      "selector": "div#t1",
+      "verdict": "violation"
+    },
+    {
+      "rule_id": "viz/text-missing",
+      "selector": "figure#f2",
+      "verdict": "violation"
+    },
+    {
+      "rule_id": "viz/text-missing",
+      "selector": "figure#f1",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "landmarks/banner-missing",
+      "verdict": "needs_review"
+    },
+    {
+      "rule_id": "landmarks/contentinfo-missing",
+      "verdict": "needs_review"
+    },
+    {
+      "rule_id": "landmarks/navigation-missing",
+      "verdict": "needs_review"
+    },
+    {
+      "rule_id": "viz/table-missing",
+      "selector": "figure#f1",
+      "verdict": "needs_review"
+    }
+  ]
+}

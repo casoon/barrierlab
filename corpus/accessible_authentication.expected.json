@@ -1,0 +1,67 @@
+{
+  "case": "accessible_authentication",
+  "expectations": [
+    {
+      "rule_id": "auth/paste-blocked",
+      "selector": "input#pw-blocked",
+      "verdict": "violation",
+      "requires": [
+        "probe:paste"
+      ]
+    },
+    {
+      "rule_id": "auth/paste-blocked",
+      "selector": "input#otp-blocked",
+      "verdict": "violation",
+      "requires": [
+        "probe:paste"
+      ]
+    },
+    {
+      "rule_id": "auth/paste-blocked",
+      "selector": "input#pw-ok",
+      "verdict": "pass",
+      "requires": [
+        "probe:paste"
+      ]
+    },
+    {
+      "rule_id": "auth/paste-blocked",
+      "selector": "input#pw-sanitised",
+      "verdict": "pass",
+      "requires": [
+        "probe:paste"
+      ]
+    },
+    {
+      "rule_id": "auth/captcha",
+      "selector": "form#login-captcha",
+      "verdict": "needs_review"
+    },
+    {
+      "rule_id": "auth/captcha",
+      "selector": "form#contact",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "manual/no-timing",
+      "selector": "html",
+      "verdict": "needs_review"
+    },
+    {
+      "rule_id": "manual/timing",
+      "selector": "html",
+      "verdict": "needs_review"
+    },
+    {
+      "rule_id": "manual/help",
+      "selector": "html",
+      "verdict": "needs_review"
+    },
+    {
+      "rule_id": "manual/re-authenticating",
+      "selector": "html",
+      "verdict": "needs_review"
+    }
+  ]
+}

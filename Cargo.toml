@@ -21,6 +21,8 @@ members = [
     "crates/a11y-static",
     "crates/a11y-perception",
     "crates/web-checks",
+    # Testdaten für Hosts, kein Teil der Auslieferung
+    "crates/a11y-corpus",
     # L3 — Auslieferung
     "crates/a11y-wasm",
     "crates/html-conform-wasm",

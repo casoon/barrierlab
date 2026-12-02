@@ -1,0 +1,15 @@
+{
+  "case": "content_video_kind_missing",
+  "expectations": [
+    {
+      "rule_id": "media/video-captions-missing",
+      "selector": "video#tour",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "media/video-captions-missing",
+      "selector": "video#workshop",
+      "verdict": "pass"
+    }
+  ]
+}

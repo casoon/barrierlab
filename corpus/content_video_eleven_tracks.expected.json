@@ -1,0 +1,9 @@
+{
+  "case": "content_video_eleven_tracks",
+  "expectations": [
+    {
+      "rule_id": "media/video-captions-missing",
+      "verdict": "pass"
+    }
+  ]
+}

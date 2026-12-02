@@ -1,0 +1,9 @@
+{
+  "case": "content_video_embed",
+  "expectations": [
+    {
+      "rule_id": "media/video-captions-missing",
+      "verdict": "pass"
+    }
+  ]
+}
