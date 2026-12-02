@@ -10,6 +10,8 @@ abweichen, steht je Schritt in
 
 ## [Unreleased]
 
+## [0.31.4] - 2026-12-02
+
 ### Fixed
 
 - **Regeln `color/link-indistinct`, `contrast/control-*`:** Ohne die nötige Messung des Hosts (Textauszeichnung, Schnitt, Schrift, Unterkante bzw. `appearance`) stehen sie jetzt immer als `not_run: capability_missing` im Bericht, auch auf Seiten ohne Link im Fließtext oder ohne selbst gezeichnetes Bedienelement; vorher erschienen sie dort als gelaufen mit null Befunden (casoon/barrierlab#291).

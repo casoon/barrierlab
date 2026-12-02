@@ -4,6 +4,8 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.5] - 2026-12-02
+
 ### Added
 
 - **`withRendering`:** Bit 3 der `flags` markiert einen Knoten als optisch verborgen (`.sr-only`-Muster); `contrast/*` überspringt ihn, ohne dass der Host Farben fälschen muss (casoon/barrierlab#292). Ohne das Bit ändert sich nichts.
