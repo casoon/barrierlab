@@ -298,6 +298,10 @@ fn result_is_deterministic_and_serde_roundtrips() {
     // optional fields may be omitted
     let g: GatePolicy = serde_json::from_str(r#"{"blocking_severity":"critical"}"#).unwrap();
     assert_eq!(g.min_score, None);
+    // blocking_severity may be omitted too and then means `High`
+    let g: GatePolicy = serde_json::from_str(r#"{"min_score":99.0}"#).unwrap();
+    assert_eq!(g.blocking_severity, Severity::High);
+    assert_eq!(g.min_score, Some(99.0));
 }
 
 #[test]

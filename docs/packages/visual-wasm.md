@@ -43,8 +43,13 @@ the TypeScript types of the report are hand-written to mirror `a11y-report` and 
 the fields.
 
 - `runAudit` takes the columns `nodeIds`, `parentIdx` (`-1` for none), `rectsXywh`, `flags`
-  (bits: text, interactive, image, fixed/sticky, overflow clips, in running text, inline-level,
-  native control, essential) and the optional `textColors` and `destinations`.
+  (bits: text, interactive, image, fixed/sticky, overflow clips, two-dimensional), the optional
+  `textColors` and the paint-order pair `topNodeCounts` / `topNodeIdx` (per box a count, `-1` for
+  "no hit test", and the concatenated box indices of the topmost nodes at the sample points). The
+  fields `in_running_text`, `inline_level`, `native_control`, `essential` and `destination` of
+  `VisualBox` have no bit or column: no rule reads them. The host computes the pair with
+  `elementsFromPoint` at the centre and four inset corners of each box, as `collect.mjs` of
+  `visual-audit` does.
 - `sampleBackdrops` returns luminance arrays in the shape of `a11y_dom::Backdrop`, or `null` per
   rect that cannot be sampled. `@casoon/a11y-wasm` does not take them yet; the shape is the
   contract for when it does.
@@ -60,6 +65,8 @@ use the native crates instead.
 
 - Without a screenshot (`runAuditGeometry`, for example a tainted canvas), the pixel rules appear
   in `rule_runs` with `not_run: "capability_missing"` and a reason.
+- Without paint-order data (`topNodeCounts` empty) `visual/fixed-obscures-content` is
+  `capability_missing`.
 - Without boxes the geometry rules are not run either, and an empty baseline gives `capability_missing` for
   `visual/regression`.
 - Contradicting columns, unknown flag bits, a parent index out of range and non-finite numbers
@@ -71,9 +78,8 @@ Measured on 2026-12-03 (`wasm-opt` after the build, `gzip -9`):
 
 | | Value |
 |---|---|
-| WASM, raw | 225.3 KiB (230,628 bytes) |
-| WASM, gzip -9 | 100.2 KiB (102,652 bytes) |
-| without German texts (`--no-default-features`) | 98.4 KiB gzip |
+| WASM, raw | 221.5 KiB (226,851 bytes) |
+| WASM, gzip -9 | 98.5 KiB (100,848 bytes) |
 | Budget (`build.mjs`) | 103 KiB gzip |
 
 ## Dependencies

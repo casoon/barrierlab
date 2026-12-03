@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an `audit-score` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-03
+
 ### Added
 
 - **evaluate:** `evaluate(&Report, &ScoringProfile)` liefert `ScoreResult` mit `score` (`0.0..=100.0`, eine Nachkommastelle) und `coverage` (`0.0..=1.0`, ohne Regelvermerke `0.0` statt `NaN`) als getrennte Kennzahlen, dazu Zähler für offene Reviews, Empfehlungen, `Untested`-Befunde und Fails je Schweregrad. `a11y-report` bleibt score-frei.

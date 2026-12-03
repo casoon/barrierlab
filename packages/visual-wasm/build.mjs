@@ -21,9 +21,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
- * Größenbudget in KiB gzip: gemessen 100,2 KiB (102.652 Bytes; 225,3 KiB roh)
- * bei der ersten Messung, mit `wasm-opt` und dem Feature `de` (deutsche
- * Befundtexte; ohne sie 98,4 KiB), dazu rund 2 % Spielraum. Es gibt weder
+ * Größenbudget in KiB gzip: gemessen 98,5 KiB (100.848 Bytes; 221,5 KiB roh)
+ * nach der Neukalibrierung von `visual-audit`, mit `wasm-opt` und dem Feature
+ * `de` (deutsche Befundtexte), Budget unverändert. Es gibt weder
  * PNG-Codec noch SHA-256 im Bundle: der Browser liefert RGBA8 direkt.
  * Eine Anhebung ist eine Entscheidung, kein Nebeneffekt.
  */

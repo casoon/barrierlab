@@ -10,6 +10,17 @@
     "directory": "packages/visual-wasm"
   },
   "homepage": "https://casoon.github.io/barrierlab",
+  "bugs": {
+    "url": "https://github.com/casoon/barrierlab/issues"
+  },
+  "keywords": [
+    "accessibility",
+    "wcag",
+    "visual-testing",
+    "screenshot",
+    "webassembly",
+    "wasm"
+  ],
   "types": "./pkg/visual_wasm.d.ts",
   "exports": {
     ".": {

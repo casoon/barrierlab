@@ -423,7 +423,13 @@ pub struct GatePolicy {
     #[serde(default)]
     pub max_blocking_fails: Option<usize>,
     /// Ab welchem Schweregrad ein Fail blockiert (`High` = hoch und kritisch).
+    /// Fehlt das Feld im JSON, gilt `High` wie in [`GatePolicy::default`].
+    #[serde(default = "default_blocking_severity")]
     pub blocking_severity: Severity,
+}
+
+fn default_blocking_severity() -> Severity {
+    Severity::High
 }
 
 impl Default for GatePolicy {

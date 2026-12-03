@@ -28,11 +28,12 @@ const backdrops = scan.sampleBackdrops(new Float32Array([x, y, w, h, /* ... */])
 const report = scan.runAudit(
   0, 0, innerWidth, innerHeight,
   nodeIds, parentIdx, rectsXywh, flags,
-  new Int32Array(), [], // text colours and link targets, optional
+  new Int32Array(),                       // text colours, optional
+  topNodeCounts, topNodeIdx,              // paint order from elementsFromPoint; empty = fixed-obscures not run
 );
 
 // Without a screenshot (tainted canvas): the pixel rules are `not_run: "capability_missing"`
-const geometryOnly = runAuditGeometry(0, 0, innerWidth, innerHeight, nodeIds, parentIdx, rectsXywh, flags, new Int32Array(), []);
+const geometryOnly = runAuditGeometry(0, 0, innerWidth, innerHeight, nodeIds, parentIdx, rectsXywh, flags, new Int32Array(), new Int32Array(), new Int32Array());
 
 // Baseline and overlay
 const { outcome, report: regression } = scan.diffAgainst(baselineRgba, bw, bh, 0.1, new Float32Array());

@@ -23,18 +23,18 @@ fn rule<'a>(r: &'a Report, id: &str) -> &'a a11y_report::RuleRun {
     r.rule_runs.iter().find(|x| x.rule_id == id).unwrap()
 }
 
-/// Zwei kleine, aneinanderstoßende Ziele: `visual/target-size-minimum` greift.
-fn two_small_targets(flags: [u16; 2]) -> (Vec<String>, Vec<i32>, Vec<f32>, Vec<u16>) {
+/// Zwei Boxen, breiter als der Viewport: `visual/viewport-overflow` greift.
+fn two_wide_boxes(flags: [u16; 2]) -> (Vec<String>, Vec<i32>, Vec<f32>, Vec<u16>) {
     (
         ids(&["a", "b"]),
         vec![-1, -1],
-        vec![10.0, 10.0, 10.0, 10.0, 21.0, 10.0, 10.0, 10.0],
+        vec![0.0, 0.0, 150.0, 10.0, 0.0, 50.0, 150.0, 10.0],
         flags.to_vec(),
     )
 }
 
-fn audit_targets(flags: [u16; 2]) -> Report {
-    let (n, p, r, f) = two_small_targets(flags);
+fn audit_wide(flags: [u16; 2]) -> Report {
+    let (n, p, r, f) = two_wide_boxes(flags);
     let cols = Columns {
         node_ids: &n,
         parent_idx: &p,
@@ -99,23 +99,19 @@ fn backdrops_reject_a_ragged_rect_column() {
 
 #[test]
 fn flags_reach_the_rules() {
-    // Ohne Ausnahme: Fail.
-    let r = audit_targets([flag::IS_INTERACTIVE; 2]);
+    // Ohne Flag: Fail (Viewport 100 px, Boxen 150 px breit).
+    let r = audit_wide([0; 2]);
     assert_eq!(r.summary.fail, 2, "{:?}", r.findings);
-    // Nativ, wesentlich, im Fließtext: ausgenommen.
-    for exempt in [flag::NATIVE_CONTROL, flag::ESSENTIAL, flag::IN_RUNNING_TEXT] {
-        let r = audit_targets([flag::IS_INTERACTIVE | exempt; 2]);
-        assert_eq!(r.summary.fail, 0, "{exempt:#x}");
-    }
-    // inline_level: Review statt Fail.
-    let r = audit_targets([flag::IS_INTERACTIVE | flag::INLINE_LEVEL; 2]);
-    let targets: Vec<_> = r
+    // Zweidimensional: Review statt Fail.
+    let r = audit_wide([flag::TWO_DIMENSIONAL; 2]);
+    assert_eq!(r.summary.fail, 0, "{:?}", r.findings);
+    let overflow: Vec<_> = r
         .findings
         .iter()
-        .filter(|f| f.rule_id == "visual/target-size-minimum")
+        .filter(|f| f.rule_id == "visual/viewport-overflow")
         .collect();
-    assert!(!targets.is_empty());
-    assert!(targets.iter().all(|f| f.outcome == Outcome::Review));
+    assert_eq!(overflow.len(), 2);
+    assert!(overflow.iter().all(|f| f.outcome == Outcome::Review));
 }
 
 #[test]
@@ -149,7 +145,7 @@ fn text_overlap_uses_is_text_and_the_parent_column() {
 
 #[test]
 fn without_a_screenshot_the_pixel_rules_are_not_run() {
-    let (n, p, r, f) = two_small_targets([flag::IS_INTERACTIVE; 2]);
+    let (n, p, r, f) = two_wide_boxes([flag::IS_INTERACTIVE; 2]);
     let cols = Columns {
         node_ids: &n,
         parent_idx: &p,
@@ -158,11 +154,7 @@ fn without_a_screenshot_the_pixel_rules_are_not_run() {
         ..Columns::default()
     };
     let report = run_audit_geometry(VIEWPORT, &cols, None).unwrap();
-    for id in [
-        "visual/blank-viewport",
-        "visual/broken-image-box",
-        "visual/text-edge-clip",
-    ] {
+    for id in ["visual/blank-viewport", "visual/broken-image-box"] {
         let run = rule(&report, id);
         assert_eq!(run.not_run, Some(NotRun::CapabilityMissing), "{id}");
         assert!(run.reason.is_some());
@@ -173,13 +165,13 @@ fn without_a_screenshot_the_pixel_rules_are_not_run() {
 
 #[test]
 fn with_a_screenshot_the_pixel_rules_ran_or_are_not_applicable() {
-    let report = audit_targets([flag::IS_INTERACTIVE; 2]);
+    let report = audit_wide([flag::IS_INTERACTIVE; 2]);
     let run = rule(&report, "visual/blank-viewport");
     assert_ne!(run.not_run, Some(NotRun::CapabilityMissing));
 }
 
 #[test]
-fn text_color_and_destination_columns_are_optional_but_checked() {
+fn the_text_color_column_is_optional_but_checked() {
     let n = ids(&["a", "b"]);
     let p = [-1, -1];
     let r = [0.0; 8];
@@ -193,15 +185,12 @@ fn text_color_and_destination_columns_are_optional_but_checked() {
     };
     let boxes = build_boxes(&Columns {
         text_colors: &[0xFF8000, -1],
-        destinations: &ids(&["https://x.test/a", ""]),
         ..base
     })
     .unwrap();
     let tc = boxes[0].text_color.unwrap();
     assert_eq!((tc.r, tc.g, tc.b, tc.a), (0xFF, 0x80, 0x00, 255));
     assert!(boxes[1].text_color.is_none());
-    assert_eq!(boxes[0].destination.as_deref(), Some("https://x.test/a"));
-    assert!(boxes[1].destination.is_none());
 
     assert!(
         build_boxes(&Columns {
@@ -213,13 +202,6 @@ fn text_color_and_destination_columns_are_optional_but_checked() {
     assert!(
         build_boxes(&Columns {
             text_colors: &[0x1_000_000, -1],
-            ..base
-        })
-        .is_err()
-    );
-    assert!(
-        build_boxes(&Columns {
-            destinations: &ids(&["x"]),
             ..base
         })
         .is_err()
@@ -246,7 +228,7 @@ fn inconsistent_columns_are_errors_not_panics() {
     assert!(cols(&[-1, 2], &ok.1, &ok.2).is_err(), "parent out of range");
     assert!(cols(&[-1, -2], &ok.1, &ok.2).is_err(), "parent negative");
     assert!(cols(&[-1, 1], &ok.1, &ok.2).is_err(), "own parent");
-    assert!(cols(&ok.0, &ok.1, &[0, 0x200]).is_err(), "unknown bit");
+    assert!(cols(&ok.0, &ok.1, &[0, 0x40]).is_err(), "unknown bit");
     let mut nan = ok.1.clone();
     nan[3] = f32::NAN;
     assert!(cols(&ok.0, &nan, &ok.2).is_err(), "non-finite rect");
@@ -410,7 +392,7 @@ fn typescript_interface_matches_the_report_fields() {
     let keys = |v: &serde_json::Value| -> BTreeSet<String> {
         v.as_object().unwrap().keys().cloned().collect()
     };
-    let report = audit_targets([flag::IS_INTERACTIVE; 2]);
+    let report = audit_wide([flag::IS_INTERACTIVE; 2]);
     let json = serde_json::to_value(&report).unwrap();
     assert_eq!(keys(&json["summary"]), fields("Summary"));
     assert!(keys(&json["rule_runs"][0]).is_subset(&fields("RuleRun")));
@@ -423,4 +405,87 @@ fn c_baseline_json() -> serde_json::Value {
     let c = capture(4, 4, 1.0, [255; 4]);
     let r = c.diff_against(&[], 0, 0, 0.1, &[], None).unwrap();
     serde_json::to_value(&r).unwrap()
+}
+
+// --- Paint-Reihenfolge (top_nodes) ------------------------------------------
+
+/// Eine fixierte Leiste über einem Link: `visual/fixed-obscures-content`.
+fn bar_over_link(counts: &[i32], idx: &[i32]) -> Result<Vec<visual_audit::VisualBox>, String> {
+    let n = ids(&["bar", "link"]);
+    let cols = Columns {
+        node_ids: &n,
+        parent_idx: &[-1, -1],
+        rects_xywh: &[0.0, 0.0, 100.0, 30.0, 10.0, 5.0, 40.0, 20.0],
+        flags: &[flag::IS_FIXED_OR_STICKY, flag::IS_INTERACTIVE],
+        top_node_counts: counts,
+        top_node_idx: idx,
+        ..Columns::default()
+    };
+    build_boxes(&cols)
+}
+
+fn bar_report(counts: &[i32], idx: &[i32]) -> Report {
+    let n = ids(&["bar", "link"]);
+    let cols = Columns {
+        node_ids: &n,
+        parent_idx: &[-1, -1],
+        rects_xywh: &[0.0, 0.0, 100.0, 30.0, 10.0, 5.0, 40.0, 20.0],
+        flags: &[flag::IS_FIXED_OR_STICKY, flag::IS_INTERACTIVE],
+        top_node_counts: counts,
+        top_node_idx: idx,
+        ..Columns::default()
+    };
+    run_audit_geometry(VIEWPORT, &cols, None).unwrap()
+}
+
+#[test]
+fn top_nodes_columns_decode_to_node_ids() {
+    // bar: kein Treffertest; link: zwei Treffer (bar, link).
+    let boxes = bar_over_link(&[-1, 2], &[0, 1]).unwrap();
+    assert_eq!(boxes[0].top_nodes, None);
+    assert_eq!(
+        boxes[1].top_nodes.as_deref(),
+        Some(&["bar".to_string(), "link".to_string()][..])
+    );
+    // Null Einträge ist ein Treffertest ohne Treffer, nicht „unbekannt“.
+    let boxes = bar_over_link(&[0, 0], &[]).unwrap();
+    assert_eq!(boxes[1].top_nodes.as_deref(), Some(&[][..]));
+    // Leer: für keine Box bekannt.
+    let boxes = bar_over_link(&[], &[]).unwrap();
+    assert!(boxes.iter().all(|b| b.top_nodes.is_none()));
+}
+
+#[test]
+fn top_nodes_drive_fixed_obscures_content() {
+    let fixed = "visual/fixed-obscures-content";
+    // Ohne Angabe: nicht gelaufen, nie bestanden.
+    let r = bar_report(&[], &[]);
+    assert_eq!(rule(&r, fixed).not_run, Some(NotRun::CapabilityMissing));
+    assert!(rule(&r, fixed).reason.is_some());
+    // Die Leiste liegt am Probepunkt des Links zuoberst: Befund.
+    let r = bar_report(&[-1, 1], &[0]);
+    assert_eq!(rule(&r, fixed).not_run, None);
+    assert!(r.findings.iter().any(|f| f.rule_id == fixed));
+    // Der Link liegt selbst oben: gelaufen, kein Befund.
+    let r = bar_report(&[-1, 1], &[1]);
+    assert_eq!(rule(&r, fixed).not_run, None);
+    assert!(r.findings.iter().all(|f| f.rule_id != fixed));
+}
+
+#[test]
+fn inconsistent_top_node_columns_are_errors_not_panics() {
+    assert!(bar_over_link(&[-1], &[]).is_err(), "counts length");
+    assert!(bar_over_link(&[], &[0]).is_err(), "idx without counts");
+    assert!(bar_over_link(&[-1, 2], &[0]).is_err(), "counts exceed idx");
+    assert!(
+        bar_over_link(&[-1, 1], &[0, 1]).is_err(),
+        "idx exceed counts"
+    );
+    assert!(bar_over_link(&[-1, 1], &[2]).is_err(), "index out of range");
+    assert!(bar_over_link(&[-1, 1], &[-1]).is_err(), "negative index");
+    assert!(bar_over_link(&[-2, 0], &[]).is_err(), "count below -1");
+    assert!(
+        bar_over_link(&[i32::MAX, i32::MAX], &[]).is_err(),
+        "overflowing counts"
+    );
 }
