@@ -10,7 +10,7 @@
 //! - **Diff image** — an optional visualisation buffer.
 //!
 //! The core has no dependencies, performs no I/O and builds for
-//! `wasm32-unknown-unknown`. The feature `png` adds [`png_codec`] (decode and
+//! `wasm32-unknown-unknown`. The feature `png` adds `png_codec` (decode and
 //! encode with a decompression-bomb limit); `serde` derives `Serialize` and
 //! `Deserialize` for the data types.
 //!
