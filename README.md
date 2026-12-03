@@ -10,7 +10,7 @@ terminal audit or live in the browser.
 [![npm](https://img.shields.io/npm/v/@casoon/a11y-wasm.svg?label=%40casoon%2Fa11y-wasm)](https://www.npmjs.com/package/@casoon/a11y-wasm)
 
 <p align="center">
-  <img src="docs/img/architecture.svg" width="900" alt="Flow chart: parsers and shared models feed a11y-rules and html-conform; those and a11y-perception and web-checks ship as 20 Rust crates on crates.io, a11y-rules additionally as WebAssembly on npm; auditmysite, astro-post-audit and Relief use the crates, liveaudit the npm package.">
+  <img src="docs/img/architecture.svg" width="900" alt="Flow chart: parsers and shared models feed a11y-rules and html-conform; those, a11y-perception, web-checks and visual-audit ship as 25 Rust crates on crates.io, a11y-rules and the visual audits additionally as WebAssembly on npm; auditmysite, astro-post-audit and Relief use the crates, liveaudit the npm packages.">
 </p>
 
 **This repository contains libraries only.** The tools that use them live in their own
@@ -22,6 +22,8 @@ repositories and pull the packages from crates.io and npm.
   severity, WCAG criteria, location, stable JSON.
 - **Pure libraries, no browser.** A package takes data and computes. It never opens a page,
   fetches a URL or speaks CDP.
+- **Visual audits in the same model.** Screenshot diffs and layout geometry report through
+  the same findings, with crops and overlays as evidence.
 - **"Did not run" is not "passed".** A rule whose prerequisite is missing appears as `NotRun`
   with a reason, never as a silent success.
 - **Dependencies point down.** Four layers, no cycles, no host code in the repository.
@@ -73,8 +75,9 @@ rule reference and releases.
 
 ## Status
 
-The library set is feature-complete for now and in maintenance: bug fixes, no new features
-until the tools above have taken it up. Issues are welcome and collected.
+Actively developed. The visual audit suite (`pixel-diff`, `visual-evidence`, `visual-audit`,
+`audit-score`, `visual-wasm`) is not yet on crates.io or npm; the other crates are
+published. Issues are welcome and collected.
 
 ## BarrierLab.eu
 

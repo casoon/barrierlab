@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "type": "flow",
   "title": "From libraries to tools",
-  "description": "Parsers and a shared document and finding model carry the accessibility rules and HTML conformance; perception and web checks compute on their own. Everything ships as Rust crates on crates.io, the rules additionally as a WebAssembly package on npm. auditmysite, astro-post-audit and Relief use the crates, liveaudit the npm package.",
+  "description": "Parsers and a shared document and finding model carry the accessibility rules and HTML conformance; visual audits compare screenshots and layout geometry in the same finding model; perception and web checks compute on their own. Everything ships as Rust crates on crates.io, the rules and the visual audits additionally as WebAssembly packages on npm. auditmysite, astro-post-audit and Relief use the crates, liveaudit the npm packages.",
   "source": "Cargo.toml (workspace), docs/consumers.md; Cargo.toml / package.json of the tools, as of 2026-10-14",
   "width": 1100,
-  "height": 480,
+  "height": 640,
   "flow": {
     "nodes": [
       {
@@ -39,15 +39,20 @@
         "sublabel": "robots, meta, JSON-LD"
       },
       {
+        "id": "visual",
+        "label": "visual-audit",
+        "sublabel": "pixel-diff, evidence, score"
+      },
+      {
         "id": "crates",
         "label": "crates.io",
-        "sublabel": "20 Rust crates",
+        "sublabel": "25 Rust crates",
         "kind": "io"
       },
       {
         "id": "npm",
         "label": "npm",
-        "sublabel": "a11y-wasm",
+        "sublabel": "a11y-wasm, visual-wasm",
         "kind": "io"
       },
       {
@@ -105,7 +110,20 @@
         "to": "crates"
       },
       {
+        "from": "visual",
+        "to": "crates"
+      },
+      {
+        "from": "model",
+        "to": "visual"
+      },
+      {
         "from": "rules",
+        "to": "npm",
+        "label": "WebAssembly"
+      },
+      {
+        "from": "visual",
         "to": "npm",
         "label": "WebAssembly"
       },

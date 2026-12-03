@@ -60,14 +60,24 @@ Crate-Konfiguration.
 **Ein neues Crate lässt sich damit nicht anlegen** — crates.io verlangt für die
 erste Version eine Veröffentlichung von Hand. Erst danach greift der Weg oben.
 
-`xml-adapters` ist so ein Fall (noch nicht veröffentlicht). Es hängt von `xpath-eval` und `relax-ng` ab, die es als Dev-Abhängigkeit zurückholt: `xpath-eval` führt `xml-adapters` nur per `path` ohne `version` (Cargo lässt den Eintrag beim Verpacken weg), damit die Veröffentlichungsreihenfolge nicht zirkulär wird. Reihenfolge beim ersten Mal: `xml-adapters` von Hand, danach läuft alles über `release-plz`.
+Die visuelle Audit-Suite (`pixel-diff`, `visual-evidence`, `visual-audit`,
+`audit-score`, `visual-wasm`) steht deshalb mit `release = false` in
+`release-plz.toml`, bis ihre erste Version von Hand draußen ist. Reihenfolge:
+erst die a11y-Crates mit den `Color`-Methoden, die `visual-audit` braucht (über
+release-plz), dann `pixel-diff`, `audit-score`, `visual-evidence`,
+`visual-audit`, `visual-wasm` mit `cargo publish -p <crate>`; danach je Crate
+den Trusted Publisher eintragen und den `release = false`-Eintrag entfernen.
+
+`xml-adapters` war so ein Fall. Es hängt von `xpath-eval` und `relax-ng` ab, die es als Dev-Abhängigkeit zurückholt: `xpath-eval` führt `xml-adapters` nur per `path` ohne `version` (Cargo lässt den Eintrag beim Verpacken weg), damit die Veröffentlichungsreihenfolge nicht zirkulär wird. Reihenfolge beim ersten Mal: `xml-adapters` von Hand, danach läuft alles über `release-plz`.
 - `repository`-Metadaten zeigen nach dem Import auf dieses Repository. Der erste
   Release eines umgezogenen Crates korrigiert damit auch den Link auf crates.io.
 
 ## npm
 
-Nur für Pakete unter `packages/`. Veröffentlicht werden `@casoon/a11y-wasm` und
-`@casoon/html-conform-wasm` (Tag-Präfix `html-conform-wasm-npm-v`, sonst derselbe Ablauf) über
+Nur für Pakete unter `packages/`. Veröffentlicht werden `@casoon/a11y-wasm`,
+`@casoon/html-conform-wasm` (Tag-Präfix `html-conform-wasm-npm-v`) und
+`@casoon/visual-wasm` (Tag-Präfix `visual-wasm-npm-v`, Größenbudget 103 KiB gzip in
+`packages/visual-wasm/build.mjs`), sonst derselbe Ablauf, über
 **npm Trusted Publishing** (GitHub OIDC, Provenance, kein Token) aus
 `.github/workflows/release-npm.yml`:
 
