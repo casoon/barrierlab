@@ -8,7 +8,7 @@ One home for all packages in this repository.
 
 | Section | Contents |
 |---|---|
-| [Packages](packages/index.mdx) | all 20 crates with their dependencies; a page for each, except four small parsers that docs.rs covers |
+| [Packages](packages/index.mdx) | all 25 crates with their dependencies; a page for each, except four small parsers that docs.rs covers |
 | [Accessibility in detail](a11y/index.md) | the a11y packages: installation, quickstart, concepts (findings, tiers, accname), reference |
 | [Conformance in detail](html-conform/index.md) | html-conform: getting started, guides, reference |
 

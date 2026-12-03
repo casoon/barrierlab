@@ -169,6 +169,11 @@ jobs:
       - run: node packages/html-conform-wasm/build.mjs
       - run: npm test
         working-directory: packages/html-conform-wasm
+      # Groessenbudget (103 KiB gzip) und Tests des Pakets visual-wasm:
+      # build.mjs bricht bei Ueberschreitung ab.
+      - run: node packages/visual-wasm/build.mjs
+      - run: npm test
+        working-directory: packages/visual-wasm
 
   node:
     runs-on: ubuntu-latest

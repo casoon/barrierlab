@@ -8,3 +8,26 @@ git_release_body = "{{ changelog }}"
 # Registry steht; unveraenderte Versionen uebergeht es.
 release_always = true
 changelog_update = true
+
+# Die visuelle Audit-Suite ist noch nicht auf crates.io. Die erste Version geht
+# von Hand hinaus (crates.io legt kein Crate über Trusted Publishing an); danach
+# den Trusted Publisher je Crate eintragen und diese Einträge entfernen.
+[[package]]
+name = "pixel-diff"
+release = false
+
+[[package]]
+name = "visual-evidence"
+release = false
+
+[[package]]
+name = "visual-audit"
+release = false
+
+[[package]]
+name = "audit-score"
+release = false
+
+[[package]]
+name = "visual-wasm"
+release = false

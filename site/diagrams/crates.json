@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "type": "flow",
-  "title": "The 20 crates and their dependencies",
-  "description": "An arrow leads from a crate to the one that uses it; indirect dependencies are left out. Dependencies only point down, from L0 to L3, and form no cycle within a layer: html-conform builds on six parsers and engines, a11y-rules on a11y-dom, a11y-report, stylesheet-parse and style-cascade, a11y-static and a11y-wasm bring a11y-rules and accname to a page source and to the browser. a11y-perception and web-checks stand alone.",
+  "title": "The 25 crates and their dependencies",
+  "description": "An arrow leads from a crate to the one that uses it; indirect dependencies are left out. Dependencies only point down, from L0 to L3, and form no cycle within a layer: html-conform builds on six parsers and engines, a11y-rules on a11y-dom, a11y-report, stylesheet-parse and style-cascade, a11y-static and a11y-wasm bring a11y-rules and accname to a page source and to the browser. The visual audit suite is pixel-diff, visual-evidence, visual-audit and audit-score, with visual-wasm as its browser package: visual-audit builds on a11y-dom, a11y-report and pixel-diff, audit-score on a11y-report. a11y-perception and web-checks stand alone.",
   "source": "[dependencies] of the crate manifests in crates/*/Cargo.toml",
-  "width": 1100,
-  "height": 940,
+  "width": 1240,
+  "height": 1340,
   "flow": {
     "nodes": [
       {
@@ -51,6 +51,12 @@
         "lane": "l0"
       },
       {
+        "id": "pixel_diff",
+        "label": "pixel-diff",
+        "sublabel": "RGBA image diff",
+        "lane": "l0"
+      },
+      {
         "id": "a11y_dom",
         "label": "a11y-dom",
         "sublabel": "Document model",
@@ -78,6 +84,12 @@
         "id": "xml_adapters",
         "label": "xml-adapters",
         "sublabel": "roxmltree adapters",
+        "lane": "l1"
+      },
+      {
+        "id": "visual_evidence",
+        "label": "visual-evidence",
+        "sublabel": "Crops, overlays, manifests",
         "lane": "l1"
       },
       {
@@ -117,6 +129,18 @@
         "lane": "l2"
       },
       {
+        "id": "visual_audit",
+        "label": "visual-audit",
+        "sublabel": "Screenshot and layout",
+        "lane": "l2"
+      },
+      {
+        "id": "audit_score",
+        "label": "audit-score",
+        "sublabel": "Score and coverage",
+        "lane": "l2"
+      },
+      {
         "id": "a11y_wasm",
         "label": "a11y-wasm",
         "sublabel": "WebAssembly, npm",
@@ -125,6 +149,12 @@
       {
         "id": "html_conform_wasm",
         "label": "html-conform-wasm",
+        "sublabel": "WebAssembly, npm",
+        "lane": "l3"
+      },
+      {
+        "id": "visual_wasm",
+        "label": "visual-wasm",
         "sublabel": "WebAssembly, npm",
         "lane": "l3"
       }
@@ -221,6 +251,34 @@
       {
         "from": "html_conform",
         "to": "html_conform_wasm"
+      },
+      {
+        "from": "pixel_diff",
+        "to": "visual_evidence"
+      },
+      {
+        "from": "pixel_diff",
+        "to": "visual_audit"
+      },
+      {
+        "from": "a11y_dom",
+        "to": "visual_audit"
+      },
+      {
+        "from": "a11y_report",
+        "to": "visual_audit"
+      },
+      {
+        "from": "a11y_report",
+        "to": "audit_score"
+      },
+      {
+        "from": "visual_audit",
+        "to": "visual_wasm"
+      },
+      {
+        "from": "visual_evidence",
+        "to": "visual_wasm"
       }
     ],
     "orientation": "landscape",
