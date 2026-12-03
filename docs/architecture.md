@@ -23,6 +23,7 @@ flowchart BT
     xp[xpath-eval]
     rng[relax-ng]
     sch[schematron-engine]
+    pd[pixel-diff]
   end
   subgraph L1["L1 · Modell"]
     dom[a11y-dom]
@@ -30,6 +31,7 @@ flowchart BT
     hc[html-conform]
     cssp[stylesheet-parse]
     xa[xml-adapters]
+    ev[visual-evidence]
   end
   subgraph L2["L2 · Berechnung"]
     acc[accname]
@@ -38,9 +40,12 @@ flowchart BT
     stat[a11y-static]
     perc[a11y-perception]
     wc[web-checks]
+    va[visual-audit]
+    sc[audit-score]
   end
   subgraph L3["L3 · Auslieferung"]
     wasm[a11y-wasm]
+    vwasm[visual-wasm]
   end
   subgraph L4["L4 · Werkzeuge, eigene Repositories"]
     ams[auditmysite]
@@ -60,7 +65,11 @@ flowchart BT
   stat --> h5 & dom & rep & rules & acc & cas & cssp
   perc --> rep
   wc --> rep
+  ev --> pd
+  va --> dom & rep & pd
+  sc --> rep
   wasm --> rules
+  vwasm --> va & ev
   ams --> rules & hc & perc & wc
   apa --> rules & hc & wc
   la --> wasm
@@ -69,10 +78,10 @@ flowchart BT
 
 | Schicht | Aufgabe | Regel |
 |---|---|---|
-| L0 | Syntax lesen: HTML, CSP, Media Queries, XPath, RELAX NG, Schematron | keine Bewertung, keine Zugänglichkeitsbegriffe |
-| L1 | Datenmodell: Baum, Befund, Konformanz, Stylesheet; Adapter fremder Bäume für L0 | ein Befundmodell für alle Hosts (`a11y-report`); `xml-adapters` bindet `roxmltree` an `relax-ng`/`xpath-eval` (und damit `schematron-engine`), die Kerne bleiben formatfrei |
-| L2 | Berechnung: Name, Kaskade, Regeln, Wahrnehmung, Prüfungen | reine Funktionen über L1, browserfrei; `a11y-rules` darf auf `accname` und `style-cascade` aufbauen; `a11y-static` steht darüber und fügt Parser, Modell, Regeln und Kaskade zum Lauf über statisches HTML zusammen |
-| L3 | Auslieferung in andere Laufzeiten (WASM) | reicht durch, bewertet nicht |
+| L0 | Syntax lesen: HTML, CSP, Media Queries, XPath, RELAX NG, Schematron; Pixelvergleich roher RGBA-Bilder (`pixel-diff`) | keine Bewertung, keine Zugänglichkeitsbegriffe |
+| L1 | Datenmodell: Baum, Befund, Konformanz, Stylesheet; Adapter fremder Bäume für L0 | ein Befundmodell für alle Hosts (`a11y-report`); `xml-adapters` bindet `roxmltree` an `relax-ng`/`xpath-eval` (und damit `schematron-engine`), die Kerne bleiben formatfrei; `visual-evidence` bereitet Screenshots zu Belegen auf (Ausschnitt, Markierung, Hash), ohne zu bewerten |
+| L2 | Berechnung: Name, Kaskade, Regeln, Wahrnehmung, Prüfungen | reine Funktionen über L1, browserfrei; `a11y-rules` darf auf `accname` und `style-cascade` aufbauen; `a11y-static` steht darüber und fügt Parser, Modell, Regeln und Kaskade zum Lauf über statisches HTML zusammen; `visual-audit` prüft Screenshot und Layout-Geometrie im selben Befundmodell, `audit-score` rechnet optional Kennzahlen über einen fertigen Bericht — `a11y-report` selbst bleibt ohne Score |
+| L3 | Auslieferung in andere Laufzeiten (WASM) | reicht durch, bewertet nicht; `visual-wasm` ist ein eigenes Paket, damit das Größenbudget von `a11y-wasm` unberührt bleibt |
 | L4 | Erhebung, Orchestrierung, Ausgabe | außerhalb dieses Repositorys |
 
 ## Feste Regeln
@@ -89,6 +98,8 @@ flowchart BT
    CDP-Zugänglichkeitsbaum 1:1 — bewusst, damit Hosts ihn ohne Umwege füllen
    können; CDP-Typen selbst stehen nicht in der API. `web-checks` ist
    SEO-Code, den zwei Hosts gemeinsam brauchen, keine Zugänglichkeit.
+   Screenshots kommen als rohe RGBA8-Puffer herein; PNG kennt nur das
+   optionale Feature `png` von `pixel-diff` und `visual-evidence`.
 3. **Intern `path` + `version`.** Interne Abhängigkeiten stehen mit beidem in
    `workspace.dependencies`, damit dasselbe Manifest lokal baut und
    veröffentlichbar bleibt. Hosts binden ausschließlich aus der Registry ein.
@@ -107,6 +118,7 @@ flowchart BT
 | 3 | `a11y-wasm` | `casoon/liveaudit`, `packages/core` | **importiert**, Crate + npm-Paket `@casoon/a11y-wasm` |
 | 4 | `a11y-perception` | `casoon/auditmysite` | **importiert** (0.1.0), browserfrei, 27 Tests |
 | 5 | `web-checks` | Doppelungen aus auditmysite und astro-post-audit | **erste Familie** (`robots`) drin; die übrigen einzeln, jede vorher geprüft |
+| 6 | `pixel-diff`, `visual-evidence`, `visual-audit`, `audit-score`, `visual-wasm` | neu geschrieben | **angelegt** (0.1.0, unveröffentlicht); Korpusbelege für die visuellen Regeln stehen aus |
 
 Jeder Schritt zieht die Historie des Ursprungs mit; die alten Repositories
 werden danach archiviert, nicht gelöscht — veröffentlichte Pakete verweisen auf

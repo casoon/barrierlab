@@ -4,7 +4,7 @@ description: "Was im Repository liegt und wo die offenen Aufgaben stehen."
 order: 5
 ---
 
-**Stand: 2026-11-29**
+**Stand: 2026-12-03**
 
 ## Was ist das
 
@@ -16,22 +16,22 @@ Repositories und binden die Pakete aus den Registries ein
 
 ## Was im Repository liegt
 
-20 Crates unter `crates/`, dazu die npm-Pakete `packages/a11y-wasm` und `packages/html-conform-wasm`:
+25 Crates unter `crates/`, dazu die npm-Pakete `packages/a11y-wasm`, `packages/html-conform-wasm` und `packages/visual-wasm`:
 
 | Schicht | Pakete |
 |---|---|
-| L0 | `html5-parser`, `css-tokenize`, `csp-parse`, `media-query-parse`, `xpath-eval`, `relax-ng`, `schematron-engine` |
-| L1 | `a11y-dom`, `a11y-report`, `html-conform`, `stylesheet-parse`, `xml-adapters` |
-| L2 | `accname`, `style-cascade`, `a11y-rules`, `a11y-static`, `a11y-perception`, `web-checks` |
-| L3 | `a11y-wasm` (Crate und npm-Paket `@casoon/a11y-wasm`, gebaut über `packages/a11y-wasm/build.mjs`), `html-conform-wasm` (Crate und npm-Paket `@casoon/html-conform-wasm`, gebaut über `packages/html-conform-wasm/build.mjs`) |
+| L0 | `html5-parser`, `css-tokenize`, `csp-parse`, `media-query-parse`, `xpath-eval`, `relax-ng`, `schematron-engine`, `pixel-diff` |
+| L1 | `a11y-dom`, `a11y-report`, `html-conform`, `stylesheet-parse`, `xml-adapters`, `visual-evidence` |
+| L2 | `accname`, `style-cascade`, `a11y-rules`, `a11y-static`, `a11y-perception`, `web-checks`, `visual-audit`, `audit-score` |
+| L3 | `a11y-wasm` (Crate und npm-Paket `@casoon/a11y-wasm`, gebaut über `packages/a11y-wasm/build.mjs`), `html-conform-wasm` (Crate und npm-Paket `@casoon/html-conform-wasm`, gebaut über `packages/html-conform-wasm/build.mjs`), `visual-wasm` (Crate und npm-Paket `@casoon/visual-wasm`, gebaut über `packages/visual-wasm/build.mjs`) |
 
 Schichten und Regeln: [Architektur](architecture.md). Je Paket eine Seite unter
 `docs/packages/`.
 
 ```
 .
-├── crates/          # die 20 Crates
-├── packages/        # a11y-wasm, html-conform-wasm (npm)
+├── crates/          # die 25 Crates
+├── packages/        # a11y-wasm, html-conform-wasm, visual-wasm (npm)
 ├── examples/a11y/   # Beispielgenerator der a11y-Crates (eigener Workspace)
 ├── docs/            # diese Doku
 ├── site/            # Projektseite (Pages)
@@ -47,6 +47,11 @@ Der zwischenzeitliche Pflegemodus (2026-11-11 bis 2026-11-29, #256) ist beendet:
 Übernahme der älteren Crates in `astro-post-audit` wird dort separat verfolgt
 (`casoon/astro-post-audit#120`). Neue Aufgaben werden wie gewohnt über GitHub-Issues
 gesteuert.
+
+Neu angelegt und noch nicht veröffentlicht ist die visuelle Audit-Suite:
+`pixel-diff` (L0), `visual-evidence` (L1), `visual-audit` und `audit-score` (L2),
+`visual-wasm` (L3). Für die Regeln von `visual-audit` fehlen noch Belege aus einem
+echten Korpus (siehe [visual-audit](packages/visual-audit.md)).
 
 ## Wo die Aufgaben stehen
 

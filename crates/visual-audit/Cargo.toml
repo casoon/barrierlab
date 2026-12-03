@@ -1,0 +1,26 @@
+[package]
+name = "visual-audit"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+description = "Screenshot and layout geometry audits for web pages: backdrop contrast sampling, overlap/overflow checks, visual anomalies and baseline diff policy."
+categories = ["accessibility", "web-programming"]
+keywords = ["accessibility", "wcag", "visual-testing", "layout", "contrast"]
+readme = "README.md"
+
+[features]
+default = ["de"]
+de = []
+
+[dependencies]
+a11y-dom = { workspace = true }
+a11y-report = { workspace = true }
+pixel-diff = { workspace = true, features = ["serde"] }
+serde = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

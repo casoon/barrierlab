@@ -1,0 +1,34 @@
+{
+  "name": "@casoon/visual-wasm",
+  "version": "0.1.0",
+  "description": "Visual audit as WebAssembly: backdrop sampling, layout and pixel audits, baseline diffs and overlays on raw canvas RGBA, in the shared a11y-report model.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/casoon/barrierlab.git",
+    "directory": "packages/visual-wasm"
+  },
+  "homepage": "https://casoon.github.io/barrierlab",
+  "types": "./pkg/visual_wasm.d.ts",
+  "exports": {
+    ".": {
+      "types": "./pkg/visual_wasm.d.ts",
+      "default": "./pkg/visual_wasm.js"
+    },
+    "./visual_wasm_bg.wasm": "./pkg/visual_wasm_bg.wasm"
+  },
+  "files": [
+    "pkg/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test",
+    "prepublishOnly": "node build.mjs"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

@@ -26,14 +26,14 @@ repositories and pull the packages from crates.io and npm.
   with a reason, never as a silent success.
 - **Dependencies point down.** Four layers, no cycles, no host code in the repository.
 
-20 crates on crates.io, four layers:
+25 crates, four layers (the visual audit suite is not yet on crates.io):
 
 | Layer | Crates |
 |---|---|
-| **L0** parsers | `html5-parser` · `css-tokenize` · `csp-parse` · `media-query-parse` · `xpath-eval` · `relax-ng` · `schematron-engine` |
-| **L1** models | `a11y-dom` · `a11y-report` · `stylesheet-parse` · `html-conform` · `xml-adapters` |
-| **L2** computation | `accname` · `style-cascade` · `a11y-rules` · `a11y-static` · `a11y-perception` · `web-checks` |
-| **L3** delivery | `a11y-wasm` (crate and npm `@casoon/a11y-wasm`) · `html-conform-wasm` (crate and npm `@casoon/html-conform-wasm`) |
+| **L0** parsers and engines | `html5-parser` · `css-tokenize` · `csp-parse` · `media-query-parse` · `xpath-eval` · `relax-ng` · `schematron-engine` · `pixel-diff` |
+| **L1** models | `a11y-dom` · `a11y-report` · `stylesheet-parse` · `html-conform` · `xml-adapters` · `visual-evidence` |
+| **L2** computation | `accname` · `style-cascade` · `a11y-rules` · `a11y-static` · `a11y-perception` · `web-checks` · `visual-audit` · `audit-score` |
+| **L3** delivery | `a11y-wasm` (crate and npm `@casoon/a11y-wasm`) · `html-conform-wasm` (crate and npm `@casoon/html-conform-wasm`) · `visual-wasm` (crate and npm `@casoon/visual-wasm`) |
 
 ## A first look
 
