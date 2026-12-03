@@ -25,7 +25,7 @@ const scan = new VisualScan(width, height, dpr, rgba);   // throws on a wrong bu
 
 scan.sampleBackdrops(rectsXywh, canvas?)   // (number[] | null)[]   luminance per rect
 scan.runAudit(vx, vy, vw, vh, nodeIds, parentIdx, rectsXywh, flags,
-              textColors, destinations, locale?)        // Report
+              textColors, topNodeCounts, topNodeIdx, locale?)   // Report
 scan.diffAgainst(baselineRgba, bw, bh, threshold, ignoreRectsXywh, locale?)
                                                         // { outcome, report }
 scan.renderOverlay(annotationsJson)        // Uint8Array, screenshot + marks (RGBA)
@@ -62,7 +62,8 @@ to the `Rendering` backdrop of `@casoon/a11y-wasm` as soon as that takes them.
 | `rectsXywh` | `Float32Array` | 4 values per box: x, y, width, height (CSS px) |
 | `flags` | `Uint16Array` | bit mask, below |
 | `textColors` | `Int32Array` | `0xRRGGBB` per box, `-1` unknown; empty = all unknown |
-| `destinations` | `string[]` | link target per box, `""` for none; empty = none |
+| `topNodeCounts` | `Int32Array` | per box: number of entries in `topNodeIdx`, `-1` = no hit test for this box; empty = none |
+| `topNodeIdx` | `Int32Array` | the topmost nodes per box, concatenated in box order, each an index into `nodeIds` |
 
 | Bit | Value | Meaning |
 |---|---|---|
@@ -71,10 +72,41 @@ to the `Rendering` backdrop of `@casoon/a11y-wasm` as soon as that takes them.
 | 2 | `0x004` | image |
 | 3 | `0x008` | `position: fixed` or `sticky` |
 | 4 | `0x010` | `overflow` hidden/clip |
-| 5 | `0x020` | in running text (2.5.8 exception "inline") |
-| 6 | `0x040` | inline-level, running text undecided (too small becomes `review`) |
-| 7 | `0x080` | native browser control (2.5.8 "user agent control") |
-| 8 | `0x100` | essential (2.5.8 "essential") |
+| 5 | `0x020` | two-dimensional content (data table, map, ...): `viewport-overflow` gives `review` instead of `fail` |
+
+`VisualBox` also has `in_running_text`, `inline_level`, `native_control`, `essential` and
+`destination`, but no rule of `visual-audit` reads them any more (`visual/target-size-minimum` is
+gone), so they have no bit and no column here. The package is unreleased; they come back together
+with a rule that needs them. Likewise `textColors` is accepted but currently read by no rule.
+
+### Paint order (`topNodeCounts`, `topNodeIdx`)
+
+`visual/fixed-obscures-content` needs to know what is painted on top. The host computes it with a
+hit test, exactly as `crates/visual-audit/xtask/collect.mjs` does: for every box that is not
+fixed/sticky and is text or interactive, clip its rect to the viewport (`0, 0, innerWidth,
+innerHeight`), take five points (the centre and the four corners inset by `min(2, w/4, h/4)`),
+call `root.elementsFromPoint(x, y)[0]` per point (`root` = `getRootNode()` of the element, so
+shadow DOM works) and map the hit to the nearest ancestor that is a box, to its index in `nodeIds`.
+Duplicates removed. Elements with `pointer-events: none` never hit, so such a layer does not show
+up as an obscurer.
+
+```js
+// topNodeCounts[i] = -1 for boxes without a hit test (fixed, not text/interactive, outside the
+// viewport); otherwise the number of distinct hits, whose indices follow in topNodeIdx.
+const counts = new Int32Array(n).fill(-1);
+const idx = [];
+for (const i of hitTestable) {
+  const hits = new Set(points(i).map((p) => boxIndexOf(elementsFromPoint(p)[0])).filter((k) => k != null));
+  counts[i] = hits.size;
+  idx.push(...hits);
+}
+scan.runAudit(0, 0, innerWidth, innerHeight, nodeIds, parentIdx, rects, flags,
+              new Int32Array(), counts, new Int32Array(idx));
+```
+
+Empty `topNodeCounts` and `topNodeIdx` (`new Int32Array()` twice) mean "no paint-order data": the
+rule is `not_run: "capability_missing"`, not passed. A count of `0` is a hit test without a hit,
+different from `-1`. Lengths that do not add up and indices out of range are an `Error`.
 
 ### Without a screenshot
 

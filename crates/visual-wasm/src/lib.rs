@@ -26,10 +26,19 @@
 //! | 2 | `0x004` | `is_image` |
 //! | 3 | `0x008` | `is_fixed_or_sticky` |
 //! | 4 | `0x010` | `overflow_clips` |
-//! | 5 | `0x020` | `in_running_text` |
-//! | 6 | `0x040` | `inline_level` |
-//! | 7 | `0x080` | `native_control` |
-//! | 8 | `0x100` | `essential` |
+//! | 5 | `0x020` | `two_dimensional` |
+//!
+//! `in_running_text`, `inline_level`, `native_control`, `essential` und
+//! `destination` fehlen absichtlich: keine Regel von `visual-audit` liest sie.
+//!
+//! # Paint-Reihenfolge (`top_nodes`)
+//!
+//! `top_node_counts` hat je Box einen `i32`: `-1` heißt „kein Treffertest für
+//! diese Box“ (`top_nodes: None`), `n >= 0` heißt, dass `n` Einträge aus
+//! `top_node_idx` zu dieser Box gehören. `top_node_idx` ist die Verkettung
+//! dieser Einträge in Boxreihenfolge, jeder ein Index in `node_ids`. Beide leer:
+//! keine Box trägt die Angabe, `visual/fixed-obscures-content` läuft nicht
+//! (`capability_missing`).
 
 #![forbid(unsafe_code)]
 
@@ -55,18 +64,16 @@ pub mod flag {
     pub const IS_IMAGE: u16 = 1 << 2;
     pub const IS_FIXED_OR_STICKY: u16 = 1 << 3;
     pub const OVERFLOW_CLIPS: u16 = 1 << 4;
-    pub const IN_RUNNING_TEXT: u16 = 1 << 5;
-    pub const INLINE_LEVEL: u16 = 1 << 6;
-    pub const NATIVE_CONTROL: u16 = 1 << 7;
-    pub const ESSENTIAL: u16 = 1 << 8;
+    pub const TWO_DIMENSIONAL: u16 = 1 << 5;
     /// Alle belegten Bits.
-    pub const ALL: u16 = (1 << 9) - 1;
+    pub const ALL: u16 = (1 << 6) - 1;
 }
 
 /// Die Spalten einer Box-Liste, wie der Collector sie liefert.
 ///
-/// `node_ids` gibt die Länge vor. `text_colors` und `destinations` sind
-/// optional: leer heißt „für keine Box bekannt“, sonst je Box ein Eintrag.
+/// `node_ids` gibt die Länge vor. `text_colors` ist optional: leer heißt „für
+/// keine Box bekannt“, sonst je Box ein Eintrag. `top_node_counts` und
+/// `top_node_idx` kodieren `VisualBox::top_nodes`, siehe Moduldokumentation.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Columns<'a> {
     pub node_ids: &'a [String],
@@ -77,8 +84,10 @@ pub struct Columns<'a> {
     pub flags: &'a [u16],
     /// Textfarbe als `0xRRGGBB`, `-1` für unbekannt.
     pub text_colors: &'a [i32],
-    /// Linkziel, `""` für kein Link.
-    pub destinations: &'a [String],
+    /// Je Box Anzahl der Einträge in `top_node_idx`, `-1` ohne Treffertest.
+    pub top_node_counts: &'a [i32],
+    /// Zuoberst liegende Knoten je Box, als Indizes in `node_ids`.
+    pub top_node_idx: &'a [i32],
 }
 
 /// Der Screenshot samt Auflösung. Alles, was Pixel braucht, hängt daran.
@@ -145,11 +154,34 @@ pub fn build_boxes(c: &Columns<'_>) -> Result<Vec<VisualBox>, String> {
     if !c.text_colors.is_empty() {
         same("text_colors", c.text_colors.len(), n)?;
     }
-    if !c.destinations.is_empty() {
-        same("destinations", c.destinations.len(), n)?;
+    if c.top_node_counts.is_empty() {
+        if !c.top_node_idx.is_empty() {
+            return Err("top_node_idx is set but top_node_counts is empty".to_string());
+        }
+    } else {
+        same("top_node_counts", c.top_node_counts.len(), n)?;
+        let mut total = 0usize;
+        for (i, &k) in c.top_node_counts.iter().enumerate() {
+            if k < -1 {
+                return Err(format!("box {i}: top node count {k} is below -1"));
+            }
+            total = total
+                .checked_add(k.max(0) as usize)
+                .ok_or_else(|| "top node counts overflow".to_string())?;
+        }
+        if total != c.top_node_idx.len() {
+            return Err(format!(
+                "top_node_idx has {} entries, top_node_counts add up to {total}",
+                c.top_node_idx.len()
+            ));
+        }
+        if let Some(&bad) = c.top_node_idx.iter().find(|&&t| t < 0 || t as usize >= n) {
+            return Err(format!("top node index {bad} is out of range"));
+        }
     }
 
     let mut boxes = Vec::with_capacity(n);
+    let mut next_top = 0usize;
     for i in 0..n {
         let r = &c.rects_xywh[i * 4..i * 4 + 4];
         if !r.iter().all(|v| v.is_finite()) {
@@ -184,10 +216,7 @@ pub fn build_boxes(c: &Columns<'_>) -> Result<Vec<VisualBox>, String> {
         b.is_image = on(flag::IS_IMAGE);
         b.is_fixed_or_sticky = on(flag::IS_FIXED_OR_STICKY);
         b.overflow_clips = on(flag::OVERFLOW_CLIPS);
-        b.in_running_text = on(flag::IN_RUNNING_TEXT);
-        b.inline_level = on(flag::INLINE_LEVEL);
-        b.native_control = on(flag::NATIVE_CONTROL);
-        b.essential = on(flag::ESSENTIAL);
+        b.two_dimensional = on(flag::TWO_DIMENSIONAL);
         if let Some(&t) = c.text_colors.get(i) {
             if t != -1 {
                 if !(0..=0xFF_FFFF).contains(&t) {
@@ -196,9 +225,16 @@ pub fn build_boxes(c: &Columns<'_>) -> Result<Vec<VisualBox>, String> {
                 b.text_color = Some(color_from_rgb(t as u32));
             }
         }
-        if let Some(d) = c.destinations.get(i) {
-            if !d.is_empty() {
-                b.destination = Some(d.clone());
+        if let Some(&k) = c.top_node_counts.get(i) {
+            if k >= 0 {
+                let k = k as usize;
+                b.top_nodes = Some(
+                    c.top_node_idx[next_top..next_top + k]
+                        .iter()
+                        .map(|&t| c.node_ids[t as usize].clone())
+                        .collect(),
+                );
+                next_top += k;
             }
         }
         boxes.push(b);
@@ -472,7 +508,8 @@ pub fn run_audit_geometry_js(
     rects_xywh: Vec<f32>,
     flags: Vec<u16>,
     text_colors: Vec<i32>,
-    destinations: Vec<String>,
+    top_node_counts: Vec<i32>,
+    top_node_idx: Vec<i32>,
     locale: Option<String>,
 ) -> Result<JsValue, JsValue> {
     let columns = Columns {
@@ -481,7 +518,8 @@ pub fn run_audit_geometry_js(
         rects_xywh: &rects_xywh,
         flags: &flags,
         text_colors: &text_colors,
-        destinations: &destinations,
+        top_node_counts: &top_node_counts,
+        top_node_idx: &top_node_idx,
     };
     let report = run_audit_geometry(
         viewport(viewport_x, viewport_y, viewport_w, viewport_h),
@@ -537,7 +575,8 @@ impl VisualScan {
         rects_xywh: Vec<f32>,
         flags: Vec<u16>,
         text_colors: Vec<i32>,
-        destinations: Vec<String>,
+        top_node_counts: Vec<i32>,
+        top_node_idx: Vec<i32>,
         locale: Option<String>,
     ) -> Result<JsValue, JsValue> {
         let columns = Columns {
@@ -546,7 +585,8 @@ impl VisualScan {
             rects_xywh: &rects_xywh,
             flags: &flags,
             text_colors: &text_colors,
-            destinations: &destinations,
+            top_node_counts: &top_node_counts,
+            top_node_idx: &top_node_idx,
         };
         let report = self
             .inner
