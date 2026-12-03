@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an `pixel-diff` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-03
+
 ### Added
 
 - **diff:** `diff(a, b, &DiffOptions)` vergleicht zwei RGBA8-Bilder mit YIQ-Farbabstand (Schwelle, Alpha gegen Weiß verrechnet) und Anti-Aliasing-Erkennung über die 3×3-Nachbarschaft im Stil von pixelmatch; `DiffResult` liefert Zähler, `diff_ratio`, Cluster und optional ein Diff-Bild mit konfigurierbaren Farben.
