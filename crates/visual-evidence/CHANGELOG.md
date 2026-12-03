@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an `visual-evidence` stehen hier. Das Format folg
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-03
+
 ### Added
 
 - **crop:** `crop_with_padding` schneidet eine Fundstelle mit Kontext-Rand aus einem Screenshot; Rand und Ziel werden überlaufsicher an die Bildgrenzen geklemmt, `CropResult` liefert `source_region` und `target_in_crop`; leere oder komplett außerhalb liegende Ziele ergeben `EvidenceError` statt Panic.
