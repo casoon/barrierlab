@@ -130,7 +130,7 @@ fn viewport_overflow_skips_clipped_and_fixed_boxes_and_rounding() {
 fn container_clipped_flags_text_taller_than_its_badge() {
     let boxes = vec![
         VisualBox::new("badge", rect(8.0, 200.0, 180.0, 20.0)).clipping(),
-        text("badge-text", rect(12.0, 198.0, 150.0, 24.0)).with_parent("badge"),
+        text("badge-text", rect(12.0, 195.0, 150.0, 30.0)).with_parent("badge"),
     ];
     let report = run(&snapshot(320.0, 600.0, None, boxes));
     let f = findings(&report, "visual/container-clipped");
@@ -157,107 +157,31 @@ fn container_clipped_is_quiet_when_the_text_fits_and_n_a_without_text() {
     );
 }
 
-// --- target-size-minimum ---------------------------------------------------
-
-fn small_buttons(gap: f32) -> Vec<VisualBox> {
-    vec![
-        button("a", rect(100.0, 100.0, 16.0, 16.0)),
-        button("b", rect(116.0 + gap, 100.0, 16.0, 16.0)),
-    ]
-}
-
-/// Zwei dicht gepackte 16×16-Links (corpus/target_size_equivalent.html).
+/// bild.de: Überschrift in einem 16 px hohen, beschneidenden Container, von dem
+/// 25 % der Zeile zu sehen sind — im Screenshot kein Pixel Text. Absichtlich verborgen.
 #[test]
-fn target_size_fails_for_adjacent_16px_buttons() {
-    let report = run(&snapshot(1280.0, 800.0, None, small_buttons(0.0)));
-    let f = findings(&report, "visual/target-size-minimum");
-    assert_eq!(f.len(), 2);
-    assert!(f.iter().all(|x| x.outcome == Outcome::Fail));
-    assert_eq!(f[0].wcag, ["2.5.8"]);
-    assert_eq!(evidence(f[0], "neighbour"), "b");
-}
-
-#[test]
-fn target_size_spacing_exception_is_exact() {
-    // 24 px Lücke: Mitten 40 px auseinander → die Kreise (Radius 12) berühren sich nicht.
-    let report = run(&snapshot(1280.0, 800.0, None, small_buttons(24.0)));
-    assert!(findings(&report, "visual/target-size-minimum").is_empty());
-    // 8 px Lücke: Mitten genau 24 px auseinander → Kreise berühren sich nur: Ausnahme gilt.
-    let report = run(&snapshot(1280.0, 800.0, None, small_buttons(8.0)));
-    assert!(findings(&report, "visual/target-size-minimum").is_empty());
-    // 7 px Lücke: Kreise schneiden sich.
-    let report = run(&snapshot(1280.0, 800.0, None, small_buttons(7.0)));
-    assert_eq!(findings(&report, "visual/target-size-minimum").len(), 2);
-}
-
-#[test]
-fn target_size_circle_touching_a_large_target_fails() {
-    // corpus/target_size_hidden_neighbours.html, Kontrollzeile: 16×16 neben 48×48.
+fn container_clipped_ignores_text_that_is_hidden_on_purpose() {
     let boxes = vec![
-        button("control", rect(0.0, 0.0, 16.0, 16.0)),
-        button("control-next", rect(16.0, 0.0, 48.0, 48.0)),
+        VisualBox::new("h3", rect(8.0, 100.0, 300.0, 16.0)).clipping(),
+        text("hidden", rect(8.0, 104.0, 300.0, 48.0)).with_parent("h3"),
     ];
-    let report = run(&snapshot(1280.0, 800.0, None, boxes));
-    let f = findings(&report, "visual/target-size-minimum");
-    assert_eq!(f.len(), 1, "das große Ziel besteht selbst");
-    assert_eq!(f[0].location.node.as_deref(), Some("control"));
-    // Mitte (8, 8), Radius 12: ein großes Ziel bei x = 21 liegt 13 px entfernt.
-    let boxes = vec![
-        button("c", rect(0.0, 0.0, 16.0, 16.0)),
-        button("far", rect(21.0, 0.0, 48.0, 48.0)),
-    ];
-    let report = run(&snapshot(1280.0, 800.0, None, boxes));
-    assert!(findings(&report, "visual/target-size-minimum").is_empty());
+    let report = run(&snapshot(320.0, 600.0, None, boxes));
+    assert!(findings(&report, "visual/container-clipped").is_empty());
 }
 
+/// Ein Rest von 4 px eines 24-px-Textes überlappt nichts Lesbares.
 #[test]
-fn target_size_exceptions() {
-    let mut boxes = small_buttons(0.0);
-    boxes[0].in_running_text = true; // Inline
-    boxes[1].native_control = true; // User agent control
-    let report = run(&snapshot(1280.0, 800.0, None, boxes));
-    assert!(findings(&report, "visual/target-size-minimum").is_empty());
-
-    let mut boxes = small_buttons(0.0);
-    boxes[0].essential = true;
-    boxes[1].inline_level = true; // Ausnahme nicht entscheidbar → Review
-    let report = run(&snapshot(1280.0, 800.0, None, boxes));
-    let f = findings(&report, "visual/target-size-minimum");
-    assert_eq!(f.len(), 1);
-    assert_eq!(f[0].outcome, Outcome::Review);
-    assert_eq!(f[0].location.node.as_deref(), Some("b"));
-}
-
-/// Gleichwertiges Ziel (corpus/target_size_equivalent.html): `#eq-small`
-/// hat ein 48×48-Gegenstück zum selben Dokument; ein Fragment allein zählt nicht.
-#[test]
-fn target_size_equivalent_exception_uses_the_destination() {
+fn text_overlap_ignores_slivers_and_hidden_text() {
+    let mut sliver = text("sliver", rect(8.0, 100.0, 200.0, 4.0));
+    sliver.font_size_px = Some(24.0);
     let boxes = vec![
-        button("eq-small", rect(0.0, 0.0, 16.0, 10.0)).with_destination("/home"),
-        button("doc-fragment", rect(16.0, 0.0, 16.0, 10.0)).with_destination("/guide#setup"),
-        button("page-fragment", rect(32.0, 0.0, 16.0, 10.0)).with_destination("#setup"),
-        button("no-eq", rect(48.0, 0.0, 16.0, 10.0)).with_destination("/imprint"),
-        button("eq-large", rect(0.0, 200.0, 48.0, 48.0)).with_destination("/home"),
-        button("guide-faq", rect(60.0, 200.0, 48.0, 48.0)).with_destination("/guide#faq"),
+        sliver,
+        VisualBox::new("h3", rect(8.0, 100.0, 300.0, 16.0)).clipping(),
+        text("hidden", rect(8.0, 104.0, 300.0, 48.0)).with_parent("h3"),
+        text("other", rect(8.0, 100.0, 200.0, 40.0)),
     ];
-    let report = run(&snapshot(1280.0, 800.0, None, boxes));
-    let flagged: Vec<_> = findings(&report, "visual/target-size-minimum")
-        .iter()
-        .map(|f| f.location.node.clone().unwrap())
-        .collect();
-    assert_eq!(flagged, ["page-fragment", "no-eq"]);
-}
-
-#[test]
-fn target_size_24px_targets_and_nested_targets_are_quiet() {
-    let boxes = vec![
-        button("a", rect(0.0, 0.0, 24.0, 24.0)),
-        button("b", rect(24.0, 0.0, 24.0, 24.0)),
-        button("card", rect(100.0, 100.0, 200.0, 100.0)),
-        button("tiny", rect(110.0, 110.0, 10.0, 10.0)).with_parent("card"),
-    ];
-    let report = run(&snapshot(1280.0, 800.0, None, boxes));
-    assert!(findings(&report, "visual/target-size-minimum").is_empty());
+    let report = run(&snapshot(320.0, 600.0, None, boxes));
+    assert!(findings(&report, "visual/text-overlap").is_empty());
 }
 
 // --- fixed-obscures-content ------------------------------------------------
@@ -270,10 +194,10 @@ fn fixed_header_covering_links_is_review() {
         VisualBox::new("logo", rect(8.0, 8.0, 40.0, 40.0))
             .with_parent("header")
             .interactive(),
-        button("fo-covered", rect(10.0, 10.0, 80.0, 20.0)),
-        button("fo-partial", rect(10.0, 50.0, 80.0, 20.0)),
-        button("fo-clear", rect(10.0, 80.0, 80.0, 20.0)),
-        text("para", rect(0.0, 20.0, 300.0, 50.0)), // 40/50 = 80 % verdeckt
+        button("fo-covered", rect(10.0, 10.0, 80.0, 20.0)).with_top_nodes(["header"]),
+        button("fo-partial", rect(10.0, 50.0, 80.0, 20.0)).with_top_nodes(["header"]),
+        button("fo-clear", rect(10.0, 80.0, 80.0, 20.0)).with_top_nodes(["fo-clear"]),
+        text("para", rect(0.0, 20.0, 300.0, 50.0)).with_top_nodes(["header"]), // 40/50 = 80 % verdeckt
     ];
     let report = run(&snapshot(320.0, 600.0, None, boxes));
     let f = findings(&report, "visual/fixed-obscures-content");
@@ -288,6 +212,33 @@ fn fixed_header_covering_links_is_review() {
     assert_eq!(by("fo-partial").wcag, ["2.4.12"]);
     assert!(by("para").wcag.is_empty() && by("para").is_best_practice());
     assert_eq!(evidence(by("fo-covered"), "covered_by"), "header");
+}
+
+/// casoon.de, 2026-12-03: eine festgesetzte Hero-Schicht überlappt die Navigation
+/// geometrisch, liegt aber darunter. Der Treffertest zeigt die Navigation oben.
+#[test]
+fn fixed_layer_painting_below_the_content_is_quiet() {
+    let boxes = vec![
+        VisualBox::new("hero-pin", rect(0.0, 0.0, 320.0, 300.0)).fixed(),
+        button("nav-link", rect(10.0, 10.0, 80.0, 20.0)).with_top_nodes(["nav-link"]),
+    ];
+    let report = run(&snapshot(320.0, 600.0, None, boxes));
+    assert!(findings(&report, "visual/fixed-obscures-content").is_empty());
+    assert!(rule_run(&report, "visual/fixed-obscures-content").did_run());
+}
+
+/// Ohne Paint-Reihenfolge sagt die Geometrie nicht, ob verdeckt wird.
+#[test]
+fn fixed_rule_without_paint_order_is_not_run_not_passed() {
+    let boxes = vec![
+        VisualBox::new("header", rect(0.0, 0.0, 320.0, 60.0)).fixed(),
+        button("covered", rect(10.0, 10.0, 80.0, 20.0)),
+    ];
+    let report = run(&snapshot(320.0, 600.0, None, boxes));
+    assert!(findings(&report, "visual/fixed-obscures-content").is_empty());
+    let r = rule_run(&report, "visual/fixed-obscures-content");
+    assert_eq!(r.not_run, Some(NotRun::CapabilityMissing));
+    assert!(r.reason.as_deref().is_some_and(|s| s.contains("top_nodes")));
 }
 
 #[test]
@@ -400,69 +351,13 @@ fn broken_image_rule_is_not_applicable_without_images() {
     );
 }
 
-// --- text-edge-clip --------------------------------------------------------
-
-/// Einzeiliger Titel in einer Kachel mit `overflow: hidden`: das letzte
-/// Zeichen läuft über die rechte Kante und wird abgeschnitten.
-fn clipped_title(canvas: &mut Canvas, right_edge_ink: bool) -> Vec<VisualBox> {
-    // Box (10,10)-(110,30). Glyphenstriche im Inneren, Abstand 3 px.
-    for x in (14..100).step_by(3) {
-        canvas.fill(x, 14, 1, 12, BLACK);
-    }
-    if right_edge_ink {
-        for y in (14..26).step_by(2) {
-            canvas.set(109, y, BLACK); // Glyphe reicht bis in die letzte Spalte
-        }
-    }
-    vec![
-        text("title", rect(10.0, 10.0, 100.0, 20.0))
-            .clipping()
-            .with_text_color(color(BLACK)),
-    ]
-}
-
-#[test]
-fn text_edge_clip_flags_glyph_pixels_at_the_clip_edge() {
-    let mut canvas = Canvas::new(200, 60, WHITE);
-    let boxes = clipped_title(&mut canvas, true);
-    let report = run(&snapshot(200.0, 60.0, Some(&canvas), boxes));
-    let f = findings(&report, "visual/text-edge-clip");
-    assert_eq!(f.len(), 1);
-    assert_eq!(f[0].outcome, Outcome::Review);
-    assert_eq!(evidence(f[0], "edge"), "right");
-}
-
-#[test]
-fn text_edge_clip_is_quiet_when_the_text_ends_before_the_edge() {
-    let mut canvas = Canvas::new(200, 60, WHITE);
-    let boxes = clipped_title(&mut canvas, false);
-    let report = run(&snapshot(200.0, 60.0, Some(&canvas), boxes));
-    assert!(findings(&report, "visual/text-edge-clip").is_empty());
-    assert!(rule_run(&report, "visual/text-edge-clip").did_run());
-}
-
-#[test]
-fn text_edge_clip_ignores_a_continuous_border() {
-    let mut canvas = Canvas::new(200, 60, WHITE);
-    let boxes = clipped_title(&mut canvas, false);
-    canvas.fill(109, 10, 1, 20, BLACK); // 1-px-Rand in Textfarbe
-    canvas.fill(10, 29, 100, 1, BLACK);
-    let report = run(&snapshot(200.0, 60.0, Some(&canvas), boxes));
-    assert!(findings(&report, "visual/text-edge-clip").is_empty());
-}
-
 // --- NotRun ----------------------------------------------------------------
 
-const PIXEL_RULES: [&str; 3] = [
-    "visual/blank-viewport",
-    "visual/broken-image-box",
-    "visual/text-edge-clip",
-];
-const GEOMETRY_RULES: [&str; 5] = [
+const PIXEL_RULES: [&str; 2] = ["visual/blank-viewport", "visual/broken-image-box"];
+const GEOMETRY_RULES: [&str; 4] = [
     "visual/text-overlap",
     "visual/viewport-overflow",
     "visual/container-clipped",
-    "visual/target-size-minimum",
     "visual/fixed-obscures-content",
 ];
 
@@ -495,10 +390,7 @@ fn no_screenshot_means_pixel_rules_are_not_run_not_passed() {
 fn no_boxes_means_geometry_rules_are_not_run() {
     let canvas = Canvas::new(50, 50, WHITE);
     let report = run(&snapshot(50.0, 50.0, Some(&canvas), Vec::new()));
-    for id in GEOMETRY_RULES
-        .iter()
-        .chain(&["visual/broken-image-box", "visual/text-edge-clip"])
-    {
+    for id in GEOMETRY_RULES.iter().chain(&["visual/broken-image-box"]) {
         let r = rule_run(&report, id);
         assert_eq!(r.not_run, Some(NotRun::CapabilityMissing), "{id}");
         assert!(r.reason.as_deref().is_some_and(|s| s.contains("boxes")));
@@ -511,14 +403,14 @@ fn no_boxes_means_geometry_rules_are_not_run() {
 fn an_empty_snapshot_reports_everything_as_not_run() {
     let report = run(&snapshot(320.0, 600.0, None, Vec::new()));
     assert!(report.findings.is_empty());
-    assert_eq!(report.rule_runs.len(), 8);
+    assert_eq!(report.rule_runs.len(), 6);
     assert!(
         report
             .rule_runs
             .iter()
             .all(|r| r.not_run == Some(NotRun::CapabilityMissing))
     );
-    assert_eq!(report.summary.rules_not_run, 8);
+    assert_eq!(report.summary.rules_not_run, 6);
 }
 
 #[test]

@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pinned hero layer behind the navigation</title>
+<style>
+body { margin: 0; font: 16px/1.4 Arial, sans-serif; color: #111; background: #fff; }
+/* A pinned hero layer fills the viewport but paints below the navigation. */
+.hero-pin { position: fixed; top: 0; left: 0; right: 0; height: 300px; background: #dde8d0; z-index: 0; }
+nav { position: relative; z-index: 2; padding: 8px; }
+nav a { display: inline-block; padding: 8px; }
+main { position: relative; z-index: 1; padding: 0 8px; }
+</style>
+</head>
+<body>
+<div class="hero-pin"></div>
+<nav aria-label="Main"><a href="/chairs">Chairs</a> <a href="/tables">Tables</a> <a href="/benches">Benches</a></nav>
+<main id="main"><h1>Welcome</h1><p>Weatherproof furniture made of larch wood.</p></main>
+</body>
+</html>

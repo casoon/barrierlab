@@ -1,0 +1,16 @@
+{
+  "case": "clipped_ok",
+  "source": "Own reduced HTML: label that fits, text-overflow ellipsis (deliberate), sr-only 1px container, scrolling tab strip. None may report a clip or an overflow.",
+  "expectations": [
+    {
+      "viewport": "320x640",
+      "rule_id": "visual/container-clipped",
+      "verdict": "pass"
+    },
+    {
+      "viewport": "320x640",
+      "rule_id": "visual/viewport-overflow",
+      "verdict": "pass"
+    }
+  ]
+}

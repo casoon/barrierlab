@@ -8,17 +8,15 @@
 //!   ab und füllt [`a11y_dom::Backdrop`] für `a11y-rules` — es urteilt nicht
 //!   selbst über Kontrast,
 //! - Geometrieregeln (`visual/text-overlap`, `visual/viewport-overflow`,
-//!   `visual/container-clipped`, `visual/target-size-minimum`,
-//!   `visual/fixed-obscures-content`),
+//!   `visual/container-clipped`, `visual/fixed-obscures-content`),
 //! - deterministische Anomalien auf dem Bild (`visual/blank-viewport`,
-//!   `visual/broken-image-box`, `visual/text-edge-clip`),
+//!   `visual/broken-image-box`),
 //! - die Baseline-Entscheidung ([`compare_baseline`], `visual/regression`).
 //!
 //! # Was ein Befund heißt
 //!
 //! Nur harte, normdefinierte Geometrie darf `Outcome::Fail` liefern
-//! (waagerechter Überlauf bei 320 CSS-px, Zielgröße nach 2.5.8 ohne
-//! offene Ausnahme). Jede Heuristik meldet `Outcome::Review`.
+//! (waagerechter Überlauf bei 320 CSS-px). Jede Heuristik meldet `Outcome::Review`.
 //!
 //! # Nicht gelaufen ist nicht bestanden
 //!
@@ -35,7 +33,7 @@
 //! let report = run(&snapshot);
 //! assert!(report.findings.is_empty());
 //! // Alles blieb ungeprüft — und steht als solches im Bericht.
-//! assert_eq!(report.summary.rules_not_run, 8);
+//! assert_eq!(report.summary.rules_not_run, 6);
 //! ```
 
 #![forbid(unsafe_code)]
@@ -58,6 +56,6 @@ pub use baseline::{
 };
 pub use geometry::css_to_device_rect;
 pub use locale::Locale;
-pub use model::{VisualBox, VisualSnapshot};
+pub use model::{RectData, VisualBox, VisualCapture, VisualSnapshot};
 pub use registry::{METAS, Meta, meta};
 pub use run::{run, run_in};

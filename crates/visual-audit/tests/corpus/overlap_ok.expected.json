@@ -1,0 +1,11 @@
+{
+  "case": "overlap_ok",
+  "source": "Own reduced HTML: flex card with tight line-height heading and a paragraph with nested inline elements, the situations that look like overlaps in naive geometry.",
+  "expectations": [
+    {
+      "viewport": "320x640",
+      "rule_id": "visual/text-overlap",
+      "verdict": "pass"
+    }
+  ]
+}

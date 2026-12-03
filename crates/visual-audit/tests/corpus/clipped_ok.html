@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Badges that fit, truncate with an ellipsis or hide for screen readers</title>
+<style>
+body { margin: 0; padding: 8px; font: 16px/1.4 Arial, Helvetica, sans-serif; color: #111; background: #fff; }
+#badge { width: 260px; height: 24px; line-height: 1.2; overflow: hidden; border: 1px solid #111; padding: 0 4px; }
+#ellipsis { width: 120px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border: 1px solid #111; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.scroller { width: 200px; overflow-x: auto; white-space: nowrap; border: 1px solid #111; }
+</style>
+</head>
+<body>
+<main id="main"><h1>Garden chairs</h1>
+<div id="badge">Free delivery</div>
+<p id="ellipsis">A long product name that is cut with an ellipsis on purpose</p>
+<span class="sr-only">Prices include tax and a long explanatory sentence for screen readers</span>
+<div class="scroller">Tabs that scroll: Chairs Tables Benches Parasols Cushions</div></main>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "case": "reflow_ok",
+  "source": "Adopted from auditmysite visual_reflow_ok.html: exact 320px box, media-query-only width, script-capped width; the data table sits in a scroll wrapper (a table in a scroll container is the accepted pattern).",
+  "expectations": [
+    {
+      "viewport": "320x640",
+      "rule_id": "visual/viewport-overflow",
+      "verdict": "pass"
+    },
+    {
+      "viewport": "1280x800",
+      "rule_id": "visual/viewport-overflow",
+      "verdict": "pass"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "case": "clipped_tile_title",
+  "source": "Own reduced HTML: a nowrap title cut by an overflow:hidden box, at dpr 1 and dpr 2 (the only dpr 2 case). The pixel rule visual/text-edge-clip was removed after calibration; the geometry rule sees the same cut.",
+  "expectations": [
+    {
+      "viewport": "320x640",
+      "rule_id": "visual/container-clipped",
+      "verdict": "needs_review",
+      "node": "h2::text"
+    },
+    {
+      "viewport": "320x640@2x",
+      "rule_id": "visual/container-clipped",
+      "verdict": "needs_review",
+      "node": "h2::text"
+    }
+  ]
+}

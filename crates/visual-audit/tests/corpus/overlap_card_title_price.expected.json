@@ -1,0 +1,12 @@
+{
+  "case": "overlap_card_title_price",
+  "source": "Modelled on WCAG 2.2 failure F104 (clipped or overlapped content when text spacing changes): an absolutely positioned price lands on a wrapping title. Own reduced HTML; see docs/packages/visual-audit.md for the real observation.",
+  "expectations": [
+    {
+      "viewport": "320x640",
+      "rule_id": "visual/text-overlap",
+      "verdict": "needs_review",
+      "node": "h2::text"
+    }
+  ]
+}

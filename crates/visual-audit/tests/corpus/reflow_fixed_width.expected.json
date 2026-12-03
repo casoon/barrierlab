@@ -1,0 +1,17 @@
+{
+  "case": "reflow_fixed_width",
+  "source": "Adopted from auditmysite tests/fixtures/detection_corpus/visual_reflow_fixed_width.html (fixed 600px promo box), rendered at 320 and 1280 CSS px. WCAG 1.4.10.",
+  "expectations": [
+    {
+      "viewport": "320x640",
+      "rule_id": "visual/viewport-overflow",
+      "verdict": "violation",
+      "node": "promo"
+    },
+    {
+      "viewport": "1280x800",
+      "rule_id": "visual/viewport-overflow",
+      "verdict": "pass"
+    }
+  ]
+}

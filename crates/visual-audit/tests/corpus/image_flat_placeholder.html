@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lazy image that never loaded</title>
+<style>
+body { margin: 0; padding: 8px; font: 16px/1.4 Arial, Helvetica, sans-serif; color: #111; background: #fff; }
+img { display: block; width: 100%; max-width: 280px; height: 160px; }
+</style>
+</head>
+<body>
+<main id="main"><h1>Gallery</h1>
+<!-- A 1x1 transparent placeholder stays in place when the lazy-loading script does not run. -->
+<img alt="Garden chair" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="/chair.jpg"></main>
+</body>
+</html>

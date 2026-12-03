@@ -1,0 +1,12 @@
+{
+  "case": "fixed_header_covers_links",
+  "source": "Reduced from the common missing-padding fixed header; corpus relative corpus/interaction_focus_obscured.html. WCAG 2.4.11/2.4.12.",
+  "expectations": [
+    {
+      "viewport": "320x640",
+      "rule_id": "visual/fixed-obscures-content",
+      "verdict": "needs_review",
+      "node": "a:nth-of-type(1)"
+    }
+  ]
+}

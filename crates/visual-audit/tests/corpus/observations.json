@@ -1,0 +1,404 @@
+{
+  "collected_on": "2026-12-03",
+  "collector": "crates/visual-audit/xtask/collect.mjs (Chrome 158 headless, prefers-reduced-motion: reduce, scroll position 0)",
+  "viewports": [
+    "320x640",
+    "1280x800"
+  ],
+  "note": "Calibration data, not page content: no screenshots or HTML of third-party pages are stored. Counts are findings of the final rule set after the listed fixes, except entries with stage before_fix. verdict: true_positive and false_positive were checked against geometry or page structure; unverified means plausible from the geometry but not looked at in a screenshot. Verification 2026-12-03: full-page screenshots (xtask collect.mjs plus captureBeyondViewport, kept outside the repo) of the affected pages were cropped around each finding and looked at; entries with stage before_verification_fix are the counts before the rules learned to ignore hidden text and slivers.",
+  "sites": [
+    {
+      "name": "casoon",
+      "url": "https://www.casoon.de/"
+    },
+    {
+      "name": "barrierlab",
+      "url": "https://barrierlab.eu/"
+    },
+    {
+      "name": "bundesregierung",
+      "url": "https://www.bundesregierung.de/"
+    },
+    {
+      "name": "govuk",
+      "url": "https://www.gov.uk/"
+    },
+    {
+      "name": "tagesschau",
+      "url": "https://www.tagesschau.de/"
+    },
+    {
+      "name": "bbc",
+      "url": "https://www.bbc.com/news"
+    },
+    {
+      "name": "docsrs",
+      "url": "https://docs.rs/serde/latest/serde/"
+    },
+    {
+      "name": "mdn",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/overflow"
+    },
+    {
+      "name": "wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Web_accessibility"
+    },
+    {
+      "name": "booksshop",
+      "url": "https://books.toscrape.com/"
+    },
+    {
+      "name": "hackernews",
+      "url": "https://news.ycombinator.com/"
+    },
+    {
+      "name": "w3cwai",
+      "url": "https://www.w3.org/WAI/"
+    },
+    {
+      "name": "spiegel",
+      "url": "https://www.spiegel.de/"
+    },
+    {
+      "name": "python",
+      "url": "https://www.python.org/"
+    },
+    {
+      "name": "heise",
+      "url": "https://www.heise.de/"
+    },
+    {
+      "name": "sz",
+      "url": "https://www.sueddeutsche.de/"
+    },
+    {
+      "name": "stackoverflow",
+      "url": "https://stackoverflow.com/"
+    },
+    {
+      "name": "nytimes",
+      "url": "https://www.nytimes.com/"
+    },
+    {
+      "name": "ikea",
+      "url": "https://www.ikea.com/de/de/"
+    },
+    {
+      "name": "bild",
+      "url": "https://www.bild.de/"
+    },
+    {
+      "name": "zeit",
+      "url": "https://www.zeit.de/"
+    },
+    {
+      "name": "reddit",
+      "url": "https://www.reddit.com/"
+    },
+    {
+      "name": "apple",
+      "url": "https://www.apple.com/de/"
+    },
+    {
+      "name": "kicker",
+      "url": "https://www.kicker.de/"
+    }
+  ],
+  "sites_without_horizontal_scroll_at_320": "all 24 (document scrollWidth equals the viewport width in every capture), so visual/viewport-overflow has no real-world positive to show; it fired 0 times after the collector fixes",
+  "rules_never_fired_on_real_pages": [
+    "visual/viewport-overflow",
+    "visual/broken-image-box",
+    "visual/blank-viewport (only the nytimes false positive)"
+  ],
+  "observations": [
+    {
+      "url": "https://www.bbc.com/news",
+      "date": "2026-12-03",
+      "viewport": "1280x800",
+      "rule_id": "visual/fixed-obscures-content",
+      "outcome": "Review",
+      "findings": 2,
+      "verdict": "true_positive",
+      "note": "A cookie/consent overlay (onetrust, sourcepoint) is fixed over the first screen and the hit test confirms it paints above the links and text it covers."
+    },
+    {
+      "url": "https://www.bbc.com/news",
+      "date": "2026-12-03",
+      "viewport": "320x640",
+      "rule_id": "visual/fixed-obscures-content",
+      "outcome": "Review",
+      "findings": 1,
+      "verdict": "true_positive",
+      "note": "A cookie/consent overlay (onetrust, sourcepoint) is fixed over the first screen and the hit test confirms it paints above the links and text it covers."
+    },
+    {
+      "url": "https://www.bild.de/",
+      "date": "2026-12-03",
+      "viewport": "1280x800",
+      "rule_id": "visual/container-clipped",
+      "outcome": "Review",
+      "findings": 45,
+      "verdict": "false_positive",
+      "note": "Verified in screenshots (15 of 82 findings looked at, all alike; the rest share the geometry): the h3 is position:absolute, overflow:hidden, 16 px high and holds 48-76 px lines, so at most a quarter of each line is inside the clip and no ink is visible in the area; the teaser headline is baked into the image. Text hidden on purpose, not cut off. Fixed: MIN_VISIBLE_SHARE (1/3).",
+      "stage": "before_verification_fix"
+    },
+    {
+      "url": "https://www.bild.de/",
+      "date": "2026-12-03",
+      "viewport": "1280x800",
+      "rule_id": "visual/fixed-obscures-content",
+      "outcome": "Review",
+      "findings": 4,
+      "verdict": "true_positive",
+      "note": "A cookie/consent overlay (onetrust, sourcepoint) is fixed over the first screen and the hit test confirms it paints above the links and text it covers."
+    },
+    {
+      "url": "https://www.bild.de/",
+      "date": "2026-12-03",
+      "viewport": "1280x800",
+      "rule_id": "visual/text-overlap",
+      "outcome": "Review",
+      "findings": 16,
+      "verdict": "false_positive",
+      "note": "Verified in screenshots (7 of 16 looked at): the overlapping side is the same hidden headline (see container-clipped) or a 4 px sliver of a clipped kicker; no glyphs overlap visibly. Fixed: hidden text and slivers (height < 0.5 em) are skipped.",
+      "stage": "before_verification_fix"
+    },
+    {
+      "url": "https://www.bild.de/",
+      "date": "2026-12-03",
+      "viewport": "320x640",
+      "rule_id": "visual/container-clipped",
+      "outcome": "Review",
+      "findings": 37,
+      "verdict": "false_positive",
+      "note": "Verified in screenshots (15 of 82 findings looked at, all alike; the rest share the geometry): the h3 is position:absolute, overflow:hidden, 16 px high and holds 48-76 px lines, so at most a quarter of each line is inside the clip and no ink is visible in the area; the teaser headline is baked into the image. Text hidden on purpose, not cut off. Fixed: MIN_VISIBLE_SHARE (1/3).",
+      "stage": "before_verification_fix"
+    },
+    {
+      "url": "https://www.bild.de/",
+      "date": "2026-12-03",
+      "viewport": "320x640",
+      "rule_id": "visual/fixed-obscures-content",
+      "outcome": "Review",
+      "findings": 3,
+      "verdict": "true_positive",
+      "note": "A cookie/consent overlay (onetrust, sourcepoint) is fixed over the first screen and the hit test confirms it paints above the links and text it covers."
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "date": "2026-12-03",
+      "viewport": "320x640",
+      "rule_id": "visual/container-clipped",
+      "outcome": "Review",
+      "findings": 20,
+      "verdict": "true_positive",
+      "note": "Verified in screenshots (7 of 20 looked at, all alike): the 'Add to basket' button label is cut at the right edge of the product card ('Add to baske'). Real cut-off at 320 px."
+    },
+    {
+      "url": "https://books.toscrape.com/",
+      "date": "2026-12-03",
+      "viewport": "320x640",
+      "rule_id": "visual/text-overlap",
+      "outcome": "Review",
+      "findings": 7,
+      "verdict": "true_positive",
+      "note": "Title wraps to 3-4 lines in a fixed-height block and runs into the price line at 320 px (line boxes overlap 32-59%)."
+    },
+    {
+      "url": "https://www.heise.de/",
+      "date": "2026-12-03",
+      "viewport": "1280x800",
+      "rule_id": "visual/fixed-obscures-content",
+      "outcome": "Review",
+      "findings": 30,
+      "verdict": "true_positive",
+      "note": "A cookie/consent overlay (onetrust, sourcepoint) is fixed over the first screen and the hit test confirms it paints above the links and text it covers."
+    },
+    {
+      "url": "https://www.heise.de/",
+      "date": "2026-12-03",
+      "viewport": "320x640",
+      "rule_id": "visual/container-clipped",
+      "outcome": "Review",
+      "findings": 1,
+      "verdict": "undecidable",
+      "note": "The finding sits 28,500 px down in an area the screenshot does not paint (content-visibility); 3.5 px horizontal excess. Not decidable from pixels. (Earlier note: motivated CLIP_TOLERANCE.)"
+    },
+    {
+      "url": "https://www.heise.de/",
+      "date": "2026-12-03",
+      "viewport": "320x640",
+      "rule_id": "visual/fixed-obscures-content",
+      "outcome": "Review",
+      "findings": 11,
+      "verdict": "true_positive",
+      "note": "A cookie/consent overlay (onetrust, sourcepoint) is fixed over the first screen and the hit test confirms it paints above the links and text it covers."
+    },
+    {
+      "url": "https://www.ikea.com/de/de/",
+      "date": "2026-12-03",
+      "viewport": "1280x800",
+      "rule_id": "visual/fixed-obscures-content",
+      "outcome": "Review",
+      "findings": 8,
+      "verdict": "true_positive",
+      "note": "A cookie/consent overlay (onetrust, sourcepoint) is fixed over the first screen and the hit test confirms it paints above the links and text it covers."
+    },
+    {
+      "url": "https://www.ikea.com/de/de/",
+      "date": "2026-12-03",
+      "viewport": "320x640",
+      "rule_id": "visual/fixed-obscures-content",
+      "outcome": "Review",
+      "findings": 16,
+      "verdict": "true_positive",
+      "note": "A cookie/consent overlay (onetrust, sourcepoint) is fixed over the first screen and the hit test confirms it paints above the links and text it covers."
+    },
+    {
+      "url": "https://www.ikea.com/de/de/",
+      "date": "2026-12-03",
+      "viewport": "320x640",
+      "rule_id": "visual/text-overlap",
+      "outcome": "Review",
+      "findings": 4,
+      "verdict": "true_positive",
+      "note": "Verified in screenshots (4 of 4): 3 findings are a banner headline partly covered by the white price card ('Vorher: 6.99/St.' sits over it), the headline reads broken; 1 finding (tag label 'IKEA Family Preis' vs a box outside the label) shows no double text and is undecidable. Counted as 3 true positive, 1 undecidable."
+    },
+    {
+      "url": "https://www.spiegel.de/",
+      "date": "2026-12-03",
+      "viewport": "1280x800",
+      "rule_id": "visual/fixed-obscures-content",
+      "outcome": "Review",
+      "findings": 22,
+      "verdict": "true_positive",
+      "note": "A cookie/consent overlay (onetrust, sourcepoint) is fixed over the first screen and the hit test confirms it paints above the links and text it covers."
+    },
+    {
+      "url": "https://www.spiegel.de/",
+      "date": "2026-12-03",
+      "viewport": "320x640",
+      "rule_id": "visual/container-clipped",
+      "outcome": "Review",
+      "findings": 1,
+      "verdict": "true_positive",
+      "note": "Verified in a screenshot: the kicker 'Bundesverwaltungsgerich(t)' is cut at the right edge of the teaser; the last letter is missing."
+    },
+    {
+      "url": "https://www.spiegel.de/",
+      "date": "2026-12-03",
+      "viewport": "320x640",
+      "rule_id": "visual/fixed-obscures-content",
+      "outcome": "Review",
+      "findings": 8,
+      "verdict": "true_positive",
+      "note": "A cookie/consent overlay (onetrust, sourcepoint) is fixed over the first screen and the hit test confirms it paints above the links and text it covers."
+    },
+    {
+      "url": "https://stackoverflow.com/",
+      "date": "2026-12-03",
+      "viewport": "320x640",
+      "rule_id": "visual/fixed-obscures-content",
+      "outcome": "Review",
+      "findings": 38,
+      "verdict": "true_positive",
+      "note": "A cookie/consent overlay (onetrust, sourcepoint) is fixed over the first screen and the hit test confirms it paints above the links and text it covers."
+    },
+    {
+      "url": "https://www.sueddeutsche.de/",
+      "date": "2026-12-03",
+      "viewport": "1280x800",
+      "rule_id": "visual/fixed-obscures-content",
+      "outcome": "Review",
+      "findings": 2,
+      "verdict": "true_positive",
+      "note": "A cookie/consent overlay (onetrust, sourcepoint) is fixed over the first screen and the hit test confirms it paints above the links and text it covers."
+    },
+    {
+      "url": "https://www.sueddeutsche.de/",
+      "date": "2026-12-03",
+      "viewport": "320x640",
+      "rule_id": "visual/fixed-obscures-content",
+      "outcome": "Review",
+      "findings": 9,
+      "verdict": "true_positive",
+      "note": "A cookie/consent overlay (onetrust, sourcepoint) is fixed over the first screen and the hit test confirms it paints above the links and text it covers."
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/Web_accessibility",
+      "date": "2026-12-03",
+      "viewport": "1280x800",
+      "rule_id": "visual/container-clipped",
+      "outcome": "Review",
+      "findings": 2,
+      "verdict": "false_positive",
+      "note": "collapsed donation banner: text 4780 px beyond a clip box that is not shown. After the visibility filter 1 of 2 findings remains (hidden line next to a shown one); judged by geometry only, not looked at in a screenshot."
+    },
+    {
+      "url": "https://www.apple.com/de/",
+      "date": "2026-12-03",
+      "viewport": "320x640",
+      "rule_id": "visual/viewport-overflow",
+      "outcome": "Fail",
+      "findings": 1,
+      "verdict": "false_positive",
+      "note": "Gallery link 266 px beyond the viewport inside <main> with overflow-x: clip; the page does not scroll (scrollWidth 320). Fixed in the collector: a one-axis clip clamps descendants.",
+      "stage": "before_fix"
+    },
+    {
+      "url": "https://www.heise.de/",
+      "date": "2026-12-03",
+      "viewport": "320x640",
+      "rule_id": "visual/viewport-overflow",
+      "outcome": "Fail",
+      "findings": 1,
+      "verdict": "false_positive",
+      "note": "Footer text 9 px beyond the viewport under overflow-x: hidden on body; scrollWidth 320. Fixed in the collector: html/body overflow-x clips.",
+      "stage": "before_fix"
+    },
+    {
+      "url": "https://www.spiegel.de/",
+      "date": "2026-12-03",
+      "viewport": "320x640",
+      "rule_id": "visual/viewport-overflow",
+      "outcome": "Fail",
+      "findings": 4,
+      "verdict": "false_positive",
+      "note": "Carousel slides beyond the viewport after an experiment that stopped treating carousels as clipping containers; reverted, carousels stay clipping with their content clamped.",
+      "stage": "before_fix"
+    },
+    {
+      "url": "https://www.nytimes.com/",
+      "date": "2026-12-03",
+      "viewport": "1280x800",
+      "rule_id": "visual/blank-viewport",
+      "outcome": "Review",
+      "findings": 1,
+      "verdict": "false_positive",
+      "note": "Bot-block page whose text lives in an iframe: the collector saw no text box. Fixed: iframe/embed/object are boxed as image-like content.",
+      "stage": "before_fix"
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/Web_accessibility",
+      "date": "2026-12-03",
+      "viewport": "320x640",
+      "rule_id": "visual/text-edge-clip",
+      "outcome": "Review",
+      "findings": 2,
+      "verdict": "false_positive",
+      "note": "Hidden donation-banner button; the only two findings the rule ever produced on real pages. Rule removed.",
+      "stage": "before_fix"
+    },
+    {
+      "url": "https://www.casoon.de/",
+      "date": "2026-12-03",
+      "viewport": "1280x800",
+      "rule_id": "visual/fixed-obscures-content",
+      "outcome": "Review",
+      "findings": 9,
+      "verdict": "false_positive",
+      "note": "Reported by the auditmysite integration (not reproduced in this collector run: the pinned hero layer is not fixed at scroll 0 here): fixed layer overlapping nav links geometrically but painting below. Fixed by requiring a hit-test paint-order signal (top_nodes).",
+      "stage": "before_fix"
+    }
+  ]
+}

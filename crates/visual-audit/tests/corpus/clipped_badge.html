@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Badge that clips its text</title>
+<style>
+body { margin: 0; padding: 8px; font: 16px/1.4 Arial, Helvetica, sans-serif; color: #111; background: #fff; }
+/* One line at line-height 1.2 fits into 20px; at 1.5 (24px) or when the label wraps the text is cut off. */
+#badge { width: 120px; height: 20px; line-height: 1.2; overflow: hidden; border: 1px solid #111; padding: 0 4px; }
+</style>
+</head>
+<body>
+<main id="main"><h1>Garden chairs</h1>
+<div id="badge">Free delivery on all orders over fifty euros</div></main>
+</body>
+</html>

@@ -93,23 +93,6 @@ pub static METAS: &[Meta] = &[
         ),
     },
     Meta {
-        id: "visual/target-size-minimum",
-        wcag: &["2.5.8"],
-        primary_wcag: Some("2.5.8"),
-        severity: Severity::Medium,
-        needs_boxes: true,
-        needs_screenshot: false,
-        may_fail: true,
-        help: "Targets need at least 24 × 24 CSS pixels, or enough spacing: a 24 px circle \
-               centred on the target must not touch another target or the circle of \
-               another undersized target.",
-        help_de: de_text!(
-            "Ziele brauchen mindestens 24 × 24 CSS-Pixel oder genug Abstand: Ein Kreis von \
-             24 px Durchmesser um die Mitte des Ziels darf kein anderes Ziel und nicht den \
-             Kreis eines anderen zu kleinen Ziels berühren."
-        ),
-    },
-    Meta {
         id: "visual/fixed-obscures-content",
         wcag: &["2.4.11", "2.4.12"],
         primary_wcag: Some("2.4.11"),
@@ -129,7 +112,7 @@ pub static METAS: &[Meta] = &[
         id: "visual/blank-viewport",
         wcag: &[],
         primary_wcag: None,
-        severity: Severity::Medium,
+        severity: Severity::Low,
         needs_boxes: false,
         needs_screenshot: true,
         may_fail: false,
@@ -144,7 +127,7 @@ pub static METAS: &[Meta] = &[
         id: "visual/broken-image-box",
         wcag: &[],
         primary_wcag: None,
-        severity: Severity::Medium,
+        severity: Severity::Low,
         needs_boxes: true,
         needs_screenshot: true,
         may_fail: false,
@@ -153,21 +136,6 @@ pub static METAS: &[Meta] = &[
         help_de: de_text!(
             "Eine Bildbox von nennenswerter Größe, die in einer einzigen Farbfläche \
              gerendert wurde, kann ein defektes oder leeres Bild sein."
-        ),
-    },
-    Meta {
-        id: "visual/text-edge-clip",
-        wcag: &["1.4.4", "1.4.12"],
-        primary_wcag: Some("1.4.12"),
-        severity: Severity::Medium,
-        needs_boxes: true,
-        needs_screenshot: true,
-        may_fail: false,
-        help: "Glyph pixels directly at the clip edge of a text box suggest that the text \
-               is cut off.",
-        help_de: de_text!(
-            "Glyphenpixel unmittelbar an der Beschneidungskante einer Textbox deuten auf \
-             abgeschnittenen Text."
         ),
     },
     Meta {

@@ -1,0 +1,12 @@
+{
+  "case": "regression_card_changed",
+  "source": "Same card after a theme change (dark card): well beyond the default tolerance.",
+  "baseline": "regression_card",
+  "expectations": [
+    {
+      "viewport": "320x640",
+      "rule_id": "visual/regression",
+      "verdict": "needs_review"
+    }
+  ]
+}

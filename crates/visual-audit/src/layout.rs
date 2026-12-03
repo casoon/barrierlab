@@ -1,26 +1,41 @@
 //! Geometrieregeln auf den Layout-Boxen: reine Rechnung, kein Screenshot.
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 
 use a11y_dom::Rect;
 use a11y_report::{Evidence, Finding, Location, Severity};
 
 use crate::geometry::{
-    Tree, area, bottom, centre, gap, intersection_area, overlapping_pairs, rect_ok, rect_str, right,
+    Tree, area, bottom, intersection_area, overlapping_pairs, rect_ok, rect_str, right,
 };
 use crate::locale::{Locale, tr};
 use crate::model::{VisualBox, VisualSnapshot};
 use crate::run::Applic;
 
 /// Ab diesem Anteil der kleineren Box gilt eine Überlappung als wesentlich.
-const OVERLAP_RATIO: f64 = 0.15;
+/// Kalibriert (Korpus `observations.json`): eng gesetzte Zeilen (line-height
+/// unter 1,2) lassen die Glyphenboxen benachbarter Zeilen 17–24 % überlappen,
+/// Hoch- und Tiefgestelltes ebenso; 15 % meldete 806 Funde auf 14 Seiten.
+const OVERLAP_RATIO: f64 = 0.30;
+/// Eine Textbox, die niedriger als die Hälfte ihrer Schriftgröße ist, ist nur
+/// der Rest eines beschnittenen Textes (Kalibrierung bild.de: 4 px hohe
+/// Kicker-Reste); sie überlappt nichts Lesbares.
+const MIN_TEXT_HEIGHT_EM: f32 = 0.5;
 /// Breite, auf die WCAG 1.4.10 eine Seite umbrechen lässt.
 const REFLOW_WIDTH: f32 = 320.0;
 /// Toleranz in CSS-Pixeln gegen Rundung der Boxen.
 const TOLERANCE: f32 = 1.0;
-/// Mindestgröße eines Ziels (WCAG 2.5.8).
-const TARGET_MIN: f32 = 24.0;
-const TARGET_RADIUS: f32 = TARGET_MIN / 2.0;
+/// Ab wie vielen CSS-Pixeln Überstand Text über einen beschneidenden Container
+/// als abgeschnitten gilt. Kalibriert: 92 von 93 Funden auf heise.de ragten
+/// weniger als 2,5 px hinaus (Unterlängen, Zeilenhöhe), nicht lesbar abgeschnitten.
+const CLIP_TOLERANCE: f32 = 3.0;
+/// Unter einem Drittel der Textfläche, den der beschneidende Container zeigt,
+/// ist der Text absichtlich verborgen (visuell verstecktes Duplikat, zugeklappter
+/// Bereich) und nicht „abgeschnitten“. Geprüft am Screenshot (Kalibrierung
+/// bild.de: Überschrift in einem 16 px hohen Container, in der Fläche kein
+/// Pixel Text); echte Abschnitte zeigen den größten Teil (books.toscrape.com
+/// „Add to basket“ 90 %, spiegel.de Kicker 95 %).
+const MIN_VISIBLE_SHARE: f64 = 1.0 / 3.0;
 
 fn at(b: &VisualBox) -> Location {
     Location::node(b.node_id.clone())
@@ -30,18 +45,68 @@ fn not_applicable(reason: String) -> Applic {
     Applic::NotApplicable(reason)
 }
 
+/// Liegt die Box ganz außerhalb eines beschneidenden Vorfahren? Dann wird sie
+/// nicht gezeichnet und kann nichts überlappen (der Verlust ist Sache von
+/// `visual/container-clipped`).
+fn clipped_away(s: &VisualSnapshot<'_>, tree: &Tree, i: usize) -> bool {
+    let r = &s.boxes[i].rect;
+    tree.ancestors(i).any(|a| {
+        let c = &s.boxes[a];
+        c.overflow_clips && rect_ok(&c.rect) && intersection_area(r, &c.rect) <= 0.0
+    })
+}
+
+/// Anteil der Fläche der Box `i`, den die beschneidenden Vorfahren zeigen
+/// (Schnitt über alle; 1,0 ohne Beschneider).
+fn visible_share(s: &VisualSnapshot<'_>, tree: &Tree, i: usize) -> f64 {
+    let r = &s.boxes[i].rect;
+    let (mut x0, mut y0, mut x1, mut y1) = (r.x, r.y, right(r), bottom(r));
+    for a in tree.ancestors(i) {
+        let c = &s.boxes[a];
+        if c.overflow_clips && rect_ok(&c.rect) {
+            x0 = x0.max(c.rect.x);
+            y0 = y0.max(c.rect.y);
+            x1 = x1.min(right(&c.rect));
+            y1 = y1.min(bottom(&c.rect));
+        }
+    }
+    if x1 <= x0 || y1 <= y0 {
+        return 0.0;
+    }
+    f64::from((x1 - x0) * (y1 - y0)) / area(r)
+}
+
+/// Zeigt der Container mindestens eine Zeile desselben Elements zu mindestens
+/// einem Drittel? Sind alle Zeilen verborgen, ist der Text absichtlich weg; ist
+/// eine Zeile zu sehen, sind die verborgenen übrigen der Befund (Umbruch in
+/// einem Container fester Höhe).
+fn shown_somewhere(s: &VisualSnapshot<'_>, tree: &Tree, i: usize) -> bool {
+    let key = |id: &str| id.split("::text").next().unwrap_or(id).to_string();
+    let k = key(&s.boxes[i].node_id);
+    s.boxes.iter().enumerate().any(|(j, b)| {
+        b.is_text && key(&b.node_id) == k && visible_share(s, tree, j) >= MIN_VISIBLE_SHARE
+    })
+}
+
 /// `visual/text-overlap`: zwei nicht verschachtelte Textboxen überlappen sich
-/// über 15 % der kleineren Fläche. Immer `Review`: Die Box ist ein
+/// über 30 % der kleineren Fläche. Immer `Review`: Die Box ist ein
 /// Rechteck, der Text darin füllt es nicht aus (Zeilenumbrüche, Einzug).
 pub(crate) fn text_overlap(
     s: &VisualSnapshot<'_>,
     locale: Locale,
     out: &mut Vec<Finding>,
 ) -> Applic {
+    let tree = Tree::new(&s.boxes);
     let ids: Vec<usize> = (0..s.boxes.len())
         .filter(|&i| {
             let b = &s.boxes[i];
-            b.is_text && !b.is_fixed_or_sticky && rect_ok(&b.rect)
+            b.is_text
+                && !b.is_fixed_or_sticky
+                && rect_ok(&b.rect)
+                && !clipped_away(s, &tree, i)
+                && b.font_size_px
+                    .is_none_or(|f| b.rect.height >= f * MIN_TEXT_HEIGHT_EM)
+                && visible_share(s, &tree, i) >= MIN_VISIBLE_SHARE
         })
         .collect();
     if ids.len() < 2 {
@@ -52,7 +117,6 @@ pub(crate) fn text_overlap(
         ));
     }
     let rects: Vec<Rect> = ids.iter().map(|&i| s.boxes[i].rect).collect();
-    let tree = Tree::new(&s.boxes);
     for (p, q) in overlapping_pairs(&rects) {
         let (i, j) = (ids[p], ids[q]);
         if tree.related(i, j) {
@@ -137,7 +201,8 @@ pub(crate) fn viewport_overflow(
             continue;
         }
         let excess = right(&b.rect) - (s.viewport.x + s.viewport.width);
-        let finding = if at_reflow_width && !b.is_image {
+        let two_d = b.is_image || b.two_dimensional;
+        let finding = if at_reflow_width && !two_d {
             Finding::fail(
                 "visual/viewport-overflow",
                 tr!(
@@ -157,10 +222,11 @@ pub(crate) fn viewport_overflow(
                 "visual/viewport-overflow",
                 tr!(
                     locale,
-                    "The image {} extends {:.0}px beyond the {:.0}px viewport; images may \
-                     count as two-dimensional content, which is exempt.",
-                    "Das Bild {} ragt {:.0}px über den {:.0}px breiten Viewport hinaus; \
-                     Bilder können zweidimensionaler Inhalt sein, der ausgenommen ist.",
+                    "{} extends {:.0}px beyond the {:.0}px viewport; images, data tables \
+                     and the like may count as two-dimensional content, which is exempt.",
+                    "{} ragt {:.0}px über den {:.0}px breiten Viewport hinaus; Bilder, \
+                     Datentabellen und Ähnliches können zweidimensionaler Inhalt sein, \
+                     der ausgenommen ist.",
                     b.node_id,
                     excess,
                     s.viewport.width
@@ -220,7 +286,7 @@ pub(crate) fn container_clipped(
             .max(k.y - t.y)
             .max(right(t) - right(k))
             .max(bottom(t) - bottom(k));
-        if excess <= TOLERANCE {
+        if excess <= CLIP_TOLERANCE || !shown_somewhere(s, &tree, i) {
             continue;
         }
         out.push(
@@ -256,144 +322,11 @@ pub(crate) fn container_clipped(
     Applic::Ran
 }
 
-fn undersized(r: &Rect) -> bool {
-    r.width < TARGET_MIN || r.height < TARGET_MIN
-}
-
-/// Das Dokument eines Link-Ziels ohne Fragment; `None` bei Verweisen, deren
-/// Fragment die ganze Funktion ist.
-fn document_of(destination: &str) -> Option<&str> {
-    let doc = destination.trim().split('#').next().unwrap_or("");
-    (!doc.is_empty()).then_some(doc)
-}
-
-/// Berührt der 24-px-Kreis um die Mitte von `a` das Ziel `b`, oder — wenn `b`
-/// ebenfalls zu klein ist — dessen Kreis? Berühren ohne Schnittfläche zählt
-/// nicht (wie in `a11y-rules`).
-fn circle_crowds(a: &Rect, b: &Rect) -> bool {
-    let ca = centre(a);
-    gap(ca, b) < TARGET_RADIUS
-        || (undersized(b) && {
-            let cb = centre(b);
-            (ca.0 - cb.0).hypot(ca.1 - cb.1) < 2.0 * TARGET_RADIUS
-        })
-}
-
-/// Das Rechteck, in dem ein Ziel andere beeinflussen kann: bei zu kleinen
-/// Zielen die Vereinigung aus Box und Kreis, sonst die Box.
-fn reach(r: &Rect) -> Rect {
-    if !undersized(r) {
-        return *r;
-    }
-    let (cx, cy) = centre(r);
-    let x0 = r.x.min(cx - TARGET_RADIUS);
-    let y0 = r.y.min(cy - TARGET_RADIUS);
-    let x1 = right(r).max(cx + TARGET_RADIUS);
-    let y1 = bottom(r).max(cy + TARGET_RADIUS);
-    Rect {
-        x: x0,
-        y: y0,
-        width: x1 - x0,
-        height: y1 - y0,
-    }
-}
-
-/// `visual/target-size-minimum` (WCAG 2.5.8): ein Ziel unter 24 × 24 CSS-px,
-/// dessen 24-px-Kreis um die Mitte ein anderes Ziel oder den Kreis eines
-/// anderen zu kleinen Ziels berührt.
-///
-/// Ausnahmen laut Understanding: *Inline* (`in_running_text`), *User agent
-/// control* (`native_control`), *Essential* (`essential`) — vom Host gesetzt —
-/// und *Equivalent* (ein anderes Ziel mit gleichem Dokument-Ziel hat die
-/// Größe; aus `destination` berechnet). Ist ein Ziel inline-artig
-/// (`inline_level`), ohne dass der Host „im Satz“ bestätigt hat, bleibt die
-/// Ausnahme offen und der Befund ist `Review` statt `Fail`.
-pub(crate) fn target_size_minimum(
-    s: &VisualSnapshot<'_>,
-    locale: Locale,
-    out: &mut Vec<Finding>,
-) -> Applic {
-    let ids: Vec<usize> = (0..s.boxes.len())
-        .filter(|&i| s.boxes[i].is_interactive && rect_ok(&s.boxes[i].rect))
-        .collect();
-    if ids.is_empty() {
-        return not_applicable(tr!(
-            locale,
-            "no interactive boxes",
-            "keine interaktiven Boxen"
-        ));
-    }
-    let tree = Tree::new(&s.boxes);
-    let reaches: Vec<Rect> = ids.iter().map(|&i| reach(&s.boxes[i].rect)).collect();
-    let mut neighbour: Vec<Option<usize>> = vec![None; s.boxes.len()];
-    for (p, q) in overlapping_pairs(&reaches) {
-        let (i, j) = (ids[p], ids[q]);
-        if tree.related(i, j) {
-            continue;
-        }
-        for (a, b) in [(i, j), (j, i)] {
-            let (ra, rb) = (&s.boxes[a].rect, &s.boxes[b].rect);
-            if undersized(ra) && neighbour[a].is_none() && circle_crowds(ra, rb) {
-                neighbour[a] = Some(b);
-            }
-        }
-    }
-    let large_destinations: BTreeSet<&str> = ids
-        .iter()
-        .map(|&i| &s.boxes[i])
-        .filter(|b| !undersized(&b.rect))
-        .filter_map(|b| b.destination.as_deref().and_then(document_of))
-        .collect();
-
-    for &i in &ids {
-        let b = &s.boxes[i];
-        let Some(n) = neighbour[i] else { continue };
-        if b.in_running_text || b.native_control || b.essential {
-            continue;
-        }
-        if b.destination
-            .as_deref()
-            .and_then(document_of)
-            .is_some_and(|d| large_destinations.contains(d))
-        {
-            continue;
-        }
-        let other = &s.boxes[n];
-        let message = tr!(
-            locale,
-            "The target {} is {:.0} × {:.0}px, under 24 × 24px, and its 24px circle touches \
-             {}.",
-            "Das Ziel {} misst {:.0} × {:.0}px, unter 24 × 24px, und sein 24-px-Kreis \
-             berührt {}.",
-            b.node_id,
-            b.rect.width,
-            b.rect.height,
-            other.node_id
-        );
-        let finding = if b.inline_level {
-            Finding::review("visual/target-size-minimum", message)
-        } else {
-            Finding::fail("visual/target-size-minimum", message)
-        };
-        out.push(
-            finding
-                .with_severity(Severity::Medium)
-                .at(at(b))
-                .with_evidence([
-                    Evidence::computed("node", b.node_id.clone()),
-                    Evidence::computed("size", format!("{:.1}x{:.1}", b.rect.width, b.rect.height)),
-                    Evidence::computed("neighbour", other.node_id.clone()),
-                    Evidence::computed("rect", rect_str(&b.rect)),
-                    Evidence::computed("neighbour_rect", rect_str(&other.rect)),
-                ]),
-        );
-    }
-    Applic::Ran
-}
-
 /// `visual/fixed-obscures-content`: eine fixierte oder klebende Box überdeckt
 /// interaktiven Inhalt (2.4.11 ganz, 2.4.12 teilweise) oder zur Hälfte Text
-/// (Empfehlung ohne Erfolgskriterium). Immer `Review`: Die Momentaufnahme
+/// (Empfehlung ohne Erfolgskriterium) — aber nur, wenn der Treffertest
+/// (`top_nodes`) die fixierte Box an einem Probepunkt zuoberst zeigt; ohne
+/// diese Angabe läuft die Regel nicht. Immer `Review`: Die Momentaufnahme
 /// zeigt einen Scrollstand; ob der Inhalt beim Fokussieren sichtbar gescrollt
 /// wird, sieht nur ein Fokuslauf.
 pub(crate) fn fixed_obscures_content(
@@ -414,8 +347,30 @@ pub(crate) fn fixed_obscures_content(
             "keine fixierte oder klebende Box"
         ));
     }
+    // Ohne Treffertest ist die Paint-Reihenfolge unbekannt; Geometrie allein
+    // sagt nicht, ob die fixierte Box über oder unter dem Inhalt liegt.
+    if !ids
+        .iter()
+        .any(|&i| !s.boxes[i].is_fixed_or_sticky && s.boxes[i].top_nodes.is_some())
+    {
+        return Applic::Missing(tr!(
+            locale,
+            "no paint-order data (top_nodes) supplied",
+            "keine Paint-Reihenfolge (top_nodes) übergeben"
+        ));
+    }
     let rects: Vec<Rect> = ids.iter().map(|&i| s.boxes[i].rect).collect();
     let tree = Tree::new(&s.boxes);
+    let index: BTreeMap<&str, usize> = s
+        .boxes
+        .iter()
+        .enumerate()
+        .rev()
+        .map(|(i, b)| (b.node_id.as_str(), i))
+        .collect();
+    // Je verdeckter Box zählt nur der stärkste Verdecker; sonst melden ein
+    // fixierter Kopf und sein Textkind dasselbe doppelt.
+    let mut strongest: BTreeMap<usize, (f64, usize)> = BTreeMap::new();
     for (p, q) in overlapping_pairs(&rects) {
         let (i, j) = (ids[p], ids[q]);
         let (f, c) = match (s.boxes[i].is_fixed_or_sticky, s.boxes[j].is_fixed_or_sticky) {
@@ -426,6 +381,27 @@ pub(crate) fn fixed_obscures_content(
         if tree.related(f, c) {
             continue;
         }
+        // Nur wenn die fixierte Box an einem Probepunkt wirklich oben liegt.
+        let paints_above = s.boxes[c].top_nodes.as_ref().is_some_and(|tops| {
+            tops.iter()
+                .filter_map(|t| index.get(t.as_str()).copied())
+                .any(|t| t == f || tree.related(t, f))
+        });
+        if !paints_above {
+            continue;
+        }
+        // Text in einem Link: der Link trägt den Befund.
+        if !s.boxes[c].is_interactive && tree.ancestors(c).any(|a| s.boxes[a].is_interactive) {
+            continue;
+        }
+        let covered =
+            intersection_area(&s.boxes[f].rect, &s.boxes[c].rect) / area(&s.boxes[c].rect);
+        let better = strongest.get(&c).is_none_or(|&(best, _)| covered > best);
+        if better {
+            strongest.insert(c, (covered, f));
+        }
+    }
+    for (c, (_, f)) in strongest {
         let (fb, cb) = (&s.boxes[f], &s.boxes[c]);
         let inter = intersection_area(&fb.rect, &cb.rect);
         let covered = inter / area(&cb.rect);

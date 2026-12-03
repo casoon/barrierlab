@@ -1,0 +1,16 @@
+{
+  "case": "fixed_header_ok",
+  "source": "Same page with the offset the header needs; also at 1280x800.",
+  "expectations": [
+    {
+      "viewport": "320x640",
+      "rule_id": "visual/fixed-obscures-content",
+      "verdict": "pass"
+    },
+    {
+      "viewport": "1280x800",
+      "rule_id": "visual/fixed-obscures-content",
+      "verdict": "pass"
+    }
+  ]
+}

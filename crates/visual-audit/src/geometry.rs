@@ -77,10 +77,6 @@ pub(crate) fn bottom(r: &Rect) -> f32 {
     r.y + r.height
 }
 
-pub(crate) fn centre(r: &Rect) -> (f32, f32) {
-    (r.x + r.width / 2.0, r.y + r.height / 2.0)
-}
-
 pub(crate) fn area(r: &Rect) -> f64 {
     f64::from(r.width) * f64::from(r.height)
 }
@@ -90,13 +86,6 @@ pub(crate) fn intersection_area(a: &Rect, b: &Rect) -> f64 {
     let w = f64::from(right(a).min(right(b))) - f64::from(a.x.max(b.x));
     let h = f64::from(bottom(a).min(bottom(b))) - f64::from(a.y.max(b.y));
     if w > 0.0 && h > 0.0 { w * h } else { 0.0 }
-}
-
-/// Abstand eines Punkts zum Rechteck, 0 darin.
-pub(crate) fn gap(p: (f32, f32), r: &Rect) -> f32 {
-    let dx = (r.x - p.0).max(p.0 - right(r)).max(0.0);
-    let dy = (r.y - p.1).max(p.1 - bottom(r)).max(0.0);
-    dx.hypot(dy)
 }
 
 pub(crate) fn rect_str(r: &Rect) -> String {
