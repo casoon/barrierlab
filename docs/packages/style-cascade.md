@@ -55,7 +55,7 @@ flowchart LR
 | `Cascade::is_dark(node)` | the used colour scheme at an element (`Some(true)` dark) |
 | `Cascade::focus_indicator(node)` | whether focusing the element shows an indicator: `Shown`, `Removed` (outline gone without a replacement, F78) or `Unknown`; runs the cascade again with `:focus`, `:focus-visible` and `:focus-within` for that element |
 | `selector::Selector`, `Specificity`, `Mode` | selector matching; `Resting` for the cascade, `Possible` for "could this rule apply?", `Focused(NodeId)` for one element holding focus |
-| `parse_color`, `over`, `luminance` | CSS colours (including `oklch()`, `lab()`, `color-mix()` in srgb and oklab) and compositing |
+| `parse_color` | CSS colours (including `oklch()`, `lab()`, `color-mix()` in srgb and oklab); compositing and luminance live on `a11y_dom::Color` (`over` and `luminance` here are deprecated forwards) |
 | `Environment` | the assumed window: size, colour scheme, reduced motion; optional hover, pointer, contrast and forced-colors (`Unknown` when unset) |
 
 ## Sharing the rules across pages
