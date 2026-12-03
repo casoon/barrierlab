@@ -60,13 +60,10 @@ Crate-Konfiguration.
 **Ein neues Crate lässt sich damit nicht anlegen** — crates.io verlangt für die
 erste Version eine Veröffentlichung von Hand. Erst danach greift der Weg oben.
 
-Die visuelle Audit-Suite (`pixel-diff`, `visual-evidence`, `visual-audit`,
-`audit-score`, `visual-wasm`) steht deshalb mit `release = false` in
-`release-plz.toml`, bis ihre erste Version von Hand draußen ist. Reihenfolge:
-erst die a11y-Crates mit den `Color`-Methoden, die `visual-audit` braucht (über
-release-plz), dann `pixel-diff`, `audit-score`, `visual-evidence`,
-`visual-audit`, `visual-wasm` mit `cargo publish -p <crate>`; danach je Crate
-den Trusted Publisher eintragen und den `release = false`-Eintrag entfernen.
+Ein neues Crate steht deshalb bis zu seiner ersten Version mit `release = false`
+in `release-plz.toml`. Nach `cargo publish -p <crate>` den Trusted Publisher
+eintragen und den Eintrag entfernen. So zuletzt bei der visuellen Audit-Suite
+(0.1.0 am 2026-12-03).
 
 `xml-adapters` war so ein Fall. Es hängt von `xpath-eval` und `relax-ng` ab, die es als Dev-Abhängigkeit zurückholt: `xpath-eval` führt `xml-adapters` nur per `path` ohne `version` (Cargo lässt den Eintrag beim Verpacken weg), damit die Veröffentlichungsreihenfolge nicht zirkulär wird. Reihenfolge beim ersten Mal: `xml-adapters` von Hand, danach läuft alles über `release-plz`.
 - `repository`-Metadaten zeigen nach dem Import auf dieses Repository. Der erste
