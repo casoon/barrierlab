@@ -1,6 +1,6 @@
 ---
 title: "Overview"
-description: "The 20 crates in four layers, their dependencies and what each is for."
+description: "The 25 crates in four layers, their dependencies and what each is for."
 order: 0
 ---
 
@@ -19,19 +19,24 @@ comes from the tool that embeds the packages.
 | L0 | [`xpath-eval`](xpath-eval.md) | XPath 1.0, generic over the document model |
 | L0 | [`relax-ng`](relax-ng.md) | read and validate RELAX NG schemas |
 | L0 | [`schematron-engine`](schematron-engine.md) | ISO Schematron rules, XPath via `xpath-eval` |
+| L0 | [`pixel-diff`](pixel-diff.md) | perceptual RGBA image diff: YIQ, anti-aliasing, SSIM, ignore masks, change clusters |
 | L1 | [`a11y-dom`](a11y-dom.md) | document model as a trait plus capability tiers |
 | L1 | [`a11y-report`](a11y-report.md) | one finding and report model with stable JSON |
 | L1 | [`stylesheet-parse`](stylesheet-parse.md) | CSS stylesheets with their `@media` context |
 | L1 | [`html-conform`](html-conform.md) | HTML5 conformance, comparable to vnu, no JVM |
 | L1 | [`xml-adapters`](xml-adapters.md) | `roxmltree` adapters for RELAX NG, XPath and Schematron |
+| L1 | [`visual-evidence`](visual-evidence.md) | in-memory evidence from screenshots: crops, overlays, SHA-256 manifests |
 | L2 | [`accname`](accname.md) | accessible name and description per WAI-ARIA |
 | L2 | [`style-cascade`](style-cascade.md) | the CSS cascade without a browser: computed styles for contrast checks |
 | L2 | [`a11y-rules`](a11y-rules.md) | the rule set, generic over the document model |
 | L2 | [`a11y-static`](a11y-static.md) | browser-free audit of static HTML: HTML and fetched stylesheets in, one report out |
 | L2 | [`a11y-perception`](a11y-perception.md) | perception over browser data: AX tree, reading order, diff of two snapshots |
 | L2 | [`web-checks`](web-checks.md) | robots.txt, meta lengths, OpenGraph, JSON-LD, hreflang |
+| L2 | [`visual-audit`](visual-audit.md) | screenshot and layout audits: backdrop sampling, overlap, overflow, target size, baseline policy |
+| L2 | [`audit-score`](audit-score.md) | opt-in score and coverage over a report, with breakdown and CI gate |
 | L3 | [`a11y-wasm`](a11y-wasm.md) | the rule set as WebAssembly, on npm as `@casoon/a11y-wasm` |
 | L3 | [`html-conform-wasm`](html-conform-wasm.md) | HTML5 conformance checking as WebAssembly, on npm as `@casoon/html-conform-wasm` |
+| L3 | [`visual-wasm`](visual-wasm.md) | the visual audit suite as WebAssembly, on npm as `@casoon/visual-wasm` |
 
-All 20 are on crates.io. The four a11y crates `a11y-dom`, `a11y-report`, `accname` and
+The 20 crates outside the visual audit suite are on crates.io; `pixel-diff`, `visual-evidence`, `visual-audit`, `audit-score` and `visual-wasm` are not yet published. The four a11y crates `a11y-dom`, `a11y-report`, `accname` and
 `a11y-rules` are versioned together; all others independently.

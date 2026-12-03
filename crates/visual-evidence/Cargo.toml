@@ -1,0 +1,24 @@
+[package]
+name = "visual-evidence"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+description = "In-memory visual evidence generation for web audits: crops, RGBA highlight overlays and deterministic SHA-256 manifests."
+categories = ["multimedia::images", "web-programming"]
+keywords = ["evidence", "screenshot", "audit", "overlay", "accessibility"]
+readme = "README.md"
+
+[features]
+default = ["hash"]
+hash = ["dep:sha2"]
+png = ["pixel-diff/png"]
+
+[dependencies]
+pixel-diff = { workspace = true, features = ["serde"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { version = "0.10", default-features = false, optional = true }

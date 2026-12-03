@@ -1,0 +1,20 @@
+[package]
+name = "audit-score"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+description = "Transparent, profile-based quality scoring and coverage calculation over a11y-report."
+categories = ["accessibility", "web-programming"]
+keywords = ["accessibility", "score", "audit", "wcag", "quality"]
+readme = "README.md"
+
+[dependencies]
+a11y-report = { workspace = true }
+serde = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

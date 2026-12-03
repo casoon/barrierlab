@@ -1,0 +1,87 @@
+use crate::{PixelError, RgbaView};
+
+/// Window edge length in pixels.
+const WINDOW: usize = 8;
+/// Window stride in pixels.
+const STRIDE: usize = 4;
+/// `C1 = (0.01 * 255)^2`, stabilises the luminance term.
+const C1: f64 = 6.5025;
+/// `C2 = (0.03 * 255)^2`, stabilises the contrast/structure term.
+const C2: f64 = 58.5225;
+
+/// Luminance (Rec. 601, `0..=255`) with alpha blended against white.
+fn luminance(data: &[u8]) -> Vec<f64> {
+    data.chunks_exact(4)
+        .map(|p| {
+            let a = f64::from(p[3]) / 255.0;
+            let c = |v: u8| 255.0 + (f64::from(v) - 255.0) * a;
+            0.299 * c(p[0]) + 0.587 * c(p[1]) + 0.114 * c(p[2])
+        })
+        .collect()
+}
+
+fn positions(len: usize, win: usize) -> Vec<usize> {
+    let last = len - win;
+    let mut v: Vec<usize> = (0..=last).step_by(STRIDE).collect();
+    if v.last() != Some(&last) {
+        v.push(last); // cover the trailing edge
+    }
+    v
+}
+
+/// Structural similarity (mean SSIM) of two images, `0.0..=1.0`.
+///
+/// Computed on the luminance channel (Rec. 601, alpha blended against white) with
+/// `8x8` windows at stride `4`; windows are shifted back to cover the right and
+/// bottom edge, and images smaller than 8 pixels use a single window of the full
+/// side. Per window:
+/// `((2 mx my + C1)(2 cov + C2)) / ((mx^2 + my^2 + C1)(vx + vy + C2))` with
+/// `C1 = 6.5025`, `C2 = 58.5225` and population variances. The mean over all
+/// windows is clamped to `0.0..=1.0`. Identical images yield exactly `1.0`.
+///
+/// # Errors
+///
+/// [`PixelError::DimensionMismatch`] and the validation errors of [`RgbaView::new`].
+pub fn ssim(a: RgbaView<'_>, b: RgbaView<'_>) -> Result<f64, PixelError> {
+    a.validate()?;
+    b.validate()?;
+    if (a.width, a.height) != (b.width, b.height) {
+        return Err(PixelError::DimensionMismatch {
+            a: (a.width, a.height),
+            b: (b.width, b.height),
+        });
+    }
+    if a.data == b.data {
+        return Ok(1.0);
+    }
+    let (w, h) = (a.width as usize, a.height as usize);
+    let (la, lb) = (luminance(a.data), luminance(b.data));
+    let (ww, wh) = (WINDOW.min(w), WINDOW.min(h));
+    let n = (ww * wh) as f64;
+
+    let (mut sum, mut count) = (0.0_f64, 0_u64);
+    for &y0 in &positions(h, wh) {
+        for &x0 in &positions(w, ww) {
+            let (mut sa, mut sb, mut saa, mut sbb, mut sab) = (0.0, 0.0, 0.0, 0.0, 0.0);
+            for y in y0..y0 + wh {
+                for x in x0..x0 + ww {
+                    let (p, q) = (la[y * w + x], lb[y * w + x]);
+                    sa += p;
+                    sb += q;
+                    saa += p * p;
+                    sbb += q * q;
+                    sab += p * q;
+                }
+            }
+            let (ma, mb) = (sa / n, sb / n);
+            let va = (saa / n - ma * ma).max(0.0);
+            let vb = (sbb / n - mb * mb).max(0.0);
+            let cov = sab / n - ma * mb;
+            let s = ((2.0 * ma * mb + C1) * (2.0 * cov + C2))
+                / ((ma * ma + mb * mb + C1) * (va + vb + C2));
+            sum += s;
+            count += 1;
+        }
+    }
+    Ok((sum / count as f64).clamp(0.0, 1.0))
+}

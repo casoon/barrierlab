@@ -1,0 +1,25 @@
+[package]
+name = "pixel-diff"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+description = "Perceptual RGBA image diffing (YIQ pixelmatch, anti-aliasing, SSIM, ignore masks, diff clusters) in safe Rust."
+categories = ["multimedia::images", "development-tools::testing"]
+keywords = ["pixelmatch", "image-diff", "ssim", "visual-regression", "screenshot"]
+readme = "README.md"
+
+[features]
+default = []
+png = ["dep:png"]
+serde = ["dep:serde"]
+
+[dependencies]
+png = { version = "0.18", optional = true }
+serde = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

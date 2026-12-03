@@ -1,0 +1,35 @@
+[package]
+name = "visual-wasm"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+description = "WASM boundary for the visual audit suite: backdrop sampling, layout and pixel audits, baseline diffs and overlays on raw RGBA from the browser canvas."
+categories = ["accessibility", "web-programming", "wasm"]
+keywords = ["accessibility", "visual-testing", "wasm", "webassembly", "screenshot"]
+readme = "README.md"
+
+[features]
+# Deutsche Befundtexte (`locale: "de"`): +1,8 KiB gzip im WASM-Bundle, deshalb
+# standardmäßig an; `--no-default-features` lässt sie weg.
+default = ["de"]
+de = ["visual-audit/de"]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+a11y-dom = { workspace = true }
+a11y-report = { workspace = true }
+pixel-diff = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde-wasm-bindgen = "0.6"
+wasm-bindgen = "0.2"
+# Über das Workspace-Manifest ohne Vorgabe-Features: kein sha2 im Bundle,
+# `de` nur über das eigene Feature.
+visual-audit = { workspace = true }
+visual-evidence = { workspace = true }
