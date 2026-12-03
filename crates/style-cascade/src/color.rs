@@ -3,6 +3,18 @@
 
 use a11y_dom::Color;
 
+/// Relative Leuchtdichte nach WCAG 2.2 (sRGB), 0,0 bis 1,0.
+#[deprecated(since = "0.4.2", note = "use a11y_dom::Color::relative_luminance")]
+pub fn luminance(c: Color) -> f64 {
+    c.relative_luminance()
+}
+
+/// `a` über `b` gelegt; das Ergebnis ist deckend.
+#[deprecated(since = "0.4.2", note = "use a11y_dom::Color::composite_over")]
+pub fn over(a: Color, b: Color) -> Color {
+    a.composite_over(b)
+}
+
 /// Liest eine Farbe. `None` für alles, was sich nicht ohne Weiteres in sRGB
 /// ausdrücken lässt (`color-mix()`, `oklch()`, `var()` …) und für
 /// `currentcolor`, das der Aufrufer auflösen muss.
@@ -83,25 +95,6 @@ fn system_color(v: &str, dark: bool) -> Option<Color> {
         b: rgb as u8,
         a: 255,
     })
-}
-
-/// Relative Leuchtdichte nach WCAG 2.2 (sRGB), 0,0 bis 1,0. Alpha bleibt
-/// unberücksichtigt: erst über einen Untergrund legen ([`over`]).
-pub fn luminance(c: Color) -> f64 {
-    let k = |v: u8| f64::from(linear(f32::from(v) / 255.0));
-    0.2126 * k(c.r) + 0.7152 * k(c.g) + 0.0722 * k(c.b)
-}
-
-/// `a` über `b` gelegt; das Ergebnis ist deckend.
-pub fn over(a: Color, b: Color) -> Color {
-    let alpha = f32::from(a.a) / 255.0;
-    let m = |v: u8, h: u8| (f32::from(v) * alpha + f32::from(h) * (1.0 - alpha)).round() as u8;
-    Color {
-        r: m(a.r, b.r),
-        g: m(a.g, b.g),
-        b: m(a.b, b.b),
-        a: 255,
-    }
 }
 
 fn funktion<'a>(v: &'a str, name: &str) -> Option<&'a str> {
@@ -788,39 +781,6 @@ mod tests {
         );
         let halb = parse_color("color-mix(in oklab, white 50%, transparent)", false).unwrap();
         assert_eq!((halb.r, halb.g, halb.b, halb.a), (255, 255, 255, 128));
-    }
-
-    #[test]
-    fn leuchtdichte() {
-        let l = |r, g, b| luminance(Color { r, g, b, a: 255 });
-        assert!((l(255, 255, 255) - 1.0).abs() < 1e-6);
-        assert!(l(0, 0, 0).abs() < 1e-9);
-        assert!((l(119, 119, 119) - 0.184).abs() < 0.002);
-    }
-
-    #[test]
-    fn ueberlagerung() {
-        let halb = Color {
-            r: 0,
-            g: 0,
-            b: 0,
-            a: 128,
-        };
-        let weiss = Color {
-            r: 255,
-            g: 255,
-            b: 255,
-            a: 255,
-        };
-        assert_eq!(
-            over(halb, weiss),
-            Color {
-                r: 127,
-                g: 127,
-                b: 127,
-                a: 255
-            }
-        );
     }
 
     #[test]

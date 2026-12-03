@@ -14,6 +14,7 @@ mod media;
 pub mod selector;
 pub use media::Environment;
 mod color;
+#[allow(deprecated)]
 pub use color::{luminance, over, parse_color};
 mod cascade;
 mod generated;

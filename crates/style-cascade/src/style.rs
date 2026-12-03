@@ -8,7 +8,7 @@
 use a11y_dom::{Color, ColorPairs, ComputedStyle, Node, NodeKind, ancestors};
 
 use crate::cascade::{Cascade, Specified};
-use crate::color::{luminance, over, parse_color};
+use crate::color::parse_color;
 use crate::pairs::{PaintLayer, compose_color_pairs, gradient_stops, shadow_tokens};
 use crate::value::{font_size_px, font_weight, laenge, tokens};
 
@@ -289,7 +289,7 @@ impl Cascade {
             schichten
                 .into_iter()
                 .rev()
-                .fold(grund, |unten, c| over(c, unten)),
+                .fold(grund, |unten, c| c.composite_over(unten)),
         )
     }
 
@@ -365,20 +365,30 @@ impl Cascade {
             }
         }
         let leinwand = self.canvas(n)?;
-        let grund = unten.into_iter().rev().fold(leinwand, |u, c| over(c, u));
+        let grund = unten
+            .into_iter()
+            .rev()
+            .fold(leinwand, |u, c| c.composite_over(u));
         let farben: Vec<Color> = stufen
             .iter()
-            .map(|c| vorn.iter().rev().fold(over(*c, grund), |u, v| over(*v, u)))
+            .map(|c| {
+                vorn.iter()
+                    .rev()
+                    .fold(c.composite_over(grund), |u, v| v.composite_over(u))
+            })
             .collect();
-        let mut proben: Vec<f64> = farben.iter().map(|c| luminance(*c)).collect();
+        let mut proben: Vec<f64> = farben.iter().map(|c| c.relative_luminance()).collect();
         for w in farben.windows(2) {
             let m = |a: u8, b: u8| ((u16::from(a) + u16::from(b)) / 2) as u8;
-            proben.push(luminance(Color {
-                r: m(w[0].r, w[1].r),
-                g: m(w[0].g, w[1].g),
-                b: m(w[0].b, w[1].b),
-                a: 255,
-            }));
+            proben.push(
+                Color {
+                    r: m(w[0].r, w[1].r),
+                    g: m(w[0].g, w[1].g),
+                    b: m(w[0].b, w[1].b),
+                    a: 255,
+                }
+                .relative_luminance(),
+            );
         }
         Some(proben)
     }
@@ -466,7 +476,7 @@ impl Cascade {
         } else {
             self.color(n).and_then(|c| match (c.a, bg) {
                 (255, _) => Some(c),
-                (_, Some(b)) => Some(over(c, b)),
+                (_, Some(b)) => Some(c.composite_over(b)),
                 _ => None,
             })
         };

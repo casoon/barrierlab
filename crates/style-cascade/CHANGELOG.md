@@ -5,6 +5,12 @@ Alle nennenswerten Änderungen an `style-cascade` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-03
+
+### Deprecated
+
+- **`luminance` und `over`:** WCAG-Leuchtdichte und Überlagerung kommen aus `a11y_dom::Color::relative_luminance` und `Color::composite_over`; die beiden Funktionen leiten nur noch dorthin weiter. Ergebnisse unverändert (geprüft über alle Graustufen und 2,4 Mio. Farben, keine Schwelle 3,0/4,5/7,0 kippt), die Überlagerung rechnet jetzt in f64.
+
 ## [0.4.1] - 2026-11-26
 
 ### Added

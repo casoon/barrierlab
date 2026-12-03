@@ -8,7 +8,7 @@
 
 use a11y_dom::{Color, ColorPairs};
 
-use crate::color::{over, parse_color, teile_oberste_ebene};
+use crate::color::{parse_color, teile_oberste_ebene};
 use crate::value::tokens;
 
 /// Ein Element der Kette vom Text nach außen: seine Hintergrundfarbe, die
@@ -171,10 +171,10 @@ pub fn compose_color_pairs(
         for s in &schichten {
             hinten.push(c);
             if let Some(f) = s.background_color {
-                c = over(f, c);
+                c = f.composite_over(c);
             }
             if let Some(st) = &s.gradient {
-                let farben: Vec<Color> = st.iter().map(|s| over(*s, c)).collect();
+                let farben: Vec<Color> = st.iter().map(|s| s.composite_over(c)).collect();
                 let mitte = |a: u8, b: u8| ((u16::from(a) + u16::from(b)) / 2) as u8;
                 let mut proben = farben.clone();
                 proben.extend(farben.windows(2).map(|w| Color {
@@ -186,7 +186,7 @@ pub fn compose_color_pairs(
                 c = *proben.get(v)?;
             }
         }
-        let (mut t, mut b) = (over(text, c), c);
+        let (mut t, mut b) = (text.composite_over(c), c);
         for (i, s) in schichten.iter().enumerate().rev() {
             if s.opacity < 1.0 {
                 t = mische(hinten[i], t, s.opacity);
