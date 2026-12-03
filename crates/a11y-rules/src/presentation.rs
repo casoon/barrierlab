@@ -353,10 +353,9 @@ pub(crate) fn link_color_only<D: Rendering>(doc: &D, locale: Locale, out: &mut V
             parent_style.color,
             parent_style.background_color,
         ) {
-            (Some(a), Some(b), Some(h)) => Some(crate::rendering::ratio(
-                crate::rendering::over(a, h),
-                crate::rendering::over(b, h),
-            )),
+            (Some(a), Some(b), Some(h)) => {
+                Some(a.composite_over(h).contrast_ratio(b.composite_over(h)))
+            }
             _ => None,
         };
         let finding = if color_distance.is_some_and(|v| v >= 3.0) {

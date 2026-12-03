@@ -365,7 +365,7 @@ note = "Ausnahme für die Beschriftung inaktiver Bedienelemente entfernt (ACT af
 id = "contrast/text-insufficient"
 file = "src/rendering.rs"
 kind = "early-return"
-find = '''        (Some(front), Some(back)) if over(front, back) == back => return None,'''
+find = '''        (Some(front), Some(back)) if front.composite_over(back) == back => return None,'''
 replace = '''        (Some(front), Some(back)) if false => return None,'''
 test = "korpus"
 expect = "killed"
@@ -387,8 +387,8 @@ note = "Nur Satzzeichen und Symbole: offen statt FAIL (ACT afw4f7, not human lan
 id = "contrast/text-undetermined"
 file = "src/rendering.rs"
 kind = "drop-condition"
-find = '''                    || halo.iter().any(|h| !narrowly(ratio(*t, over(*h, *b)), s))'''
-replace = '''                    || false'''
+find = '''                        .any(|h| !narrowly(t.contrast_ratio(h.composite_over(*b)), s))'''
+replace = '''                        .any(|_| false)'''
 test = "korpus"
 expect = "killed"
 note = "Ein Schatten als Halo macht aus FAIL eine offene Frage (Understanding 1.4.3, ACT afw4f7)."

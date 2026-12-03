@@ -40,45 +40,6 @@ fn at(id: NodeId) -> Location {
     Location::node(id.to_string())
 }
 
-/// Relative Leuchtdichte nach WCAG 2.x, Definition „relative luminance".
-fn luminance(c: Color) -> f64 {
-    fn channel(v: u8) -> f64 {
-        let s = f64::from(v) / 255.0;
-        if s <= 0.03928 {
-            s / 12.92
-        } else {
-            ((s + 0.055) / 1.055).powf(2.4)
-        }
-    }
-    0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b)
-}
-
-/// Kontrastverhältnis nach WCAG 2.x, 1,0 bis 21,0.
-pub(crate) fn ratio(front: Color, back: Color) -> f64 {
-    let (a, b) = (luminance(front), luminance(back));
-    let (light, dark) = if a >= b { (a, b) } else { (b, a) };
-    (light + 0.05) / (dark + 0.05)
-}
-
-/// Legt eine teildurchsichtige Farbe über eine deckende.
-///
-/// Der Host löst die Transparenz des *Hintergrunds* auf, nicht die des
-/// Vordergrunds: `color: rgba(0,0,0,.5)` bleibt als solches stehen und wird
-/// erst hier verrechnet.
-pub(crate) fn over(front: Color, back: Color) -> Color {
-    if front.a == 255 {
-        return front;
-    }
-    let a = f64::from(front.a) / 255.0;
-    let mix = |v: u8, h: u8| (f64::from(v) * a + f64::from(h) * (1.0 - a)).round() as u8;
-    Color {
-        r: mix(front.r, back.r),
-        g: mix(front.g, back.g),
-        b: mix(front.b, back.b),
-        a: 255,
-    }
-}
-
 /// Großer Text im Sinne von WCAG 1.4.3: ab 18 pt, oder ab 14 pt bei fett.
 ///
 /// Gerechnet wird in CSS-Pixeln, weil der berechnete Stil sie liefert:
@@ -247,15 +208,14 @@ fn span(front: Color, sample: &[f64]) -> Option<(f64, f64)> {
     }
     // Halbdurchsichtige Schrift wird gegen Weiß verrechnet; der genaue
     // Untergrund ist hier gerade unbekannt.
-    let front = luminance(over(
-        front,
-        Color {
+    let front = front
+        .composite_over(Color {
             r: 255,
             g: 255,
             b: 255,
             a: 255,
-        },
-    ));
+        })
+        .relative_luminance();
     let mut v: Vec<f64> = sample
         .iter()
         .map(|l| ratio_lum(front, l.clamp(0.0, 1.0)))
@@ -314,8 +274,10 @@ fn measure<'d, D: Rendering>(
         });
     }
     Some(match (style.color, style.background_color) {
-        (Some(front), Some(back)) if over(front, back) == back => return None,
-        (Some(front), Some(back)) => Measurement::Value(ratio(over(front, back), back), large),
+        (Some(front), Some(back)) if front.composite_over(back) == back => return None,
+        (Some(front), Some(back)) => {
+            Measurement::Value(front.composite_over(back).contrast_ratio(back), large)
+        }
         (Some(front), None) => match doc
             .sampled_backdrop(n)
             .and_then(|b| span(front, &b.luminance))
@@ -362,7 +324,7 @@ fn opacity_of(m: &Measurement) -> Option<(f64, Color)> {
     };
     let best = pairs
         .iter()
-        .max_by(|a, b| ratio(a.0, a.1).total_cmp(&ratio(b.0, b.1)))?;
+        .max_by(|a, b| a.0.contrast_ratio(a.1).total_cmp(&b.0.contrast_ratio(b.1)))?;
     (*o < 1.0).then_some((*o, best.0))
 }
 
@@ -430,14 +392,16 @@ fn verdicts(
             } else {
                 threshold_small
             };
-            let values: Vec<f64> = pairs.iter().map(|(t, b)| ratio(*t, *b)).collect();
+            let values: Vec<f64> = pairs.iter().map(|(t, b)| t.contrast_ratio(*b)).collect();
             let min = values.iter().copied().fold(f64::INFINITY, f64::min);
             let max = values.iter().copied().fold(0.0, f64::max);
             // Ein Schatten in einer Farbe, gegen die der Text die Schwelle
             // erreicht, kann als Halo der Hintergrund der Glyphen sein.
             let rescued = pairs.iter().any(|(t, b)| {
-                !narrowly(ratio(*t, *b), s)
-                    || halo.iter().any(|h| !narrowly(ratio(*t, over(*h, *b)), s))
+                !narrowly(t.contrast_ratio(*b), s)
+                    || halo
+                        .iter()
+                        .any(|h| !narrowly(t.contrast_ratio(h.composite_over(*b)), s))
             });
             let u = if !narrowly(min, s) {
                 Verdict::Passes
@@ -885,7 +849,7 @@ fn control_contrast<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding
             );
             continue;
         };
-        let value = ratio(over(limit, back), back);
+        let value = limit.composite_over(back).contrast_ratio(back);
         if value >= 3.0 {
             continue;
         }
@@ -1021,17 +985,17 @@ mod tests {
 
     #[test]
     fn ratio_black_on_white_is_21() {
-        assert!((ratio(BLACK, WHITE) - 21.0).abs() < 0.01);
+        assert!((BLACK.contrast_ratio(WHITE) - 21.0).abs() < 0.01);
     }
 
     #[test]
     fn ratio_is_symmetric() {
-        assert!((ratio(BLACK, WHITE) - ratio(WHITE, BLACK)).abs() < 1e-9);
+        assert!((BLACK.contrast_ratio(WHITE) - WHITE.contrast_ratio(BLACK)).abs() < 1e-9);
     }
 
     #[test]
     fn same_color_yields_one() {
-        assert!((ratio(WHITE, WHITE) - 1.0).abs() < 1e-9);
+        assert!((WHITE.contrast_ratio(WHITE) - 1.0).abs() < 1e-9);
     }
 
     /// Die Referenzwerte stammen aus WCAG 1.4.3: #767676 ist die dunkelste
@@ -1044,7 +1008,7 @@ mod tests {
             b: 0x76,
             a: 255,
         };
-        let v = ratio(gray, WHITE);
+        let v = gray.contrast_ratio(WHITE);
         assert!(v >= 4.5, "{v} sollte 4,5 erreichen");
         assert!(v < 4.6, "{v} sollte knapp darüber liegen");
     }
@@ -1057,7 +1021,7 @@ mod tests {
             b: 0,
             a: 128,
         };
-        let mixed = over(half, WHITE);
+        let mixed = half.composite_over(WHITE);
         assert_eq!(mixed.a, 255);
         assert_eq!(mixed.r, 127);
     }

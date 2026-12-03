@@ -7,6 +7,10 @@ Repository `casoon/a11y-core`.
 
 ## [Unreleased]
 
+### Added
+
+- **`Color`:** `relative_luminance()`, `contrast_ratio(other)` und `composite_over(back)` — die WCAG-2.x-Kontrastmathematik, bisher privat in `a11y-rules`, jetzt für alle Pakete über dem Modell gemeinsam.
+
 ## [0.31.4] - 2026-12-02
 
 ### Changed
