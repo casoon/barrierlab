@@ -1,0 +1,11 @@
+{
+  "case": "fixed_behind_nav",
+  "source": "Reduced from an observation on casoon.de (2026-12-03): a pinned hero layer (position: fixed) overlaps the navigation links geometrically but paints below them; geometry alone reported nine false Review findings. The paint-order signal (top_nodes) removes them.",
+  "expectations": [
+    {
+      "viewport": "320x640",
+      "rule_id": "visual/fixed-obscures-content",
+      "verdict": "pass"
+    }
+  ]
+}

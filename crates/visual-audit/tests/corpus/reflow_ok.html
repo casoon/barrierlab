@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Responsive page, exact fit and a scrolling table</title>
+<style>
+body { margin: 0; color: #111; background: #fff; font: 16px/1.4 Arial, sans-serif; }
+#exact { width: 320px; box-sizing: border-box; border: 1px solid #111; }
+@media (min-width: 400px) { #wide-desktop { width: 900px; } }
+#capped-late { width: 600px; }
+.scroll { overflow-x: auto; }
+#prices { width: 700px; border-collapse: collapse; }
+td, th { padding: 4px 8px; text-align: left; }
+</style>
+</head>
+<body>
+<main id="main"><h1>Price list</h1>
+<div id="exact"><p>Prices valid from October.</p></div>
+<div id="wide-desktop"><p>Compare all models below.</p></div>
+<div id="capped-late"><p>Delivery within five working days.</p></div>
+<div class="scroll"><table id="prices"><caption>Prices per model and size</caption>
+<tr><th scope="col">Model</th><th scope="col">Small</th><th scope="col">Medium</th><th scope="col">Large</th><th scope="col">Extra large</th></tr>
+<tr><th scope="row">Larch</th><td>120 euros</td><td>150 euros</td><td>180 euros</td><td>210 euros</td></tr></table></div></main>
+<script>window.addEventListener("load", function () { document.getElementById("capped-late").style.maxWidth = "100%"; });</script>
+</body>
+</html>

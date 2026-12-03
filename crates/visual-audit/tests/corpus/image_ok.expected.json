@@ -1,0 +1,11 @@
+{
+  "case": "image_ok",
+  "source": "Own reduced HTML: image with real content.",
+  "expectations": [
+    {
+      "viewport": "320x640",
+      "rule_id": "visual/broken-image-box",
+      "verdict": "pass"
+    }
+  ]
+}

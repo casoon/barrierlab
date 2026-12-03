@@ -1,0 +1,12 @@
+{
+  "case": "clipped_badge",
+  "source": "Reduced from the existing corpus case corpus/visual_text_spacing_clipped.html (badge with fixed height and overflow:hidden), with a longer label so the cut is real in the render. WCAG 1.4.12 / F104.",
+  "expectations": [
+    {
+      "viewport": "320x640",
+      "rule_id": "visual/container-clipped",
+      "verdict": "needs_review",
+      "node": "badge::text"
+    }
+  ]
+}

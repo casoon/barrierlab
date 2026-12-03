@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Product card: price over the title</title>
+<style>
+body { margin: 0; padding: 8px; font: 16px/1.4 Arial, Helvetica, sans-serif; color: #111; background: #fff; }
+.card { position: relative; width: 280px; height: 70px; border: 1px solid #888; padding: 6px; }
+.card h2 { margin: 0; font-size: 20px; }
+/* Absolutely positioned price: at larger text or longer titles it lands on the title. */
+.price { position: absolute; top: 12px; right: 8px; font-size: 18px; font-weight: 700; }
+</style>
+</head>
+<body>
+<main><div class="card"><h2>Weatherproof garden chair, larch</h2><span class="price">129 EUR</span></div></main>
+</body>
+</html>

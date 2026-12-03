@@ -1,6 +1,6 @@
 ---
 title: "visual-audit"
-description: "Screenshot and layout geometry audits: backdrop sampling, overlap, overflow, target size, visual anomalies and a baseline diff policy in the shared finding model."
+description: "Screenshot and layout geometry audits: backdrop sampling, overlap, overflow, clipping, fixed layers, visual anomalies and a baseline diff policy in the shared finding model."
 order: 20
 ---
 
@@ -16,6 +16,10 @@ clock, no browser types, `#![forbid(unsafe_code)]`, builds for
 New, not yet released. Hosts (`auditmysite`, `liveaudit`) call
 `sample_backdrop`, `run` and `compare_baseline`; see the host contract in the
 plan. A WASM boundary (`visual-wasm`) is not part of this package.
+The rules were calibrated on a corpus and on real pages (see Evidence); the
+dev tool `xtask/collect.mjs` renders a page in Chromium and writes the screenshot
+and boxes (`node collect.mjs <url|file> --out DIR --name STEM`, Node >= 22,
+`CHROME` for the browser path). It is not part of the published crate.
 
 ## Input model
 
@@ -29,11 +33,23 @@ plan. A WASM boundary (`visual-wasm`) is not part of this package.
   re-check `inert`, `display: none`, `pointer-events: none` or off-screen
   targets; a host that filters them gets no false neighbours.
 - `VisualBox` carries the flags from the plan (`is_text`, `is_interactive`,
-  `is_image`, `is_fixed_or_sticky`, `overflow_clips`, `text_color`, ...) plus
-  the target-size exception inputs `in_running_text`, `inline_level`,
-  `native_control`, `essential` and `destination`. All default to `false` /
-  `None` through `VisualBox::new`. For a box that clips its content, `rect` is
-  the clip edge (padding box).
+  `is_image`, `is_fixed_or_sticky`, `overflow_clips`, `text_color`, ...), the
+  `two_dimensional` flag (data tables, maps and the like, exempt from 1.4.10
+  scrolling) and `top_nodes`, the paint-order signal (below). All default to
+  `false` / `None` through `VisualBox::new`. For a box that clips its content,
+  `rect` is the clip edge (padding box). The fields `in_running_text`,
+  `inline_level`, `native_control`, `essential` and `destination` were the
+  inputs of the removed target-size rule; no rule reads them now, the collector
+  fills `in_running_text`, `inline_level` and `destination` but never
+  `native_control` or `essential`. They stay for hosts that already pass them.
+- `VisualCapture` (serde) is the JSON form `xtask/collect.mjs` writes:
+  `viewport`, `device_pixel_ratio`, `boxes`; `VisualCapture::snapshot(png)`
+  makes the `VisualSnapshot`. `VisualBox` deserializes from the same JSON
+  (`rect` as `{x, y, width, height}`, `text_color` as `{r, g, b, a}`); the
+  local mirror `RectData` exists because `a11y_dom::Rect` has no serde.
+- `top_nodes` is the result of a hit test at the centre and four inset corners
+  of a box inside the visible area (`elementsFromPoint`): the ids of the boxes
+  painted topmost there. `None` means unknown.
 
 ## Coordinates and pixels
 
@@ -61,52 +77,46 @@ here would drift. Luminance, ratio and compositing come from
 | `visual/text-overlap` | 1.4.4, 1.4.12 | Review | boxes | no boxes: `CapabilityMissing`; fewer than two text boxes: `NotApplicable` |
 | `visual/viewport-overflow` | 1.4.10 | Fail at viewport <= 320 px; Review for images and wider viewports | boxes | no boxes: `CapabilityMissing`; unusable viewport: `Errored` |
 | `visual/container-clipped` | 1.4.4, 1.4.12 | Review | boxes | no boxes: `CapabilityMissing`; no text in a clipping container: `NotApplicable` |
-| `visual/target-size-minimum` | 2.5.8 | Fail; Review where an exception stays open | boxes | no boxes: `CapabilityMissing`; no interactive box: `NotApplicable` |
-| `visual/fixed-obscures-content` | 2.4.11, 2.4.12 | Review | boxes | no boxes: `CapabilityMissing`; no fixed/sticky box: `NotApplicable` |
+| `visual/fixed-obscures-content` | 2.4.11, 2.4.12 | Review | boxes with `top_nodes` | no boxes or no paint-order data: `CapabilityMissing`; no fixed/sticky box: `NotApplicable` |
 | `visual/blank-viewport` | none (best practice) | Review | screenshot | no screenshot: `CapabilityMissing`; unusable screenshot or dpr: `Errored` |
 | `visual/broken-image-box` | none (best practice) | Review | boxes, screenshot | missing input: `CapabilityMissing`; no image box: `NotApplicable` |
-| `visual/text-edge-clip` | 1.4.4, 1.4.12 | Review | boxes, screenshot | missing input: `CapabilityMissing`; no clipping text box: `NotApplicable` |
 | `visual/regression` | none (best practice) | Review | two screenshots | no baseline: `CapabilityMissing` (via `baseline_report`, not `run`) |
 
-Every rule always appears in `rule_runs`. Only `visual/viewport-overflow` and
-`visual/target-size-minimum` can `Fail`; `Meta::may_fail` declares it and a
+Every rule always appears in `rule_runs`. Only `visual/viewport-overflow` can `Fail`; `Meta::may_fail` declares it and a
 test enforces it.
 
 ### Details worth knowing
 
 - **Overlap:** sweep-line over x with an active list, y checked only for the
-  active set; ancestor/descendant pairs (via `parent_id`) and fixed boxes are
-  skipped. An overlap over 15% of the smaller box is reported; 50% or more gets
+  active set; ancestor/descendant pairs (via `parent_id`), fixed boxes and
+  text clipped away entirely by an ancestor are skipped. An overlap over 30% of
+  the smaller box is reported (calibrated, see below); 50% or more gets
   severity High. Always Review: a box is a rectangle, the text in it is not.
 - **Viewport overflow:** 1.4.10 forbids horizontal scrolling at 320 CSS px, and
   allows it for two-dimensional content. Hence Fail only at <= 320 px and not
-  for images. Boxes inside a clipping container that ends inside the viewport,
+  for images or `two_dimensional` boxes (data tables). Boxes inside a clipping container that ends inside the viewport,
   fixed boxes and children of an already reported box are not reported.
   1 px tolerance.
-- **Target size (2.5.8):** an undersized target (< 24 px in either dimension)
-  passes when a 24 px circle around its centre touches no other target and no
-  circle of another undersized target. Touching without crossing counts as
-  not crossing (as in `a11y-rules`). Exceptions from the Understanding text:
-  *inline* (`in_running_text`), *user agent control* (`native_control`),
-  *essential* (`essential`) are set by the host; *equivalent* is computed:
-  another target with the same destination document (fragment stripped,
-  fragment-only links excluded) has the full size. When a target is
-  inline-level (`inline_level`) and the host did not confirm "in a sentence",
-  the inline exception stays open and the finding is Review. The spacing and
-  size checks are exact geometry; the exceptions can only be as good as the
-  flags the host sets, in particular `destination` for links.
+- **Fixed elements:** a fixed or sticky box counts as covering a box only
+  when that box's `top_nodes` show the fixed box (or one of its descendants)
+  painted topmost at a sample point. Geometry alone cannot tell whether a pinned
+  layer paints above or below the content (`z-index`, stacking contexts); a
+  pinned hero layer under a navigation produced nine false findings on a real
+  page. Without `top_nodes` anywhere the rule is `NotRun::CapabilityMissing`.
+  A layer with `pointer-events: none` is never hit, so it never counts as
+  covering. Per covered box only the strongest cover is reported; text inside a
+  link is reported through the link.
+- **Target size (2.5.8) is not here:** `a11y-rules` has `targets/size` (same
+  circle geometry, same Inline and Equivalent exceptions, plus `inert`,
+  `pointer-events` and animation handling) in its rendering tier. A second rule
+  for the same criterion double counts in a host that runs both, so the
+  `visual/target-size-minimum` rule was removed before release.
 - **Blank viewport:** more than 98% of sampled pixels within 3 per channel of
   the most common colour, and no text or image box shows anything else.
   The second condition spares a plain page with one small heading.
 - **Broken image:** image boxes of at least 32 x 32 CSS px, at least half
   inside the image, whose pixels spread at most 2 per channel. A genuinely flat
   placeholder triggers it too, hence Review.
-- **Text edge clip:** only the right and bottom clip edges (text starts at the
-  left/top edge by design). A strip of `round(dpr)` device pixels with ink on
-  3% to under 90% of its pixels; a solid line is a border, not a cut glyph.
-  Ink means "farther from the background than half the text colour's
-  distance". Not judged without `text_color` or when the box is not fully in
-  the image.
 
 ## Baseline policy
 
@@ -128,32 +138,84 @@ English by default; `Locale::De` with feature `de` (default). Identifiers,
 outcomes and WCAG references do not depend on the locale. Output order is
 fixed (rule order, then box order); no hash-map iteration reaches the report.
 
-## Evidence: rule, fixture, real corpus
+## Evidence: corpus, observations, calibration
 
-The repository has no screenshot or box-geometry corpus. Each fixture in
-`tests/rules.rs` models one concrete situation. The last column states what
-exists in the repository; "related" means a DOM-level case in `corpus/` for
-the same situation that `a11y-rules` checks without pixels or boxes. No
-geometry capture of these pages has been made.
+Three kinds of evidence, each with a different weight:
 
-| Rule | Fixture (`tests/rules.rs`) | Real-corpus evidence |
+- **Corpus** (`tests/corpus/`): our own reduced HTML cases, rendered with
+  `xtask/collect.mjs` into `<case>.<WxH>.png` and `.boxes.json`, with
+  `<case>.expected.json` (rule, verdict, node, `source`). `tests/corpus.rs`
+  asserts every expectation and that every rule in `METAS` has a case with a
+  finding and a clean case. Viewports 320x640 and 1280x800, dpr 1; one case at
+  dpr 2 (`clipped_tile_title`).
+- **Observations** (`tests/corpus/observations.json`): what the rules did on
+  24 real public pages at 320 and 1280 CSS px on 2026-12-03 (news, government,
+  shop, docs, two CASOON sites). Data only (URL, date, viewport, rule, counts,
+  verdict, note); no screenshots or HTML of those pages are stored.
+  `tests/calibration.rs` (ignored) reprints the findings from a directory of
+  captures.
+- **Fixtures** in `tests/rules.rs`: unit-level geometry and pixel cases.
+
+| Rule | Corpus case | Real observation |
 |---|---|---|
-| `visual/text-overlap` | `text_overlap_flags_title_running_into_price`: product card title and price at 200% text size | pending |
-| `visual/viewport-overflow` | `viewport_overflow_fails_at_320`: fixed 480 px promo banner at 320 px | pending |
-| `visual/container-clipped` | `container_clipped_flags_text_taller_than_its_badge`: 20 px badge with `overflow: hidden` | related: `corpus/visual_text_spacing_clipped.html` (`text-spacing/clipped`); geometry capture pending |
-| `visual/target-size-minimum` | `target_size_fails_for_adjacent_16px_buttons`, `..._equivalent_exception_uses_the_destination`, `..._circle_touching_a_large_target_fails` | related: `corpus/target_size_equivalent.html`, `corpus/target_size_hidden_neighbours.html` (`targets/size`); geometry capture pending |
-| `visual/fixed-obscures-content` | `fixed_header_covering_links_is_review`: fixed header over links | related: `corpus/interaction_focus_obscured.html` (`focus/obscured`); geometry capture pending |
-| `visual/blank-viewport` | `blank_viewport_flags_an_all_white_screenshot`: white screen after a script error | pending |
-| `visual/broken-image-box` | `broken_image_box_flags_a_flat_image_and_spares_a_real_one` | pending |
-| `visual/text-edge-clip` | `text_edge_clip_flags_glyph_pixels_at_the_clip_edge`: clipped one-line tile title | pending |
-| `visual/regression` | `tests/baseline.rs` | pending |
+| `visual/text-overlap` | `overlap_card_title_price` (F104: price over title), clean `overlap_ok` | booksshop: 7 true positives, a title wrapping into the price line at 320 px; ikea: 3 true positives (headline covered by a price card), 1 undecidable; bild: 16 false positives (hidden headline text and 4 px slivers), filtered. All looked at in screenshots |
+| `visual/viewport-overflow` | `reflow_fixed_width` (auditmysite `visual_reflow_fixed_width`), `reflow_table` (Review, data table), clean `reflow_ok` (auditmysite `visual_reflow_ok`) | none: no page scrolls horizontally at 320 px (all 48 captures, `scrollWidth` = viewport); zero findings, so no false positives after the collector fixes, but also no real positive |
+| `visual/container-clipped` | `clipped_badge`, `clipped_tile_title` (dpr 1 and 2), clean `clipped_ok`, `clipped_tile_ok` | booksshop 20 true positives ('Add to basket' cut at the card edge at 320 px), spiegel 1 true positive (kicker cut); bild 82 false positives (text hidden on purpose, under a third inside the clip), filtered; wikipedia 2 false positives by geometry, 1 still reported; heise 92 false positives at 2 px removed by the tolerance, 1 left that is undecidable (unpainted area). Verified in screenshots: 15 bild crops (all alike), 7 books, spiegel, heise |
+| `visual/fixed-obscures-content` | `fixed_header_covers_links` (Review), clean `fixed_header_ok`, `fixed_behind_nav` (layer below the content) | 154 true positives, all cookie/consent overlays covering the first screen (bbc, bild, heise, ikea, spiegel, stackoverflow, sz); casoon.de: 9 geometry-only false positives reported by a host, removed by the paint-order signal |
+| `visual/blank-viewport` | `blank_white_screen`, clean `blank_plain_page` | one false positive (nytimes block page in an iframe), fixed; no real positive. Constructed case only |
+| `visual/broken-image-box` | `image_flat_placeholder`, clean `image_ok` | never fired on 24 pages. Constructed case only |
+| `visual/regression` | `regression_card_changed` (against `regression_card`), clean `regression_card_same` | not applicable to single captures |
 
-Until a rule has a captured case (screenshot plus boxes from a real page), its
-thresholds are reasoned from the cited norms, not calibrated.
+### Calibration results
+
+- **text-overlap:** the 15% threshold produced 806 findings on 14 pages, almost
+  all of them tight line spacing (adjacent line boxes overlap 17-24%),
+  superscripts and wrapped inline text merged into one box. The collector now
+  emits one box per line (chained, so lines and children are related) and caps
+  the line box at 1.2 em (Noto Sans range rectangles are about 1.75 em); the rule
+  skips text clipped away entirely and the threshold is 30%. Remaining 27
+  findings on 24 pages.
+- **hidden text:** text of which a clipping container shows under a third
+  (`MIN_VISIBLE_SHARE`) counts as hidden on purpose in `container-clipped` and
+  `text-overlap`; text boxes under half a font size high are slivers and
+  skipped in `text-overlap`. Real cuts show 90 % or more.
+- **container-clipped:** `CLIP_TOLERANCE` 3 px (was the 1 px overflow tolerance):
+  92 of 93 findings on heise.de extended under 2.5 px. Ellipsis and line-clamp
+  truncation and carousels (`swiper`, `slick`, `scroll-container`, ...) do not
+  count as cut text.
+- **viewport-overflow:** the rule never judged correctly on its own: boxes under
+  `overflow-x: hidden` on `body`, `overflow-x: clip` on `main` (apple.com) or in
+  carousels produced Fail on pages whose `scrollWidth` equals the viewport.
+  Fixed in the collector (such clips clamp descendants), not in the rule: the
+  rule has to trust the clip information it gets. `two_dimensional` is new:
+  the bare 700 px table of `visual_reflow_ok` is exempt by 1.4.10 and is Review.
+- **fixed-obscures-content:** needs `top_nodes` (see above).
+- **blank-viewport, broken-image-box:** severity lowered from Medium to Low;
+  they never produced a real positive.
+- **text-edge-clip:** removed. Its only two findings on real pages were false
+  positives, and it only sees a cut that passes through a glyph at the clip edge
+  (the corpus case had to be tuned to hit one); `container-clipped` sees the same
+  cut from the geometry.
+- **Not changed, but unknown:** `visual/regression` has no real-page evidence;
+  it needs two captures of the same page and is covered by the corpus only.
+
+### Fields the collector fills (and does not)
+
+Seen filled in real runs: `node_id`, `parent_id`, `rect`, `is_text` (one box per
+text line), `is_interactive`, `is_image` (`img`, `video`, `canvas`, and `iframe`,
+`embed`, `object` as image-like), `is_fixed_or_sticky` (also for descendants of
+a fixed element), `overflow_clips`, `text_color`, `font_size_px`, `font_weight`,
+`two_dimensional`, `top_nodes`, `in_running_text`, `inline_level`,
+`destination`. Not filled, always `false`: `native_control` (needs a comparison
+with the default control style) and `essential` (a browser cannot know). The
+collector sees neither iframe content nor closed shadow roots; `svg` is not an
+image box. `top_nodes` samples five points per box, so a cover that misses all
+of them is not seen, and a `pointer-events: none` layer is invisible to it.
 
 ## What the package does not do
 
 - No contrast verdict from pixels; only the samples for `a11y-rules`.
+- No target-size rule (that is `targets/size` in `a11y-rules`).
 - No scrolling, focusing or other page interaction; `fixed-obscures-content`
   sees one scroll position and cannot say what a real Tab press would scroll
   into view.

@@ -1,0 +1,12 @@
+{
+  "case": "regression_card_same",
+  "source": "Same card after an invisible markup change: pixel-identical, so no regression.",
+  "baseline": "regression_card",
+  "expectations": [
+    {
+      "viewport": "320x640",
+      "rule_id": "visual/regression",
+      "verdict": "pass"
+    }
+  ]
+}

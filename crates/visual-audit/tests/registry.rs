@@ -18,11 +18,11 @@ fn busy_snapshot(canvas: &Canvas) -> VisualSnapshot<'_> {
         text("b", rect(150.0, 120.0, 120.0, 30.0)),
         VisualBox::new("banner", rect(0.0, 300.0, 480.0, 40.0)),
         VisualBox::new("badge", rect(8.0, 200.0, 180.0, 20.0)).clipping(),
-        text("badge-text", rect(12.0, 198.0, 150.0, 24.0)).with_parent("badge"),
+        text("badge-text", rect(12.0, 195.0, 150.0, 30.0)).with_parent("badge"),
         button("s1", rect(100.0, 400.0, 16.0, 16.0)),
         button("s2", rect(116.0, 400.0, 16.0, 16.0)),
         VisualBox::new("hdr", rect(0.0, 0.0, 320.0, 60.0)).fixed(),
-        button("covered", rect(10.0, 10.0, 80.0, 20.0)),
+        button("covered", rect(10.0, 10.0, 80.0, 20.0)).with_top_nodes(["hdr"]),
         VisualBox::new("img", rect(10.0, 500.0, 100.0, 80.0)).image(),
         text("clip", rect(10.0, 600.0, 100.0, 20.0))
             .clipping()
@@ -65,7 +65,6 @@ fn no_undeclared_id_is_ever_emitted() {
         "visual/text-overlap",
         "visual/viewport-overflow",
         "visual/container-clipped",
-        "visual/target-size-minimum",
         "visual/fixed-obscures-content",
         "visual/blank-viewport",
     ] {
@@ -146,7 +145,6 @@ fn only_declared_may_fail_rules_ever_fail() {
         }
     }
     assert!(failing.contains("visual/viewport-overflow"));
-    assert!(failing.contains("visual/target-size-minimum"));
     // Heuristiken sind in der Deklaration nie `may_fail`.
     for id in [
         "visual/text-overlap",
@@ -154,7 +152,6 @@ fn only_declared_may_fail_rules_ever_fail() {
         "visual/fixed-obscures-content",
         "visual/blank-viewport",
         "visual/broken-image-box",
-        "visual/text-edge-clip",
         "visual/regression",
     ] {
         assert!(!meta(id).unwrap().may_fail, "{id}");

@@ -17,6 +17,8 @@ pub(crate) enum Applic {
     NotApplicable(String),
     /// Die Eingabe ist in sich unbrauchbar.
     Errored(String),
+    /// Der Regel fehlt ein Teil der Eingabe, den nur der Host liefern kann.
+    Missing(String),
 }
 
 pub(crate) type GeometryRule = fn(&VisualSnapshot<'_>, Locale, &mut Vec<Finding>) -> Applic;
@@ -44,10 +46,6 @@ pub(crate) static RUNNERS: &[(&str, Runner)] = &[
         Runner::Geometry(layout::container_clipped),
     ),
     (
-        "visual/target-size-minimum",
-        Runner::Geometry(layout::target_size_minimum),
-    ),
-    (
         "visual/fixed-obscures-content",
         Runner::Geometry(layout::fixed_obscures_content),
     ),
@@ -58,10 +56,6 @@ pub(crate) static RUNNERS: &[(&str, Runner)] = &[
     (
         "visual/broken-image-box",
         Runner::Pixel(anomalies::broken_image_box),
-    ),
-    (
-        "visual/text-edge-clip",
-        Runner::Pixel(anomalies::text_edge_clip),
     ),
 ];
 
@@ -146,6 +140,11 @@ pub fn run_in(snapshot: &VisualSnapshot<'_>, locale: Locale) -> Report {
             Applic::NotApplicable(why) => {
                 report.record(record(
                     RuleRun::not_run(meta.id, NotRun::NotApplicable).with_reason(why),
+                ));
+            }
+            Applic::Missing(why) => {
+                report.record(record(
+                    RuleRun::not_run(meta.id, NotRun::CapabilityMissing).with_reason(why),
                 ));
             }
             Applic::Errored(why) => {

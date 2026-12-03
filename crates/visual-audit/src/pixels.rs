@@ -43,12 +43,6 @@ pub(crate) fn stride(count: u64, max: u64) -> u32 {
     ((count as f64 / max as f64).sqrt().ceil() as u32).max(1)
 }
 
-/// Quadrierter RGB-Abstand.
-pub(crate) fn dist2(a: Color, b: Color) -> u32 {
-    let d = |p: u8, q: u8| u32::from(p.abs_diff(q)).pow(2);
-    d(a.r, b.r) + d(a.g, b.g) + d(a.b, b.b)
-}
-
 pub(crate) fn max_channel_diff(a: Color, b: Color) -> u8 {
     a.r.abs_diff(b.r)
         .max(a.g.abs_diff(b.g))

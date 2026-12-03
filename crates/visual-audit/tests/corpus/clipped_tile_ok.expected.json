@@ -1,0 +1,11 @@
+{
+  "case": "clipped_tile_ok",
+  "source": "Own reduced HTML: same markup, title fits.",
+  "expectations": [
+    {
+      "viewport": "320x640",
+      "rule_id": "visual/container-clipped",
+      "verdict": "pass"
+    }
+  ]
+}

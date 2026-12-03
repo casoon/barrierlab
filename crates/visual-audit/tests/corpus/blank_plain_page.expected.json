@@ -1,0 +1,11 @@
+{
+  "case": "blank_plain_page",
+  "source": "Plain page with one heading: mostly white but not blank.",
+  "expectations": [
+    {
+      "viewport": "320x640",
+      "rule_id": "visual/blank-viewport",
+      "verdict": "pass"
+    }
+  ]
+}

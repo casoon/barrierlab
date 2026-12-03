@@ -11,6 +11,7 @@ description = "Screenshot and layout geometry audits for web pages: backdrop con
 categories = ["accessibility", "web-programming"]
 keywords = ["accessibility", "wcag", "visual-testing", "layout", "contrast"]
 readme = "README.md"
+exclude = ["xtask/", "tests/corpus/", "tests/corpus.rs", "tests/calibration.rs"]
 
 [features]
 default = ["de"]
@@ -24,3 +25,4 @@ serde = { workspace = true }
 
 [dev-dependencies]
 serde_json = { workspace = true }
+pixel-diff = { workspace = true, features = ["png", "serde"] }

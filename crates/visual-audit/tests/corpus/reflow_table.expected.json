@@ -1,0 +1,17 @@
+{
+  "case": "reflow_table",
+  "source": "Also from auditmysite visual_reflow_ok.html: the bare 700px data table. 1.4.10 exempts data tables, so the overflow is Review (two_dimensional), not Fail.",
+  "expectations": [
+    {
+      "viewport": "320x640",
+      "rule_id": "visual/viewport-overflow",
+      "verdict": "needs_review",
+      "node": "prices"
+    },
+    {
+      "viewport": "1280x800",
+      "rule_id": "visual/viewport-overflow",
+      "verdict": "pass"
+    }
+  ]
+}

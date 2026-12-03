@@ -1,6 +1,6 @@
 ---
 title: "visual-audit"
-description: "Screenshot and layout geometry audits: backdrop sampling for contrast, overlap, overflow, target size, visual anomalies and a baseline diff policy."
+description: "Screenshot and layout geometry audits: backdrop sampling for contrast, overlap, overflow, clipping, fixed layers, visual anomalies and a baseline diff policy."
 order: 20
 ---
 
@@ -13,9 +13,9 @@ output of `a11y-rules` and `web-checks`.
 - **Backdrop sampling:** `sample_backdrop` reads the pixels behind a box and
   fills `a11y_dom::Backdrop` for the contrast rule in `a11y-rules`.
 - **Geometry rules:** text overlap, viewport overflow (1.4.10), clipped text,
-  target size (2.5.8, with the exact 24 px circle exception), fixed elements
-  covering content (2.4.11/2.4.12).
-- **Visual anomalies:** blank viewport, flat image boxes, glyphs cut at a clip edge.
+  fixed elements covering content (2.4.11/2.4.12, needs the paint-order signal
+  `top_nodes`). Target size (2.5.8) is `targets/size` in `a11y-rules`.
+- **Visual anomalies:** blank viewport, flat image boxes.
 - **Baseline policy:** `compare_baseline` decides whether a screenshot differs
   from a stored one beyond a tolerance. No file or git logic.
 
@@ -39,4 +39,20 @@ assert_eq!(report.summary.fail, 1); // visual/viewport-overflow at 320 px
 
 No I/O, no browser types, `#![forbid(unsafe_code)]`, builds for
 `wasm32-unknown-unknown`. The feature `de` (default) adds German finding texts.
+## Collecting a page (dev tool)
+
+`xtask/collect.mjs` (Node >= 22, no dependencies, not part of the published
+crate) renders a URL or file in Chromium over the DevTools protocol and writes
+`<name>.<WxH>.png` and `<name>.<WxH>.boxes.json` in the format of
+`VisualCapture`:
+
+```text
+CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+  node xtask/collect.mjs page.html --out out --name page --viewport 320x640,1280x800 --dpr 1
+```
+
+`xtask/collect-corpus.sh` renders `tests/corpus/*.html` again. The corpus,
+`tests/corpus/observations.json` and the calibration results are described in
+the package page.
+
 Details: [`docs/packages/visual-audit.md`](../../docs/packages/visual-audit.md).

@@ -1,0 +1,12 @@
+{
+  "case": "image_flat_placeholder",
+  "source": "Constructed from the well-known lazy-load pattern (transparent 1x1 placeholder that stays when the loader script does not run). No real-site instance was found in the calibration set (observations.json: rule never fired on 24 sites), so this is a corpus-only case.",
+  "expectations": [
+    {
+      "viewport": "320x640",
+      "rule_id": "visual/broken-image-box",
+      "verdict": "needs_review",
+      "node": "img"
+    }
+  ]
+}

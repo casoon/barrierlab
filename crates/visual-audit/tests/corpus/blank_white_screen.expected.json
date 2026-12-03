@@ -1,0 +1,16 @@
+{
+  "case": "blank_white_screen",
+  "source": "Constructed from the common single-page-app failure (bundle throws, empty mount point, all-white viewport, no boxes). Corpus-only: on the calibration set the rule fired once, on a bot-block page whose content sits in an iframe (false positive, fixed in the collector by boxing iframes). Screenshot-only rule; the box rules are NotRun, not passed.",
+  "expectations": [
+    {
+      "viewport": "320x640",
+      "rule_id": "visual/blank-viewport",
+      "verdict": "needs_review"
+    },
+    {
+      "viewport": "320x640",
+      "rule_id": "visual/text-overlap",
+      "verdict": "not_run"
+    }
+  ]
+}
