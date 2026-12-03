@@ -174,6 +174,47 @@ pub struct Color {
     pub a: u8,
 }
 
+impl Color {
+    /// Relative Leuchtdichte nach WCAG 2.1/2.2, Definition „relative
+    /// luminance", 0,0 bis 1,0. Schwelle der sRGB-Linearisierung 0,03928 wie
+    /// im Normtext. Alpha bleibt unberücksichtigt: erst über einen Untergrund
+    /// legen ([`Color::composite_over`]).
+    pub fn relative_luminance(self) -> f64 {
+        fn channel(v: u8) -> f64 {
+            let s = f64::from(v) / 255.0;
+            if s <= 0.03928 {
+                s / 12.92
+            } else {
+                ((s + 0.055) / 1.055).powf(2.4)
+            }
+        }
+        0.2126 * channel(self.r) + 0.7152 * channel(self.g) + 0.0722 * channel(self.b)
+    }
+
+    /// Kontrastverhältnis nach WCAG 2.x, 1,0 bis 21,0, symmetrisch.
+    pub fn contrast_ratio(self, other: Color) -> f64 {
+        let (a, b) = (self.relative_luminance(), other.relative_luminance());
+        let (light, dark) = if a >= b { (a, b) } else { (b, a) };
+        (light + 0.05) / (dark + 0.05)
+    }
+
+    /// Legt diese, ggf. teildurchsichtige Farbe über `back` (Porter-Duff
+    /// „source-over"). `back` gilt als deckend; das Ergebnis ist deckend.
+    pub fn composite_over(self, back: Color) -> Color {
+        if self.a == 255 {
+            return self;
+        }
+        let a = f64::from(self.a) / 255.0;
+        let mix = |v: u8, h: u8| (f64::from(v) * a + f64::from(h) * (1.0 - a)).round() as u8;
+        Color {
+            r: mix(self.r, back.r),
+            g: mix(self.g, back.g),
+            b: mix(self.b, back.b),
+            a: 255,
+        }
+    }
+}
+
 /// Eine Stichprobe des tatsächlich gezeichneten Hintergrunds hinter einem
 /// Text — für die Fälle, in denen keine einzelne Farbe gilt: Verlauf,
 /// Hintergrundbild, halbdurchsichtige Überlagerung.
