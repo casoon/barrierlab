@@ -356,6 +356,39 @@ mod tests {
     }
 
     #[test]
+    fn svg2_path_length_is_accepted_on_all_basic_shapes() {
+        // barrierlab: SVG 2 allows `pathLength` on path and every basic shape,
+        // the vendored SVG 1.1 schema only has it on `path`.
+        let page = |svg: &str| {
+            format!("<!doctype html><html lang=\"en\"><title>t</title><body>{svg}</body></html>")
+        };
+        for shape in [
+            r#"<path d="M0 0L1 1" pathLength="1"/>"#,
+            r#"<circle r="1" pathLength="1"/>"#,
+            r#"<ellipse rx="1" ry="1" pathLength="1"/>"#,
+            r#"<rect width="1" height="1" pathLength="1"/>"#,
+            r#"<line x2="1" pathLength="1"/>"#,
+            r#"<polyline points="0,0 1,1" pathLength="1"/>"#,
+            r#"<polygon points="0,0 1,1 1,0" pathLength="1"/>"#,
+        ] {
+            let report = check(&page(&format!("<svg>{shape}</svg>"))).expect("check");
+            assert!(report.findings.is_empty(), "{shape}: {:?}", report.findings);
+        }
+    }
+
+    #[test]
+    fn svg2_bare_href_is_accepted() {
+        let page = |svg: &str| {
+            format!("<!doctype html><html lang=\"en\"><title>t</title><body>{svg}</body></html>")
+        };
+        let report = check(&page(
+            r##"<svg><defs><circle id="a" r="1"/></defs><use href="#a"/></svg>"##,
+        ))
+        .expect("check");
+        assert!(report.findings.is_empty(), "{:?}", report.findings);
+    }
+
+    #[test]
     fn whitespace_before_a_leading_optional_child_is_ignored() {
         // barrierlab#41: inter-element whitespace before `legend` (and the
         // other "optionally X first, then flow content" models) is not text.

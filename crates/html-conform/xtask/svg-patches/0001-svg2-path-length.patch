@@ -1,0 +1,22 @@
+# Local deviation from vnu 26.8.20 (388cb36): `pathLength` (Number) is accepted on
+# circle, ellipse, rect, line, polyline and polygon, not only on path.
+#
+# Why: the vendored schema is SVG 1.1, which has `pathLength` on path only; SVG 2
+# allows it on path and every basic shape (casoon/astro-post-audit#134 reported
+# `<circle pathLength>` as an unexpected attribute). Bare `href` needs no patch:
+# svg-xlink-attrib.rnc already has it.
+# File: schema/svg11/svg-shape.rnc. Applied by xtask/vendor-svg-mathml.sh.
+#
+--- a/svg-shape.rnc
++++ b/svg-shape.rnc
+@@ -219,4 +219,10 @@
+         common.attrs.aria?,
+         attribute points { Points.datatype }?,
+         attribute transform { TransformList.datatype }?
++    attlist.circle &= attribute pathLength { Number.datatype }?
++    attlist.ellipse &= attribute pathLength { Number.datatype }?
++    attlist.rect &= attribute pathLength { Number.datatype }?
++    attlist.line &= attribute pathLength { Number.datatype }?
++    attlist.polyline &= attribute pathLength { Number.datatype }?
++    attlist.polygon &= attribute pathLength { Number.datatype }?
+ }

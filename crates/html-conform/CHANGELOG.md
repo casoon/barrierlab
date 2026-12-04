@@ -6,6 +6,12 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+### Fixed
+
+- **Schema:** `pathLength` is accepted on `circle`, `ellipse`, `rect`, `line`, `polyline` and
+  `polygon` as in SVG 2, not only on `path` (casoon/astro-post-audit#134). Kept as a patch in
+  `xtask/svg-patches/`; bare `href` was already accepted.
+
 ## [0.9.0] - 2026-11-23
 
 ### Breaking

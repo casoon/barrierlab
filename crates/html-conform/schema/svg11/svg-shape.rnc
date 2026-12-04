@@ -219,4 +219,10 @@ grammar {
         common.attrs.aria?,
         attribute points { Points.datatype }?,
         attribute transform { TransformList.datatype }?
+    attlist.circle &= attribute pathLength { Number.datatype }?
+    attlist.ellipse &= attribute pathLength { Number.datatype }?
+    attlist.rect &= attribute pathLength { Number.datatype }?
+    attlist.line &= attribute pathLength { Number.datatype }?
+    attlist.polyline &= attribute pathLength { Number.datatype }?
+    attlist.polygon &= attribute pathLength { Number.datatype }?
 }
