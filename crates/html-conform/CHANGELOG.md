@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-04
+
 ### Fixed
 
 - **Schema:** `pathLength` is accepted on `circle`, `ellipse`, `rect`, `line`, `polyline` and
