@@ -24,7 +24,9 @@
 #          which does — that one explicitly scopes its MIT grant to "all
 #          files in this directory", i.e. schema/html5/ only).
 #
-# Requires: curl, diff.
+# Requires: curl, patch, diff.
+#
+# Local deviations live in xtask/svg-patches/ (see README.md).
 #
 # Usage: xtask/vendor-svg-mathml.sh           vendor into schema/
 #        xtask/vendor-svg-mathml.sh --check   vendor into a temp dir and diff
@@ -49,7 +51,7 @@ case "${1:-}" in
   *) echo "usage: $0 [--check]" >&2; exit 2 ;;
 esac
 
-for tool in curl diff; do
+for tool in curl patch diff; do
   if ! command -v "${tool}" >/dev/null 2>&1; then
     echo "error: ${tool} not found on PATH" >&2
     exit 1
@@ -131,6 +133,17 @@ for module in "${SVG_MODULES[@]}"; do
   printf '# License: W3C Software Notice (see this file'"'"'s own header comment)\n' \
     | cat - "${SVG_DEST}/${module}" > "${SVG_DEST}/${module}.tmp"
   mv "${SVG_DEST}/${module}.tmp" "${SVG_DEST}/${module}"
+done
+
+# Local deviations (xtask/svg-patches/NNNN-<what>.patch, `patch -p1` relative to
+# schema/svg11/): applied to the download, so both modes compare against
+# upstream + patches. A patch that does not apply aborts the script.
+for patch_file in "${SCRIPT_DIR}"/svg-patches/*.patch; do
+  echo "==> applying $(basename "${patch_file}")"
+  if ! patch -s -p1 -F0 -d "${SVG_DEST}" < "${patch_file}"; then
+    echo "error: $(basename "${patch_file}") does not apply to ${VNU_COMMIT}" >&2
+    exit 1
+  fi
 done
 
 # ---------------------------------------------------------------------

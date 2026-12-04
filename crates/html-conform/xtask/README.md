@@ -15,6 +15,9 @@ otherwise.
 the download and aborts if one does not apply. Never edit `schema/html5/*.rnc`
 by hand: change or add a patch, then re-run the script.
 
+`schema/svg11/` is upstream plus `svg-patches/NNNN-<what>.patch`, applied the same way by
+`vendor-svg-mathml.sh` (both modes) and checked offline by the `svg_patches_match_committed_tree` test.
+
 - **Reproducibility check:** `xtask/vendor-schema.sh --check` vendors the pinned
   commit into a temp dir, applies the patches and diffs against the committed
   tree (exit 1 on any difference). Needs network, not run in CI; run it after
