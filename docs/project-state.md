@@ -4,7 +4,7 @@ description: "Was im Repository liegt und wo die offenen Aufgaben stehen."
 order: 5
 ---
 
-**Stand: 2026-12-03**
+**Stand: 2026-12-04**
 
 ## Was ist das
 
@@ -16,7 +16,7 @@ Repositories und binden die Pakete aus den Registries ein
 
 ## Was im Repository liegt
 
-25 Crates unter `crates/`, dazu die npm-Pakete `packages/a11y-wasm`, `packages/html-conform-wasm` und `packages/visual-wasm`:
+26 Crates unter `crates/`, dazu die npm-Pakete `packages/a11y-wasm`, `packages/html-conform-wasm` und `packages/visual-wasm`:
 
 | Schicht | Pakete |
 |---|---|
@@ -25,12 +25,17 @@ Repositories und binden die Pakete aus den Registries ein
 | L2 | `accname`, `style-cascade`, `a11y-rules`, `a11y-static`, `a11y-perception`, `web-checks`, `visual-audit`, `audit-score` |
 | L3 | `a11y-wasm` (Crate und npm-Paket `@casoon/a11y-wasm`, gebaut über `packages/a11y-wasm/build.mjs`), `html-conform-wasm` (Crate und npm-Paket `@casoon/html-conform-wasm`, gebaut über `packages/html-conform-wasm/build.mjs`), `visual-wasm` (Crate und npm-Paket `@casoon/visual-wasm`, gebaut über `packages/visual-wasm/build.mjs`) |
 
+Dazu kommt `a11y-corpus`, eine unveröffentlichte Crate (`publish = false`) ohne
+Schicht: Sie bettet den gemeinsamen Konformanz-Korpus aus `corpus/` ein
+(231 Fälle aus auditmysite) und liefert ihn typisiert an Tests.
+
 Schichten und Regeln: [Architektur](architecture.md). Je Paket eine Seite unter
 `docs/packages/`.
 
 ```
 .
-├── crates/          # die 25 Crates
+├── crates/          # die 26 Crates
+├── corpus/          # Konformanz-Korpus (HTML + erwartete Befunde)
 ├── packages/        # a11y-wasm, html-conform-wasm, visual-wasm (npm)
 ├── examples/a11y/   # Beispielgenerator der a11y-Crates (eigener Workspace)
 ├── docs/            # diese Doku
@@ -43,15 +48,21 @@ Schichten und Regeln: [Architektur](architecture.md). Je Paket eine Seite unter
 
 Der zwischenzeitliche Pflegemodus (2026-11-11 bis 2026-11-29, #256) ist beendet:
 `auditmysite` (v2.3.0), `barrierlab-cli`, `liveaudit` (`@casoon/a11y-wasm`) und
-`web-checks` (0.10.0) laufen auf den aktuellen Releases; die noch ausstehende
-Übernahme der älteren Crates in `astro-post-audit` wird dort separat verfolgt
-(`casoon/astro-post-audit#120`). Neue Aufgaben werden wie gewohnt über GitHub-Issues
+`web-checks` (0.10.0) laufen auf den aktuellen Releases; `astro-post-audit` hat die
+älteren Crates inzwischen ebenfalls übernommen (`casoon/astro-post-audit#120`,
+geschlossen). Neue Aufgaben werden wie gewohnt über GitHub-Issues
 gesteuert.
 
-Neu angelegt und noch nicht veröffentlicht ist die visuelle Audit-Suite:
+Die visuelle Audit-Suite ist als 0.1.0 auf crates.io und npm veröffentlicht:
 `pixel-diff` (L0), `visual-evidence` (L1), `visual-audit` und `audit-score` (L2),
-`visual-wasm` (L3). Für die Regeln von `visual-audit` fehlen noch Belege aus einem
-echten Korpus (siehe [visual-audit](packages/visual-audit.md)).
+`visual-wasm` (L3). Die Regeln von `visual-audit` sind an einem eigenen Korpus
+und an 24 echten Seiten kalibriert (siehe [visual-audit](packages/visual-audit.md)).
+Die a11y-Crates stehen auf 0.31.5.
+
+Offene GitHub-Issues gibt es derzeit keine. Extern offen sind die beiden
+ACT-Implementierungsanträge beim W3C
+([w3c/wcag-act-rules#481](https://github.com/w3c/wcag-act-rules/issues/481),
+[#482](https://github.com/w3c/wcag-act-rules/issues/482)).
 
 ## Wo die Aufgaben stehen
 
