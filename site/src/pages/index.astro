@@ -1,115 +1,182 @@
 ---
-import { readFile } from 'node:fs/promises';
-import { Button, CodeBlock, Facts, Faq, Features, Hero, Install, ReleaseHighlights } from '@casoon/pages-theme/components';
+import {
+  AudienceList,
+  CallToAction,
+  CodeBlock,
+  Compare,
+  Faq,
+  Features,
+  Hero,
+  Install,
+  Section,
+  Split,
+  StatBand,
+  Terminal,
+  Tradeoffs,
+  UseCases,
+} from '@casoon/pages-theme/components';
 import Base from '@casoon/pages-theme/layouts/Base.astro';
-import { parseChangelog } from '@casoon/pages-theme/lib/changelog';
 import { url } from '@casoon/pages-theme/url';
-import config from 'virtual:casoon-pages/config';
 import Diagram from '../components/Diagram.astro';
+import { heroScene, notRunScene } from '../home';
 
-// Skip "Unreleased": it has no version to show as "New in v…" yet.
-const latestRelease = config.changelog
-  ? parseChangelog(await readFile(config.changelog, 'utf8')).find(
-      (r) => r.version.toLowerCase() !== 'unreleased'
-    )
-  : undefined;
+const alternates = [
+  { lang: 'en' as const, href: url() },
+  { lang: 'de' as const, href: url('de/') },
+];
 ---
 
-<Base>
+<Base lang="en" alternates={alternates}>
   <Hero
-    layout="editorial"
-    title="One rule set for web audits."
-    lead="BarrierLab is the shared engine behind the CASOON audit tools: WCAG 2.2 accessibility rules, HTML conformance, perception and web checks as pure-Rust libraries, with the accessibility rules also compiled to WebAssembly. Whether a page is checked during the Astro build, in a terminal audit or live in the browser, a finding has the same ID and means the same thing."
+    title="Accessibility checks you build into your own tool."
+    lead="The rule engine behind the CASOON audit tools, as open-source libraries: WCAG 2.2 rules, HTML validation and visual checks in pure Rust, with WebAssembly for the browser. Hand over a page, get findings with rule ID, WCAG criterion and position."
   >
     <Install
       commands={[
-        { label: 'Rust', command: 'cargo add a11y-rules a11y-dom a11y-report' },
+        { label: 'Rust', command: 'cargo add a11y-static' },
         { label: 'npm', command: 'npm i @casoon/a11y-wasm' },
       ]}
     />
-    <div slot="output">
-      <Diagram
-        name="architecture"
-        format="svg"
-        narrow={{ width: 380, height: 560, spec: 'architecture-narrow' }}
-      />
-    </div>
+    <Terminal slot="output" title="page.html → a11y-static" ansi={heroScene('en')} />
+    <p slot="caption">Real output of a11y-static 0.6.1 for the seven lines of HTML in the scene. No browser involved.</p>
   </Hero>
 
-  <Features
-    heading="Why it exists"
+  <StatBand
+    items={[
+      { value: '182', label: 'accessibility rule IDs, mapped to WCAG 2.2' },
+      { value: '25', label: 'Rust crates on crates.io' },
+      { value: '3', label: 'WebAssembly packages on npm' },
+      { value: '4,976', label: 'of 4,977 Nu Html Checker test files decided as vnu does' },
+    ]}
+  />
+
+  <AudienceList
+    heading="Who it is for"
     items={[
       {
-        title: 'Write a check once',
-        body: 'A tool that audits web pages should not have to reimplement the rules. It supplies the document; BarrierLab computes, in Rust or as WebAssembly in the page. Three tools already do exactly that.',
+        title: 'You build an audit tool',
+        body: 'Take the rule set, the accessible-name computation and the HTML validator instead of writing your own. Your tool fetches the page; BarrierLab judges it.',
       },
       {
-        title: 'Read results without translating',
-        body: 'A report from a build pipeline and one from a browser can be laid side by side: same rule ID, same severity, same JSON from a11y-report. When two tools used to carry their own copy of a check, they disagreed about the same page; with one implementation, such a case shows up as a bug in one place.',
+        title: 'You check in the browser',
+        body: 'Extensions, overlays for developers, Cloudflare Workers: the WebAssembly packages run the same rules client-side, without a server round trip.',
       },
       {
-        title: '“Did not run” is not “passed”',
-        body: 'If a rule’s prerequisite is missing (no accessible names, no computed styles, no focus), it is listed in the report with the reason. There is no silent pass. The boundary is in the type system: a rule that needs rendering cannot be called on a host that has none.',
+        title: 'Your reports must agree',
+        body: 'A finding from the Astro build, from CI and from the live page carries the same ID and means the same thing, so results can be compared and deduplicated.',
+      },
+      {
+        title: 'You just want to audit a site',
+        body: 'Then you want one of the tools built on BarrierLab — auditmysite, astro-post-audit or liveaudit. They are listed further down.',
       },
     ]}
   />
 
-  <section class="code-section" aria-labelledby="code-heading">
-    <h2 id="code-heading">Two calls, two answers</h2>
-    <p class="intro">
-      The accessibility rules are generic over a document model, so the host decides what it can
-      supply. The simplest host is the <code>Arena</code> from <code>a11y-dom</code>, which holds
-      structure only. Rules that need more are not skipped quietly — they come back as{' '}
-      <code>NotRun</code>.
-    </p>
-    <div class="pair">
-      <CodeBlock
-        title="Accessibility"
-        label="Rust"
-        lang="rust"
-        code={`use a11y_dom::Arena;
-use a11y_rules::run;
+  <Split
+    index="01"
+    title="Find WCAG barriers in the page source"
+    lead="`a11y-static` takes the HTML and the stylesheets your tool fetched and returns one report. Parsing, roles and accessible names, the CSS cascade and every rule tier are wired up inside."
+    points={[
+      'Missing alt text, link names, labels, headings, landmarks, language, contrast from the cascade and many more',
+      'Each finding names its WCAG criterion, severity and source position',
+      'German finding texts with the `de` feature, English by default',
+    ]}
+    links={[
+      { label: 'Quickstart in Rust', href: url('docs/a11y/getting-started/schnellstart/') },
+      { label: 'All rules', href: url('docs/a11y/reference/regeln/') },
+    ]}
+  >
+    <CodeBlock
+      title="audit.rs"
+      label="Rust"
+      lang="rust"
+      code={`use a11y_static::{audit, Environment};
 
-let doc = Arena::builder()
-    .open("html")
-        .open("body")
-            .open("img").attr("src", "logo.png").close()
-        .close()
-    .close()
-    .build();
-
-let report = run(&doc);
-
-// Found: no lang, no title, no alt.
-assert!(report.findings.iter()
-    .any(|f| f.rule_id == "images/alt-missing"));
-
-// Not judged: rules that need semantics, rendering or stylesheets.
-assert_eq!(report.summary.rules_not_run, 66);`}
-      />
-      <CodeBlock
-        title="HTML conformance"
-        label="Rust"
-        lang="rust"
-        code={`let html = std::fs::read_to_string("index.html")?;
-let report = html_conform::check(&html)?;
+let html = std::fs::read_to_string("page.html")?;
+let report = audit(&html, &[], Environment::default());
 
 for f in &report.findings {
-    let at = f.location.map(|l| l.to_string())
-        .unwrap_or_default();
-    println!("{:?} {at} {} {}",
-        f.severity, f.rule_id, f.message);
+    println!("{:?} {} {}", f.outcome, f.rule_id, f.message);
 }
+// Fail images/alt-missing The image has no alt attribute.
+// Fail links/name-missing The link has no accessible name.`}
+    />
+  </Split>
 
-// Error 8:17 parser.html5 an unknown named character reference
-// Error 9:25 parser.html5 a duplicate attribute on a tag`}
-      />
-    </div>
-    <p class="intro" style="margin-top: 20px">
-      Findings are plain data with a stable JSON form:
-    </p>
+  <Split
+    index="02"
+    reverse
+    title="Never mistake “not checked” for “passed”"
+    lead="A rule that lacks its input is not silently green. It is listed with the reason, so a clean report means clean — and a gap in coverage stays visible."
+    points={[
+      'Page source alone: five rules need layout or focus and say so',
+      'Hand over rendering data from a browser and they run',
+      'Six checks only a person can make are listed as `untested`, not dropped',
+    ]}
+    links={[{ label: 'How rule tiers work', href: url('docs/a11y/concepts/tiers/') }]}
+  >
+    <Terminal title="report.rule_runs · not_run" ansi={notRunScene('en')} />
+  </Split>
+
+  <Split
+    index="03"
+    title="Validate HTML like the Nu checker — offline"
+    lead="`html-conform` checks markup against the HTML standard: parse errors, content models, attributes, ARIA in HTML. It is measured file by file against the 4,977 test documents of the Nu Html Checker (vnu), the W3C validator."
+    points={[
+      'No Java, no server, no network: a Rust function, or `@casoon/html-conform-wasm` in the browser',
+      'No false positive on the vnu files; CI fails if that changes',
+      'Findings in the same format as the accessibility rules',
+    ]}
+    links={[{ label: 'HTML conformance', href: url('docs/html-conform/') }]}
+  >
+    <Diagram name="vnu-agreement" format="svg" />
+  </Split>
+
+  <Split
+    index="04"
+    reverse
+    title="See what only shows on screen"
+    lead="The visual suite works on a screenshot and the layout boxes: text that overlaps, content cut off by its container, horizontal scrolling at 320 px, fixed headers covering content, blank viewports, broken images — and the difference to a baseline."
+    points={[
+      'Calibrated on 24 real public pages at 320 and 1280 px',
+      'Pixel-level diff with anti-aliasing detection and SSIM, plus evidence crops and overlays',
+      '`@casoon/visual-wasm` runs it on a canvas in the page, about 100 KiB gzip',
+    ]}
+    links={[
+      { label: 'visual-audit', href: url('docs/packages/visual-audit/') },
+      { label: 'visual-wasm', href: url('docs/packages/visual-wasm/') },
+    ]}
+  >
     <CodeBlock
-      title="a11y-report"
+      title="visual.js"
+      label="JavaScript"
+      lang="js"
+      code={`import init, { VisualScan } from "@casoon/visual-wasm";
+await init();
+
+const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+const scan = new VisualScan(img.width, img.height,
+  devicePixelRatio, new Uint8Array(img.data.buffer));
+
+// Layout boxes as flat columns, collected from the DOM
+const report = scan.runAudit(0, 0, innerWidth, innerHeight,
+  nodeIds, parentIdx, rectsXywh, flags,
+  new Int32Array(), topNodeCounts, topNodeIdx);
+
+// Against yesterday's screenshot
+const { outcome } = scan.diffAgainst(
+  baseline, bw, bh, 0.1, new Float32Array());`}
+    />
+  </Split>
+
+  <Split
+    index="05"
+    title="One finding format for every check"
+    lead="Accessibility, conformance, visual and web checks all report through `a11y-report`: stable JSON with rule ID, outcome, severity, position, WCAG criteria and a link to the rule's documentation. Merge reports from different tools without translating."
+    links={[{ label: 'The finding model', href: url('docs/a11y/concepts/befunde/') }]}
+  >
+    <CodeBlock
+      title="report.json"
       label="JSON"
       lang="json"
       code={`{
@@ -117,115 +184,73 @@ for f in &report.findings {
   "outcome": "fail",
   "severity": "high",
   "message": "The image has no alt attribute.",
-  "location": { "node": "15" },
-  "wcag": ["1.1.1"]
+  "location": {
+    "node": "7",
+    "position": { "line": 4, "column": 3, "byte_offset": 32 },
+    "end": { "line": 4, "column": 23, "byte_offset": 52 }
+  },
+  "wcag": ["1.1.1"],
+  "help_url": "https://casoon.github.io/barrierlab/docs/a11y/reference/regeln/#images-alt-missing"
 }`}
     />
-  </section>
+  </Split>
 
-  <Facts
+  <Features
+    heading="Also in the box"
+    layout="grid"
     items={[
-      { value: '20', label: 'Rust crates, all on crates.io' },
-      { value: '182', label: 'accessibility rule IDs in a11y-rules' },
-      { value: '4,977', label: 'vnu fixtures html-conform is measured against' },
-      { value: '1', label: 'finding model for every package' },
+      {
+        icon: 'web',
+        title: 'web-checks',
+        body: 'robots.txt, meta lengths, Open Graph and Twitter Cards, structured data, hreflang.',
+      },
+      {
+        icon: 'sr',
+        title: 'a11y-perception',
+        body: 'What a page announces: snapshot, reading order and the difference between two snapshots.',
+      },
+      {
+        icon: '%',
+        title: 'audit-score',
+        body: 'A score and a coverage figure that are never merged, with a full breakdown and a CI gate.',
+      },
+      {
+        icon: '</>',
+        title: 'Parsers on their own',
+        body: 'html5-parser, CSS, CSP, media queries, XPath 1.0, RELAX NG and Schematron — usable without the audit code.',
+      },
     ]}
   />
 
-  <section class="code-section" aria-labelledby="numbers-heading">
-    <h2 id="numbers-heading">What the numbers look like</h2>
-    <p class="intro">
-      Both charts are generated from the repository: the rule IDs are the output of{' '}
-      <code>examples/a11y</code>, the fixture counts come from the differential test against the
-      Nu Html Checker. Rules are grouped by what the host has to provide; structure rules run
-      anywhere, the rest declare their tier.
-    </p>
-    <div class="pair">
-      <Diagram name="rules-by-tier" format="svg" />
-      <Diagram name="vnu-agreement" format="svg" />
-    </div>
-    <p class="intro">
-      The vnu comparison is per fixture: does the document produce findings or not. It does not
-      compare message text or positions, and html-conform is not a port of vnu. CI fails if the
-      false-positive or false-negative count rises.
-    </p>
-  </section>
-
-  <section class="code-section" aria-labelledby="bench-heading">
-    <h2 id="bench-heading">Measured next to axe-core</h2>
-    <p class="intro">
-      The test bench of <a href="https://barrierlab.eu/tools/coverage/">barrierlab.eu</a> is a
-      set of practice pages with 22 known barriers, each page also in a corrected version. Every
-      tool runs with its default WCAG A and AA rules, and the page lists for each barrier which
-      rule of which tool reported it. Here: axe-core, the engine inside Lighthouse and most test
-      setups, and barrierlab-cli, which runs the BarrierLab rules on the page source.
-    </p>
-    <div class="bench">
-        <table>
-          <caption>Test bench, measured 12 and 13 November 2026</caption>
-          <thead>
-            <tr>
-              <th scope="col"></th>
-              <th scope="col">axe-core 4.13</th>
-              <th scope="col">barrierlab-cli 0.1</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row">Barriers reported as a failure</th>
-              <td>8 of 22</td>
-              <td>8 of 22</td>
-            </tr>
-            <tr>
-              <th scope="row">Of those, the same barriers</th>
-              <td colspan="2">all 8</td>
-            </tr>
-            <tr>
-              <th scope="row">Further barriers handed to a person for review</th>
-              <td>1</td>
-              <td>3</td>
-            </tr>
-            <tr>
-              <th scope="row">Failures reported on the corrected pages</th>
-              <td>0</td>
-              <td>0</td>
-            </tr>
-            <tr>
-              <th scope="row">Needs a browser</th>
-              <td>yes</td>
-              <td>no</td>
-            </tr>
-          </tbody>
-        </table>
-        <p>
-          barrierlab-cli asks for a review of missing landmarks, vague link text and a table
-          without headers; axe-core of missing captions. Twelve barriers neither reports: focus,
-          tab order, dialogs, error messages, colour as the only signal, moving content. No tool
-          on the bench found more than 10 of the 22.
-        </p>
-        <p>
-          Since a11y-static 0.5.2 the page source alone is enough to ask for review of three of
-          them: the reordered form fields, the <code>div</code> styled as a button and the ticker
-          that never stops. The figures above are from before that; barrierlab-cli has not been
-          measured again.
-        </p>
-    </div>
+  <Section
+    title="Measured, not claimed"
+    lead="The test bench of barrierlab.eu has practice pages with 22 known barriers, each also in a corrected version. Every tool runs with its default WCAG A and AA rules."
+    links={[{ label: 'Raw results per tool and barrier', href: 'https://barrierlab.eu/tools/coverage/' }]}
+  >
     <Diagram name="testbench" format="svg" />
-    <p class="intro" style="margin-top: 20px">
-      The figures say two things: the rule set finds what an established engine finds, without a
-      browser, and an automated check of any make finds less than half. Bench and tool come from
-      the same maintainer; the raw results per tool and barrier are on the bench page.
+    <Compare
+      columns={[{ title: 'axe-core 4.13', label: 'in a browser' }, { title: 'barrierlab-cli 0.1', label: 'page source only' }]}
+      highlight={1}
+      rows={[
+        { topic: 'Barriers reported as a failure', cells: ['8 of 22', '8 of 22'] },
+        { topic: 'Of those, the same barriers', cells: ['all 8'] },
+        { topic: 'Further barriers handed to a person', cells: ['1', '3'] },
+        { topic: 'False alarms on the corrected pages', cells: ['0', '0'] },
+      ]}
+    />
+    <p class="note">
+      Measured 12 and 13 November 2026. The rule set finds what an established engine finds,
+      without a browser — and no automated tool on the bench found more than 10 of the 22. Bench
+      and tool come from the same maintainer.
     </p>
-  </section>
+  </Section>
 
-  <section class="code-section" aria-labelledby="suites-heading">
-    <h2 id="suites-heading">Held to public test suites</h2>
-    <p class="intro">
-      A bench of our own is one view. The other is test cases nobody here wrote: the suites that
-      browsers, validators and the W3C use to say what correct means. Each runs from this
-      repository; the parser and name suites on every change.
-    </p>
-    <div class="bench suites">
+  <Section
+    title="Held to public test suites"
+    lead="Test cases nobody here wrote: the suites browsers, validators and the W3C use to define correct. Each runs from this repository; the parser and name suites on every change."
+    links={[{ label: 'Every ACT rule and wrong case', href: url('docs/testing/act/') }]}
+  >
+    <div class="bench">
       <table>
         <caption>Results of 14 November 2026</caption>
         <thead>
@@ -238,8 +263,8 @@ for f in &report.findings {
         <tbody>
           <tr>
             <th scope="row">html5lib-tests, tree construction</th>
-            <td>WHATWG, the suite browsers test their parsers with</td>
-            <td>1,726 of 1,726 (210 fragment and scripting cases skipped)</td>
+            <td>WHATWG</td>
+            <td>1,726 of 1,726</td>
           </tr>
           <tr>
             <th scope="row">html5lib-tests, parse errors</th>
@@ -249,178 +274,110 @@ for f in &report.findings {
           <tr>
             <th scope="row">web-platform-tests, accname</th>
             <td>W3C</td>
-            <td>377 of 489; the rest need CSS the test host does not model</td>
+            <td>377 of 489 (the rest need CSS the test host does not model)</td>
           </tr>
           <tr>
             <th scope="row">Nu Html Checker test files</th>
             <td>validator/validator</td>
-            <td>4,976 of 4,977 decided as vnu does (chart above)</td>
+            <td>4,976 of 4,977</td>
           </tr>
           <tr>
             <th scope="row">ACT Rules test cases</th>
-            <td>W3C ACT Rules Community Group</td>
-            <td>
-              in Chrome (auditmysite) 41 rules consistent, 2 partially; page source only 36 and 5;
-              axe-core 4.14.0: 35 and 9 (W3C report)
-            </td>
+            <td>W3C ACT Rules CG</td>
+            <td>580 of 611 right and none wrong in a browser; 563 right and 3 wrong from page source</td>
           </tr>
         </tbody>
       </table>
-      <p>
-        The first ACT run, with nothing tuned, gave 8 consistent rules and 60 wrong cases. Each
-        was checked against the specification and the rule corrected where the page source holds
-        the answer; now 563 of 611 cases come out right, 45 stay undecided and 3 wrong, all of
-        them because the content only exists after a script runs. In a browser, where auditmysite
-        hands the rules computed styles, layout and media playback, 580 come out right and none wrong.
-      </p>
     </div>
-    <div class="links">
-      <Button href={url('docs/testing/act/')} variant="secondary">Every ACT rule and wrong case →</Button>
-    </div>
-  </section>
+  </Section>
 
-  <section class="how" aria-labelledby="how-heading">
-    <h2 id="how-heading">How it fits together</h2>
-    <div class="text">
-      <p>
-        Only libraries live here. None of them opens a page or speaks a browser protocol: the
-        tool obtains the data, BarrierLab computes. That is why the same rule set runs in a
-        terminal, after a build and as WebAssembly inside an open page.
-      </p>
-      <p>
-        Dependencies point down through four layers: parsers, models, computation, delivery. No
-        package imports one from a higher layer or forms a cycle, and each package names the
-        specification it implements, from WHATWG HTML to XPath 1.0 to WCAG 2.2.
-      </p>
-    </div>
-    <Diagram name="crates" format="svg" />
-    <div class="links">
-      <Button href={url('docs/a11y/getting-started/schnellstart/')}>Quickstart in Rust</Button>
-      <Button href={url('docs/packages/')} variant="secondary">All packages</Button>
-      <Button href={url('docs/html-conform/')} variant="quiet">HTML conformance →</Button>
-    </div>
-  </section>
+  <Section
+    title="How it fits together"
+    lead="Only libraries live here. None of them opens a page or speaks a browser protocol: the tool obtains the data, BarrierLab computes. That is why the same rules run in a terminal, after a build and inside an open page."
+    links={[
+      { label: 'All packages', href: url('docs/packages/') },
+      { label: 'Architecture', href: url('docs/') },
+    ]}
+  >
+    <Diagram
+      name="architecture"
+      format="svg"
+      narrow={{ width: 380, height: 560, spec: 'architecture-narrow' }}
+    />
+  </Section>
 
-  <section class="tools" aria-labelledby="tools-heading">
-    <h2 id="tools-heading">Tools built on it</h2>
-    <ul>
-      <li>
-        <strong><a href="https://github.com/casoon/auditmysite">auditmysite</a></strong>
-        Audits rendered pages in the terminal, using the rules, accessible names and html-conform.
-      </li>
-      <li>
-        <strong><a href="https://github.com/casoon/astro-post-audit">astro-post-audit</a></strong>
-        Audits a finished Astro build, using the same rules plus web-checks.
-      </li>
-      <li>
-        <strong><a href="https://github.com/casoon/liveaudit">liveaudit</a></strong>
-        Audits the running page inside the browser, via the WebAssembly package.
-      </li>
-      <li>
-        <strong><a href="https://github.com/casoon/barrierlab-cli">barrierlab-cli</a></strong>
-        Audits a page from the terminal without a browser, from its HTML and stylesheets.
-      </li>
-    </ul>
-    <div class="links">
-      <Button href={url('docs/testing/')}>Test a website →</Button>
-    </div>
-  </section>
+  <UseCases
+    title="Tools built on it"
+    items={[
+      {
+        title: 'auditmysite',
+        body: 'Audits rendered pages in Chrome from the terminal, with PDF reports in German and English.',
+        tags: ['CLI', 'Chrome'],
+        href: 'https://casoon.github.io/auditmysite/',
+      },
+      {
+        title: 'astro-post-audit',
+        body: 'Audits the finished Astro build: accessibility, HTML, SEO and links, before anything goes live.',
+        tags: ['Astro', 'CI'],
+        href: 'https://casoon.github.io/astro-post-audit/',
+      },
+      {
+        title: 'liveaudit',
+        body: 'Audits the running page inside the browser, via the WebAssembly package.',
+        tags: ['Browser', 'WebAssembly'],
+        href: 'https://github.com/casoon/liveaudit',
+      },
+      {
+        title: 'barrierlab-cli',
+        body: 'Audits a page from the terminal without a browser, from its HTML and stylesheets.',
+        tags: ['CLI', 'no browser'],
+        href: 'https://github.com/casoon/barrierlab-cli',
+      },
+    ]}
+  />
 
-  {latestRelease && <ReleaseHighlights release={latestRelease} />}
+  <Tradeoffs
+    title="Where it stops"
+    items={[
+      'It does not fetch pages or drive a browser. Your tool supplies HTML, styles, layout or screenshots; what is missing becomes `not_run`.',
+      'Automated checks find a part of the barriers, not all of them. Focus order, dialogs, error messages and meaning need a person.',
+      'html-conform agrees with vnu on whether a document has errors, not on every message text or position.',
+    ]}
+  />
 
   <Faq
     items={[
       {
         q: 'Is BarrierLab itself a tool that checks a page?',
-        a: 'No. This repository contains libraries only: Rust crates for accessibility, HTML conformance, perception and web checks. To audit a page you need one of the tools that embed them, such as auditmysite, barrierlab-cli or liveaudit; “Testing a website” in the documentation shows where to start.',
+        a: 'No. This repository contains libraries only. To audit a page, use one of the tools that embed them, such as auditmysite, astro-post-audit or liveaudit; “Testing a website” in the documentation shows where to start.',
       },
       {
-        q: 'Which tools use the libraries today?',
-        a: 'auditmysite, astro-post-audit, liveaudit and barrierlab-cli use the crates from crates.io and npm. Because they share the rule set, a finding ID means the same thing in all of them.',
+        q: 'Does it need a browser?',
+        a: 'No. Most rules work on the page source and stylesheets. Rules that need layout, focus or a screenshot run when your tool supplies that data, and are reported as not run when it does not.',
       },
       {
-        q: 'What does it mean when a rule is marked “not run”?',
-        a: 'Some rules need data not every host can supply, such as focus or box geometry for static HTML. When the prerequisite is missing, the rule is listed in the report with the reason instead of counting as passed.',
+        q: 'Are the finding texts available in German?',
+        a: 'Yes. Enable the `de` feature and pass `Locale::De`; rule IDs, WCAG references and the JSON form stay the same.',
       },
       {
         q: 'Can I use a single parser without the audit code?',
-        a: 'Yes. The L0 crates (html5-parser, css-tokenize, csp-parse, media-query-parse, xpath-eval, relax-ng, schematron-engine) are independent of the audit code. xpath-eval and schematron-engine are generic over the document model and also work outside HTML.',
+        a: 'Yes. html5-parser, css-tokenize, csp-parse, media-query-parse, xpath-eval, relax-ng and schematron-engine are independent of the audit code. xpath-eval and schematron-engine also work outside HTML.',
       },
       {
-        q: 'Why is there no shared changelog?',
-        a: 'BarrierLab is a monorepo without a common version number. Each crate keeps its own changelog next to its source, so changes to one package are recorded there.',
+        q: 'Where is the changelog?',
+        a: 'BarrierLab has no common version number. Each crate keeps its own changelog next to its source.',
       },
     ]}
   />
+
+  <CallToAction title="Add a WCAG check to your tool today." href={url('docs/a11y/getting-started/schnellstart/')} label="Open the quickstart" />
 </Base>
 
 <style>
-  .how {
-    max-width: var(--max);
-    margin: 0 auto;
-    padding: 0 24px 96px;
-  }
-  h2 {
-    margin: 0 0 14px;
-    color: var(--heading);
-    font-size: 30px;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-  }
-  .text {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
-    gap: 0 48px;
-  }
-  .text p {
-    margin: 0 0 16px;
-    font-size: 15.5px;
-  }
-  .code-section {
-    max-width: var(--max);
-    margin: 0 auto;
-    padding: 0 24px 72px;
-  }
-  .code-section .intro {
+  .note {
     max-width: 68ch;
-    margin: 0 0 20px;
-    font-size: 15.5px;
-  }
-  .pair {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
-    gap: 20px;
-    align-items: start;
-  }
-  .tools {
-    max-width: var(--max);
-    margin: 0 auto;
-    padding: 0 24px 72px;
-  }
-  .tools ul {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .tools li {
-    padding: 16px 18px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
+    margin: 16px 0 0;
     font-size: 14.5px;
-  }
-  .tools strong {
-    display: block;
-    color: var(--heading);
-    font-size: 16px;
-  }
-  .code-section .intro a {
-    text-decoration: underline;
-  }
-  .bench {
-    max-width: 720px;
   }
   .bench table {
     width: 100%;
@@ -450,20 +407,9 @@ for f in &report.findings {
   .bench td {
     font-variant-numeric: tabular-nums;
   }
-  .bench p {
-    margin: 14px 0 0;
-    font-size: 14.5px;
-  }
-  .suites + .links {
-    margin-top: 20px;
-  }
-  .tools .links {
-    margin-top: 20px;
-  }
-  .links {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px;
+  @media (max-width: 640px) {
+    .bench {
+      overflow-x: auto;
+    }
   }
 </style>

@@ -24,13 +24,40 @@ export interface DiagramOptions {
    * a separate, condensed specification in site/diagrams/ for when the full chart does not fit.
    */
   narrow?: { width: number; height: number; spec?: string };
+  /**
+   * `de` swaps the visible strings (title, description, labels, axis title) for their entries in
+   * site/diagrams/de.json, so the German start page keeps one specification per diagram.
+   */
+  lang?: 'en' | 'de';
+}
+
+const de = specs['../diagrams/de.json'] as unknown as Record<string, string>;
+const TRANSLATED = new Set(['title', 'description', 'label', 'sublabel']);
+
+/** A copy of `spec` with every visible string looked up in de.json; unknown strings stay. */
+function translate(value: unknown, key = ''): unknown {
+  if (typeof value === 'string') {
+    if (!TRANSLATED.has(key)) return value;
+    const hit = de[value];
+    if (hit === undefined && (key === 'title' || key === 'description')) console.warn(`[diagram de] untranslated: ${value}`);
+    return hit ?? value;
+  }
+  if (Array.isArray(value)) return value.map((v) => translate(v, key));
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, translate(v, k)]));
+  }
+  return value;
 }
 
 /** A diagram from site/diagrams/<name>.json. */
 export function diagram(name: string, options: DiagramOptions = {}): string {
-  const spec = specs[`../diagrams/${name}.json`];
-  if (!spec) throw new Error(`unknown diagram: ${name}`);
-  const { format = 'html', narrow } = options;
+  const { format = 'html', narrow, lang = 'en' } = options;
+  const load = (n: string) => {
+    const raw = specs[`../diagrams/${n}.json`];
+    if (!raw) throw new Error(`unknown diagram: ${n}`);
+    return lang === 'de' ? (translate(raw) as Spec) : raw;
+  };
+  const spec = load(name);
   const variants = (layout: Spec, id: string) =>
     (['light', 'dark'] as const)
       .map((theme) => {
@@ -44,8 +71,7 @@ export function diagram(name: string, options: DiagramOptions = {}): string {
       .join('');
   if (!narrow) return `${SURFACE_STYLE}${variants(spec, name)}`;
   const { spec: narrowName, ...size } = narrow;
-  const base = narrowName ? specs[`../diagrams/${narrowName}.json`] : spec;
-  if (!base) throw new Error(`unknown diagram: ${narrowName}`);
+  const base = narrowName ? load(narrowName) : spec;
   const portrait = {
     ...base,
     ...size,

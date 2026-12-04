@@ -1,0 +1,427 @@
+---
+// Deutsche Startseite. Die Doku bleibt englisch; diese Seite verlinkt sie.
+import {
+  AudienceList,
+  CallToAction,
+  CodeBlock,
+  Compare,
+  Faq,
+  Features,
+  Hero,
+  Install,
+  Section,
+  Split,
+  StatBand,
+  Terminal,
+  Tradeoffs,
+  UseCases,
+} from '@casoon/pages-theme/components';
+import Base from '@casoon/pages-theme/layouts/Base.astro';
+import { url } from '@casoon/pages-theme/url';
+import Diagram from '../../components/Diagram.astro';
+import { heroScene, notRunScene } from '../../home';
+
+const alternates = [
+  { lang: 'en' as const, href: url() },
+  { lang: 'de' as const, href: url('de/') },
+];
+---
+
+<Base
+  lang="de"
+  alternates={alternates}
+  title="Barrierefreiheitsprüfungen für eigene Werkzeuge"
+  description="WCAG-2.2-Regeln, HTML-Validierung und visuelle Prüfungen als Rust-Bibliotheken, mit WebAssembly-Paketen für den Browser. Deutsche Befundtexte inklusive."
+>
+  <Hero
+    lang="de"
+    title="Barrierefreiheit prüfen – eingebaut in Ihr eigenes Werkzeug."
+    lead="Die Prüf-Engine hinter den CASOON-Audit-Werkzeugen, als Open-Source-Bibliotheken: WCAG-2.2-Regeln, HTML-Validierung und visuelle Prüfungen in reinem Rust, mit WebAssembly für den Browser. Sie übergeben eine Seite und bekommen Befunde mit Regel-ID, WCAG-Kriterium und Fundstelle zurück."
+  >
+    <Install
+      commands={[
+        { label: 'Rust', command: 'cargo add a11y-static --features de' },
+        { label: 'npm', command: 'npm i @casoon/a11y-wasm' },
+      ]}
+    />
+    <Terminal slot="output" title="page.html → a11y-static" ansi={heroScene('de')} />
+    <p slot="caption">Echte Ausgabe von a11y-static 0.6.1 für die sieben HTML-Zeilen im Bild. Ohne Browser.</p>
+  </Hero>
+
+  <StatBand
+    lang="de"
+    items={[
+      { value: '182', label: 'Regel-IDs für Barrierefreiheit, WCAG 2.2 zugeordnet' },
+      { value: '25', label: 'Rust-Crates auf crates.io' },
+      { value: '3', label: 'WebAssembly-Pakete auf npm' },
+      { value: '4.976', label: 'von 4.977 Testdateien des Nu Html Checkers wie vnu entschieden' },
+    ]}
+  />
+
+  <AudienceList
+    heading="Für wen"
+    items={[
+      {
+        title: 'Sie bauen ein Prüfwerkzeug',
+        body: 'Übernehmen Sie Regelwerk, Berechnung zugänglicher Namen und HTML-Validator, statt sie selbst zu schreiben. Ihr Werkzeug holt die Seite, BarrierLab beurteilt sie.',
+      },
+      {
+        title: 'Sie prüfen im Browser',
+        body: 'Erweiterungen, Entwickler-Overlays, Cloudflare Workers: Die WebAssembly-Pakete führen dieselben Regeln clientseitig aus, ohne Umweg über einen Server.',
+      },
+      {
+        title: 'Ihre Berichte müssen zusammenpassen',
+        body: 'Ein Befund aus dem Astro-Build, aus der CI und aus der laufenden Seite trägt dieselbe ID und bedeutet dasselbe. Ergebnisse lassen sich vergleichen und zusammenführen.',
+      },
+      {
+        title: 'Sie wollen einfach eine Website prüfen',
+        body: 'Dann ist eines der Werkzeuge auf Basis von BarrierLab das Richtige – auditmysite, astro-post-audit oder liveaudit. Sie stehen weiter unten.',
+      },
+    ]}
+  />
+
+  <Split
+    index="01"
+    title="WCAG-Barrieren im Quelltext finden"
+    lead="`a11y-static` nimmt das HTML und die Stylesheets, die Ihr Werkzeug geladen hat, und liefert einen Bericht. Parser, Rollen und zugängliche Namen, CSS-Kaskade und alle Regelstufen sind darin schon verdrahtet."
+    points={[
+      'Fehlende Alternativtexte, Linknamen, Labels, Überschriften, Landmarks, Sprache, Kontrast aus der Kaskade und vieles mehr',
+      'Jeder Befund nennt WCAG-Kriterium, Schweregrad und Stelle im Quelltext',
+      'Deutsche Befundtexte über das Feature `de`',
+    ]}
+    links={[
+      { label: 'Schnellstart in Rust (englisch)', href: url('docs/a11y/getting-started/schnellstart/') },
+      { label: 'Alle Regeln', href: url('docs/a11y/reference/regeln/') },
+    ]}
+  >
+    <CodeBlock
+      title="audit.rs"
+      label="Rust"
+      lang="rust"
+      code={`use a11y_static::{Environment, Locale, Page};
+
+let html = std::fs::read_to_string("page.html")?;
+let report = Page::parse(&html)
+    .audit(&[], Environment::default(), Locale::De);
+
+for f in &report.findings {
+    println!("{:?} {} {}", f.outcome, f.rule_id, f.message);
+}
+// Fail images/alt-missing Das Bild hat kein alt-Attribut.
+// Fail links/name-missing Der Link hat keinen zugänglichen Namen.`}
+    />
+  </Split>
+
+  <Split
+    index="02"
+    reverse
+    title="„Nicht geprüft“ ist nie „bestanden“"
+    lead="Fehlt einer Regel ihre Grundlage, wird sie nicht stillschweigend grün. Sie steht mit Grund im Bericht. Ein sauberer Bericht heißt deshalb wirklich sauber – und eine Lücke in der Abdeckung bleibt sichtbar."
+    points={[
+      'Nur Quelltext: Fünf Regeln brauchen Layout oder Fokus und sagen das',
+      'Liefert Ihr Werkzeug Darstellungsdaten aus einem Browser, laufen sie mit',
+      'Sechs Prüfungen, die nur ein Mensch leisten kann, erscheinen als `untested`, statt zu verschwinden',
+    ]}
+    links={[{ label: 'Wie die Regelstufen funktionieren', href: url('docs/a11y/concepts/tiers/') }]}
+  >
+    <Terminal title="report.rule_runs · not_run" ansi={notRunScene('de')} />
+  </Split>
+
+  <Split
+    index="03"
+    title="HTML validieren wie der Nu Checker – offline"
+    lead="`html-conform` prüft Markup gegen den HTML-Standard: Parse-Fehler, Inhaltsmodelle, Attribute, ARIA in HTML. Gemessen wird Datei für Datei gegen die 4.977 Testdokumente des Nu Html Checkers (vnu), des W3C-Validators."
+    points={[
+      'Kein Java, kein Server, kein Netz: eine Rust-Funktion, oder `@casoon/html-conform-wasm` im Browser',
+      'Kein Fehlalarm auf den vnu-Dateien; die CI schlägt an, wenn sich das ändert',
+      'Befunde im selben Format wie die Barrierefreiheitsregeln',
+    ]}
+    links={[{ label: 'HTML-Konformanz', href: url('docs/html-conform/') }]}
+  >
+    <Diagram name="vnu-agreement" format="svg" lang="de" />
+  </Split>
+
+  <Split
+    index="04"
+    reverse
+    title="Sehen, was erst auf dem Bildschirm auffällt"
+    lead="Die visuelle Suite arbeitet auf Screenshot und Layout-Boxen: überlappender Text, vom Container abgeschnittene Inhalte, horizontales Scrollen bei 320 px, feste Kopfzeilen über dem Inhalt, leere Viewports, kaputte Bilder – und die Abweichung von einer Referenz."
+    points={[
+      'Kalibriert an 24 echten öffentlichen Seiten bei 320 und 1280 px',
+      'Pixelvergleich mit Kantenglättungs-Erkennung und SSIM, dazu Beleg-Ausschnitte und Overlays',
+      '`@casoon/visual-wasm` prüft auf einem Canvas in der Seite, rund 100 KiB gzip',
+    ]}
+    links={[
+      { label: 'visual-audit', href: url('docs/packages/visual-audit/') },
+      { label: 'visual-wasm', href: url('docs/packages/visual-wasm/') },
+    ]}
+  >
+    <CodeBlock
+      title="visual.js"
+      label="JavaScript"
+      lang="js"
+      code={`import init, { VisualScan } from "@casoon/visual-wasm";
+await init();
+
+const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+const scan = new VisualScan(img.width, img.height,
+  devicePixelRatio, new Uint8Array(img.data.buffer));
+
+// Layout-Boxen als flache Spalten, aus dem DOM gesammelt
+const report = scan.runAudit(0, 0, innerWidth, innerHeight,
+  nodeIds, parentIdx, rectsXywh, flags,
+  new Int32Array(), topNodeCounts, topNodeIdx);
+
+// Gegen den Screenshot von gestern
+const { outcome } = scan.diffAgainst(
+  baseline, bw, bh, 0.1, new Float32Array());`}
+    />
+  </Split>
+
+  <Split
+    index="05"
+    title="Ein Befundformat für alle Prüfungen"
+    lead="Barrierefreiheit, Konformanz, visuelle und Web-Checks berichten über `a11y-report`: stabiles JSON mit Regel-ID, Ergebnis, Schweregrad, Fundstelle, WCAG-Kriterien und Link zur Regeldoku. Berichte verschiedener Werkzeuge lassen sich ohne Übersetzung zusammenführen."
+    links={[{ label: 'Das Befundmodell', href: url('docs/a11y/concepts/befunde/') }]}
+  >
+    <CodeBlock
+      title="report.json"
+      label="JSON"
+      lang="json"
+      code={`{
+  "rule_id": "images/alt-missing",
+  "outcome": "fail",
+  "severity": "high",
+  "message": "Das Bild hat kein alt-Attribut.",
+  "location": {
+    "node": "7",
+    "position": { "line": 4, "column": 3, "byte_offset": 32 },
+    "end": { "line": 4, "column": 23, "byte_offset": 52 }
+  },
+  "wcag": ["1.1.1"],
+  "help_url": "https://casoon.github.io/barrierlab/docs/a11y/reference/regeln/#images-alt-missing"
+}`}
+    />
+  </Split>
+
+  <Features
+    heading="Außerdem dabei"
+    layout="grid"
+    items={[
+      {
+        icon: 'web',
+        title: 'web-checks',
+        body: 'robots.txt, Meta-Längen, Open Graph und Twitter Cards, strukturierte Daten, hreflang.',
+      },
+      {
+        icon: 'sr',
+        title: 'a11y-perception',
+        body: 'Was eine Seite ansagt: Snapshot, Lesereihenfolge und der Unterschied zwischen zwei Snapshots.',
+      },
+      {
+        icon: '%',
+        title: 'audit-score',
+        body: 'Score und Abdeckung, die nie verrechnet werden, mit vollständiger Aufschlüsselung und CI-Schwelle.',
+      },
+      {
+        icon: '</>',
+        title: 'Parser für sich',
+        body: 'html5-parser, CSS, CSP, Media Queries, XPath 1.0, RELAX NG und Schematron – auch ohne den Prüfcode nutzbar.',
+      },
+    ]}
+  />
+
+  <Section
+    title="Gemessen, nicht behauptet"
+    lead="Der Prüfstand von barrierlab.eu besteht aus Übungsseiten mit 22 bekannten Barrieren, jede Seite auch in korrigierter Fassung. Jedes Werkzeug läuft mit seinen Standardregeln für WCAG A und AA."
+    links={[{ label: 'Rohergebnisse je Werkzeug und Barriere', href: 'https://barrierlab.eu/tools/coverage/' }]}
+  >
+    <Diagram name="testbench" format="svg" lang="de" />
+    <Compare
+      topicLabel="Messgröße"
+      columns={[{ title: 'axe-core 4.13', label: 'im Browser' }, { title: 'barrierlab-cli 0.1', label: 'nur Quelltext' }]}
+      highlight={1}
+      rows={[
+        { topic: 'Als Fehler gemeldete Barrieren', cells: ['8 von 22', '8 von 22'] },
+        { topic: 'Davon dieselben Barrieren', cells: ['alle 8'] },
+        { topic: 'Weitere Barrieren zur Prüfung durch einen Menschen', cells: ['1', '3'] },
+        { topic: 'Fehlalarme auf den korrigierten Seiten', cells: ['0', '0'] },
+      ]}
+    />
+    <p class="note">
+      Gemessen am 12. und 13. November 2026. Das Regelwerk findet, was eine etablierte Engine
+      findet, ohne Browser – und kein automatisches Werkzeug auf dem Prüfstand fand mehr als 10
+      der 22. Prüfstand und Werkzeug stammen vom selben Maintainer.
+    </p>
+  </Section>
+
+  <Section
+    title="An öffentlichen Testsuiten gemessen"
+    lead="Testfälle, die niemand hier geschrieben hat: die Suiten, mit denen Browser, Validatoren und das W3C festlegen, was korrekt ist. Jede läuft aus diesem Repository, die Parser- und Namens-Suiten bei jeder Änderung."
+    links={[{ label: 'Jede ACT-Regel und jeder falsche Fall', href: url('docs/testing/act/') }]}
+  >
+    <div class="bench">
+      <table>
+        <caption>Ergebnisse vom 14. November 2026</caption>
+        <thead>
+          <tr>
+            <th scope="col">Suite</th>
+            <th scope="col">Herausgeber</th>
+            <th scope="col">Ergebnis</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">html5lib-tests, Baumaufbau</th>
+            <td>WHATWG</td>
+            <td>1.726 von 1.726</td>
+          </tr>
+          <tr>
+            <th scope="row">html5lib-tests, Parse-Fehler</th>
+            <td>WHATWG</td>
+            <td>1.591 von 1.602</td>
+          </tr>
+          <tr>
+            <th scope="row">web-platform-tests, accname</th>
+            <td>W3C</td>
+            <td>377 von 489 (der Rest braucht CSS, das der Test-Host nicht abbildet)</td>
+          </tr>
+          <tr>
+            <th scope="row">Testdateien des Nu Html Checkers</th>
+            <td>validator/validator</td>
+            <td>4.976 von 4.977</td>
+          </tr>
+          <tr>
+            <th scope="row">Testfälle der ACT Rules</th>
+            <td>W3C ACT Rules CG</td>
+            <td>im Browser 580 von 611 richtig, keiner falsch; aus dem Quelltext 563 richtig, 3 falsch</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </Section>
+
+  <Section
+    title="Wie es zusammenhängt"
+    lead="Hier liegen nur Bibliotheken. Keine davon öffnet eine Seite oder spricht ein Browser-Protokoll: Das Werkzeug beschafft die Daten, BarrierLab rechnet. Deshalb laufen dieselben Regeln im Terminal, nach dem Build und in der geöffneten Seite."
+    links={[
+      { label: 'Alle Pakete', href: url('docs/packages/') },
+      { label: 'Dokumentation (englisch)', href: url('docs/') },
+    ]}
+  >
+    <Diagram
+      name="architecture"
+      format="svg"
+      lang="de"
+      narrow={{ width: 380, height: 560, spec: 'architecture-narrow' }}
+    />
+  </Section>
+
+  <UseCases
+    title="Werkzeuge auf dieser Basis"
+    items={[
+      {
+        title: 'auditmysite',
+        body: 'Prüft gerenderte Seiten in Chrome vom Terminal aus, mit PDF-Berichten auf Deutsch und Englisch.',
+        tags: ['CLI', 'Chrome'],
+        href: 'https://casoon.github.io/auditmysite/',
+      },
+      {
+        title: 'astro-post-audit',
+        body: 'Prüft den fertigen Astro-Build auf Barrierefreiheit, HTML, SEO und Links, bevor etwas live geht.',
+        tags: ['Astro', 'CI'],
+        href: 'https://casoon.github.io/astro-post-audit/',
+      },
+      {
+        title: 'liveaudit',
+        body: 'Prüft die laufende Seite direkt im Browser, über das WebAssembly-Paket.',
+        tags: ['Browser', 'WebAssembly'],
+        href: 'https://github.com/casoon/liveaudit',
+      },
+      {
+        title: 'barrierlab-cli',
+        body: 'Prüft eine Seite vom Terminal aus ohne Browser, aus HTML und Stylesheets.',
+        tags: ['CLI', 'ohne Browser'],
+        href: 'https://github.com/casoon/barrierlab-cli',
+      },
+    ]}
+  />
+
+  <Tradeoffs
+    title="Wo die Grenzen liegen"
+    items={[
+      'Es lädt keine Seiten und steuert keinen Browser. Ihr Werkzeug liefert HTML, Styles, Layout oder Screenshots; was fehlt, wird `not_run`.',
+      'Automatische Prüfungen finden einen Teil der Barrieren, nicht alle. Fokusreihenfolge, Dialoge, Fehlermeldungen und Bedeutung braucht einen Menschen.',
+      'html-conform stimmt mit vnu darin überein, ob ein Dokument Fehler hat – nicht in jedem Meldungstext oder jeder Position.',
+    ]}
+  />
+
+  <Faq
+    lang="de"
+    items={[
+      {
+        q: 'Ist BarrierLab selbst ein Werkzeug, das eine Seite prüft?',
+        a: 'Nein. Dieses Repository enthält nur Bibliotheken. Um eine Seite zu prüfen, nutzen Sie eines der Werkzeuge, die sie einbinden, etwa auditmysite, astro-post-audit oder liveaudit; „Testing a website“ in der Doku zeigt den Einstieg.',
+      },
+      {
+        q: 'Braucht es einen Browser?',
+        a: 'Nein. Die meisten Regeln arbeiten auf Quelltext und Stylesheets. Regeln, die Layout, Fokus oder einen Screenshot brauchen, laufen, wenn Ihr Werkzeug diese Daten liefert, und werden sonst als nicht gelaufen gemeldet.',
+      },
+      {
+        q: 'Gibt es die Befundtexte auf Deutsch?',
+        a: 'Ja. Feature `de` einschalten und `Locale::De` übergeben; Regel-IDs, WCAG-Bezüge und das JSON bleiben gleich.',
+      },
+      {
+        q: 'Ist die Dokumentation auch auf Deutsch?',
+        a: 'Die Dokumentation ist englisch; diese Startseite gibt den Überblick auf Deutsch. Die Befundtexte selbst gibt es in beiden Sprachen.',
+      },
+      {
+        q: 'Kann ich einen einzelnen Parser ohne den Prüfcode nutzen?',
+        a: 'Ja. html5-parser, css-tokenize, csp-parse, media-query-parse, xpath-eval, relax-ng und schematron-engine sind vom Prüfcode unabhängig. xpath-eval und schematron-engine funktionieren auch außerhalb von HTML.',
+      },
+    ]}
+  />
+
+  <CallToAction title="Bauen Sie heute eine WCAG-Prüfung in Ihr Werkzeug ein." href={url('docs/a11y/getting-started/schnellstart/')} label="Zum Schnellstart" />
+</Base>
+
+<style>
+  .note {
+    max-width: 68ch;
+    margin: 16px 0 0;
+    font-size: 14.5px;
+  }
+  .bench table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14.5px;
+  }
+  .bench caption {
+    margin-bottom: 8px;
+    text-align: left;
+    font-size: 13.5px;
+  }
+  .bench th,
+  .bench td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+  }
+  .bench thead th,
+  .bench tbody th {
+    color: var(--heading);
+    font-weight: 600;
+  }
+  .bench tbody th {
+    font-weight: 500;
+  }
+  .bench td {
+    font-variant-numeric: tabular-nums;
+  }
+  @media (max-width: 640px) {
+    .bench {
+      overflow-x: auto;
+    }
+  }
+</style>

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "type": "flow",
   "title": "From libraries to tools",
-  "description": "Parsers and a shared document and finding model carry the accessibility rules and HTML conformance; visual audits compare screenshots and layout geometry in the same finding model; perception and web checks compute on their own. Everything ships as Rust crates on crates.io, the rules and the visual audits additionally as WebAssembly packages on npm. auditmysite, astro-post-audit and Relief use the crates, liveaudit the npm packages.",
+  "description": "Parsers and a shared document and finding model carry the accessibility rules and HTML conformance; visual audits compare screenshots and layout geometry in the same finding model; perception and web checks compute on their own. Everything ships as Rust crates on crates.io, the rules, conformance and the visual audits additionally as WebAssembly packages on npm. auditmysite, astro-post-audit and Relief use the crates, liveaudit the npm packages.",
   "source": "Cargo.toml (workspace), docs/consumers.md; Cargo.toml / package.json of the tools, as of 2026-10-14",
   "width": 380,
   "height": 560,
@@ -36,7 +36,7 @@
       {
         "id": "reg",
         "label": "crates.io, npm",
-        "sublabel": "25 crates, 2 WebAssembly",
+        "sublabel": "25 crates, 3 on npm",
         "kind": "io"
       },
       {
