@@ -1,0 +1,690 @@
+# Mutationen von audit-score — siehe xtask/mutate.py (killed_by statt Korpus).
+# Aufruf: xtask/mutate.py crates/audit-score
+# Nur die Fundstellen prüfen: xtask/mutate.py crates/audit-score --check
+
+[[mutation]]
+id = "round/floor-instead-of-round"
+file = "src/lib.rs"
+kind = "narrow"
+find = "(x * 10.0).round() / 10.0"
+replace = "(x * 10.0).floor() / 10.0"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "round/ceil-instead-of-round"
+file = "src/lib.rs"
+kind = "narrow"
+find = "(x * 10.0).round() / 10.0"
+replace = "(x * 10.0).ceil() / 10.0"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "round/two-digits"
+file = "src/lib.rs"
+kind = "narrow"
+find = "(x * 10.0).round() / 10.0"
+replace = "(x * 100.0).round() / 100.0"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "score/no-lower-clamp"
+file = "src/lib.rs"
+kind = "drop-guard"
+find = "(100.0 - total_deduction).clamp(0.0, 100.0)"
+replace = "(100.0 - total_deduction).min(100.0)"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "score/upper-clamp-redundant"
+file = "src/lib.rs"
+kind = "drop-guard"
+find = "(100.0 - total_deduction).clamp(0.0, 100.0)"
+replace = "(100.0 - total_deduction).max(0.0)"
+killed_by = "test:score"
+expect = "equivalent"
+note = "Der Gesamtabzug ist nie negativ (jeder Abzug steht hinter max(0.0)), also liegt 100 - Abzug nie über 100; die obere Klammer ist Absicherung ohne beobachtbare Wirkung."
+
+[[mutation]]
+id = "score/base-not-100"
+file = "src/lib.rs"
+kind = "narrow"
+find = "(100.0 - total_deduction)"
+replace = "(99.0 - total_deduction)"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "cap/negative-cap-not-floored"
+file = "src/lib.rs"
+kind = "drop-guard"
+find = "raw_deduction.min(cap.max(0.0))"
+replace = "raw_deduction.min(cap)"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "cap/max-instead-of-min"
+file = "src/lib.rs"
+kind = "invert"
+find = "raw_deduction.min(cap.max(0.0))"
+replace = "raw_deduction.max(cap.max(0.0))"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "cap/none-means-capped"
+file = "src/lib.rs"
+kind = "invert"
+find = "None => raw_deduction,"
+replace = "None => 0.0,"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "deduction/negative-weight-grants-points"
+file = "src/lib.rs"
+kind = "drop-guard"
+find = "* profile.prefix_weight(&f.rule_id)).max(0.0);"
+replace = "* profile.prefix_weight(&f.rule_id));"
+killed_by = "test:score"
+expect = "equivalent"
+note = "Ein negatives oder NaN-Gewicht erzeugt einen Abzug <= 0 (NaN: false), und `if deduction > 0.0` schließt ihn ohnehin aus; das max(0.0) davor ist doppelte Absicherung."
+
+[[mutation]]
+id = "deduction/zero-counts-as-finding"
+file = "src/lib.rs"
+kind = "widen"
+find = "if deduction > 0.0 {"
+replace = "if deduction >= 0.0 {"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "deduction/only-negative-counts"
+file = "src/lib.rs"
+kind = "invert"
+find = "if deduction > 0.0 {"
+replace = "if deduction < 0.0 {"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "deduction/prefix-weight-ignored"
+file = "src/lib.rs"
+kind = "drop-step"
+find = "weights.get(f.severity) * profile.prefix_weight(&f.rule_id)"
+replace = "weights.get(f.severity)"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "deduction/prefix-weight-added"
+file = "src/lib.rs"
+kind = "invert"
+find = "weights.get(f.severity) * profile.prefix_weight(&f.rule_id)"
+replace = "weights.get(f.severity) + profile.prefix_weight(&f.rule_id)"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "outcome/fail-uses-review-penalties"
+file = "src/lib.rs"
+kind = "invert"
+find = "Some(&profile.fail_penalties)"
+replace = "Some(&profile.review_penalties)"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "outcome/review-uses-fail-penalties"
+file = "src/lib.rs"
+kind = "invert"
+find = "Some(&profile.review_penalties)"
+replace = "Some(&profile.fail_penalties)"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "outcome/best-practice-counts-as-review"
+file = "src/lib.rs"
+kind = "invert"
+find = "Outcome::Review if f.basis == Basis::BestPractice =>"
+replace = "Outcome::Review if f.basis != Basis::BestPractice =>"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "outcome/best-practice-not-counted"
+file = "src/lib.rs"
+kind = "drop-step"
+find = "best_practice_notes += 1;"
+replace = "best_practice_notes += 0;"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "outcome/open-review-not-counted"
+file = "src/lib.rs"
+kind = "drop-step"
+find = "open_reviews += 1;"
+replace = "open_reviews += 0;"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "outcome/untested-not-counted"
+file = "src/lib.rs"
+kind = "drop-step"
+find = "untested_findings += 1;"
+replace = "untested_findings += 0;"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "outcome/fail-severity-not-counted"
+file = "src/lib.rs"
+kind = "drop-step"
+find = "fail_counts.bump(f.severity);"
+replace = ""
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "order/breakdown-ascending"
+file = "src/lib.rs"
+kind = "invert"
+find = ".total_cmp(&a.capped_deduction)"
+replace = ".total_cmp(&b.capped_deduction)"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "order/rule-id-descending"
+file = "src/lib.rs"
+kind = "invert"
+find = ".then_with(|| a.rule_id.cmp(&b.rule_id))"
+replace = ".then_with(|| b.rule_id.cmp(&a.rule_id))"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "order/rule-id-tiebreak-dropped"
+file = "src/lib.rs"
+kind = "drop-step"
+find = ".then_with(|| a.rule_id.cmp(&b.rule_id))"
+replace = ".then_with(|| std::cmp::Ordering::Equal)"
+killed_by = "test:score"
+expect = "equivalent"
+note = "Die Abzüge stammen aus einer BTreeMap, sind also schon nach rule_id sortiert, und sort_by ist stabil; der Tiebreak ändert die Reihenfolge nie."
+
+[[mutation]]
+id = "coverage/zero-denominator-not-guarded"
+file = "src/lib.rs"
+kind = "drop-guard"
+find = "if denominator == 0 {"
+replace = "if denominator == usize::MAX {"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "coverage/not-applicable-counts-as-gap"
+file = "src/lib.rs"
+kind = "widen"
+find = "let denominator = executed + gaps;"
+replace = "let denominator = executed + gaps + not_applicable;"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "coverage/gaps-ignored"
+file = "src/lib.rs"
+kind = "drop-step"
+find = "let denominator = executed + gaps;"
+replace = "let denominator = executed;"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "coverage/executed-not-counted"
+file = "src/lib.rs"
+kind = "drop-step"
+find = "None => executed += 1,"
+replace = "None => executed += 0,"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "coverage/not-applicable-counts-as-gap-arm"
+file = "src/lib.rs"
+kind = "invert"
+find = "Some(NotRun::NotApplicable) => not_applicable += 1,"
+replace = "Some(NotRun::NotApplicable) => gaps += 1,"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "coverage/unknown-not-run-ignored"
+file = "src/lib.rs"
+kind = "drop-branch"
+find = "Some(_) => gaps += 1,"
+replace = "Some(_) => {}"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "prefix/longest-wins-flipped"
+file = "src/lib.rs"
+kind = "invert"
+find = "prefix.len() > len"
+replace = "prefix.len() < len"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "prefix/equal-length-last-wins"
+file = "src/lib.rs"
+kind = "widen"
+find = "prefix.len() > len"
+replace = "prefix.len() >= len"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "prefix/contains-instead-of-starts-with"
+file = "src/lib.rs"
+kind = "widen"
+find = "rule_id.starts_with(prefix.as_str())"
+replace = "rule_id.contains(prefix.as_str())"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "prefix/first-match-kept-lost"
+file = "src/lib.rs"
+kind = "invert"
+find = "best.is_none_or(|(len, _)|"
+replace = "best.is_some_and(|(len, _)|"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "prefix/default-zero"
+file = "src/lib.rs"
+kind = "invert"
+find = "best.map_or(1.0, |(_, w)| w)"
+replace = "best.map_or(0.0, |(_, w)| w)"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "counts/at-least-high-excluded"
+file = "src/lib.rs"
+kind = "narrow"
+find = "if min <= Severity::High {"
+replace = "if min < Severity::High {"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "counts/at-least-medium-excluded"
+file = "src/lib.rs"
+kind = "narrow"
+find = "if min <= Severity::Medium {"
+replace = "if min < Severity::Medium {"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "counts/at-least-low-excluded"
+file = "src/lib.rs"
+kind = "narrow"
+find = "if min <= Severity::Low {"
+replace = "if min < Severity::Low {"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "counts/at-least-high-always"
+file = "src/lib.rs"
+kind = "widen"
+find = "if min <= Severity::High {"
+replace = "if min <= Severity::Critical {"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "counts/bump-high-as-medium"
+file = "src/lib.rs"
+kind = "invert"
+find = "Severity::High => self.high += 1,"
+replace = "Severity::High => self.medium += 1,"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "counts/bump-medium-as-low"
+file = "src/lib.rs"
+kind = "invert"
+find = "Severity::Medium => self.medium += 1,"
+replace = "Severity::Medium => self.low += 1,"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "weights/get-high-as-medium"
+file = "src/lib.rs"
+kind = "invert"
+find = "Severity::High => self.high,"
+replace = "Severity::High => self.medium,"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "weights/get-medium-as-low"
+file = "src/lib.rs"
+kind = "invert"
+find = "Severity::Medium => self.medium,"
+replace = "Severity::Medium => self.low,"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "weights/get-critical-as-high"
+file = "src/lib.rs"
+kind = "invert"
+find = "Severity::Critical => self.critical,"
+replace = "Severity::Critical => self.high,"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "gate/score-boundary-inclusive"
+file = "src/lib.rs"
+kind = "widen"
+find = "if let Some(t) = fail.filter(|t| actual < *t) {"
+replace = "if let Some(t) = fail.filter(|t| actual <= *t) {"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "gate/warn-boundary-inclusive"
+file = "src/lib.rs"
+kind = "widen"
+find = "if let Some(t) = warn.filter(|t| actual < *t) {"
+replace = "if let Some(t) = warn.filter(|t| actual <= *t) {"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "gate/fail-boundary-flipped"
+file = "src/lib.rs"
+kind = "invert"
+find = "if let Some(t) = fail.filter(|t| actual < *t) {"
+replace = "if let Some(t) = fail.filter(|t| actual > *t) {"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "gate/warn-also-when-failed"
+file = "src/lib.rs"
+kind = "widen"
+find = "} else if let Some(t) = warn.filter("
+replace = "} if let Some(t) = warn.filter("
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "gate/blocking-boundary-inclusive"
+file = "src/lib.rs"
+kind = "widen"
+find = "if n > max {"
+replace = "if n >= max {"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "gate/blocking-level-warn"
+file = "src/lib.rs"
+kind = "invert"
+find = "check: GateCheck::BlockingFails,\n                    level: GateDecision::Fail,"
+replace = "check: GateCheck::BlockingFails,\n                    level: GateDecision::Warn,"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "gate/decision-best-instead-of-worst"
+file = "src/lib.rs"
+kind = "invert"
+find = ".max()\n            .unwrap_or(GateDecision::Pass);"
+replace = ".min()\n            .unwrap_or(GateDecision::Pass);"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "gate/empty-reasons-warn"
+file = "src/lib.rs"
+kind = "invert"
+find = ".unwrap_or(GateDecision::Pass);"
+replace = ".unwrap_or(GateDecision::Warn);"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "gate/blocking-severity-default-critical"
+file = "src/lib.rs"
+kind = "narrow"
+find = "Severity::High\n}"
+replace = "Severity::Critical\n}"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "gate/default-min-score"
+file = "src/lib.rs"
+kind = "narrow"
+find = "min_score: Some(70.0),"
+replace = "min_score: Some(60.0),"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "gate/default-warn-score"
+file = "src/lib.rs"
+kind = "narrow"
+find = "warn_score: Some(90.0),"
+replace = "warn_score: Some(80.0),"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "gate/default-min-coverage"
+file = "src/lib.rs"
+kind = "narrow"
+find = "min_coverage: Some(0.5),"
+replace = "min_coverage: Some(0.4),"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "gate/default-warn-coverage"
+file = "src/lib.rs"
+kind = "narrow"
+find = "warn_coverage: Some(0.8),"
+replace = "warn_coverage: Some(0.7),"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "gate/default-max-blocking"
+file = "src/lib.rs"
+kind = "narrow"
+find = "max_blocking_fails: Some(0),"
+replace = "max_blocking_fails: Some(1),"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "profile/strict-critical"
+file = "src/lib.rs"
+kind = "narrow"
+find = "critical: 20.0,"
+replace = "critical: 19.0,"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "profile/strict-high"
+file = "src/lib.rs"
+kind = "narrow"
+find = "high: 10.0,\n                medium: 5.0,\n                low: 1.0,"
+replace = "high: 9.0,\n                medium: 5.0,\n                low: 1.0,"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "profile/strict-medium"
+file = "src/lib.rs"
+kind = "narrow"
+find = "medium: 5.0,\n                low: 1.0,"
+replace = "medium: 4.0,\n                low: 1.0,"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "profile/strict-low"
+file = "src/lib.rs"
+kind = "narrow"
+find = "low: 1.0,"
+replace = "low: 2.0,"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "profile/strict-cap"
+file = "src/lib.rs"
+kind = "narrow"
+find = "max_penalty_per_rule: Some(50.0),"
+replace = "max_penalty_per_rule: Some(40.0),"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "profile/strict-review-nonzero"
+file = "src/lib.rs"
+kind = "narrow"
+find = "review_penalties: SeverityWeights::ZERO,"
+replace = "review_penalties: SeverityWeights { critical: 1.0, ..SeverityWeights::ZERO },"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "profile/balanced-fail-critical"
+file = "src/lib.rs"
+kind = "narrow"
+find = "critical: 10.0,\n                high: 5.0,\n                medium: 2.0,\n                low: 0.5,\n            },\n            review_penalties"
+replace = "critical: 9.0,\n                high: 5.0,\n                medium: 2.0,\n                low: 0.5,\n            },\n            review_penalties"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "profile/balanced-fail-high"
+file = "src/lib.rs"
+kind = "narrow"
+find = "high: 5.0,\n                medium: 2.0,\n                low: 0.5,\n            },\n            review_penalties"
+replace = "high: 4.0,\n                medium: 2.0,\n                low: 0.5,\n            },\n            review_penalties"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "profile/balanced-fail-medium"
+file = "src/lib.rs"
+kind = "narrow"
+find = "medium: 2.0,\n                low: 0.5,\n            },\n            review_penalties"
+replace = "medium: 3.0,\n                low: 0.5,\n            },\n            review_penalties"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "profile/balanced-fail-low"
+file = "src/lib.rs"
+kind = "narrow"
+find = "low: 0.5,\n            },\n            review_penalties"
+replace = "low: 0.4,\n            },\n            review_penalties"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "profile/balanced-review-critical"
+file = "src/lib.rs"
+kind = "narrow"
+find = "critical: 2.0,\n                high: 1.0,"
+replace = "critical: 3.0,\n                high: 1.0,"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "profile/balanced-review-high"
+file = "src/lib.rs"
+kind = "narrow"
+find = "high: 1.0,\n                medium: 0.5,"
+replace = "high: 2.0,\n                medium: 0.5,"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "profile/balanced-review-medium"
+file = "src/lib.rs"
+kind = "narrow"
+find = "medium: 0.5,\n                low: 0.0,"
+replace = "medium: 0.4,\n                low: 0.0,"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "profile/balanced-review-low"
+file = "src/lib.rs"
+kind = "narrow"
+find = "low: 0.0,\n            },\n            max_penalty_per_rule: Some(15.0),"
+replace = "low: 0.1,\n            },\n            max_penalty_per_rule: Some(15.0),"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "profile/balanced-cap"
+file = "src/lib.rs"
+kind = "narrow"
+find = "max_penalty_per_rule: Some(15.0),"
+replace = "max_penalty_per_rule: Some(20.0),"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "profile/visual-weight"
+file = "src/lib.rs"
+kind = "narrow"
+find = "(\"visual/\".into(), 1.5)"
+replace = "(\"visual/\".into(), 1.25)"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "profile/visual-default-weight"
+file = "src/lib.rs"
+kind = "narrow"
+find = "(String::new(), 0.75)"
+replace = "(String::new(), 1.0)"
+killed_by = "test:score"
+expect = "killed"
+
+[[mutation]]
+id = "profile/default-is-balanced"
+file = "src/lib.rs"
+kind = "invert"
+find = "        Self::balanced()\n    }\n}\n\n/// Wie sich"
+replace = "        Self::wcag_strict()\n    }\n}\n\n/// Wie sich"
+killed_by = "test:score"
+expect = "killed"

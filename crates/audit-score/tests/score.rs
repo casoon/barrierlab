@@ -485,3 +485,87 @@ fn gate_end_to_end_high_score_low_coverage() {
 fn decision_ordering() {
     assert!(GateDecision::Pass < GateDecision::Warn && GateDecision::Warn < GateDecision::Fail);
 }
+
+// ---- Pinned values and survivors of the mutation catalogue ----
+
+fn weights(critical: f64, high: f64, medium: f64, low: f64) -> SeverityWeights {
+    SeverityWeights {
+        critical,
+        high,
+        medium,
+        low,
+    }
+}
+
+#[test]
+fn negative_cap_gives_zero_capped_deduction() {
+    let r = evaluate(
+        &report(vec![fail("a", Severity::High)], vec![]),
+        &custom(Some(-5.0)),
+    );
+    assert_eq!(r.breakdown[0].capped_deduction, 0.0);
+    assert_eq!(r.total_deduction, 0.0);
+}
+
+#[test]
+fn prefix_must_match_at_the_start() {
+    let p = ScoringProfile {
+        prefix_weights: vec![("visual/".into(), 2.0)],
+        ..custom(None)
+    };
+    assert_eq!(p.prefix_weight("visual/contrast"), 2.0);
+    assert_eq!(p.prefix_weight("x/visual/contrast"), 1.0);
+}
+
+#[test]
+fn fail_counts_are_kept_per_severity() {
+    let mut f = vec![fail("a", Severity::Critical)];
+    for (i, n) in [
+        (Severity::High, 2),
+        (Severity::Medium, 3),
+        (Severity::Low, 4),
+    ] {
+        for k in 0..n {
+            f.push(fail(&format!("{i:?}{k}"), i));
+        }
+    }
+    let c = evaluate(&report(f, vec![]), &custom(None)).fail_counts;
+    assert_eq!((c.critical, c.high, c.medium, c.low), (1, 2, 3, 4));
+}
+
+#[test]
+fn at_least_counts_from_the_given_severity_up() {
+    let c = SeverityCounts {
+        critical: 1,
+        high: 2,
+        medium: 4,
+        low: 8,
+    };
+    assert_eq!(c.at_least(Severity::Critical), 1);
+    assert_eq!(c.at_least(Severity::High), 3);
+    assert_eq!(c.at_least(Severity::Medium), 7);
+    assert_eq!(c.at_least(Severity::Low), 15);
+}
+
+#[test]
+fn default_gate_policy_values_are_pinned() {
+    let p = GatePolicy::default();
+    assert_eq!(p.min_score, Some(70.0));
+    assert_eq!(p.warn_score, Some(90.0));
+    assert_eq!(p.min_coverage, Some(0.5));
+    assert_eq!(p.warn_coverage, Some(0.8));
+    assert_eq!(p.max_blocking_fails, Some(0));
+    assert_eq!(p.blocking_severity, Severity::High);
+}
+
+#[test]
+fn builtin_profile_numbers_are_pinned() {
+    let s = ScoringProfile::wcag_strict();
+    assert_eq!(s.fail_penalties, weights(20.0, 10.0, 5.0, 1.0));
+    assert_eq!(s.review_penalties, SeverityWeights::ZERO);
+    assert_eq!(s.max_penalty_per_rule, Some(50.0));
+    let b = ScoringProfile::balanced();
+    assert_eq!(b.fail_penalties, weights(10.0, 5.0, 2.0, 0.5));
+    assert_eq!(b.review_penalties, weights(2.0, 1.0, 0.5, 0.0));
+    assert_eq!(b.max_penalty_per_rule, Some(15.0));
+}

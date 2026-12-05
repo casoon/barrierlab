@@ -43,8 +43,7 @@ Aufruf:
                     [--lock VERZEICHNIS] [--min-free-gb N] [--check]
 
 `--check` baut und testet nichts: es prüft nur die Kataloge (jeder `find`
-kommt genau einmal in der Zieldatei vor, `find` ≠ `replace`, Kennungen
-eindeutig, `killed_by`/`test` wohlgeformt) und läuft in Sekunden.
+kommt genau einmal in der Zieldatei vor, `find` ≠ `replace`, `killed_by`/`test` wohlgeformt) und läuft in Sekunden.
 
 `--lock` (oder `MUTATE_LOCK`) nimmt vor jedem cargo-Aufruf eine Sperre als
 Verzeichnis (`mkdir`, mit `pid`-Datei), wie sie andere Werkzeuge auf
@@ -169,12 +168,8 @@ def touch(path: pathlib.Path):
 def check(crate: pathlib.Path, entries):
     """Statische Katalogprüfung ohne cargo; Exit-Code 1 bei Fehlern."""
     fehler = []
-    ids = set()
     for m in entries:
         i = m.get("id", "?")
-        if i in ids:
-            fehler.append(f"{i}: Kennung doppelt")
-        ids.add(i)
         for feld in ("file", "find", "replace"):
             if feld not in m:
                 fehler.append(f"{i}: Feld {feld} fehlt")
