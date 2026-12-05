@@ -2,7 +2,7 @@
 
 [[mutation]]
 id = "landmarks/main-missing"
-file = "src/structure.rs"
+file = "src/structure/landmarks.rs"
 kind = "drop-finding"
 find = '''
         0 => out.push(
@@ -15,7 +15,7 @@ expect = "killed"
 
 [[mutation]]
 id = "landmarks/main-missing"
-file = "src/structure.rs"
+file = "src/structure/landmarks.rs"
 kind = "invert"
 find = '''
         0 if modal_open(doc) => out.push(
@@ -28,7 +28,7 @@ expect = "killed"
 
 [[mutation]]
 id = "landmarks/main-duplicate"
-file = "src/structure.rs"
+file = "src/structure/landmarks.rs"
 kind = "threshold"
 find = '''
         1 => {}
@@ -41,7 +41,7 @@ expect = "killed"
 
 [[mutation]]
 id = "landmarks/navigation-missing"
-file = "src/structure.rs"
+file = "src/structure/landmarks.rs"
 kind = "invert"
 find = '''
             "nav",
@@ -56,7 +56,7 @@ expect = "killed"
 
 [[mutation]]
 id = "landmarks/banner-missing"
-file = "src/structure.rs"
+file = "src/structure/landmarks.rs"
 kind = "invert"
 find = '''
             "header",
@@ -71,7 +71,7 @@ expect = "killed"
 
 [[mutation]]
 id = "landmarks/banner-missing"
-file = "src/structure.rs"
+file = "src/structure/landmarks.rs"
 kind = "drop-condition"
 find = '''
             is_landmark(n, tag, role) && (n.attr("role").is_some() || is_document_wide(n))
@@ -84,7 +84,7 @@ expect = "killed"
 
 [[mutation]]
 id = "landmarks/contentinfo-missing"
-file = "src/structure.rs"
+file = "src/structure/landmarks.rs"
 kind = "invert"
 find = '''
             "footer",
@@ -292,7 +292,7 @@ expect = "killed"
 
 [[mutation]]
 id = "landmarks/main-missing"
-file = "src/structure.rs"
+file = "src/structure/landmarks.rs"
 kind = "early-return"
 find = '''
     if !page_has_content(doc) {

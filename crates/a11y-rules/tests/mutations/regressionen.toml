@@ -2,7 +2,7 @@
 
 [[mutation]]
 id = "tables/headers-attr-invalid"
-file = "src/structure.rs"
+file = "src/structure/mod.rs"
 kind = "scope"
 test = "korpus"
 find = '''
@@ -159,7 +159,7 @@ expect = "killed"
 
 [[mutation]]
 id = "lists/empty"
-file = "src/structure.rs"
+file = "src/structure/lists.rs"
 kind = "drop-condition"
 test = "korpus"
 find = '''
@@ -170,7 +170,7 @@ expect = "killed"
 
 [[mutation]]
 id = "forms/placeholder-as-label"
-file = "src/structure.rs"
+file = "src/structure/forms.rs"
 kind = "widen-exemption"
 test = "korpus"
 find = '''

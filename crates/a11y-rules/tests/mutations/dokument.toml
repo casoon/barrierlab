@@ -2,7 +2,7 @@
 
 [[mutation]]
 id = "document/lang-missing"
-file = "src/structure.rs"
+file = "src/structure/document.rs"
 kind = "invert"
 test = "korpus"
 find = '''
@@ -15,7 +15,7 @@ expect = "killed"
 
 [[mutation]]
 id = "document/lang-invalid"
-file = "src/structure.rs"
+file = "src/structure/document.rs"
 kind = "threshold"
 test = "korpus"
 find = '    if !(2..=3).contains(&primary.len())'
@@ -24,7 +24,7 @@ expect = "killed"
 
 [[mutation]]
 id = "document/lang-invalid"
-file = "src/structure.rs"
+file = "src/structure/document.rs"
 kind = "threshold"
 test = "korpus"
 find = '    parts.all(|p| (1..=8).contains(&p.len())'
@@ -33,7 +33,7 @@ expect = "killed"
 
 [[mutation]]
 id = "document/title-missing"
-file = "src/structure.rs"
+file = "src/structure/document.rs"
 kind = "invert"
 test = "korpus"
 find = '''
@@ -46,7 +46,7 @@ expect = "killed"
 
 [[mutation]]
 id = "document/title-missing"
-file = "src/structure.rs"
+file = "src/structure/document.rs"
 kind = "early-return"
 test = "korpus"
 find = '''
@@ -61,7 +61,7 @@ expect = "killed"
 
 [[mutation]]
 id = "document/title-empty"
-file = "src/structure.rs"
+file = "src/structure/document.rs"
 kind = "invert"
 test = "korpus"
 find = '''
@@ -74,7 +74,7 @@ expect = "killed"
 
 [[mutation]]
 id = "zoom/viewport-locked"
-file = "src/structure.rs"
+file = "src/structure/document.rs"
 kind = "threshold"
 test = "korpus"
 find = '''
@@ -87,7 +87,7 @@ expect = "killed"
 
 [[mutation]]
 id = "zoom/viewport-locked"
-file = "src/structure.rs"
+file = "src/structure/document.rs"
 kind = "invert"
 test = "korpus"
 find = '''
@@ -100,7 +100,7 @@ expect = "killed"
 
 [[mutation]]
 id = "zoom/viewport-scale-limited"
-file = "src/structure.rs"
+file = "src/structure/document.rs"
 kind = "threshold"
 test = "korpus"
 find = '''
@@ -113,7 +113,7 @@ expect = "killed"
 
 [[mutation]]
 id = "zoom/viewport-scale-limited"
-file = "src/structure.rs"
+file = "src/structure/document.rs"
 kind = "drop-finding"
 test = "korpus"
 find = '''
@@ -131,7 +131,7 @@ expect = "killed"
 
 [[mutation]]
 id = "zoom/viewport-missing"
-file = "src/structure.rs"
+file = "src/structure/document.rs"
 kind = "invert"
 test = "korpus"
 find = '''
@@ -144,7 +144,7 @@ expect = "killed"
 
 [[mutation]]
 id = "zoom/viewport-missing"
-file = "src/structure.rs"
+file = "src/structure/document.rs"
 kind = "early-return"
 test = "korpus"
 find = '''
@@ -158,7 +158,7 @@ expect = "killed"
 
 [[mutation]]
 id = "headings/empty"
-file = "src/structure.rs"
+file = "src/structure/headings.rs"
 kind = "invert"
 test = "korpus"
 find = '''
@@ -171,7 +171,7 @@ expect = "killed"
 
 [[mutation]]
 id = "headings/empty"
-file = "src/structure.rs"
+file = "src/structure/headings.rs"
 kind = "revert-fix"
 test = "korpus"
 find = '''
@@ -186,7 +186,7 @@ expect = "killed"
 
 [[mutation]]
 id = "headings/empty"
-file = "src/structure.rs"
+file = "src/structure/headings.rs"
 kind = "invert"
 test = "korpus"
 find = '''
@@ -201,7 +201,7 @@ expect = "killed"
 
 [[mutation]]
 id = "headings/empty"
-file = "src/structure.rs"
+file = "src/structure/headings.rs"
 kind = "drop-condition"
 test = "korpus"
 find = '''
@@ -214,7 +214,7 @@ expect = "killed"
 
 [[mutation]]
 id = "headings/empty"
-file = "src/structure.rs"
+file = "src/structure/headings.rs"
 kind = "revert-fix"
 test = "korpus"
 find = '''
@@ -240,7 +240,7 @@ expect = "killed"
 
 [[mutation]]
 id = "images/alt-missing"
-file = "src/structure.rs"
+file = "src/structure/images.rs"
 kind = "invert"
 test = "korpus"
 find = '''
@@ -253,7 +253,7 @@ expect = "killed"
 
 [[mutation]]
 id = "headings/empty"
-file = "src/structure.rs"
+file = "src/structure/headings.rs"
 kind = "invert"
 test = "korpus"
 find = '''
@@ -268,7 +268,7 @@ expect = "killed"
 
 [[mutation]]
 id = "headings/skip-level"
-file = "src/structure.rs"
+file = "src/structure/headings.rs"
 kind = "threshold"
 test = "korpus"
 find = '''
@@ -281,7 +281,7 @@ expect = "killed"
 
 [[mutation]]
 id = "headings/skip-level"
-file = "src/structure.rs"
+file = "src/structure/headings.rs"
 kind = "threshold"
 test = "korpus"
 find = '''
@@ -296,7 +296,7 @@ expect = "killed"
 
 [[mutation]]
 id = "headings/h1-missing"
-file = "src/structure.rs"
+file = "src/structure/headings.rs"
 kind = "invert"
 test = "korpus"
 find = '''
@@ -309,7 +309,7 @@ expect = "killed"
 
 [[mutation]]
 id = "headings/h1-missing"
-file = "src/structure.rs"
+file = "src/structure/headings.rs"
 kind = "invert"
 test = "korpus"
 find = '''
@@ -324,7 +324,7 @@ expect = "killed"
 
 [[mutation]]
 id = "headings/h1-multiple"
-file = "src/structure.rs"
+file = "src/structure/headings.rs"
 kind = "threshold"
 test = "korpus"
 find = '''
@@ -337,7 +337,7 @@ expect = "killed"
 
 [[mutation]]
 id = "headings/none"
-file = "src/structure.rs"
+file = "src/structure/headings.rs"
 kind = "invert"
 test = "korpus"
 find = '''
@@ -350,7 +350,7 @@ expect = "killed"
 
 [[mutation]]
 id = "headings/none"
-file = "src/structure.rs"
+file = "src/structure/headings.rs"
 kind = "drop-condition"
 test = "korpus"
 find = '''
@@ -363,7 +363,7 @@ expect = "killed"
 
 [[mutation]]
 id = "headings/none"
-file = "src/structure.rs"
+file = "src/structure/headings.rs"
 kind = "invert"
 test = "korpus"
 find = '''
@@ -376,7 +376,7 @@ expect = "killed"
 
 [[mutation]]
 id = "images/alt-missing"
-file = "src/structure.rs"
+file = "src/structure/images.rs"
 kind = "invert"
 test = "korpus"
 find = '''
@@ -389,7 +389,7 @@ expect = "killed"
 
 [[mutation]]
 id = "images/alt-missing"
-file = "src/structure.rs"
+file = "src/structure/images.rs"
 kind = "invert"
 test = "korpus"
 find = '''
@@ -404,7 +404,7 @@ expect = "killed"
 
 [[mutation]]
 id = "images/alt-suspicious"
-file = "src/structure.rs"
+file = "src/structure/images.rs"
 kind = "threshold"
 test = "korpus"
 find = '''
@@ -417,7 +417,7 @@ expect = "killed"
 
 [[mutation]]
 id = "images/alt-suspicious"
-file = "src/structure.rs"
+file = "src/structure/images.rs"
 kind = "invert"
 test = "korpus"
 find = '''
@@ -434,7 +434,7 @@ expect = "killed"
 
 [[mutation]]
 id = "forms/label-missing"
-file = "src/structure.rs"
+file = "src/structure/forms.rs"
 kind = "invert"
 test = "korpus"
 find = '''
@@ -447,7 +447,7 @@ expect = "killed"
 
 [[mutation]]
 id = "forms/label-missing"
-file = "src/structure.rs"
+file = "src/structure/forms.rs"
 kind = "invert"
 test = "korpus"
 find = '''
@@ -460,7 +460,7 @@ expect = "killed"
 
 [[mutation]]
 id = "forms/placeholder-as-label"
-file = "src/structure.rs"
+file = "src/structure/forms.rs"
 kind = "invert"
 test = "korpus"
 find = '''
@@ -473,7 +473,7 @@ expect = "killed"
 
 [[mutation]]
 id = "keyboard/skip-link-missing"
-file = "src/structure.rs"
+file = "src/structure/landmarks.rs"
 kind = "invert"
 test = "korpus"
 find = '''
@@ -486,7 +486,7 @@ expect = "killed"
 
 [[mutation]]
 id = "keyboard/skip-link-missing"
-file = "src/structure.rs"
+file = "src/structure/landmarks.rs"
 kind = "invert"
 test = "korpus"
 find = '''
@@ -631,7 +631,7 @@ expect = "killed"
 
 [[mutation]]
 id = "forms/label-missing"
-file = "src/structure.rs"
+file = "src/structure/forms.rs"
 kind = "drop-exception"
 find = 'if crate::aria::presentation_applies(n) {'
 replace = 'if false && crate::aria::presentation_applies(n) {'
@@ -640,7 +640,7 @@ expect = "killed"
 
 [[mutation]]
 id = "document/lang-invalid"
-file = "src/structure.rs"
+file = "src/structure/document.rs"
 kind = "drop-condition"
 test = "korpus"
 find = '''
@@ -653,7 +653,7 @@ expect = "killed"
 
 [[mutation]]
 id = "document/lang-invalid"
-file = "src/structure.rs"
+file = "src/structure/document.rs"
 kind = "drop-condition"
 test = "korpus"
 find = '''
@@ -666,7 +666,7 @@ expect = "killed"
 
 [[mutation]]
 id = "zoom/viewport-locked"
-file = "src/structure.rs"
+file = "src/structure/document.rs"
 kind = "revert-fix"
 test = "korpus"
 find = '''
@@ -679,7 +679,7 @@ expect = "killed"
 
 [[mutation]]
 id = "zoom/viewport-locked"
-file = "src/structure.rs"
+file = "src/structure/document.rs"
 kind = "threshold"
 test = "korpus"
 find = '''
