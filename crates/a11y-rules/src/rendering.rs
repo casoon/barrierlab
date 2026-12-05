@@ -43,9 +43,12 @@ fn at(id: NodeId) -> Location {
 /// Großer Text im Sinne von WCAG 1.4.3: ab 18 pt, oder ab 14 pt bei fett.
 ///
 /// Gerechnet wird in CSS-Pixeln, weil der berechnete Stil sie liefert:
-/// 18 pt sind 24 px, 14 pt sind 18,66 px.
-fn is_large_text(style: &ComputedStyle) -> bool {
-    let Some(px) = style.font_size_px else {
+/// 18 pt sind 24 px, 14 pt sind 18,66 px. Fehlt die genaue Größe, reicht eine
+/// sichere Untergrenze (`min_px`, siehe [`Rendering::font_size_min_px`]):
+/// Erreicht schon sie die Schwelle, ist der Text bei jedem Viewport groß
+/// (casoon/barrierlab#302). Ohne beides bleibt er normaler Text.
+fn is_large_text(style: &ComputedStyle, min_px: Option<f32>) -> bool {
+    let Some(px) = style.font_size_px.or(min_px) else {
         return false;
     };
     let bold = style.font_weight.is_some_and(|w| w >= 700);
@@ -257,7 +260,7 @@ fn measure<'d, D: Rendering>(
     if doc.layout(n).and_then(|l| l.obscured) == Some(true) {
         return Some(Measurement::Undetermined(Reason::Covered));
     }
-    let large = is_large_text(&style);
+    let large = is_large_text(&style, doc.font_size_min_px(n));
     if let Some(p) = doc.color_pairs(n) {
         if p.pairs.is_empty() {
             return Some(Measurement::Undetermined(Reason::Color));
@@ -1037,9 +1040,24 @@ mod tests {
             visibility: None,
             ..Default::default()
         };
-        assert!(is_large_text(&style(24.0, 400)));
-        assert!(!is_large_text(&style(23.0, 400)));
-        assert!(is_large_text(&style(19.0, 700)));
-        assert!(!is_large_text(&style(19.0, 400)));
+        assert!(is_large_text(&style(24.0, 400), None));
+        assert!(!is_large_text(&style(23.0, 400), None));
+        assert!(is_large_text(&style(19.0, 700), None));
+        assert!(!is_large_text(&style(19.0, 400), None));
+    }
+
+    #[test]
+    fn lower_bound_decides_only_without_exact_size() {
+        let style = |px: Option<f32>, w: u16| ComputedStyle {
+            font_size_px: px,
+            font_weight: Some(w),
+            ..Default::default()
+        };
+        assert!(is_large_text(&style(None, 600), Some(26.35)));
+        assert!(is_large_text(&style(None, 700), Some(19.0)));
+        assert!(!is_large_text(&style(None, 400), Some(19.0)));
+        assert!(!is_large_text(&style(None, 400), None));
+        // The exact size wins over a bound.
+        assert!(!is_large_text(&style(Some(20.0), 400), Some(30.0)));
     }
 }

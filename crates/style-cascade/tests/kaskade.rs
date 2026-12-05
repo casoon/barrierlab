@@ -120,6 +120,35 @@ fn schriftgroesse_relativ_und_vererbt() {
     assert_eq!(kaskade("").font_size_px(finde(&d, "h")), Some(32.0));
 }
 
+/// casoon/barrierlab#302: die Tailwind-v4-Fußzeile. Die genaue Größe hängt am
+/// Viewport und bleibt unbestimmt; die Untergrenze 1,55 × 17 px gilt immer und
+/// vererbt sich anteilig.
+#[test]
+fn schriftgroesse_untergrenze_aus_clamp() {
+    let d = seite(
+        r#"<p id="a" class="claim"><span id="b">x</span><small id="c">y</small><i id="d">z</i></p>"#,
+    );
+    let c = kaskade(
+        ":root { font-size: 106.25% }
+         .claim { font-size: clamp(1.55rem, 2.4vw, 2.25rem) }
+         small { font-size: 50% }
+         i { font-size: min(2rem, 3vw) }",
+    );
+    let nah = |x: Option<f32>, y: f32| x.is_some_and(|x| (x - y).abs() < 1e-3);
+    for id in ["a", "b", "c", "d"] {
+        assert_eq!(c.font_size_px(finde(&d, id)), None, "{id}");
+    }
+    assert!(nah(c.font_size_min_px(finde(&d, "a")), 26.35));
+    assert!(nah(c.font_size_min_px(finde(&d, "b")), 26.35));
+    assert!(nah(c.font_size_min_px(finde(&d, "c")), 13.175));
+    assert_eq!(c.font_size_min_px(finde(&d, "d")), None);
+    // Wo die Größe genau bekannt ist, ist sie auch die Untergrenze.
+    assert_eq!(
+        c.font_size_min_px(finde(&d, "a").parent().unwrap()),
+        Some(17.0)
+    );
+}
+
 #[test]
 fn var_wird_aufgeloest() {
     let d = seite(r#"<div id="a"><p id="b">t</p></div>"#);

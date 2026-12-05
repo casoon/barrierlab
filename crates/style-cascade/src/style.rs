@@ -10,7 +10,7 @@ use a11y_dom::{Color, ColorPairs, ComputedStyle, Node, NodeKind, ancestors};
 use crate::cascade::{Cascade, Specified};
 use crate::color::parse_color;
 use crate::pairs::{PaintLayer, compose_color_pairs, gradient_stops, shadow_tokens};
-use crate::value::{font_size_px, font_weight, laenge, tokens};
+use crate::value::{font_size_min_px, font_size_px, font_weight, laenge, tokens};
 
 /// Das verwendete Farbschema aus dem Wert von `color-scheme`.
 fn used_scheme_is_dark(value: &str, prefers_dark: bool) -> bool {
@@ -67,6 +67,45 @@ impl Cascade {
         };
         self.sizes.borrow_mut().insert(n.id(), groesse);
         groesse
+    }
+
+    /// Eine sichere Untergrenze der Schriftgröße in Pixeln: die genaue Größe,
+    /// wo [`Cascade::font_size_px`] sie kennt, sonst das, was die Größe bei
+    /// jedem Viewport mindestens erreicht. `clamp(1.55rem, 2.4vw, 2.25rem)`
+    /// ist nie kleiner als `1.55rem`; ein Kind mit `1em`, `150%` oder ohne
+    /// eigene Größe erbt die Grenze anteilig. `min()` mit einem
+    /// Viewport-Argument, `calc()` und `vw` allein geben keine Grenze (`None`).
+    ///
+    /// Nur für Entscheidungen, die eine Untergrenze tragen, etwa „großer
+    /// Text" (WCAG 1.4.3); `em`-Längen und `line-height` rechnen weiter mit
+    /// [`Cascade::font_size_px`].
+    pub fn font_size_min_px<'a, N: Node<'a>>(&self, n: N) -> Option<f32> {
+        if let Some(px) = self.font_size_px(n) {
+            return Some(px);
+        }
+        if let Some(s) = self.min_sizes.borrow().get(&n.id()) {
+            return *s;
+        }
+        let eltern = match element_eltern(n) {
+            Some(p) => self.font_size_min_px(p),
+            None => Some(16.0),
+        };
+        let rem = if element_eltern(n).is_none() {
+            Some(16.0)
+        } else {
+            self.font_size_min_px(wurzel(n))
+        };
+        let grenze = match self.specified(n, "font-size") {
+            Specified::Unknown => None,
+            Specified::Unset => eltern,
+            Specified::Set(v) if v == "inherit" => eltern,
+            Specified::Set(v) => match (eltern, rem) {
+                (Some(e), Some(r)) => font_size_min_px(&v, e, r),
+                _ => None,
+            },
+        };
+        self.min_sizes.borrow_mut().insert(n.id(), grenze);
+        grenze
     }
 
     /// Das Schriftgewicht, 1 bis 1000.

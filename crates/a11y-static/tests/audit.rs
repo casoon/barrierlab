@@ -619,3 +619,35 @@ fn css_images_are_a_review_where_the_element_has_no_name() {
     assert_eq!(hits.len(), 2, "{hits:?}");
     assert!(hits.iter().all(|f| f.outcome == Outcome::Review));
 }
+
+/// Tailwind v4 footer claim (casoon/barrierlab#302): the lower bound of the
+/// `clamp()` is 1.55 × 17 px = 26.35 px at any viewport, large text, so 3:1
+/// applies and #617a4a on #f5f0e7 (4.21:1) passes.
+#[test]
+fn clamp_lower_bound_makes_large_text() {
+    let css = ":root{font-size:106.25%}\
+               body{background:#f5f0e7}\
+               .claim{font-size:clamp(1.55rem, 2.4vw, 2.25rem)}\
+               .claim span{color:#617a4a;font-weight:600}";
+    let body = "<p class=claim><span>Made by hand in the valley.</span></p>";
+    let r = audit(
+        &doc(&format!("<style>{css}</style>"), body),
+        &[],
+        Environment::default(),
+    );
+    assert!(
+        !failed(&r, "contrast/text-insufficient"),
+        "{:?}",
+        r.findings
+    );
+    assert!(!contrast(&r, Outcome::Untested), "{:?}", r.findings);
+
+    // Only the lower bound decides: at 1rem (17 px) the text stays normal.
+    let small = css.replace("1.55rem", "1rem");
+    let r = audit(
+        &doc(&format!("<style>{small}</style>"), body),
+        &[],
+        Environment::default(),
+    );
+    assert!(failed(&r, "contrast/text-insufficient"), "{:?}", r.findings);
+}

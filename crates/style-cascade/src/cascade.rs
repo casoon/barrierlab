@@ -179,6 +179,7 @@ pub struct Cascade {
     inline: RefCell<HashMap<NodeId, Rc<Vec<Decl>>>>,
     cache: RefCell<HashMap<(NodeId, String), Specified>>,
     pub(crate) sizes: RefCell<HashMap<NodeId, Option<f32>>>,
+    pub(crate) min_sizes: RefCell<HashMap<NodeId, Option<f32>>>,
     pub(crate) weights: RefCell<HashMap<NodeId, Option<u16>>>,
     depth: Cell<u32>,
     /// Das Element, das in dieser Kaskade den Fokus hat (siehe
@@ -454,6 +455,7 @@ impl Cascade {
             inline: RefCell::default(),
             cache: RefCell::default(),
             sizes: RefCell::default(),
+            min_sizes: RefCell::default(),
             weights: RefCell::default(),
             depth: Cell::new(0),
             focus: None,
