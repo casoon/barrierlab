@@ -14,15 +14,17 @@
 
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = dirname(dirname(here));
 const pkg = join(here, "pkg");
+// Ein eigenes Zielverzeichnis (CARGO_TARGET_DIR) gilt auch hier.
+const target = resolve(repo, process.env.CARGO_TARGET_DIR ?? "target");
 const artefakt = join(
-  repo,
-  "target/wasm32-unknown-unknown/wasm-release/a11y_wasm.wasm",
+  target,
+  "wasm32-unknown-unknown/wasm-release/a11y_wasm.wasm",
 );
 
 const run = (cmd, args, cwd = repo) =>
@@ -51,11 +53,11 @@ function version(bin) {
 function cli(soll) {
   if (version("wasm-bindgen") === soll) return "wasm-bindgen";
 
-  const eigen = join(repo, "target/wasm-tools/bin/wasm-bindgen");
+  const eigen = join(target, "wasm-tools/bin/wasm-bindgen");
   if (existsSync(eigen) && version(eigen) === soll) return eigen;
 
   console.log(
-    `wasm-bindgen ${soll} wird gebraucht (PATH: ${version("wasm-bindgen") ?? "keine"}) — wird nach target/wasm-tools/ installiert.`,
+    `wasm-bindgen ${soll} wird gebraucht (PATH: ${version("wasm-bindgen") ?? "keine"}) — wird nach ${join(target, "wasm-tools")} installiert.`,
   );
   run("cargo", [
     "install",
@@ -64,7 +66,7 @@ function cli(soll) {
     soll,
     "--locked",
     "--root",
-    join(repo, "target/wasm-tools"),
+    join(target, "wasm-tools"),
   ]);
   return eigen;
 }

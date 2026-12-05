@@ -20,62 +20,60 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
 
-      # Bis zum ersten Import (Phase 3) hat der Workspace keine Member; ein
-      # virtuelles Manifest ohne Member laesst sich nicht bauen. Die Bedingung
-      # faellt mit dem ersten Crate von selbst weg.
-      - name: Workspace hat Member?
-        id: members
-        run: |
-          if ls crates/*/Cargo.toml >/dev/null 2>&1; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "Noch kein Crate in crates/ — Rust-Schritte uebersprungen."
-          fi
-
-      - if: steps.members.outputs.present == 'true'
-        run: cargo fmt --all --check
-      - if: steps.members.outputs.present == 'true'
-        run: cargo clippy --workspace --all-targets -- -D warnings
-      - if: steps.members.outputs.present == 'true'
-        run: cargo check -p a11y-rules --no-default-features
-      - if: steps.members.outputs.present == 'true'
-        run: cargo check -p a11y-static --no-default-features
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo check -p a11y-rules --no-default-features
+      - run: cargo check -p a11y-static --no-default-features
       # Die Messspalten von a11y-wasm sind ein Standard-Feature; die schlanke
       # Variante ohne sie soll weiter bauen und testen.
-      - if: steps.members.outputs.present == 'true'
-        run: cargo clippy -p a11y-wasm --all-targets --no-default-features -- -D warnings
-      - if: steps.members.outputs.present == 'true'
-        run: cargo test -p a11y-wasm --no-default-features
-      - if: steps.members.outputs.present == 'true'
-        run: cargo test --workspace
+      - run: cargo clippy -p a11y-wasm --all-targets --no-default-features -- -D warnings
+      - run: cargo test -p a11y-wasm --no-default-features
+      - run: cargo test --workspace
+
+      # Feature-Kombinationen, die `--workspace` (Features vereinigt) nicht einzeln baut.
+      - name: Feature-Matrix
+        run: |
+          check() { echo "::group::cargo check $*"; cargo check "$@"; echo "::endgroup::"; }
+          check -p pixel-diff
+          check -p pixel-diff --features png
+          check -p pixel-diff --features serde
+          check -p pixel-diff --all-features
+          check -p visual-evidence --no-default-features
+          check -p visual-evidence --no-default-features --features png
+          check -p visual-evidence --features png
+          check -p visual-evidence --all-features
+          check -p visual-audit --no-default-features
+          check -p visual-wasm --no-default-features
+          check -p html-conform --features cli
+          check -p html-conform --features rdfa-lite
+          check -p html-conform --features runtime-compile
+          check -p html-conform --all-features
+          check -p schematron-engine --no-default-features
+          check -p schematron-engine --all-features
 
       # Der Differentialtest gegen vnu ist #[ignore] (im Debug-Build zu langsam);
       # er ist das Gate fuer False Positives/Negatives und die Befundklassen
       # (tests/vnu-class-baseline.json), laeuft also eigens im Release-Profil.
-      - if: steps.members.outputs.present == 'true'
-        run: cargo test --release -p html-conform --test differential -- --ignored
+      - run: cargo test --release -p html-conform --test differential -- --ignored
 
       # Kaputte Doku-Verweise fallen sonst erst auf docs.rs auf, wo sie nicht
       # mehr zu korrigieren sind, ohne neu zu veroeffentlichen.
-      - if: steps.members.outputs.present == 'true'
-        run: cargo doc --workspace --no-deps
+      - run: cargo doc --workspace --no-deps
         env:
           RUSTDOCFLAGS: -D warnings
 
-      # Fuzz-Ziele und das xtask-Hilfsprogramm sind eigene Workspaces (sie waren
-      # es vor dem Umzug schon) und laufen deshalb nicht mit `--workspace` mit.
+      # Fuzz-Ziele, xtask-Hilfsprogramme und das Beispiel sind eigene Workspaces
+      # (sie waren es vor dem Umzug schon) und laufen deshalb nicht mit `--workspace` mit.
       # Gebaut werden sie trotzdem, sonst verrotten sie unbemerkt.
-      - if: steps.members.outputs.present == 'true'
-        name: Ausgeschlossene Workspaces
+      - name: Ausgeschlossene Workspaces
         run: |
-          for pfad in crates/html-conform/fuzz crates/html-conform/xtask/check-file; do
+          for pfad in crates/html-conform/fuzz crates/html-conform/xtask/check-file examples/a11y xtask/act; do
             echo "::group::$pfad"
             cargo check --manifest-path "$pfad/Cargo.toml" --all-targets
             echo "::endgroup::"
@@ -146,13 +144,27 @@ jobs:
           if gz > 205:
               sys.exit(f"Budget ueberschritten: {gz:.1f} KB gzip > 205 KB")
           EOF
+      # Smoke-/Vertragstests gegen das gebaute Modul.
+      - run: npm test
+        working-directory: packages/a11y-wasm
+      # Groessenbudget (782 KiB gzip) und Fixture-Tests des Pakets
+      # html-conform-wasm (barrierlab#73): build.mjs bricht bei Ueberschreitung ab.
+      - run: node packages/html-conform-wasm/build.mjs
+      - run: npm test
+        working-directory: packages/html-conform-wasm
+      # Groessenbudget (103 KiB gzip) und Tests des Pakets visual-wasm:
+      # build.mjs bricht bei Ueberschreitung ab.
+      - run: node packages/visual-wasm/build.mjs
+      - run: npm test
+        working-directory: packages/visual-wasm
       # Groesse und Speicher des Moduls gegen die eingecheckte Baseline
-      # (peakmark.toml, peakmark.baseline.json). Das Binary kommt aus dem
+      # (peakmark.toml, peakmark.baseline.json); alle drei Module muessen
+      # vorher gebaut sein. Das Binary kommt aus dem
       # Release von casoon/peakmark, Hash und Build-Provenance werden geprueft.
       - name: peakmark installieren
         env:
           GH_TOKEN: ${{ github.token }}
-          PEAKMARK_VERSION: "0.1.1"
+          PEAKMARK_VERSION: "0.2.0"
         run: |
           name="peakmark-${PEAKMARK_VERSION}-x86_64-unknown-linux-musl"
           gh release download "v${PEAKMARK_VERSION}" --repo casoon/peakmark \
@@ -164,39 +176,17 @@ jobs:
           echo "$RUNNER_TEMP/${name}" >> "$GITHUB_PATH"
       - name: peakmark check
         run: peakmark check --details
-      # Groessenbudget (782 KiB gzip) und Fixture-Tests des Pakets
-      # html-conform-wasm (barrierlab#73): build.mjs bricht bei Ueberschreitung ab.
-      - run: node packages/html-conform-wasm/build.mjs
-      - run: npm test
-        working-directory: packages/html-conform-wasm
-      # Groessenbudget (103 KiB gzip) und Tests des Pakets visual-wasm:
-      # build.mjs bricht bei Ueberschreitung ab.
-      - run: node packages/visual-wasm/build.mjs
-      - run: npm test
-        working-directory: packages/visual-wasm
 
   node:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: npm-Pakete vorhanden?
-        id: pkgs
-        run: |
-          if ls packages/*/package.json >/dev/null 2>&1 || [ -d site ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "Noch kein npm-Paket und keine Site — Node-Schritte uebersprungen."
-          fi
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       # Ohne version: Die Action nimmt packageManager aus der package.json.
       # Beides gesetzt bricht sie mit "Multiple versions of pnpm specified" ab.
-      - if: steps.pkgs.outputs.present == 'true'
-        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
-      - if: steps.pkgs.outputs.present == 'true'
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: pnpm
-      - if: steps.pkgs.outputs.present == 'true'
-        run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile
