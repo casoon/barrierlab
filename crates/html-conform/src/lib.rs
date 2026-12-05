@@ -16,6 +16,7 @@
 //! cells, which XPath 1.0 has no way to express).
 
 // The old finding types are deprecated for hosts; the crate itself still builds them.
+#![forbid(unsafe_code)]
 #![allow(deprecated)]
 
 mod assertions;

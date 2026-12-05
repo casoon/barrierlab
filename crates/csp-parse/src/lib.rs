@@ -6,6 +6,7 @@
 //! value grammar, and the CSP3 directive registry are implemented so
 //! far.
 
+#![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
 mod ast;
