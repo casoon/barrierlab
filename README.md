@@ -10,7 +10,7 @@ terminal audit or live in the browser.
 [![npm](https://img.shields.io/npm/v/@casoon/a11y-wasm.svg?label=%40casoon%2Fa11y-wasm)](https://www.npmjs.com/package/@casoon/a11y-wasm)
 
 <p align="center">
-  <img src="docs/img/architecture.svg" width="900" alt="Flow chart: parsers and shared models feed a11y-rules and html-conform; those, a11y-perception, web-checks and visual-audit ship as 25 Rust crates on crates.io, a11y-rules and the visual audits additionally as WebAssembly on npm; auditmysite, astro-post-audit and Relief use the crates, liveaudit the npm packages.">
+  <img src="docs/img/architecture.svg" width="900" alt="Flow chart: parsers and shared models feed a11y-rules and html-conform; those, a11y-perception, web-checks and visual-audit ship as 25 Rust crates on crates.io, a11y-rules, html-conform and the visual audits additionally as WebAssembly on npm; auditmysite, astro-post-audit and Relief use the crates, liveaudit the npm packages.">
 </p>
 
 **This repository contains libraries only.** The tools that use them live in their own

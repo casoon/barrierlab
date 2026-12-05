@@ -65,22 +65,18 @@ caller: [`html-conform`](https://github.com/casoon/html-conform)'s
 
 Phases 02–07 implemented (generic directive splitting, source-list
 grammar, directive registry, spec-example/edge-case sweep, public API
-docs, licensing/compliance). Not yet
-published to crates.io (Phase 08). No official CSP grammar-only
+docs, licensing/compliance). Published on crates.io. No official CSP grammar-only
 testsuite exists to vendor (web-platform-tests' CSP tests are
 browser-enforcement tests, not syntax tests); conformance confidence
 instead comes from the per-phase test matrices plus
 `tests/spec_examples.rs`.
 
-## Package name
+## Package name and versioning
 
-Intended crates.io name: `csp-parse`. Not yet published.
-
-## Semver
-
-`0.1.0` is a pre-release working version with no semver stability
-guarantee — breaking changes are expected before the first crates.io
-publish (Phase 08). Normal semver applies afterwards.
+Published on crates.io as `csp-parse`. The current `0.1.x` is a
+pre-release working version, not a semver commitment — breaking changes
+to the public API are still expected before a `1.0` release. After
+that, this crate follows normal semver.
 
 ## License
 

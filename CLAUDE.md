@@ -13,7 +13,7 @@ Stand und offene Punkte: GitHub-Issues (kein lokales `plan/`), Überblick in
 - **Abhängigkeiten nur nach unten** (Schichten L0–L3: [`docs/architecture.md`](docs/architecture.md)).
   Kein Paket importiert ein Paket einer höheren Schicht. Innerhalb einer Schicht sind
   Abhängigkeiten erlaubt, solange der Graph azyklisch ist; in L2 baut `a11y-rules` auf
-  `accname` und `style-cascade` auf, `a11y-static` steht darüber. Kein Host in diesem
+  `style-cascade` auf (`accname` nur als Dev-Abhängigkeit), `a11y-static` steht darüber. Kein Host in diesem
   Repository; Hosts binden nur über die Registries ein.
 - **Browserfrei bis L3.** Kein `chromiumoxide`, keine CDP-Typen in einer
   öffentlichen API. Ein Paket nimmt Daten entgegen, es beschafft sie nicht.
