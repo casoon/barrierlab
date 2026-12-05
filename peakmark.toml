@@ -15,3 +15,19 @@ growth_per_run = "0"
 module = "a11y-wasm"
 file   = "scripts/peakmark/scan.mjs"
 repeat = 20
+
+[[module]]
+name     = "visual-wasm"
+artifact = "packages/visual-wasm/pkg/visual_wasm_bg.wasm"
+glue     = "packages/visual-wasm/pkg/visual_wasm.js"
+
+[module.budget]
+brotli         = "88000 B"
+
+[[module]]
+name     = "html-conform-wasm"
+artifact = "packages/html-conform-wasm/pkg/html_conform_wasm_bg.wasm"
+glue     = "packages/html-conform-wasm/pkg/html_conform_wasm.js"
+
+[module.budget]
+brotli         = "620000 B"

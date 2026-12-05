@@ -324,6 +324,509 @@
           ]
         }
       }
+    },
+    "html-conform-wasm": {
+      "accepted": "2026-12-05",
+      "reason": "Add the two WASM packages to the size gate (brotli only; no scenario, so no memory budget yet)",
+      "values": {
+        "raw": 2113807,
+        "gzip": 794702,
+        "brotli": 591237
+      },
+      "contract": {
+        "runner_schema": 1,
+        "warmup_runs": 1,
+        "compression": "gzip-9 brotli-11-w22",
+        "artifact_sha256": "c5306ed45335d43866eaaad1dc79c4c0924931711aed94d4c0f8b95d2438a6a8"
+      },
+      "inventory": {
+        "imports": [
+          {
+            "module": "./html_conform_wasm_bg.js",
+            "name": "__wbg_Error_67e7344beaa85059",
+            "kind": "func",
+            "type": "(i32, i32) -> i32"
+          },
+          {
+            "module": "./html_conform_wasm_bg.js",
+            "name": "__wbg___wbindgen_throw_5d9e815e6fdf150f",
+            "kind": "func",
+            "type": "(i32, i32) -> ()"
+          },
+          {
+            "module": "./html_conform_wasm_bg.js",
+            "name": "__wbg_new_bebc3f4757acf305",
+            "kind": "func",
+            "type": "() -> i32"
+          },
+          {
+            "module": "./html_conform_wasm_bg.js",
+            "name": "__wbg_new_ffa92086ea89f79c",
+            "kind": "func",
+            "type": "() -> i32"
+          },
+          {
+            "module": "./html_conform_wasm_bg.js",
+            "name": "__wbg_set_13d25b81ab403f5e",
+            "kind": "func",
+            "type": "(i32, i32, i32) -> ()"
+          },
+          {
+            "module": "./html_conform_wasm_bg.js",
+            "name": "__wbg_set_6be42768c690e380",
+            "kind": "func",
+            "type": "(i32, i32, i32) -> ()"
+          },
+          {
+            "module": "./html_conform_wasm_bg.js",
+            "name": "__wbindgen_generic_0000000000000001",
+            "kind": "func",
+            "type": "(f64) -> i32"
+          },
+          {
+            "module": "./html_conform_wasm_bg.js",
+            "name": "__wbindgen_generic_0000000000000002",
+            "kind": "func",
+            "type": "(i32, i32) -> i32"
+          },
+          {
+            "module": "./html_conform_wasm_bg.js",
+            "name": "__wbindgen_generic_0000000000000003",
+            "kind": "func",
+            "type": "(i64) -> i32"
+          },
+          {
+            "module": "./html_conform_wasm_bg.js",
+            "name": "__wbindgen_object_clone_ref",
+            "kind": "func",
+            "type": "(i32) -> i32"
+          },
+          {
+            "module": "./html_conform_wasm_bg.js",
+            "name": "__wbindgen_object_drop_ref",
+            "kind": "func",
+            "type": "(i32) -> ()"
+          }
+        ],
+        "exports": [
+          {
+            "name": "__abort_handler",
+            "kind": "global",
+            "type": "i32"
+          },
+          {
+            "name": "__instance_terminated",
+            "kind": "global",
+            "type": "i32"
+          },
+          {
+            "name": "__wbindgen_add_to_stack_pointer",
+            "kind": "func",
+            "type": "(i32) -> i32"
+          },
+          {
+            "name": "__wbindgen_export",
+            "kind": "func",
+            "type": "(i32, i32) -> i32"
+          },
+          {
+            "name": "__wbindgen_export2",
+            "kind": "func",
+            "type": "(i32, i32, i32, i32) -> i32"
+          },
+          {
+            "name": "check",
+            "kind": "func",
+            "type": "(i32, i32, i32) -> ()"
+          },
+          {
+            "name": "memory",
+            "kind": "memory",
+            "type": "33.."
+          }
+        ],
+        "tables": [
+          {
+            "name": "#0",
+            "kind": "table",
+            "type": "funcref 858..858"
+          }
+        ],
+        "features": [
+          "bulk_memory",
+          "sign_extension"
+        ],
+        "sections": {
+          "code": 1066060,
+          "data": 1041419,
+          "names": 0,
+          "debug": 0,
+          "custom": 60,
+          "structure": 6227,
+          "overhead": 41
+        },
+        "functions": {
+          "count": 3221,
+          "body_bytes": 1061674,
+          "largest": [
+            {
+              "id": 2014,
+              "size": 87834
+            },
+            {
+              "size": 59147,
+              "export": "check"
+            },
+            {
+              "id": 1860,
+              "size": 37070
+            },
+            {
+              "id": 1655,
+              "size": 14778
+            },
+            {
+              "id": 729,
+              "size": 14407
+            },
+            {
+              "id": 312,
+              "size": 14402
+            },
+            {
+              "id": 69,
+              "size": 11576
+            },
+            {
+              "id": 11,
+              "size": 10806
+            },
+            {
+              "id": 12,
+              "size": 10549
+            },
+            {
+              "id": 95,
+              "size": 9335
+            },
+            {
+              "id": 234,
+              "size": 8648
+            },
+            {
+              "id": 14,
+              "size": 8266
+            },
+            {
+              "id": 13,
+              "size": 7908
+            },
+            {
+              "id": 37,
+              "size": 6879
+            },
+            {
+              "id": 31,
+              "size": 6676
+            },
+            {
+              "id": 107,
+              "size": 6339
+            },
+            {
+              "id": 16,
+              "size": 6047
+            },
+            {
+              "id": 2331,
+              "size": 5834
+            },
+            {
+              "id": 17,
+              "size": 5626
+            },
+            {
+              "id": 15,
+              "size": 5396
+            }
+          ]
+        }
+      }
+    },
+    "visual-wasm": {
+      "accepted": "2026-12-05",
+      "reason": "Add the two WASM packages to the size gate (brotli only; no scenario, so no memory budget yet)",
+      "values": {
+        "raw": 228946,
+        "gzip": 102245,
+        "brotli": 84334
+      },
+      "contract": {
+        "runner_schema": 1,
+        "warmup_runs": 1,
+        "compression": "gzip-9 brotli-11-w22",
+        "artifact_sha256": "d0d1571e3dc568a7a48b725b258c2a02f5c6836b2b60859f912267c16bf4af29"
+      },
+      "inventory": {
+        "imports": [
+          {
+            "module": "./visual_wasm_bg.js",
+            "name": "__wbg_Error_67e7344beaa85059",
+            "kind": "func",
+            "type": "(i32, i32) -> i32"
+          },
+          {
+            "module": "./visual_wasm_bg.js",
+            "name": "__wbg___wbindgen_string_get_92ab86bb19cbc12f",
+            "kind": "func",
+            "type": "(i32, i32) -> ()"
+          },
+          {
+            "module": "./visual_wasm_bg.js",
+            "name": "__wbg___wbindgen_throw_5d9e815e6fdf150f",
+            "kind": "func",
+            "type": "(i32, i32) -> ()"
+          },
+          {
+            "module": "./visual_wasm_bg.js",
+            "name": "__wbg_new_bebc3f4757acf305",
+            "kind": "func",
+            "type": "() -> i32"
+          },
+          {
+            "module": "./visual_wasm_bg.js",
+            "name": "__wbg_new_ffa92086ea89f79c",
+            "kind": "func",
+            "type": "() -> i32"
+          },
+          {
+            "module": "./visual_wasm_bg.js",
+            "name": "__wbg_set_13d25b81ab403f5e",
+            "kind": "func",
+            "type": "(i32, i32, i32) -> ()"
+          },
+          {
+            "module": "./visual_wasm_bg.js",
+            "name": "__wbg_set_6be42768c690e380",
+            "kind": "func",
+            "type": "(i32, i32, i32) -> ()"
+          },
+          {
+            "module": "./visual_wasm_bg.js",
+            "name": "__wbindgen_generic_0000000000000001",
+            "kind": "func",
+            "type": "(f64) -> i32"
+          },
+          {
+            "module": "./visual_wasm_bg.js",
+            "name": "__wbindgen_generic_0000000000000002",
+            "kind": "func",
+            "type": "(i32, i32) -> i32"
+          },
+          {
+            "module": "./visual_wasm_bg.js",
+            "name": "__wbindgen_generic_0000000000000003",
+            "kind": "func",
+            "type": "(i64) -> i32"
+          },
+          {
+            "module": "./visual_wasm_bg.js",
+            "name": "__wbindgen_object_clone_ref",
+            "kind": "func",
+            "type": "(i32) -> i32"
+          },
+          {
+            "module": "./visual_wasm_bg.js",
+            "name": "__wbindgen_object_drop_ref",
+            "kind": "func",
+            "type": "(i32) -> ()"
+          }
+        ],
+        "exports": [
+          {
+            "name": "__abort_handler",
+            "kind": "global",
+            "type": "i32"
+          },
+          {
+            "name": "__instance_terminated",
+            "kind": "global",
+            "type": "i32"
+          },
+          {
+            "name": "__wbg_visualscan_free",
+            "kind": "func",
+            "type": "(i32, i32) -> ()"
+          },
+          {
+            "name": "__wbindgen_add_to_stack_pointer",
+            "kind": "func",
+            "type": "(i32) -> i32"
+          },
+          {
+            "name": "__wbindgen_export",
+            "kind": "func",
+            "type": "(i32, i32) -> i32"
+          },
+          {
+            "name": "__wbindgen_export2",
+            "kind": "func",
+            "type": "(i32, i32, i32, i32) -> i32"
+          },
+          {
+            "name": "__wbindgen_export3",
+            "kind": "func",
+            "type": "(i32, i32, i32) -> ()"
+          },
+          {
+            "name": "memory",
+            "kind": "memory",
+            "type": "17.."
+          },
+          {
+            "name": "runAuditGeometry",
+            "kind": "func",
+            "type": "(i32, f32, f32, f32, f32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32) -> ()"
+          },
+          {
+            "name": "visualscan_diffAgainst",
+            "kind": "func",
+            "type": "(i32, i32, i32, i32, i32, i32, f64, i32, i32, i32, i32) -> ()"
+          },
+          {
+            "name": "visualscan_new",
+            "kind": "func",
+            "type": "(i32, i32, i32, f32, i32, i32) -> ()"
+          },
+          {
+            "name": "visualscan_renderOverlay",
+            "kind": "func",
+            "type": "(i32, i32, i32, i32) -> ()"
+          },
+          {
+            "name": "visualscan_renderOverlayLayer",
+            "kind": "func",
+            "type": "(i32, i32, i32, i32) -> ()"
+          },
+          {
+            "name": "visualscan_runAudit",
+            "kind": "func",
+            "type": "(i32, i32, f32, f32, f32, f32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32) -> ()"
+          },
+          {
+            "name": "visualscan_sampleBackdrops",
+            "kind": "func",
+            "type": "(i32, i32, i32, i32, f64) -> ()"
+          }
+        ],
+        "tables": [
+          {
+            "name": "#0",
+            "kind": "table",
+            "type": "funcref 120..120"
+          }
+        ],
+        "features": [
+          "bulk_memory",
+          "sign_extension",
+          "saturating_float_to_int"
+        ],
+        "sections": {
+          "code": 194710,
+          "data": 31944,
+          "names": 0,
+          "debug": 0,
+          "custom": 60,
+          "structure": 2191,
+          "overhead": 41
+        },
+        "functions": {
+          "count": 573,
+          "body_bytes": 193910,
+          "largest": [
+            {
+              "size": 19395,
+              "export": "visualscan_diffAgainst"
+            },
+            {
+              "id": 574,
+              "size": 7470
+            },
+            {
+              "id": 15,
+              "size": 7286
+            },
+            {
+              "id": 70,
+              "size": 6923
+            },
+            {
+              "id": 12,
+              "size": 5381
+            },
+            {
+              "id": 14,
+              "size": 4926
+            },
+            {
+              "id": 13,
+              "size": 4485
+            },
+            {
+              "id": 21,
+              "size": 4203
+            },
+            {
+              "id": 18,
+              "size": 3237
+            },
+            {
+              "id": 16,
+              "size": 2614
+            },
+            {
+              "id": 50,
+              "size": 2594
+            },
+            {
+              "size": 2459,
+              "export": "visualscan_sampleBackdrops"
+            },
+            {
+              "id": 54,
+              "size": 2330
+            },
+            {
+              "id": 146,
+              "size": 2174
+            },
+            {
+              "id": 48,
+              "size": 2075
+            },
+            {
+              "id": 380,
+              "size": 2054
+            },
+            {
+              "id": 62,
+              "size": 2017
+            },
+            {
+              "size": 1943,
+              "export": "visualscan_runAudit"
+            },
+            {
+              "id": 72,
+              "size": 1917
+            },
+            {
+              "id": 20,
+              "size": 1907
+            }
+          ]
+        }
+      }
     }
   }
 }
