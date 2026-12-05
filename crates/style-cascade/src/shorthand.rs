@@ -32,6 +32,7 @@ const KURZSCHREIBWEISEN: &[&str] = &[
     "list-style",
     "animation",
     "flex-flow",
+    "inset",
 ];
 
 const ZEITFUNKTIONEN: &[&str] = &[
@@ -388,6 +389,22 @@ pub(crate) fn expand(name: &str, value: &str) -> Vec<(String, Expanded)> {
                 ("flex-wrap".into(), set(finde(FLEX_UMBRUCH, "nowrap"))),
             ]
         }
+        // CSS Logical Properties 1 §4.3: ein bis vier Werte wie bei `margin`.
+        "inset" => {
+            let t = if hat_var { Vec::new() } else { tokens(v) };
+            let werte = match t.as_slice() {
+                [a] => [*a, *a, *a, *a],
+                [a, b] => [*a, *b, *a, *b],
+                [a, b, c] => [*a, *b, *c, *b],
+                [a, b, c, d] => [*a, *b, *c, *d],
+                _ => return alle(&["top", "right", "bottom", "left"], &Expanded::Unknown),
+            };
+            ["top", "right", "bottom", "left"]
+                .into_iter()
+                .zip(werte)
+                .map(|(p, w)| (p.to_string(), set(w)))
+                .collect()
+        }
         _ => vec![(name.to_string(), set(v))],
     }
 }
@@ -512,6 +529,19 @@ mod tests {
         assert_eq!(get(&p, "flex-wrap"), "wrap");
         let p = expand("flex-flow", "wrap");
         assert_eq!(get(&p, "flex-direction"), "row");
+    }
+
+    #[test]
+    fn inset() {
+        let p = expand("inset", "0");
+        assert_eq!(get(&p, "top"), "0");
+        assert_eq!(get(&p, "left"), "0");
+        let p = expand("inset", "1px 2px 3px");
+        assert_eq!(get(&p, "right"), "2px");
+        assert_eq!(get(&p, "bottom"), "3px");
+        assert_eq!(get(&p, "left"), "2px");
+        let p = expand("inset", "calc(var(--spacing) * 0)");
+        assert_eq!(get(&p, "top"), "<pending>");
     }
 
     #[test]

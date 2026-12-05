@@ -146,7 +146,10 @@ What cannot be determined without layout stays undetermined, never guessed:
 - **Backgrounds.** A background image makes the colour unknown. A gradient gives luminance
   samples (each stop and the midpoints), not every pixel. `opacity`, `filter` and blend modes
   anywhere up the chain, and `position: absolute|fixed` or non-blur `backdrop-filter` in front
-  of the first opaque surface, make the background unknown.
+  of the first opaque surface, make the background unknown. So does a backdrop beside the
+  chain: a sibling of the element or of an ancestor up to that surface with
+  `position: absolute|fixed`, all four insets at most 0 (`inset: 0`), its own background or
+  image content, painted below the text by CSS 2.1 Appendix E.
 - **No layout.** Overlap, sizes and what an absolutely positioned box really sits on are not
   known.
 - **Approximations.** `@supports` conditions count as true unless negated; layers (named, dotted, nested and anonymous, Cascade 5 §6.4) rank by first
