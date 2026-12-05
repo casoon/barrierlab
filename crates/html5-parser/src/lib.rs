@@ -6,6 +6,8 @@
 // everything else stay crate-internal; there's no commitment to their
 // shape yet.
 
+#![forbid(unsafe_code)]
+
 mod document;
 mod entities;
 mod tokenizer;

@@ -22,6 +22,7 @@
 //! assert!(results[1].is_err());
 //! ```
 
+#![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
 pub mod ast;
