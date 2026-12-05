@@ -24,3 +24,6 @@ docs/**/*.generated.svg
 
 # Extern geholter Jaxen-Korpus (crates/xpath-eval/xtask/vendor-jaxen.sh), nicht im Repo
 crates/xpath-eval/tests/corpus/
+
+# Serena (lokaler Agent-Zustand)
+.serena/
