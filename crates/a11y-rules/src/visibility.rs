@@ -398,6 +398,11 @@ impl<D: Rendering> Rendering for Visibility<'_, D> {
         doc.generated_images(node.inner)
     }
 
+    fn font_size_min_px<'n>(&'n self, node: Self::N<'n>) -> Option<f32> {
+        let doc: &'n D = self.doc;
+        doc.font_size_min_px(node.inner)
+    }
+
     fn sampled_backdrop<'n>(&'n self, node: Self::N<'n>) -> Option<a11y_dom::Backdrop> {
         let doc: &'n D = self.doc;
         doc.sampled_backdrop(node.inner)
@@ -499,6 +504,10 @@ mod tests {
             }])
         }
 
+        fn font_size_min_px<'n>(&'n self, _: Self::N<'n>) -> Option<f32> {
+            Some(26.0)
+        }
+
         fn sampled_backdrop<'n>(&'n self, _: Self::N<'n>) -> Option<a11y_dom::Backdrop> {
             Some(a11y_dom::Backdrop {
                 luminance: vec![0.5],
@@ -550,6 +559,7 @@ mod tests {
         assert_eq!(visibility.scroll_overflow_px(n), Some(7.0));
         assert_eq!(visibility.visually_hidden(n), Some(true));
         assert_eq!(visibility.generated_images(n).map(|g| g.len()), Some(1));
+        assert_eq!(visibility.font_size_min_px(n), Some(26.0));
         assert!(visibility.sampled_backdrop(n).is_some());
         assert_eq!(visibility.frame_reachable(n), Some(false));
         assert!(visibility.box_transform(n).is_some());

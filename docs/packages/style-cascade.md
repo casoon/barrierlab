@@ -46,6 +46,7 @@ flowchart LR
 | `Cascade::with_rules(Arc<RuleSet>)` | a cascade over a shared `RuleSet`; only the per-document caches are created |
 | `Cascade::specified` | the specified value of a property: `Set`, `Unset` or `Unknown` |
 | `Cascade::computed_style` | the `ComputedStyle` for `Rendering::computed_style` |
+| `Cascade::font_size_min_px(node)` | a safe lower bound of the font size where the exact size depends on the viewport: the `MIN` of `clamp()`, the largest resolvable argument of `max()`; inherited through `em`, `%` and unset sizes; for `Rendering::font_size_min_px` |
 | `Cascade::effective_background` | the colour behind the text, `None` if it cannot be known |
 | `Cascade::backdrop_luminances` | luminance samples where a gradient lies behind the text |
 | `Import::parse`, `Import::wrap` | reads an `@import` prelude; turns the sheet the host supplies into the rules that replace the import (layer, `@supports`, `@media`) |
@@ -159,6 +160,10 @@ What cannot be determined without layout stays undetermined, never guessed:
   the whole sheet. The cascade fetches nothing and resolves no URLs. Layer names are compared
   after CSS unescaping; presentational hints rank below all author rules, layered or not. An
   import whose media condition fails does not create its layer (same as a failing `@media`).
+- **Viewport-dependent font sizes.** `vw`, `calc()` and `clamp()`/`min()`/`max()` with a viewport
+  argument leave the font size `None`, and with it every `em` length below. `font_size_min_px`
+  gives what the size reaches at any viewport (CSS Values 4: `clamp(MIN, VAL, MAX)` is never
+  below `MIN`); it only serves decisions that a lower bound carries, such as large text.
 - **Monospace size.** Chrome shrinks the default size to 13 px for `font-family: monospace`;
   the cascade does not, so `<code>` can come out 16 px where Chrome has 13 px.
 - **Presentational attributes** are read for `bgcolor`, `background`, `<font color>`, `<font size>`,

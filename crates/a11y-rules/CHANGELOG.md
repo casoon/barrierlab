@@ -10,6 +10,11 @@ abweichen, steht je Schritt in
 
 ## [Unreleased]
 
+### Fixed
+
+- **Kontrast:** Fehlt die genaue Schriftgröße, entscheidet die Untergrenze aus `Rendering::font_size_min_px` über großen Text, nur in die sichere Richtung: Erreicht schon sie 24 px (18,66 px fett), gilt 3:1 statt 4,5:1. Fluide Größen wie `clamp(1.55rem, 2.4vw, 2.25rem)` verfehlten sonst 4,5:1 als normaler Text (casoon/barrierlab#302).
+
+
 ## [0.31.5] - 2026-12-03
 
 ### Changed

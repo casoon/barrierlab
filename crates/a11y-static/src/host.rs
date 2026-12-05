@@ -132,6 +132,14 @@ impl Rendering for Host<'_> {
         })
     }
 
+    /// The lower bound of a viewport-dependent font size, such as the `MIN`
+    /// of `clamp()` (casoon/barrierlab#302).
+    fn font_size_min_px<'n>(&'n self, node: Self::N<'n>) -> Option<f32> {
+        (node.kind() == NodeKind::Element)
+            .then(|| self.cascade.font_size_min_px(node))
+            .flatten()
+    }
+
     /// Without layout there are no boxes.
     fn bounds<'n>(&'n self, _node: Self::N<'n>) -> Option<Rect> {
         None

@@ -5,6 +5,11 @@ Alle nennenswerten Änderungen an `style-cascade` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Added
+
+- **`Cascade::font_size_min_px`:** eine sichere Untergrenze der Schriftgröße, wo die genaue Größe vom Viewport abhängt: `MIN` von `clamp()` (CSS Values 4 §10.2), das größte auflösbare Argument von `max()`, `min()` nur, wenn jedes Argument begrenzt ist; Kinder mit `em`, `%` oder ohne eigene Größe erben sie anteilig. `font_size_px` bleibt bei solchen Werten `None` (casoon/barrierlab#302).
+
+
 ## [0.4.2] - 2026-12-03
 
 ### Deprecated

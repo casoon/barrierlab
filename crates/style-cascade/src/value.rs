@@ -70,6 +70,82 @@ pub(crate) fn font_size_px(v: &str, parent: f32, root: f32) -> Option<f32> {
     laenge(&v, parent, root)
 }
 
+/// Eine sichere Untergrenze der Schriftgröße in Pixeln, auch wo
+/// [`font_size_px`] `None` liefert, weil der Wert vom Viewport abhängt.
+///
+/// `parent` und `root` sind selbst Untergrenzen. Das trägt, weil die
+/// Schriftgröße in beiden nicht fällt: `em`, `%` und `rem` gehen mit
+/// nichtnegativem Faktor ein, `min()`, `max()` und `clamp()` erhalten die
+/// Ordnung. Negative Glieder fallen deshalb heraus.
+///
+/// CSS Values 4 §10.2: `clamp(MIN, VAL, MAX)` ist `max(MIN, min(VAL, MAX))`,
+/// also nie kleiner als `MIN`, auch wenn `MIN` größer ist als `MAX`. `max()`
+/// ist nie kleiner als eines seiner Argumente, `min()` nur dann begrenzt, wenn
+/// jedes Argument es ist. `calc()` und `vw` geben keine Grenze.
+pub(crate) fn font_size_min_px(v: &str, parent: f32, root: f32) -> Option<f32> {
+    let v = v.trim().to_ascii_lowercase();
+    match font_size_px(&v, parent, root) {
+        Some(px) => Some(px).filter(|px| px.is_finite() && *px >= 0.0),
+        None => untergrenze(&v, parent, root),
+    }
+}
+
+/// Untergrenze eines Glieds von `min()`, `max()` oder `clamp()`.
+fn untergrenze(v: &str, em: f32, root: f32) -> Option<f32> {
+    let v = v.trim();
+    let mathe = |name: &str| {
+        v.strip_prefix(name)
+            .and_then(|r| r.trim_start().strip_prefix('('))
+            .and_then(|r| r.strip_suffix(')'))
+            .map(argumente)
+    };
+    let grenzen = |args: &[&str]| -> Vec<Option<f32>> {
+        args.iter().map(|a| untergrenze(a, em, root)).collect()
+    };
+    let groesste = |g: &[Option<f32>]| g.iter().flatten().copied().reduce(f32::max);
+    let kleinste = |g: &[Option<f32>]| -> Option<f32> {
+        g.iter()
+            .copied()
+            .collect::<Option<Vec<_>>>()?
+            .into_iter()
+            .reduce(f32::min)
+    };
+    if let Some(args) = mathe("clamp") {
+        let [min, val, max] = args[..] else {
+            return None;
+        };
+        let g = grenzen(&[min, val, max]);
+        return groesste(&[g[0], kleinste(&g[1..])]);
+    }
+    if let Some(args) = mathe("max") {
+        return groesste(&grenzen(&args));
+    }
+    if let Some(args) = mathe("min") {
+        return kleinste(&grenzen(&args));
+    }
+    laenge(v, em, root).filter(|px| px.is_finite() && *px >= 0.0)
+}
+
+/// Zerlegt die Argumente einer Funktion an Kommas außerhalb von Klammern.
+fn argumente(s: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut tiefe = 0u32;
+    let mut start = 0;
+    for (i, c) in s.char_indices() {
+        match c {
+            '(' => tiefe += 1,
+            ')' => tiefe = tiefe.saturating_sub(1),
+            ',' if tiefe == 0 => {
+                out.push(&s[start..i]);
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    out.push(&s[start..]);
+    out
+}
+
 /// Eine Länge in Pixeln; `em` und `%` beziehen sich auf `em`.
 pub(crate) fn laenge(v: &str, em: f32, root: f32) -> Option<f32> {
     let v = v.trim();
@@ -146,6 +222,31 @@ mod tests {
         assert_eq!(font_size_px("large", 10.0, 16.0), Some(18.0));
         assert_eq!(font_size_px("calc(1px + 2em)", 16.0, 16.0), None);
         assert_eq!(font_size_px("5vw", 16.0, 16.0), None);
+    }
+
+    #[test]
+    fn untergrenzen() {
+        let g = |v: &str| font_size_min_px(v, 20.0, 17.0);
+        // casoon/barrierlab#302: 1.55 × 17 px.
+        assert!((g("clamp(1.55rem, 2.4vw, 2.25rem)").unwrap() - 26.35).abs() < 1e-4);
+        assert_eq!(g("CLAMP(1rem,calc(1rem + 2vw),3rem)"), Some(17.0));
+        // MIN größer als MAX: MIN gewinnt (CSS Values 4 §10.2).
+        assert_eq!(g("clamp(30px, 5vw, 20px)"), Some(30.0));
+        // Ohne Viewport: VAL und MAX heben die Grenze.
+        assert_eq!(g("clamp(10px, 1em, 30px)"), Some(20.0));
+        assert_eq!(g("clamp(none, 2vw, 2rem)"), None);
+        assert_eq!(g("max(1.5rem, 3vw)"), Some(25.5));
+        assert_eq!(g("max(3vw, 1em, 10px)"), Some(20.0));
+        assert_eq!(g("max(3vw, 4vh)"), None);
+        assert_eq!(g("min(2rem, 3vw)"), None);
+        assert_eq!(g("min(2rem, 1em)"), Some(20.0));
+        assert_eq!(g("max(-2em, 12px)"), Some(12.0));
+        assert_eq!(g("clamp(max(1rem, 2vw), 3vw, 4rem)"), Some(17.0));
+        assert_eq!(g("calc(1rem + 2vw)"), None);
+        assert_eq!(g("5vw"), None);
+        // Exakte Werte bleiben exakt.
+        assert_eq!(g("1.5em"), Some(30.0));
+        assert_eq!(g("larger"), Some(24.0));
     }
 
     #[test]

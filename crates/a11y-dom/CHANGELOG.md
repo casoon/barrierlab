@@ -7,6 +7,11 @@ Repository `casoon/a11y-core`.
 
 ## [Unreleased]
 
+### Added
+
+- **`Rendering::font_size_min_px`:** eine sichere Untergrenze der Schriftgröße, wenn `ComputedStyle::font_size_px` fehlt, etwa bei `clamp(1.55rem, 2.4vw, 2.25rem)`; Vorgabe `None`, bestehende Hosts bleiben gültig (casoon/barrierlab#302).
+
+
 ## [0.31.5] - 2026-12-03
 
 ### Added

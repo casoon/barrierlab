@@ -528,6 +528,17 @@ pub trait Rendering: Document {
         None
     }
 
+    /// Eine sichere Untergrenze der Schriftgröße in CSS-Pixeln, für Hosts, die
+    /// [`ComputedStyle::font_size_px`] nicht kennen, weil die Größe vom
+    /// Viewport abhängt: `clamp(1.55rem, 2.4vw, 2.25rem)` ist bei jeder Breite
+    /// mindestens `1.55rem`. Die Kontrastregel nimmt sie nur, wenn
+    /// `font_size_px` fehlt, und nur in die sichere Richtung: Reicht schon die
+    /// Untergrenze für großen Text, gilt 3:1. Vorgabe `None`: keine Grenze
+    /// bekannt.
+    fn font_size_min_px<'n>(&'n self, _node: Self::N<'n>) -> Option<f32> {
+        None
+    }
+
     /// Die Bilder, die das Stylesheet an diesem Element einfügt: `content: url(…)`
     /// auf `::before` und `::after`, `background-image: url(…)` am Element.
     /// Eine leere Liste heißt: gemessen, keine. Vorgabe `None`: Der Host kennt
