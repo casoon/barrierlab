@@ -40,7 +40,10 @@ Aufruf:
 
     xtask/mutate.py crates/a11y-rules [--only ID[,ID…]] [--catalog DATEI]
                     [--json ERGEBNIS.json] [--timeout SEKUNDEN]
-                    [--lock VERZEICHNIS] [--min-free-gb N]
+                    [--lock VERZEICHNIS] [--min-free-gb N] [--check]
+
+`--check` baut und testet nichts: es prüft nur die Kataloge (jeder `find`
+kommt genau einmal in der Zieldatei vor, `find` ≠ `replace`, `killed_by`/`test` wohlgeformt) und läuft in Sekunden.
 
 `--lock` (oder `MUTATE_LOCK`) nimmt vor jedem cargo-Aufruf eine Sperre als
 Verzeichnis (`mkdir`, mit `pid`-Datei), wie sie andere Werkzeuge auf
@@ -162,6 +165,40 @@ def touch(path: pathlib.Path):
     os.utime(path, (t, t))
 
 
+def check(crate: pathlib.Path, entries):
+    """Statische Katalogprüfung ohne cargo; Exit-Code 1 bei Fehlern."""
+    fehler = []
+    for m in entries:
+        i = m.get("id", "?")
+        for feld in ("file", "find", "replace"):
+            if feld not in m:
+                fehler.append(f"{i}: Feld {feld} fehlt")
+        if "file" not in m or "find" not in m or "replace" not in m:
+            continue
+        if m["find"] == m["replace"]:
+            fehler.append(f"{i}: find und replace gleich")
+        target = crate / m["file"]
+        if not target.is_file():
+            fehler.append(f"{i}: Datei {m['file']} fehlt")
+        else:
+            n = target.read_text().count(m["find"])
+            if n != 1:
+                fehler.append(f"{i}: find kommt {n}-mal in {m['file']} vor")
+        kb = m.get("killed_by")
+        if kb is not None:
+            kind, _, rest = kb.partition(":")
+            if kind not in ("lib", "test") or (kind == "test" and not rest):
+                fehler.append(f"{i}: killed_by {kb!r} ist nicht lib:<filter> oder test:<datei>")
+        if m.get("expect", "killed") not in ("killed", "equivalent"):
+            fehler.append(f"{i}: expect {m['expect']!r} unbekannt")
+        if m.get("expect") == "equivalent" and not m.get("note"):
+            fehler.append(f"{i}: equivalent ohne note")
+    for f in fehler:
+        print("!!", f)
+    print(f"{len(entries)} Einträge geprüft, {len(fehler)} Fehler")
+    return 1 if fehler else 0
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("crate")
@@ -171,6 +208,7 @@ def main():
     ap.add_argument("--timeout", type=int, default=1800)
     ap.add_argument("--lock", default=os.environ.get("MUTATE_LOCK"))
     ap.add_argument("--min-free-gb", type=float, default=0)
+    ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
 
     crate = (ROOT / a.crate).resolve()
@@ -185,6 +223,9 @@ def main():
     def platz():
         if a.min_free_gb and frei_gb() < a.min_free_gb:
             sys.exit(f"nur noch {frei_gb():.1f} GB frei (< {a.min_free_gb}); Abbruch")
+
+    if a.check:
+        sys.exit(check(crate, entries))
 
     # 1. Ausgangslauf.
     rot = set()

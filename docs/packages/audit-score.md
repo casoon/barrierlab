@@ -90,6 +90,15 @@ optional.
 `GatePolicy::default()`: fail below score 70 or coverage 0.5 or with any
 critical/high fail; warn below score 90 or coverage 0.8.
 
+## Mutations
+
+`tests/mutations/lib.toml` lists targeted mutations of rounding, clamping, the
+per-rule cap, outcome mapping, coverage, prefix weights, gate boundaries and the
+profile/default numbers; `tests/score.rs` must kill each. Entries name
+`killed_by = "test:score"`; `xtask/mutate.py crates/audit-score` runs them
+(`--check` only validates the catalogue). Not part of CI; run it before changing
+scoring or gate logic.
+
 ## Not in scope
 
 No HTML or other formatting, no history across builds (that belongs to a host),
