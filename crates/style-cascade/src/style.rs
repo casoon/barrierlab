@@ -8,7 +8,7 @@
 use a11y_dom::{Color, ColorPairs, ComputedStyle, Node, NodeKind, ancestors};
 
 use crate::cascade::{Cascade, Specified};
-use crate::color::parse_color;
+use crate::color::{parse_color, teile_oberste_ebene};
 use crate::pairs::{PaintLayer, compose_color_pairs, gradient_stops, shadow_tokens};
 use crate::value::{font_size_min_px, font_size_px, font_weight, laenge, tokens};
 
@@ -30,6 +30,22 @@ fn used_scheme_is_dark(value: &str, prefers_dark: bool) -> bool {
         // ohne Liste (`normal`) hell.
         schemes.first().copied().unwrap_or(false)
     }
+}
+
+/// Ein Versatz (`top` …), der sicher höchstens 0 ist: eine Länge oder ein
+/// Prozentwert ≤ 0, oder ein `calc()`-Produkt mit dem Faktor 0, wie
+/// Tailwind v4 `inset-0` schreibt (`calc(var(--spacing) * 0)`).
+fn versatz_hoechstens_null(v: &str) -> bool {
+    let v = v.trim().to_ascii_lowercase();
+    if let Some(innen) = v.strip_prefix("calc(").and_then(|r| r.strip_suffix(')')) {
+        let faktoren = teile_oberste_ebene(innen, '*');
+        return faktoren.len() > 1
+            && !faktoren.iter().any(|f| f.contains(['+', '/']))
+            && faktoren
+                .iter()
+                .any(|f| f.trim().parse::<f32>().is_ok_and(|z| z == 0.0));
+    }
+    laenge(&v, 16.0, 16.0).is_some_and(|l| l <= 0.0)
 }
 
 fn element_eltern<'a, N: Node<'a>>(n: N) -> Option<N> {
@@ -262,11 +278,27 @@ impl Cascade {
     /// (`position: absolute|fixed`) und `backdrop-filter` zählen — aber nur
     /// bis zur ersten deckenden Fläche; die gehört dem Element selbst und
     /// verdeckt, was dahinter liegt.
+    ///
+    /// Dazu zählt eine Hinterlegung neben der Kette (siehe
+    /// [`Self::hinterlegung_unter`]): ein Geschwister des Elements oder eines
+    /// Vorfahren bis zur deckenden Fläche, das den Text überdeckt und unter ihm
+    /// gemalt wird.
     fn lage_unsicher<'a, N: Node<'a>>(&self, n: N) -> bool {
+        // Das Kind der Kette unter `a` und die Ebene des äußersten
+        // positionierten Elements darunter: `None` für Text im Fluss.
+        let mut unten: Option<N> = None;
+        let mut zweig: Option<Option<i32>> = None;
         for a in std::iter::once(n).chain(ancestors(n)) {
             if a.kind() != NodeKind::Element {
                 continue;
             }
+            if self.hinterlegung_unter(a, unten, zweig) {
+                return true;
+            }
+            if self.ungleich(a, "position", &["static"]) {
+                zweig = Some(self.z_ebene(a));
+            }
+            unten = Some(a);
             let ohne_bild = match self.specified(a, "background-image") {
                 Specified::Unset => true,
                 Specified::Set(v) => v.trim().eq_ignore_ascii_case("none"),
@@ -288,6 +320,97 @@ impl Cascade {
             }
         }
         false
+    }
+
+    /// Liegt unter einem Kind von `a` außer `unten` (dem Kind auf dem Weg
+    /// zum Text) eine Hinterlegung, die den Text überdeckt? Ohne Layout
+    /// erkannt am Muster `position: absolute|fixed` mit allen vier Versätzen
+    /// höchstens 0 (`inset: 0`): Der Kasten füllt seinen Containing Block,
+    /// und der enthält `a` und damit den Text. Zählt nur mit eigenem
+    /// Hintergrund (Farbe, Bild, Verlauf) oder als Bild, Video, Canvas, SVG.
+    ///
+    /// Malreihenfolge nach CSS 2.1 Anhang E: Text im Fluss (`zweig` ist
+    /// `None`) liegt nur über negativem `z-index`; ein positionierter Zweig
+    /// über kleinerer Ebene und über gleicher, wenn die Hinterlegung im Baum
+    /// vor ihm steht. Was darüber liegt, bleibt unberücksichtigt.
+    fn hinterlegung_unter<'a, N: Node<'a>>(
+        &self,
+        a: N,
+        unten: Option<N>,
+        zweig: Option<Option<i32>>,
+    ) -> bool {
+        let mut davor = true;
+        for s in a.children() {
+            if s.kind() != NodeKind::Element {
+                continue;
+            }
+            if unten.is_some_and(|u| u.id() == s.id()) {
+                davor = false;
+                continue;
+            }
+            if !matches!(
+                self.specified(s, "position"),
+                Specified::Set(p) if matches!(p.trim().to_ascii_lowercase().as_str(), "absolute" | "fixed")
+            ) || matches!(self.specified(s, "display"), Specified::Set(d) if d.trim().eq_ignore_ascii_case("none"))
+            {
+                continue;
+            }
+            let deckt = ["top", "right", "bottom", "left"].iter().all(|p| {
+                matches!(self.specified(s, p), Specified::Set(v) if versatz_hoechstens_null(&v))
+            });
+            if !deckt || !self.hat_hintergrund(s) {
+                continue;
+            }
+            let darunter = match (self.z_ebene(s), zweig) {
+                (None, _) | (_, Some(None)) => true,
+                (Some(z), None) => z < 0,
+                (Some(z), Some(Some(t))) => z < t || (z == t && davor),
+            };
+            if darunter {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Ein eigener Hintergrund, der nicht ganz durchsichtig ist, oder ein
+    /// ersetztes Element mit Bildinhalt. Unbestimmtes zählt als Hintergrund.
+    fn hat_hintergrund<'a, N: Node<'a>>(&self, s: N) -> bool {
+        if matches!(
+            s.local_name(),
+            "img" | "picture" | "video" | "canvas" | "svg" | "iframe" | "object" | "embed"
+        ) {
+            return true;
+        }
+        let bild = match self.specified(s, "background-image") {
+            Specified::Unset => false,
+            Specified::Unknown => true,
+            Specified::Set(v) => !v.trim().eq_ignore_ascii_case("none"),
+        };
+        bild || match self.specified(s, "background-color") {
+            Specified::Unset => false,
+            Specified::Unknown => true,
+            Specified::Set(v) if v.trim().eq_ignore_ascii_case("currentcolor") => {
+                self.color(s).is_none_or(|c| c.a > 0)
+            }
+            Specified::Set(v) => self.parse_at(s, &v).is_none_or(|c| c.a > 0),
+        }
+    }
+
+    /// `z-index` als Ebene; `auto` gilt als 0. `None`, wenn unbestimmt.
+    fn z_ebene<'a, N: Node<'a>>(&self, a: N) -> Option<i32> {
+        match self.specified(a, "z-index") {
+            Specified::Unset => Some(0),
+            Specified::Unknown => None,
+            Specified::Set(v) => {
+                let v = v.trim();
+                if v.eq_ignore_ascii_case("auto") {
+                    Some(0)
+                } else {
+                    v.parse().ok()
+                }
+            }
+        }
     }
 
     /// Der Hintergrund hinter dem Text des Elements: Farben von innen nach

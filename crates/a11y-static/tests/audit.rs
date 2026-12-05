@@ -651,3 +651,74 @@ fn clamp_lower_bound_makes_large_text() {
     );
     assert!(failed(&r, "contrast/text-insufficient"), "{:?}", r.findings);
 }
+
+/// Tailwind v4 band (casoon/barrierlab#303): the dark gradient is an
+/// `absolute inset-0` sibling layer, not the section's background. The
+/// cascade cannot place it, so the contrast is undetermined — not a fail
+/// against the page's `#fcfaf7`.
+const BACKDROP_CSS: &str = ":root{--spacing:.25rem;--color-deep:#3b1d17;--color-paper:#fcfaf7}\
+     body,main{background-color:var(--color-paper)}\
+     .relative{position:relative}.absolute{position:absolute}\
+     .inset-0{inset:calc(var(--spacing) * 0)}\
+     .overflow-hidden{overflow:hidden}\
+     .bg-gradient-to-br{--tw-gradient-position:to bottom right in oklab;\
+       background-image:linear-gradient(var(--tw-gradient-stops))}\
+     .from-deep{--tw-gradient-from:var(--color-deep);\
+       --tw-gradient-stops:var(--tw-gradient-position), var(--tw-gradient-from) 0%, var(--tw-gradient-to) 100%}\
+     .to-\\[\\#26120f\\]{--tw-gradient-to:#26120f}\
+     .text-\\[\\#efe7df\\]{color:#efe7df}.text-\\[\\#e9a678\\]{color:#e9a678}\
+     .text-\\[\\#d8c8bd\\]{color:#d8c8bd}\
+     .text-xs{font-size:.75rem}.font-bold{font-weight:700}.uppercase{text-transform:uppercase}\
+     .top-0{top:calc(var(--spacing) * 0)}.right-0{right:calc(var(--spacing) * 0)}\
+     .size-8{width:calc(var(--spacing) * 8);height:calc(var(--spacing) * 8)}";
+
+fn backdrop_band(layer: &str) -> Report {
+    let body = format!(
+        "<main><section class=\"relative overflow-hidden text-[#efe7df]\">{layer}\
+         <div class=\"relative\">\
+         <div class=\"text-[#e9a678] text-xs font-bold uppercase\">Vor Ort</div>\
+         <dl><dd class=\"text-[#d8c8bd]\">Alle Säfte zum Werksverkaufspreis</dd></dl>\
+         </div></section></main>"
+    );
+    audit(
+        &doc(&format!("<style>{BACKDROP_CSS}</style>"), &body),
+        &[],
+        Environment::default(),
+    )
+}
+
+#[test]
+fn positioned_sibling_backdrop_makes_contrast_undetermined() {
+    let r = backdrop_band(
+        "<div class=\"absolute inset-0 bg-gradient-to-br from-deep to-[#26120f]\" \
+         aria-hidden=\"true\"></div>",
+    );
+    assert!(
+        !failed(&r, "contrast/text-insufficient"),
+        "{:?}",
+        r.findings
+    );
+    assert!(!contrast(&r, Outcome::Pass), "{:?}", r.findings);
+    assert!(contrast(&r, Outcome::Untested), "{:?}", r.findings);
+}
+
+/// Counter-checks: without the layer, or with a positioned element that
+/// does not cover the text (a corner badge), the text is measured against
+/// the page background as before and fails.
+#[test]
+fn without_a_covering_backdrop_contrast_is_measured_as_before() {
+    let r = backdrop_band("");
+    assert!(failed(&r, "contrast/text-insufficient"), "{:?}", r.findings);
+    assert!(!contrast(&r, Outcome::Untested), "{:?}", r.findings);
+
+    let r = backdrop_band(
+        "<div class=\"absolute top-0 right-0 size-8 bg-gradient-to-br from-deep to-[#26120f]\" \
+         aria-hidden=\"true\"></div>",
+    );
+    assert!(failed(&r, "contrast/text-insufficient"), "{:?}", r.findings);
+    assert!(!contrast(&r, Outcome::Untested), "{:?}", r.findings);
+
+    // Covering, but without a background of its own (a stretched link).
+    let r = backdrop_band("<a class=\"absolute inset-0\" href=\"/vor-ort\">Mehr</a>");
+    assert!(failed(&r, "contrast/text-insufficient"), "{:?}", r.findings);
+}

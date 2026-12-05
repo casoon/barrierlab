@@ -395,6 +395,49 @@ fn deckkraft_und_position_machen_unbestimmt() {
     assert_eq!(c.effective_background(finde(&d, "e")), None);
 }
 
+/// Eine Hinterlegung neben der Kette (casoon/barrierlab#303): ein
+/// `absolute`-Geschwister mit `inset: 0` und eigenem Hintergrund, das unter
+/// dem Text gemalt wird, macht den Hintergrund unbestimmt.
+#[test]
+fn hinterlegung_neben_der_kette() {
+    let hg = |css: &str, inneres: &str| {
+        let d = seite(&format!(
+            r#"<section style="position: relative">{inneres}</section>"#
+        ));
+        let c = kaskade(&format!("body {{ background: #fff }} {css}"));
+        c.effective_background(finde(&d, "t"))
+    };
+    let weiss = Some(rgb(255, 255, 255));
+    let schicht = r#"<div class="h"></div>"#;
+    // Inhalt `relative` nach der Schicht: liegt darüber.
+    let unter = format!(r#"{schicht}<div style="position: relative"><p id="t">t</p></div>"#);
+    let css = ".h { position: absolute; inset: 0; background: #222 }";
+    assert_eq!(hg(css, &unter), None);
+    // Langschreibweise und Tailwind-v4-Produkt mit 0.
+    let lang = ".h { position: absolute; top: 0; right: 0; bottom: 0; left: 0; \
+                background-color: #222 }";
+    assert_eq!(hg(lang, &unter), None);
+    let tw = ":root { --spacing: .25rem } .h { position: absolute; \
+              inset: calc(var(--spacing) * 0); background-image: linear-gradient(#000, #333) }";
+    assert_eq!(hg(tw, &unter), None);
+    // Negatives `z-index`: auch unter Text im Fluss.
+    let neg = ".h { position: absolute; inset: 0; z-index: -1; background: #222 }";
+    assert_eq!(hg(neg, r#"<div class="h"></div><p id="t">t</p>"#), None);
+    // Gegenproben: Text im Fluss unter einer `auto`-Schicht (sie liegt
+    // darüber), Schicht ohne Hintergrund, nicht überdeckend, verborgen.
+    assert_eq!(hg(css, r#"<div class="h"></div><p id="t">t</p>"#), weiss);
+    assert_eq!(hg(".h { position: absolute; inset: 0 }", &unter), weiss);
+    let ecke = ".h { position: absolute; inset: 0 auto auto 0; background: #222 }";
+    assert_eq!(hg(ecke, &unter), weiss);
+    let weg = ".h { position: absolute; inset: 0; background: #222; display: none }";
+    assert_eq!(hg(weg, &unter), weiss);
+    // Hinter der deckenden Fläche, die den Hintergrund stellt, zählt nichts.
+    let deckend = format!(
+        r#"{schicht}<div style="position: relative; background: #fff"><p id="t">t</p></div>"#
+    );
+    assert_eq!(hg(css, &deckend), weiss);
+}
+
 #[test]
 fn berechneter_stil_fuer_kontrast() {
     let d = seite(
