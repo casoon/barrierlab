@@ -45,6 +45,7 @@ flowchart BT
   end
   subgraph L3["L3 · Auslieferung"]
     wasm[a11y-wasm]
+    hcwasm[html-conform-wasm]
     vwasm[visual-wasm]
   end
   subgraph L4["L4 · Werkzeuge, eigene Repositories"]
@@ -56,19 +57,19 @@ flowchart BT
 
   sch --> xp
   xa --> rng & xp
-  hc --> h5 & csp & mq & rng & sch
+  hc --> h5 & csp & mq & xp & rng & sch & rep
   cssp --> tok
   mq --> tok
+  dom -.->|"Feature html5-parser"| h5
   acc --> dom
   cas --> dom & cssp & mq
-  rules --> dom & rep & acc & cas
+  rules --> dom & rep & cas & cssp
   stat --> h5 & dom & rep & rules & acc & cas & cssp
-  perc --> rep
-  wc --> rep
   ev --> pd
   va --> dom & rep & pd
   sc --> rep
-  wasm --> rules
+  wasm --> rules & acc
+  hcwasm --> hc & rep
   vwasm --> va & ev
   ams --> rules & hc & perc & wc
   apa --> rules & hc & wc
@@ -76,12 +77,21 @@ flowchart BT
   rl --> perc & acc & dom & rep
 ```
 
+Das Diagramm zeigt die produktiven `[dependencies]` aus `crates/*/Cargo.toml`; Dev-Abhängigkeiten
+fehlen. Gestrichelt ist eine optionale Abhängigkeit (Feature). Ein Pfeil `a11y-rules → accname`
+gibt es bewusst nicht: `accname` ist dort nur `dev-dependency`, produktiv kommt der Name über
+`a11y-dom::Semantics`. `a11y-perception` und `web-checks` haben keine Pfeile nach `a11y-report`:
+Sie sind **Prädikat- und Projektions-Crates**. Sie liefern Daten und Auswertungen (Schnappschuss,
+Lesereihenfolge, Diff; robots, Meta, OpenGraph, JSON-LD), aus denen der Host seine Befunde bildet —
+Kennungen, Schweregrade und Texte gehören ihm. Befund-Crates dagegen (`a11y-rules`, `html-conform`,
+`visual-audit`, `audit-score`) bauen auf `a11y-report` auf und erzeugen oder bewerten Befunde.
+
 | Schicht | Aufgabe | Regel |
 |---|---|---|
 | L0 | Syntax lesen: HTML, CSP, Media Queries, XPath, RELAX NG, Schematron; Pixelvergleich roher RGBA-Bilder (`pixel-diff`) | keine Bewertung, keine Zugänglichkeitsbegriffe |
 | L1 | Datenmodell: Baum, Befund, Konformanz, Stylesheet; Adapter fremder Bäume für L0 | ein Befundmodell für alle Hosts (`a11y-report`); `xml-adapters` bindet `roxmltree` an `relax-ng`/`xpath-eval` (und damit `schematron-engine`), die Kerne bleiben formatfrei; `visual-evidence` bereitet Screenshots zu Belegen auf (Ausschnitt, Markierung, Hash), ohne zu bewerten |
 | L2 | Berechnung: Name, Kaskade, Regeln, Wahrnehmung, Prüfungen | reine Funktionen über L1, browserfrei; `a11y-rules` darf auf `accname` und `style-cascade` aufbauen; `a11y-static` steht darüber und fügt Parser, Modell, Regeln und Kaskade zum Lauf über statisches HTML zusammen; `visual-audit` prüft Screenshot und Layout-Geometrie im selben Befundmodell, `audit-score` rechnet optional Kennzahlen über einen fertigen Bericht — `a11y-report` selbst bleibt ohne Score |
-| L3 | Auslieferung in andere Laufzeiten (WASM) | reicht durch, bewertet nicht; `visual-wasm` ist ein eigenes Paket, damit das Größenbudget von `a11y-wasm` unberührt bleibt |
+| L3 | Auslieferung in andere Laufzeiten (WASM) | reicht durch, bewertet nicht; `a11y-wasm` (Regeln), `html-conform-wasm` (Konformanz) und `visual-wasm` (visuelle Audits) sind getrennte Pakete, damit das Größenbudget von `a11y-wasm` unberührt bleibt |
 | L4 | Erhebung, Orchestrierung, Ausgabe | außerhalb dieses Repositorys |
 
 ## Feste Regeln
@@ -89,8 +99,11 @@ flowchart BT
 1. **Abhängigkeiten nur nach unten.** Kein Paket importiert ein Paket einer
    höheren Schicht. Innerhalb einer Schicht sind Abhängigkeiten erlaubt, solange
    der Graph azyklisch ist; in L2 steht `a11y-rules` oben und hängt von
-   `accname` und `style-cascade` ab (`schematron-engine` → `xpath-eval` in L0
-   ist derselbe Fall). Kein Host im Repository.
+   `style-cascade` ab, `a11y-static` darüber auch von `accname`
+   (`schematron-engine` → `xpath-eval` in L0 ist derselbe Fall). Kein Host im
+   Repository. Eine bewusste Ausnahme vom Zuschnitt „Bibliothek, kein Werkzeug“:
+   `html-conform` bringt über das Feature `cli` ein Binary `html-conform` mit; das
+   Feature ist aus, fügt keine Abhängigkeit hinzu und ist kein Host im obigen Sinn.
 2. **Browserfrei bis L3.** Kein `chromiumoxide`, keine CDP-Typen in einer
    öffentlichen API. Die Aufnahme im Browser bleibt Sache der Hosts; Pakete
    nehmen Daten entgegen, sie holen sie nicht. Zwei benannte Ausnahmen vom
@@ -118,7 +131,7 @@ flowchart BT
 | 3 | `a11y-wasm` | `casoon/liveaudit`, `packages/core` | **importiert**, Crate + npm-Paket `@casoon/a11y-wasm` |
 | 4 | `a11y-perception` | `casoon/auditmysite` | **importiert** (0.1.0), browserfrei, 27 Tests |
 | 5 | `web-checks` | Doppelungen aus auditmysite und astro-post-audit | **erste Familie** (`robots`) drin; die übrigen einzeln, jede vorher geprüft |
-| 6 | `pixel-diff`, `visual-evidence`, `visual-audit`, `audit-score`, `visual-wasm` | neu geschrieben | **angelegt** (0.1.0, unveröffentlicht); Korpusbelege für die visuellen Regeln stehen aus |
+| 6 | `pixel-diff`, `visual-evidence`, `visual-audit`, `audit-score`, `visual-wasm` | neu geschrieben | **veröffentlicht** (0.1.0 auf crates.io und npm, Regeln an 24 echten Seiten kalibriert) |
 
 Jeder Schritt zieht die Historie des Ursprungs mit; die alten Repositories
 werden danach archiviert, nicht gelöscht — veröffentlichte Pakete verweisen auf

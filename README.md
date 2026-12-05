@@ -28,7 +28,7 @@ repositories and pull the packages from crates.io and npm.
   with a reason, never as a silent success.
 - **Dependencies point down.** Four layers, no cycles, no host code in the repository.
 
-25 crates, four layers (the visual audit suite is not yet on crates.io):
+25 published crates in four layers, plus `a11y-corpus`, an unpublished test corpus without a layer:
 
 | Layer | Crates |
 |---|---|
@@ -75,9 +75,9 @@ rule reference and releases.
 
 ## Status
 
-Actively developed. The visual audit suite (`pixel-diff`, `visual-evidence`, `visual-audit`,
-`audit-score`, `visual-wasm`) is not yet on crates.io or npm; the other crates are
-published. Issues are welcome and collected.
+Actively developed. All 25 crates are on crates.io, the three WebAssembly packages on npm.
+The rules of the visual audit suite are calibrated against 24 real pages. Issues are welcome
+and collected.
 
 ## BarrierLab.eu
 

@@ -12,10 +12,10 @@ comes from the tool that embeds the packages.
 
 | Layer | Crate | Purpose |
 |---|---|---|
-| L0 | [`html5-parser`](https://docs.rs/html5-parser) | WHATWG HTML5 tokenizer and tree construction |
-| L0 | [`css-tokenize`](https://docs.rs/css-tokenize) | CSS Syntax Level 3 tokenizer |
-| L0 | [`csp-parse`](https://docs.rs/csp-parse) | Content Security Policy grammar |
-| L0 | [`media-query-parse`](https://docs.rs/media-query-parse) | CSS Media Queries grammar |
+| L0 | [`html5-parser`](html5-parser.md) | WHATWG HTML5 tokenizer and tree construction |
+| L0 | [`css-tokenize`](css-tokenize.md) | CSS Syntax Level 3 tokenizer |
+| L0 | [`csp-parse`](csp-parse.md) | Content Security Policy grammar |
+| L0 | [`media-query-parse`](media-query-parse.md) | CSS Media Queries grammar |
 | L0 | [`xpath-eval`](xpath-eval.md) | XPath 1.0, generic over the document model |
 | L0 | [`relax-ng`](relax-ng.md) | read and validate RELAX NG schemas |
 | L0 | [`schematron-engine`](schematron-engine.md) | ISO Schematron rules, XPath via `xpath-eval` |
@@ -38,5 +38,5 @@ comes from the tool that embeds the packages.
 | L3 | [`html-conform-wasm`](html-conform-wasm.md) | HTML5 conformance checking as WebAssembly, on npm as `@casoon/html-conform-wasm` |
 | L3 | [`visual-wasm`](visual-wasm.md) | the visual audit suite as WebAssembly, on npm as `@casoon/visual-wasm` |
 
-The 20 crates outside the visual audit suite are on crates.io; `pixel-diff`, `visual-evidence`, `visual-audit`, `audit-score` and `visual-wasm` are not yet published. The four a11y crates `a11y-dom`, `a11y-report`, `accname` and
+All 25 crates are on crates.io. `a11y-corpus` (`publish = false`, no layer) is not one of them: it only embeds the shared conformance corpus for tests. The four a11y crates `a11y-dom`, `a11y-report`, `accname` and
 `a11y-rules` are versioned together; all others independently.
