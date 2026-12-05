@@ -364,7 +364,7 @@ expect = "killed"
 
 [[mutation]]
 id = "media/audio-autoplay"
-file = "src/structure.rs"
+file = "src/structure/mod.rs"
 kind = "revert-fix"
 find = '''
         // Accessibility-Tree genommen ist (`hidden`, `aria-hidden`).

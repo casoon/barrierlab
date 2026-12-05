@@ -2,7 +2,7 @@
 
 [[mutation]]
 id = "aria/role-invalid"
-file = "src/structure.rs"
+file = "src/structure/aria.rs"
 kind = "invert"
 find = '''} else if !has_valid && !VALID_ROLES.contains(&r) && !MODULE_ROLES.contains(&r) {'''
 replace = '''} else if !has_valid && VALID_ROLES.contains(&r) && !MODULE_ROLES.contains(&r) {'''
@@ -11,7 +11,7 @@ expect = "killed"
 
 [[mutation]]
 id = "aria/role-invalid"
-file = "src/structure.rs"
+file = "src/structure/aria.rs"
 kind = "drop-condition"
 find = '''} else if !has_valid && !VALID_ROLES.contains(&r)'''
 replace = '''} else if !VALID_ROLES.contains(&r)'''
@@ -21,7 +21,7 @@ note = "Rückfallrollen (ACT 674b10) wieder ignoriert"
 
 [[mutation]]
 id = "aria/role-abstract"
-file = "src/structure.rs"
+file = "src/structure/aria.rs"
 kind = "disable"
 find = '''            if ABSTRACT_ROLES.contains(&r) {'''
 replace = '''            if false && ABSTRACT_ROLES.contains(&r) {'''
@@ -30,7 +30,7 @@ expect = "killed"
 
 [[mutation]]
 id = "aria/reference-missing"
-file = "src/structure.rs"
+file = "src/structure/aria.rs"
 kind = "invert"
 find = '''            if !missing.is_empty() {
                 out.push(
@@ -45,7 +45,7 @@ expect = "killed"
 
 [[mutation]]
 id = "aria/reference-missing"
-file = "src/structure.rs"
+file = "src/structure/aria.rs"
 kind = "drop-condition"
 find = '''            if rel == "aria-errormessage"
                 && n.attr("aria-invalid")'''
@@ -56,7 +56,7 @@ expect = "killed"
 
 [[mutation]]
 id = "aria/required-attribute-missing"
-file = "src/structure.rs"
+file = "src/structure/aria.rs"
 kind = "invert"
 find = '''        if missing.is_empty() {'''
 replace = '''        if !missing.is_empty() {'''
@@ -65,7 +65,7 @@ expect = "killed"
 
 [[mutation]]
 id = "aria/required-attribute-missing"
-file = "src/structure.rs"
+file = "src/structure/aria.rs"
 kind = "drop-condition"
 find = '''        if state_native(n) {'''
 replace = '''        if false && state_native(n) {'''
@@ -74,7 +74,7 @@ expect = "killed"
 
 [[mutation]]
 id = "ids/duplicate"
-file = "src/structure.rs"
+file = "src/structure/aria.rs"
 kind = "threshold"
 find = '''        if *count == 2 {'''
 replace = '''        if *count == 3 {'''
@@ -83,7 +83,7 @@ expect = "killed"
 
 [[mutation]]
 id = "keyboard/positive-tabindex"
-file = "src/structure.rs"
+file = "src/structure/focus.rs"
 kind = "threshold"
 find = '''        if value > 0 {'''
 replace = '''        if value > 1 {'''
@@ -92,7 +92,7 @@ expect = "killed"
 
 [[mutation]]
 id = "keyboard/positive-tabindex"
-file = "src/structure.rs"
+file = "src/structure/focus.rs"
 kind = "threshold"
 find = '''        if value > 0 {'''
 replace = '''        if value >= 0 {'''
@@ -101,7 +101,7 @@ expect = "killed"
 
 [[mutation]]
 id = "keyboard/hidden-focusable"
-file = "src/structure.rs"
+file = "src/structure/focus.rs"
 kind = "invert"
 find = '''        if !per_tab_reachable(n) {'''
 replace = '''        if per_tab_reachable(n) {'''
@@ -110,7 +110,7 @@ expect = "killed"
 
 [[mutation]]
 id = "keyboard/hidden-focusable"
-file = "src/structure.rs"
+file = "src/structure/focus.rs"
 kind = "drop-condition"
 find = '''            || with_ancestors().any(|a| a.has_attr("inert"))'''
 replace = '''            || with_ancestors().any(|a| a.has_attr("inert-x"))'''
@@ -119,7 +119,7 @@ expect = "killed"
 
 [[mutation]]
 id = "lists/invalid-structure"
-file = "src/structure.rs"
+file = "src/structure/lists.rs"
 kind = "invert"
 find = '''        if foreign {'''
 replace = '''        if !foreign {'''
@@ -128,7 +128,7 @@ expect = "killed"
 
 [[mutation]]
 id = "lists/empty"
-file = "src/structure.rs"
+file = "src/structure/lists.rs"
 kind = "invert"
 find = '''        if !foreign && !children.iter().any(|c| is_list_item(*c)) {'''
 replace = '''        if !foreign && children.iter().any(|c| is_list_item(*c)) {'''
@@ -137,7 +137,7 @@ expect = "killed"
 
 [[mutation]]
 id = "lists/item-outside-list"
-file = "src/structure.rs"
+file = "src/structure/lists.rs"
 kind = "invert"
 find = '''        if !in_list {'''
 replace = '''        if in_list {'''
@@ -146,7 +146,7 @@ expect = "killed"
 
 [[mutation]]
 id = "lists/item-outside-list"
-file = "src/structure.rs"
+file = "src/structure/lists.rs"
 kind = "drop-condition"
 find = '''    matches!(n.local_name(), "ul" | "ol" | "menu") || n.attr("role") == Some("list")'''
 replace = '''    matches!(n.local_name(), "ul" | "ol") || n.attr("role") == Some("list")'''
@@ -156,7 +156,7 @@ note = "menu wieder keine Liste (HTML-AAM menu → list)"
 
 [[mutation]]
 id = "lists/term-without-definition"
-file = "src/structure.rs"
+file = "src/structure/lists.rs"
 kind = "invert"
 find = '''        if !has_definition {'''
 replace = '''        if has_definition {'''
@@ -165,7 +165,7 @@ expect = "killed"
 
 [[mutation]]
 id = "lists/term-without-definition"
-file = "src/structure.rs"
+file = "src/structure/lists.rs"
 kind = "drop-condition"
 find = '''            .skip_while(|c| *c != n)'''
 replace = ''''''
@@ -175,7 +175,7 @@ note = "dd vor dem Begriff zählt wieder (HTML dl-Inhaltsmodell)"
 
 [[mutation]]
 id = "tables/header-missing"
-file = "src/structure.rs"
+file = "src/structure/tables.rs"
 kind = "invert"
 find = '''        } else if !has_header_cell(n) {'''
 replace = '''        } else if has_header_cell(n) {'''
@@ -184,7 +184,7 @@ expect = "killed"
 
 [[mutation]]
 id = "tables/header-missing"
-file = "src/structure.rs"
+file = "src/structure/tables.rs"
 kind = "drop-condition"
 find = '''        if !has_header_cell(n) && bold_header_row(n) {'''
 replace = '''        if !has_header_cell(n) {'''
@@ -193,7 +193,7 @@ expect = "killed"
 
 [[mutation]]
 id = "tables/header-missing"
-file = "src/structure.rs"
+file = "src/structure/tables.rs"
 kind = "invert"
 find = '''            .all(|c| c.is_element("td") && bold_only_cell(*c))'''
 replace = '''            .any(|c| c.is_element("td") && bold_only_cell(*c))'''
@@ -202,7 +202,7 @@ expect = "killed"
 
 [[mutation]]
 id = "tables/header-missing"
-file = "src/structure.rs"
+file = "src/structure/tables.rs"
 kind = "drop-condition"
 find = '''    let (Some(first), Some(_)) = (rows.next(), rows.next()) else {'''
 replace = '''    let (Some(first), _) = (rows.next(), rows.next()) else {'''
@@ -211,7 +211,7 @@ expect = "killed"
 
 [[mutation]]
 id = "tables/name-missing"
-file = "src/structure.rs"
+file = "src/structure/tables.rs"
 kind = "invert"
 find = '''        if !is_named {'''
 replace = '''        if is_named {'''
@@ -220,7 +220,7 @@ expect = "killed"
 
 [[mutation]]
 id = "tables/name-missing"
-file = "src/structure.rs"
+file = "src/structure/tables.rs"
 kind = "drop-condition"
 find = '''            || ["aria-label", "aria-labelledby", "title"]'''
 replace = '''            || ["aria-label", "aria-labelledby"]'''
@@ -230,7 +230,7 @@ note = "title wieder keine Namensquelle (HTML-AAM)"
 
 [[mutation]]
 id = "tables/presentational-with-headers"
-file = "src/structure.rs"
+file = "src/structure/tables.rs"
 kind = "invert"
 find = '''            if has_header_cell(n) {'''
 replace = '''            if !has_header_cell(n) {'''
@@ -284,7 +284,7 @@ expect = "killed"
 
 [[mutation]]
 id = "keyboard/hidden-focusable"
-file = "src/structure.rs"
+file = "src/structure/focus.rs"
 kind = "invert"
 find = '''            (false, Some(modal)) => Finding::review('''
 replace = '''            (true, Some(modal)) => Finding::review('''
