@@ -1092,6 +1092,7 @@ version = "0.1.0"
 dependencies = [
  "a11y-dom",
  "a11y-report",
+ "a11y-rules",
  "pixel-diff",
  "serde",
  "serde_json",
