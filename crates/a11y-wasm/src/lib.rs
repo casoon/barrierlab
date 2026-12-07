@@ -26,7 +26,7 @@ pub use arena::{Arena, ArenaNode};
 pub use probes::{
     PASTE_CANCELLED, PASTE_INSERTED, ProbeColumns, SPACING_AFTER, SPACING_BEFORE, Sparse,
 };
-pub use rendering::{LayoutColumns, RenderArena, RenderingColumns};
+pub use rendering::{LAYOUT_VERSION, LayoutColumns, RenderArena, RenderingColumns};
 pub use semantics::SemanticArena;
 
 #[wasm_bindgen(typescript_custom_section)]
@@ -155,20 +155,28 @@ impl Scan {
     /// nicht gelaufen; sie erscheinen nie als bestanden.
     /// Layout und Geometrie für die heuristischen Regeln. Nur zusammen mit
     /// [`Scan::with_rendering`] wirksam. `bounds` hält vier Werte je Knoten.
+    ///
+    /// `version` ist die Formatversion der Spalten (derzeit `1`: `flags` als
+    /// `u16`, Bits 0 bis 7 belegt, 8 bis 15 reserviert). Eine andere Version
+    /// oder ein gesetztes reserviertes Bit wirft einen `Error`; die Spalten
+    /// werden dann nicht übernommen.
     #[wasm_bindgen(js_name = withLayout)]
     pub fn with_layout(
         &mut self,
-        flags: Vec<u8>,
+        version: u32,
+        flags: Vec<u16>,
         order: Vec<i32>,
         min_width_px: Vec<f32>,
         bounds: Vec<f32>,
-    ) {
+    ) -> Result<(), JsValue> {
+        rendering::check_layout(version, &flags).map_err(|msg| invalid("layout", msg))?;
         self.layout = Some(LayoutColumns {
             flags,
             order,
             min_width_px,
             bounds,
         });
+        Ok(())
     }
 
     /// Der Baumbereich je Knoten, damit ID-Verweise (`aria-labelledby`,
