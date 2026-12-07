@@ -134,7 +134,12 @@ baselines stays with the host.
 
 ## Texts and determinism
 
-English by default; `Locale::De` with feature `de` (default). Identifiers,
+English by default; `Locale::De` with feature `de` (default). `Locale` is
+the type of `a11y-rules`, re-exported as `visual_audit::Locale`, and
+`visual-audit/de` always switches on `a11y-rules/de`. The reverse does not
+hold: without `de` here, `Locale::De` still exists whenever another crate in
+the build graph enables `a11y-rules/de` (feature unification); `visual-audit`
+then answers it in English, because it carries no German texts. Identifiers,
 outcomes and WCAG references do not depend on the locale. Output order is
 fixed (rule order, then box order); no hash-map iteration reaches the report.
 

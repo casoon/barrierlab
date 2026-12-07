@@ -15,11 +15,12 @@ exclude = ["xtask/", "tests/corpus/", "tests/corpus.rs", "tests/calibration.rs"]
 
 [features]
 default = ["de"]
-de = []
+de = ["a11y-rules/de"]
 
 [dependencies]
 a11y-dom = { workspace = true }
 a11y-report = { workspace = true }
+a11y-rules = { workspace = true }
 pixel-diff = { workspace = true, features = ["serde"] }
 serde = { workspace = true }
 
