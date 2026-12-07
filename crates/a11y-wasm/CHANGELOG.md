@@ -4,9 +4,11 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-07
+
 ### Changed
 
-- **BREAKING, `withLayout`:** Die Layout-Spalten tragen eine Formatversion. Neue Signatur `withLayout(version: number, flags: Uint16Array, order, min_width_px, bounds)` (vorher `withLayout(flags: Uint8Array, order, min_width_px, bounds)`); in Rust `Scan::with_layout(version: u32, flags: Vec<u16>, ...) -> Result<(), JsValue>` und `LayoutColumns::flags: Vec<u16>`. Version `1` ist das bisherige Bitmuster unverändert (Bits 0 bis 7); die Bits 8 bis 15 sind für künftige Layout-Booleans reserviert und dürfen in Version 1 nicht gesetzt sein. Eine andere Version oder ein reserviertes Bit wirft einen `Error` und übernimmt die Spalten nicht, sodass die Layout-Regeln als nicht gelaufen im Bericht stehen, nie als bestanden (casoon/barrierlab#308). Migration: den Collector `new Uint16Array(n)` statt `new Uint8Array(n)` füllen lassen (die Werte bleiben gleich) und `1` als erstes Argument übergeben; Konsumenten können über die Version verzweigen, bevor sie Daten liefern. npm `@casoon/a11y-wasm` entsprechend 0.18.0; `^0.17.x` bekommt die Änderung nicht automatisch.
+- **BREAKING, `withLayout`:** die Layout-Spalten tragen eine Formatversion: `withLayout(version, flags: Uint16Array, order, min_width_px, bounds)`, Version `1` = bisheriges Bitmuster. Falsche Version oder reserviertes Bit wirft einen `Error`, die Layout-Regeln laufen dann nicht. Migration: `Uint16Array` statt `Uint8Array`, `1` als erstes Argument; Format und Bits in [docs/packages/a11y-wasm.md](../../docs/packages/a11y-wasm.md#layout-format-version) (casoon/barrierlab#308).
 
 ## [0.17.5] - 2026-12-02
 

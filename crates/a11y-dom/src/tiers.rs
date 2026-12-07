@@ -35,7 +35,7 @@ pub enum Tier {
     /// Messungen kommen als Vorgabemethode auf [`Rendering`]. Wird mit dem
     /// nächsten Breaking-Release entfernt.
     #[deprecated(
-        since = "0.32.0",
+        since = "0.31.6",
         note = "kein Host und keine Regel nutzt Tier 4; neue Messungen als Vorgabemethode auf `Rendering`; Entfernung im nächsten Breaking-Release"
     )]
     Interaction,
@@ -66,7 +66,7 @@ pub struct Caps {
     pub rendering: bool,
     /// **Veraltet:** siehe [`Tier::Interaction`].
     #[deprecated(
-        since = "0.32.0",
+        since = "0.31.6",
         note = "Tier 4 (`Interaction`) wird im nächsten Breaking-Release entfernt"
     )]
     pub interaction: bool,
@@ -106,7 +106,7 @@ impl Caps {
 
     /// **Veraltet:** siehe [`Tier::Interaction`].
     #[deprecated(
-        since = "0.32.0",
+        since = "0.31.6",
         note = "Tier 4 (`Interaction`) wird im nächsten Breaking-Release entfernt"
     )]
     pub fn with_interaction(mut self) -> Self {
@@ -638,7 +638,7 @@ pub trait Rendering: Document {
 /// `focus_cover`). Das Trait wird mit [`Tier::Interaction`] und
 /// `Caps::interaction` im nächsten Breaking-Release der a11y-Crates entfernt.
 #[deprecated(
-    since = "0.32.0",
+    since = "0.31.6",
     note = "kein Host und keine Regel nutzt Tier 4; neue Messungen als Vorgabemethode auf `Rendering`; Entfernung im nächsten Breaking-Release"
 )]
 pub trait Interaction: Document {
