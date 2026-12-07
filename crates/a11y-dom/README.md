@@ -21,7 +21,7 @@ names. This is deliberate: most rules need attributes (`tabindex`, `id`, `role`,
 | `Document` — structure | ✓ | ✓ | ✓ |
 | `Semantics` — role, name | computed | native | computed |
 | `Rendering` — styles, geometry | — | ✓ | ✓ |
-| `Interaction` — focus, events (deprecated since 0.32.0) | — | — | — |
+| `Interaction` — focus, events (deprecated since 0.31.6) | — | — | — |
 
 A flat trait with `Option` return values would make rules silently not run on
 some hosts. Instead a host implements the traits it can serve — and a rule whose

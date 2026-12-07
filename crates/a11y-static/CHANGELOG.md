@@ -5,11 +5,12 @@ Alle nennenswerten Änderungen an `a11y-static` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-07
+
 ### Fixed
 
 - **Kontrast bei `clamp()`-Schriftgrößen:** `Rendering::font_size_min_px` aus der Kaskade; Text, dessen `clamp()`-Untergrenze schon groß ist, misst gegen 3:1 statt 4,5:1 (casoon/barrierlab#302).
 - **Kontrast über einer positionierten Hinterlegung:** Text über einem `absolute inset-0`-Geschwister mit eigenem Hintergrund oder Verlauf ist `contrast/text-undetermined` statt eines Fehlschlags gegen den Hintergrund des Vorfahren (casoon/barrierlab#303).
-
 
 ## [0.6.1] - 2026-11-26
 

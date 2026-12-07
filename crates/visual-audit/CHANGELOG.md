@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an `visual-audit` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-07
+
 ### Changed
 
 - **i18n:** `Locale` ist jetzt der Typ aus `a11y-rules` (`pub use`), nicht mehr ein eigenes, gleichlautendes Enum; der Pfad `visual_audit::Locale` bleibt. Das Feature `de` schaltet `a11y-rules/de` mit ein. Neue Abhängigkeit auf `a11y-rules` (ohne Vorgabe-Features); `visual-wasm` wächst dadurch um unter 0,1 KiB gzip. Ohne eigenes `de` kann `Locale::De` per Feature-Vereinigung auftauchen und wird dann englisch beantwortet.

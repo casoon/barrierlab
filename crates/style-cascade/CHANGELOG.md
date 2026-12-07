@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an `style-cascade` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-07
+
 ### Added
 
 - **`Cascade::font_size_min_px`:** eine sichere Untergrenze der Schriftgröße, wo die genaue Größe vom Viewport abhängt: `MIN` von `clamp()` (CSS Values 4 §10.2), das größte auflösbare Argument von `max()`, `min()` nur, wenn jedes Argument begrenzt ist; Kinder mit `em`, `%` oder ohne eigene Größe erben sie anteilig. `font_size_px` bleibt bei solchen Werten `None` (casoon/barrierlab#302).
@@ -13,7 +15,6 @@ Alle nennenswerten Änderungen an `style-cascade` stehen hier. Das Format folgt
 ### Fixed
 
 - **Hinterlegung neben der Kette:** Ein Geschwister des Elements oder eines Vorfahren bis zur ersten deckenden Fläche mit `position: absolute|fixed`, allen vier Versätzen höchstens 0 (`inset: 0`, auch Tailwind-v4-`calc(var(--spacing) * 0)`) und eigenem Hintergrund (Farbe, Bild, Verlauf) oder Bildinhalt, das nach CSS 2.1 Anhang E unter dem Text gemalt wird, macht `effective_background`, `backdrop_luminances` und `color_pairs` unbestimmt statt den Hintergrund des Vorfahren zu nennen (casoon/barrierlab#303).
-
 
 ## [0.4.2] - 2026-12-03
 
