@@ -8,7 +8,7 @@
 //! | Struktur ([`Document`]) | ✓ | ✓ | ✓ |
 //! | [`Semantics`] | berechnet | nativ | berechnet |
 //! | [`Rendering`] | — | ✓ | ✓ |
-//! | [`Interaction`] | — | ✓ | ✓ |
+//! | [`Interaction`] (veraltet) | — | — | — |
 //!
 //! Ein einziges flaches Trait dafür wäre voller `Option`, die je nach Host
 //! `None` liefern — Regeln würden stillschweigend nicht laufen. Stattdessen
@@ -30,6 +30,14 @@ pub enum Tier {
     /// Berechnete Stile und Geometrie.
     Rendering,
     /// Fokus, Ereignisse, veränderlicher DOM.
+    ///
+    /// **Veraltet:** kein Host füllt diese Schicht, keine Regel nutzt sie. Neue
+    /// Messungen kommen als Vorgabemethode auf [`Rendering`]. Wird mit dem
+    /// nächsten Breaking-Release entfernt.
+    #[deprecated(
+        since = "0.32.0",
+        note = "kein Host und keine Regel nutzt Tier 4; neue Messungen als Vorgabemethode auf `Rendering`; Entfernung im nächsten Breaking-Release"
+    )]
     Interaction,
     /// Die Stylesheets der Seite als geparste Regeln. Unabhängig von den
     /// übrigen Schichten: Ein statischer Host hat sie aus seinen Dateien, ein
@@ -43,6 +51,7 @@ impl Tier {
             Tier::Structure => "structure",
             Tier::Semantics => "semantics",
             Tier::Rendering => "rendering",
+            #[allow(deprecated)] // veraltetes Tier bleibt bis zur Entfernung abbildbar
             Tier::Interaction => "interaction",
             Tier::Stylesheets => "stylesheets",
         }
@@ -55,6 +64,11 @@ impl Tier {
 pub struct Caps {
     pub semantics: bool,
     pub rendering: bool,
+    /// **Veraltet:** siehe [`Tier::Interaction`].
+    #[deprecated(
+        since = "0.32.0",
+        note = "Tier 4 (`Interaction`) wird im nächsten Breaking-Release entfernt"
+    )]
     pub interaction: bool,
     pub stylesheets: bool,
 }
@@ -64,6 +78,7 @@ impl Caps {
     pub const STRUCTURE_ONLY: Caps = Caps {
         semantics: false,
         rendering: false,
+        #[allow(deprecated)] // Initialisierung des veralteten Felds
         interaction: false,
         stylesheets: false,
     };
@@ -73,6 +88,7 @@ impl Caps {
             Tier::Structure => true,
             Tier::Semantics => self.semantics,
             Tier::Rendering => self.rendering,
+            #[allow(deprecated)] // veraltetes Tier bleibt bis zur Entfernung abfragbar
             Tier::Interaction => self.interaction,
             Tier::Stylesheets => self.stylesheets,
         }
@@ -88,8 +104,16 @@ impl Caps {
         self
     }
 
+    /// **Veraltet:** siehe [`Tier::Interaction`].
+    #[deprecated(
+        since = "0.32.0",
+        note = "Tier 4 (`Interaction`) wird im nächsten Breaking-Release entfernt"
+    )]
     pub fn with_interaction(mut self) -> Self {
-        self.interaction = true;
+        #[allow(deprecated)] // setzt das veraltete Feld
+        {
+            self.interaction = true;
+        }
         self
     }
 
@@ -608,6 +632,15 @@ pub trait Rendering: Document {
 /// In-Page ist das billig und genau, weil der Prüfer *in* der Seite sitzt und
 /// Ereignisse real auslösen kann. Über CDP geht es auch, kostet aber einen
 /// Roundtrip je Schritt.
+///
+/// **Veraltet:** kein Host implementiert das Trait, keine Regel nutzt es. Fokus-
+/// und weitere Messungen kommen als Vorgabemethoden auf [`Rendering`] (etwa
+/// `focus_cover`). Das Trait wird mit [`Tier::Interaction`] und
+/// `Caps::interaction` im nächsten Breaking-Release der a11y-Crates entfernt.
+#[deprecated(
+    since = "0.32.0",
+    note = "kein Host und keine Regel nutzt Tier 4; neue Messungen als Vorgabemethode auf `Rendering`; Entfernung im nächsten Breaking-Release"
+)]
 pub trait Interaction: Document {
     /// Die tatsächliche Tabreihenfolge, in der Reihenfolge des Durchlaufs.
     fn tab_order(&self) -> Vec<crate::NodeId>;

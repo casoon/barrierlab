@@ -34,7 +34,8 @@ Nicht alle 18 brauchen die Seite:
 `focus_visible`, `pointer_events_none`, `animating`), `scroll_overflow_px`,
 `visually_hidden`, `sampled_backdrop`. Jede bisherige Erweiterung von Tier 3 war eine neue
 Vorgabemethode auf `Rendering`; die Vorschläge unten folgen dem. `Interaction` (Tier 4) hat
-`tab_order` und `has_visible_focus`, aber keine Regel und kein Runner benutzt es.
+`tab_order` und `has_visible_focus`, ist aber seit 0.32.0 `#[deprecated]` (kein Host, keine
+Regel); Tab-Reihenfolge käme als `Rendering`-Methode.
 
 Die Hosts:
 

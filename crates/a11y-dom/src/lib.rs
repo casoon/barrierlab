@@ -30,7 +30,7 @@
 //! Daten, sondern darin, welche Daten überhaupt existieren. Ein flaches Trait
 //! mit `Option`-Rückgaben würde dazu führen, dass Regeln je nach Host
 //! stillschweigend nicht laufen. Stattdessen gibt es [`Semantics`],
-//! [`Rendering`] und [`Interaction`] als eigene Traits, die ein Host
+//! [`Rendering`] (und das veraltete `Interaction`) als eigene Traits, die ein Host
 //! implementiert oder eben nicht — und eine Regel, deren [`Tier`] nicht erfüllt
 //! ist, meldet `UNTESTED` statt zu schweigen.
 //!
@@ -64,10 +64,12 @@ mod tree;
 pub use arena::{Arena, ArenaBuilder, ArenaNode};
 #[cfg(feature = "html5-parser")]
 pub use html5::Html5Node;
+#[allow(deprecated)] // Re-Export des veralteten Traits bis zur Entfernung
+pub use tiers::Interaction;
 pub use tiers::{
     Backdrop, BoxTransform, Caps, Color, ColorPairs, ComputedStyle, FocusCover, GeneratedImage,
-    GeneratedImageSource, Interaction, Layout, MediaPlayback, NameSource, PasteProbe, Rect,
-    Rendering, Semantics, SpacingClip, Tier,
+    GeneratedImageSource, Layout, MediaPlayback, NameSource, PasteProbe, Rect, Rendering,
+    Semantics, SpacingClip, Tier,
 };
 pub use tree::{
     Document, Node, NodeId, NodeKind, ScopedId, TreeScope, ancestors, closest, descendants,
@@ -188,6 +190,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(deprecated)] // prüft das veraltete Tier bis zur Entfernung
     fn caps_kennt_struktur_immer() {
         let nur_struktur = Caps::STRUCTURE_ONLY;
         assert!(nur_struktur.has(Tier::Structure));
