@@ -54,23 +54,49 @@ pub struct RenderingColumns {
     pub flags: Vec<u8>,
 }
 
-/// Bits der Layout-Spalte. Ohne `LAYOUT_ERFASST` hat der Collector für den
-/// Knoten nichts erhoben.
-const LAYOUT_ERFASST: u8 = 1;
-const LAYOUT_UMGEKEHRT: u8 = 2;
-const LAYOUT_ZEIGER: u8 = 4;
-const LAYOUT_ENDLOS: u8 = 8;
-const LAYOUT_VERDECKT: u8 = 16;
-const LAYOUT_FOKUS_GEMESSEN: u8 = 32;
-const LAYOUT_FOKUS_SICHTBAR: u8 = 64;
-const LAYOUT_VERSTECKT_FOKUS: u8 = 128;
+/// Formatversion der Layout-Spalten, die dieses Paket versteht. Ein Collector
+/// nennt sie bei `withLayout`; jede andere Version wird abgewiesen, statt die
+/// Bits falsch zu deuten. Neue Bits ab 8 gibt es nur mit einer höheren Version.
+pub const LAYOUT_VERSION: u32 = 1;
+
+/// Bits der Layout-Spalte (Version 1). Ohne `LAYOUT_ERFASST` hat der Collector
+/// für den Knoten nichts erhoben. Die Bits 8 bis 15 sind reserviert und müssen
+/// 0 sein.
+const LAYOUT_ERFASST: u16 = 1;
+const LAYOUT_UMGEKEHRT: u16 = 2;
+const LAYOUT_ZEIGER: u16 = 4;
+const LAYOUT_ENDLOS: u16 = 8;
+const LAYOUT_VERDECKT: u16 = 16;
+const LAYOUT_FOKUS_GEMESSEN: u16 = 32;
+const LAYOUT_FOKUS_SICHTBAR: u16 = 64;
+const LAYOUT_VERSTECKT_FOKUS: u16 = 128;
+/// Alle in Version 1 belegten Bits.
+const LAYOUT_V1_MASKE: u16 = 0x00ff;
+
+/// Prüft Version und Flag-Bits der Layout-Spalte. Eine unbekannte Version ist
+/// ein Fehler, kein stiller Erfolg: Die Regeln liefen sonst auf falsch
+/// gedeuteten Daten.
+pub fn check_layout(version: u32, flags: &[u16]) -> Result<(), String> {
+    if version != LAYOUT_VERSION {
+        return Err(format!(
+            "unsupported layout version {version} (supported: {LAYOUT_VERSION})"
+        ));
+    }
+    match flags.iter().position(|f| f & !LAYOUT_V1_MASKE != 0) {
+        Some(i) => Err(format!(
+            "flags[{i}] = {} has reserved bits set (version {LAYOUT_VERSION} uses bits 0-7)",
+            flags[i]
+        )),
+        None => Ok(()),
+    }
+}
 
 /// Die Layout-Spalten für die heuristischen Regeln, parallel zu den
 /// Arena-Indizes. `bounds` hält vier Werte je Knoten (x, y, Breite, Höhe);
 /// eine Breite `NaN` heißt „nicht erhoben" — der Collector misst Geometrie nur
 /// an Bedienelementen, weil sie je Knoten so viel kostet wie der ganze Scan.
 pub struct LayoutColumns {
-    pub flags: Vec<u8>,
+    pub flags: Vec<u16>,
     pub order: Vec<i32>,
     pub min_width_px: Vec<f32>,
     pub bounds: Vec<f32>,
@@ -451,6 +477,17 @@ mod tests {
         ] {
             assert!(ids.contains(&erwartet), "{erwartet} fehlt in {ids:?}");
         }
+    }
+
+    #[test]
+    fn layout_version_und_reservierte_bits_werden_geprüft() {
+        assert!(check_layout(LAYOUT_VERSION, &[0, 0x00ff]).is_ok());
+        for falsch in [0, 2, LAYOUT_VERSION + 1] {
+            let e = check_layout(falsch, &[0]).unwrap_err();
+            assert!(e.contains("unsupported layout version"), "{e}");
+        }
+        let e = check_layout(LAYOUT_VERSION, &[1, 0x0100]).unwrap_err();
+        assert!(e.contains("flags[1]") && e.contains("reserved"), "{e}");
     }
 
     fn elements_mit_tag(arena: &Arena, tag: &str) -> usize {

@@ -59,8 +59,21 @@ mirror the serialisation of `a11y-report` and checked against it by a test.
 Optional layers on top of the arena, each its own call before `run()`:
 `withRendering(color, background, font_size_px, font_weight, flags)` for the
 computed styles (Tier 3, without it the contrast rules do not run) and
-`withLayout(flags, order, min_width_px, bounds)` for the heuristic rules; plus
+`withLayout(version, flags, order, min_width_px, bounds)` for the heuristic rules; plus
 the two groups below.
+
+## Layout format version
+
+`withLayout` takes the format version of the columns as its first argument. The
+current version is `1`: `flags` is a `Uint16Array`; bits 0-7 are captured, reversed
+flex, pointer cursor, endless animation, obscured, focus measured, focus visible and
+hides focus; bits 8-15 are reserved and must be `0`. A new layout boolean that every
+node carries gets a bit there under a higher version (measurements on a subset of
+nodes still go in as a sparse probe column). Any other version, or a reserved bit set
+in version 1, makes the call throw an `Error` (`invalid layout columns: …`) and the
+columns are not taken over, so the layout rules end up as `NotRun`, never as passed.
+Since 0.18.0; before that the call had no version and `flags` was a `Uint8Array` with
+the same bit meaning.
 
 ## Tree scopes (shadow DOM)
 

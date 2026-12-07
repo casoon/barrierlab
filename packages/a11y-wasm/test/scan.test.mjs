@@ -104,3 +104,65 @@ test("rules whose layer was not supplied are reported as not run", () => {
   assert.ok(Array.isArray(report.rule_runs));
   assert.ok(report.rule_runs.some((r) => r.not_run && r.reason));
 });
+
+// Layout-Spalten: Formatversion 1, flags als Uint16Array.
+function withRendering(scan, n) {
+  scan.withRendering(
+    new Uint32Array(n).fill(0x333333ff),
+    new Uint32Array(n).fill(0xffffffff),
+    new Float32Array(n).fill(16),
+    new Uint16Array(n).fill(400),
+    new Uint8Array(n),
+  );
+}
+
+function layoutArgs(n, flags) {
+  return [
+    flags,
+    new Int32Array(n),
+    new Float32Array(n),
+    new Float32Array(n * 4).fill(NaN),
+  ];
+}
+
+test("withLayout accepts version 1 and the existing bits keep their meaning", () => {
+  const n = 4;
+  const run = (flags) => {
+    const scan = new Scan(...columns(page([["src", "/a.png"]])));
+    withRendering(scan, n);
+    scan.withLayout(1, ...layoutArgs(n, flags));
+    return scan.run();
+  };
+  const ids = (r) => r.findings.map((f) => f.rule_id);
+  const base = new Uint16Array(n).fill(1); // bit 0: captured
+  assert.ok(!ids(run(base)).includes("motion/infinite-animation"));
+  const endless = base.slice();
+  endless[3] = 1 | 8; // captured + infinite animation (bit 3)
+  assert.ok(ids(run(endless)).includes("motion/infinite-animation"));
+});
+
+test("withLayout rejects an unknown or missing version", () => {
+  const n = 4;
+  const scan = new Scan(...columns(page([["src", "/a.png"]])));
+  for (const version of [0, 2, 99]) {
+    assert.throws(
+      () => scan.withLayout(version, ...layoutArgs(n, new Uint16Array(n))),
+      (e) => e instanceof Error && /unsupported layout version/.test(e.message),
+    );
+  }
+  // Old call shape (no version, Uint8Array flags first) must not pass silently.
+  assert.throws(() =>
+    scan.withLayout(...layoutArgs(n, new Uint8Array(n)), undefined),
+  );
+});
+
+test("withLayout rejects reserved flag bits in version 1", () => {
+  const n = 4;
+  const scan = new Scan(...columns(page([["src", "/a.png"]])));
+  const flags = new Uint16Array(n).fill(1);
+  flags[2] = 1 | 0x100;
+  assert.throws(
+    () => scan.withLayout(1, ...layoutArgs(n, flags)),
+    (e) => e instanceof Error && /flags\[2\].*reserved/.test(e.message),
+  );
+});
