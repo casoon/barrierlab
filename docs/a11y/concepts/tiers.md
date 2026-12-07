@@ -13,7 +13,7 @@ rules silently not running depending on the host.
 | `Document`: structure, tags, attributes, text, hierarchy | ✓ | ✓ | ✓ |
 | `Semantics`: role, accessible name | computed | native | computed |
 | `Rendering`: styles, geometry | styles from the cascade, no geometry | ✓ | ✓ |
-| `Interaction`: focus, events | – | ✓ | ✓ |
+| `Interaction`: focus, events (deprecated since 0.32.0) | – | – | – |
 
 Every rule declares its `Tier`; every host implements the traits it can serve.
 
@@ -57,5 +57,6 @@ ancestors. If the host cannot determine it, for example with a background image,
 `contrast/text-undetermined` with `untested`. A check against a guessed white would produce a
 `pass` that someone relies on.
 
-`Interaction` is defined as a trait, but the rule set has no rule
-on this tier yet.
+`Interaction` is deprecated since 0.32.0 and will be removed together with `Tier::Interaction`
+and `Caps::interaction` in the next breaking release. No host implements it and no rule uses
+it. A new measurement arrives as a default method on `Rendering`, as `focus_cover` did.

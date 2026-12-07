@@ -24,7 +24,8 @@ order: 8
 | Item | Purpose |
 |---|---|
 | `Document`, `Node` | the DOM-shaped base tree |
-| `Semantics`, `Rendering`, `Interaction` | the capabilities on top of the structure |
+| `Semantics`, `Rendering` | the capabilities on top of the structure |
+| `Interaction` (deprecated since 0.32.0) | unused tier 4, removed in the next breaking release |
 | `Tier`, `Caps` | which data layer a rule needs, what a host provides |
 | `ComputedStyle`, `Color`, `Rect`, `NameSource` | data of the capabilities |
 | `Arena`, `ArenaBuilder`, `ArenaNode` | bundled tree, test vehicle and form for WASM hosts |
