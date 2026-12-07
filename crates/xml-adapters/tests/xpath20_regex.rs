@@ -3,6 +3,8 @@
 //! are taken verbatim; the rest is written from the grammar of the sections
 //! named in the comments.
 
+#![cfg(feature = "xpath")]
+
 #[allow(unused_imports)]
 mod common;
 

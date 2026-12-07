@@ -26,6 +26,5 @@ xpath-eval = { workspace = true, optional = true }
 
 [dev-dependencies]
 # Path only, without `version`: cargo drops it when packaging, so the publish order does
-# not need schematron-engine before xml-adapters (same as xpath-eval's dev-dependency on
-# xml-adapters).
+# not need schematron-engine before xml-adapters.
 schematron-engine = { path = "../schematron-engine", default-features = false }

@@ -8,7 +8,8 @@ order: 8
 themselves. This crate implements those traits for `roxmltree`, so a host that has XML text
 validates it against a RELAX NG and a Schematron schema without writing the glue first. It sits
 in L1 because it knows the L0 traits; the L0 crates do not know it (rule "no host format in the
-core"), apart from a dev-dependency of `xpath-eval`'s tests.
+core"). The `xpath-eval` integration tests (Jaxen, XPath 1.0/2.0 regression, EN 16931) run here,
+so that `xpath-eval` has no dev-dependency on this crate.
 
 ## Status
 
@@ -44,13 +45,13 @@ flowchart LR
 
 - `roxmltree` exposes no DTD attribute types, so `id()` finds `xml:id` only.
 - Positions are those of the start tag's `<`; text, attribute and comment nodes have none.
-- `xpath-eval`'s own tests use `XmlDoc` through a path-only dev-dependency that loops back to
-  `xpath-eval`. Cargo allows this for dev-dependencies and drops the entry when packaging; the
-  packaged tests of `xpath-eval` therefore do not build outside this repository.
+- The `xpath-eval` integration tests in `tests/` (`jaxen`, `en16931`, `xpath10_regression`,
+  `xpath20`, `xpath20_regex`) need the `xpath` feature; the two corpus runners read the
+  corpora fetched into `crates/xpath-eval/tests/corpus/`.
 
 ## Verification
 
 `crates/xml-adapters/tests/validate.rs`: one document against an RNG and a Schematron schema
 (valid, invalid, positions), the namespace axis, comments, processing instructions, `xml:id` and
-document order, plus the README example as a doctest. The Jaxen and regression suites of
-`xpath-eval` run over this adapter.
+document order, plus the README example as a doctest. The Jaxen, regression and EN 16931 suites of
+`xpath-eval` live in `tests/` here and run over this adapter.

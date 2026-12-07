@@ -6,7 +6,7 @@ set -euo pipefail
 # documents carry no licence notice of their own, so the corpus is
 # intentionally NOT part of this repository (see CONFORMANCE.md).
 # Then:
-#   cargo test -p xpath-eval --test jaxen -- --ignored
+#   cargo test -p xml-adapters --test jaxen -- --ignored
 #
 # Source: https://github.com/jaxen-xpath/jaxen, path core/xml/
 # License: BSD-3-Clause-style (upstream LICENSE.txt, copied along)

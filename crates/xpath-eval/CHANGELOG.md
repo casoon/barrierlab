@@ -7,6 +7,10 @@ in the git history only.
 
 ## [Unreleased]
 
+### Changed
+
+- **Tests:** the integration tests (Jaxen, XPath 1.0/2.0 regression, EN 16931) moved to `xml-adapters`; the crate no longer has a dev-dependency on it (casoon/barrierlab#308).
+
 ## [0.4.0] - 2026-11-11
 
 ### Added

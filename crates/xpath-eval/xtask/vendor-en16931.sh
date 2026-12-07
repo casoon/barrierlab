@@ -6,9 +6,9 @@ set -euo pipefail
 # gitignored: the files are EUPL-1.2 licensed and are intentionally NOT part of
 # this repository. They are only the source of XPath expressions for the
 # XPath 2.0 coverage measurement (see CONFORMANCE.md). Then:
-#   cargo test -p xpath-eval --test en16931 -- --ignored --nocapture
+#   cargo test -p xml-adapters --test en16931 -- --ignored --nocapture
 # Also fetches two UBL example invoices of the same tag (tests/corpus/en16931/examples), the
-# input of the end-to-end measurement of schematron-engine (tests/en16931.rs, --ignored).
+# input of the end-to-end measurement of schematron-engine (xml-adapters/tests/en16931.rs, --ignored).
 #
 # Source: https://github.com/ConnectingEurope/eInvoicing-EN16931, tag
 # validation-1.3.17 (commit d0dea7300c2ad60d50af4a4f31e122fdbf7c0ed3)

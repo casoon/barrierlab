@@ -1,13 +1,15 @@
 //! Coverage measurement against the XPath expressions of the EN 16931 validation
 //! Schematron (UBL and CII, `queryBinding="xslt2"`). The corpus is NOT in the
 //! repository (EUPL-1.2): fetch it with `xtask/vendor-en16931.sh`, then run
-//! `cargo test -p xpath-eval --test en16931 -- --ignored --nocapture`.
+//! `cargo test -p xml-adapters --test en16931 -- --ignored --nocapture`.
 //!
 //! Every `@test` and `@context` of the preprocessed schemas is parsed and then
 //! evaluated against a small sample invoice (context node: the document
 //! element for `@test`, the document root for `@context`). "Evaluates" means
 //! "returns a value instead of an error"; the result itself is not judged, the
 //! sample is not a conforming invoice. The numbers go into `CONFORMANCE.md`.
+
+#![cfg(feature = "xpath")]
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -19,7 +21,10 @@ use xpath_eval::{
     Document, EvaluationContext, Node, XPathVersion, evaluate_versioned, parse_versioned,
 };
 
-const CORPUS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/corpus/en16931");
+const CORPUS: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../xpath-eval/tests/corpus/en16931"
+);
 
 const SAMPLE_UBL: &str = r#"<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
   xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"

@@ -13,7 +13,7 @@
 | Licence | BSD-3-Clause-style (Jaxen Project, upstream `LICENSE.txt`) |
 | Checksum of `tests.xml` | SHA-256 `46c5c8f4acf69f1d3ce5e4773fc91ad4901d64e5379ef152a8d8f7d37eef204b` |
 | Run on | 2026-11-05, `xpath-eval` 0.2.3 (unreleased state) |
-| Runner | `tests/jaxen.rs` (adapter over `roxmltree`, see below) |
+| Runner | `crates/xml-adapters/tests/jaxen.rs` (over the `xml-adapters` roxmltree adapter, see below) |
 
 Result: **281 case runs, 263 pass, 18 fail**. All 18 failures are expected
 and listed below; none is a deviation inside XPath 1.0 core, one is a
@@ -60,7 +60,7 @@ lightly. These are covered by the own tests below.
 
 ## Known failures (18)
 
-Recorded in `tests/jaxen_known_failures.txt` (one line per case, our own file).
+Recorded in `crates/xml-adapters/tests/jaxen_known_failures.txt` (one line per case, our own file).
 The runner checks the list both ways: a new failure and a stale entry both
 fail the run.
 
@@ -79,7 +79,7 @@ else); the 18th is the unbound-prefix policy.
 ## Own regression tests
 
 Because the corpus is not in the repository, the level reached is locked by
-`tests/xpath10_regression.rs`: documents and expressions written for this crate
+`crates/xml-adapters/tests/xpath10_regression.rs`: documents and expressions written for this crate
 from the specification, with the spec section named in the comments. It covers
 every category above plus the corpus gaps: existential node-set comparison
 (`=` and `!=` both true), empty node-set against boolean, NaN in all
@@ -95,13 +95,13 @@ rejected syntax and evaluation errors. Run with `cargo test -p xpath-eval`
 ```sh
 cd crates/xpath-eval
 xtask/vendor-jaxen.sh                              # fetch into tests/corpus/jaxen
-cargo test -p xpath-eval --test jaxen -- --ignored
+cargo test -p xml-adapters --test jaxen -- --ignored
 ```
 
 The script fetches the pinned revision with a sparse checkout, checks the
 checksum of `tests.xml` and copies only the documents it uses. After changing
 the pinned revision, re-bless the known failures after examining every entry:
-`JAXEN_BLESS=1 cargo test -p xpath-eval --test jaxen -- --ignored`.
+`JAXEN_BLESS=1 cargo test -p xml-adapters --test jaxen -- --ignored`.
 
 ## Why the corpus is not in the repository
 
@@ -114,10 +114,11 @@ earlier vendoring (PR #119) remain in the git history.
 
 ## Test adapter
 
-`tests/common/mod.rs` implements the crate's `Document`/`Node` traits over
-`roxmltree` (arena in document order, the `xml` namespace node on every
-element, no ID attributes). It is test-only code; the crate itself has no
-document model and no XML dependency.
+The integration tests run in `crates/xml-adapters/tests/`, over `XmlDoc`/`XmlNode`, the
+`roxmltree` implementation of this crate's `Document`/`Node` traits (`tests/common/mod.rs`
+only parses text into it). They live there so that `xpath-eval` has no dev-dependency on
+`xml-adapters`; the corpora are still fetched into `crates/xpath-eval/tests/corpus/`. This crate
+itself has no document model and no XML dependency.
 
 # XPath 2.0 mode
 
@@ -127,7 +128,7 @@ two ways.
 
 ## Own tests
 
-`tests/xpath20.rs` and the unit tests in `src/xpath2/` are written from XPath 2.0
+`crates/xml-adapters/tests/xpath20.rs` and the unit tests in `src/xpath2/` are written from XPath 2.0
 (Second Edition) and XQuery 1.0 and XPath 2.0 Functions and Operators, with the
 section named in the comments: version switch and default, conditional,
 quantified, `for` and range expressions, general/value/node comparison,
@@ -135,11 +136,11 @@ arithmetic and exact decimals, path steps that are expressions, set operators,
 casts and constructors, dates, the function library, lexical forms and
 precedence, syntax errors, and the three failure classes (unsupported feature,
 static error, dynamic error). The regex functions have their own file,
-`tests/xpath20_regex.rs`: every example of F&O 7.6.2 to 7.6.4, each of the
+`crates/xml-adapters/tests/xpath20_regex.rs`: every example of F&O 7.6.2 to 7.6.4, each of the
 error codes `FORX0001` to `FORX0004`, the grammar of XML Schema Appendix F,
 the flags, and pathological patterns and inputs (`(a*)*b` against 5,000 `a`,
 `(a|aa)+$`, 600 nested groups, `(a{1000}){1000}`, 200,000-character inputs)
-that must finish with a result or a named error. Run with `cargo test -p xpath-eval` (also in CI).
+that must finish with a result or a named error. Run with `cargo test -p xml-adapters` (also in CI).
 
 ## EN 16931 coverage
 
@@ -152,7 +153,7 @@ Source of expressions: the preprocessed UBL and CII validation Schematron of
 |---|---|
 | Files | `ubl/schematron/preprocessed/EN16931-UBL-validation-preprocessed.sch` SHA-256 `64b93f26acadd19de9792cec9e085628271c6fe3870ecacbf4e7271272f2ef08`, `cii/schematron/preprocessed/EN16931-CII-validation-preprocessed.sch` SHA-256 `74fa94df0513881b9c8e369650bb2282f9c8a30bb52ce4ce43d1219e88ccedc2` |
 | Run on | 2026-11-10, `xpath-eval` 0.2.3 plus the XPath 2.0 mode and its regex functions (unreleased) |
-| Runner | `tests/en16931.rs` (`#[ignore]`) |
+| Runner | `crates/xml-adapters/tests/en16931.rs` (`#[ignore]`) |
 
 Every `@test` (assert/report) and rule `@context`, 2010 expressions, is parsed
 and evaluated against a small own sample invoice per syntax (UBL, CII), the
@@ -181,5 +182,5 @@ in XPath 2.0; none of them can give a correct result in 1.0 mode.
 ```sh
 cd crates/xpath-eval
 xtask/vendor-en16931.sh                            # fetch into tests/corpus/en16931
-cargo test -p xpath-eval --test en16931 -- --ignored --nocapture
+cargo test -p xml-adapters --test en16931 -- --ignored --nocapture
 ```
