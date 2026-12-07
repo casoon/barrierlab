@@ -1,7 +1,7 @@
 //! Test glue: `roxmltree` text into the `xml-adapters` document model, which
-//! `jaxen.rs` and `xpath10_regression.rs` share. (The dev-dependency loops
-//! back to this crate; Cargo allows that for dev-dependencies, and the
-//! path-only entry is dropped when the crate is packaged.)
+//! the `xpath-eval` integration tests in this directory share. They live here
+//! (not in `xpath-eval`) so that `xpath-eval` needs no dev-dependency on this
+//! crate.
 
 #![allow(dead_code)]
 

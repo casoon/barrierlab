@@ -2,6 +2,8 @@
 //! and XQuery 1.0 and XPath 2.0 Functions and Operators ("F&O"). Each test names
 //! the section it is written from.
 
+#![cfg(feature = "xpath")]
+
 mod common;
 
 use common::{N, parse_xml};

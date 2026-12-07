@@ -1,6 +1,6 @@
-//! Runs the Jaxen XPath test cases (`tests/corpus/jaxen/tests.xml`). The corpus
+//! Runs the Jaxen XPath test cases (`../xpath-eval/tests/corpus/jaxen/tests.xml`). The corpus
 //! is NOT in the repository: fetch it with `xtask/vendor-jaxen.sh`, then run
-//! `cargo test -p xpath-eval --test jaxen -- --ignored` (see `CONFORMANCE.md`).
+//! `cargo test -p xml-adapters --test jaxen -- --ignored` (see `CONFORMANCE.md`).
 //!
 //! Semantics follow Jaxen's generator (`tests.xsl`): a `<context>` selects
 //! context nodes in the document (one run per node); its in-scope namespace
@@ -14,7 +14,9 @@
 //!
 //! Failing cases are listed in `tests/jaxen_known_failures.txt` as
 //! `tests.xml:<line>`; the list is checked both ways. Re-bless after examining
-//! every entry with `JAXEN_BLESS=1 cargo test -p xpath-eval --test jaxen -- --ignored`.
+//! every entry with `JAXEN_BLESS=1 cargo test -p xml-adapters --test jaxen -- --ignored`.
+
+#![cfg(feature = "xpath")]
 
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
@@ -24,7 +26,10 @@ mod common;
 use common::{Doc, N, parse_xml};
 use xpath_eval::{Document, EvaluationContext, QName, Value, evaluate, parse};
 
-const CORPUS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/corpus/jaxen");
+const CORPUS: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../xpath-eval/tests/corpus/jaxen"
+);
 const KNOWN_FAILURES: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/tests/jaxen_known_failures.txt"

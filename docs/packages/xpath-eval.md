@@ -19,9 +19,9 @@ Two languages, selected explicitly:
 
 XPath 1.0: measured against the Jaxen XPath test cases (281 case runs: 263
 pass, the 18 failures are functions outside XPath 1.0 and the unbound-prefix
-policy) and locked by own tests in `tests/xpath10_regression.rs`.
+policy) and locked by own tests in `crates/xml-adapters/tests/xpath10_regression.rs`.
 
-XPath 2.0: locked by `tests/xpath20.rs` (spec section named per test) and
+XPath 2.0: locked by `crates/xml-adapters/tests/xpath20.rs` (spec section named per test) and
 measured against the XPath expressions of the EN 16931 validation Schematron.
 Categories, known failures, coverage numbers and how to rerun the externally
 fetched corpora: [`CONFORMANCE.md`](https://github.com/casoon/barrierlab/blob/main/crates/xpath-eval/CONFORMANCE.md).

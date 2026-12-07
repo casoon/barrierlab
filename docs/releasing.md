@@ -65,7 +65,7 @@ in `release-plz.toml`. Nach `cargo publish -p <crate>` den Trusted Publisher
 eintragen und den Eintrag entfernen. So zuletzt bei der visuellen Audit-Suite
 (0.1.0 am 2026-12-03).
 
-`xml-adapters` war so ein Fall. Es hängt von `xpath-eval` und `relax-ng` ab, die es als Dev-Abhängigkeit zurückholt: `xpath-eval` führt `xml-adapters` nur per `path` ohne `version` (Cargo lässt den Eintrag beim Verpacken weg), damit die Veröffentlichungsreihenfolge nicht zirkulär wird. Reihenfolge beim ersten Mal: `xml-adapters` von Hand, danach läuft alles über `release-plz`.
+`xml-adapters` war so ein Fall. Es hängt von `xpath-eval` und `relax-ng` ab, als Abhängigkeiten führt (`xpath-eval` hat keine Dev-Abhängigkeit auf `xml-adapters` mehr; dessen Integrationstests liegen in `crates/xml-adapters/tests/`). Reihenfolge beim ersten Mal: `xml-adapters` von Hand, danach läuft alles über `release-plz`.
 - `repository`-Metadaten zeigen nach dem Import auf dieses Repository. Der erste
   Release eines umgezogenen Crates korrigiert damit auch den Link auf crates.io.
 

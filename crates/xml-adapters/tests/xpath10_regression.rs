@@ -6,6 +6,8 @@
 //! `CONFORMANCE.md`), one section per category of that table, so the level
 //! stays checked in CI without that corpus.
 
+#![cfg(feature = "xpath")]
+
 mod common;
 
 use common::{Doc, N, parse_xml};
