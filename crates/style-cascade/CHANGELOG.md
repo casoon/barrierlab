@@ -5,6 +5,10 @@ Alle nennenswerten Änderungen an `style-cascade` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Fixed
+
+- **Selektoren:** `:host`, `:host()` und `:host-context()` treffen im Dokument kein Element, statt als unbekannt zu gelten. Tailwind v4 schreibt sein Theme als `:root, :host { … }`; bisher machte der unbekannte `:host`-Teil alle Theme-Variablen unbestimmt, und der Kontrast ganzer Seiten blieb ungeprüft.
+
 ## [0.4.3] - 2026-12-07
 
 ### Added

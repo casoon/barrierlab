@@ -165,6 +165,17 @@ fn var_wird_aufgeloest() {
 }
 
 #[test]
+fn tailwind_theme_unter_root_und_host() {
+    // Tailwind v4 schreibt sein Theme als `:root, :host { … }`. `:host` trifft
+    // im Dokument nichts und darf die Variablen nicht unbestimmt machen.
+    let d = seite(r#"<p id="b" class="text-ink">t</p>"#);
+    let c = kaskade(
+        "@layer theme { :root, :host { --color-ink: #2f2824 } } @layer utilities { .text-ink { color: var(--color-ink) } }",
+    );
+    assert_eq!(farbe(&c, &d, "b"), Some(rgb(0x2f, 0x28, 0x24)));
+}
+
+#[test]
 fn var_zyklus_ist_unbestimmt() {
     let d = seite(r#"<p id="b">t</p>"#);
     let c = kaskade("p { --a: var(--b); --b: var(--a); color: var(--a) }");

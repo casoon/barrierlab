@@ -163,6 +163,10 @@ enum Einfach {
         von: Option<Vec<Komplex>>,
     },
     Erfuellt,
+    /// Trifft kein Element: `:host`, `:host()` und `:host-context()` gelten nur
+    /// in Stylesheets eines Shadow Trees; die Kaskade liest Dokument-Stylesheets.
+    /// Tailwind v4 schreibt sein Theme als `:root, :host { … }`.
+    Nie,
     Unbekannt,
 }
 
@@ -429,6 +433,7 @@ impl Leser {
                 liste(&a).map_or(Einfach::Unbekannt, Einfach::Eines)
             }
             ("root", None) => Einfach::Wurzel,
+            ("host", _) | ("host-context", Some(_)) => Einfach::Nie,
             ("first-child", None) => Einfach::ErstesKind,
             ("last-child", None) => Einfach::LetztesKind,
             ("only-child", None) => Einfach::EinzigesKind,
@@ -596,6 +601,7 @@ fn einfach<'a, N: Node<'a>>(n: N, e: &Einfach, m: Mode) -> Match {
             von,
         } => nth_abgleich(n, *a, *b, *letzter, *typ, von.as_deref(), m),
         Einfach::Erfuellt => Match::Yes,
+        Einfach::Nie => Match::No,
         Einfach::PseudoElement => ja(m == Mode::Possible),
         Einfach::Zustand(z) => zustand(n, z, m),
         Einfach::Unbekannt => Match::Unknown,
@@ -1004,6 +1010,7 @@ fn spez_einfach(e: &Einfach) -> Specificity {
         | Einfach::LetztesKind
         | Einfach::EinzigesKind
         | Einfach::Leer
+        | Einfach::Nie
         | Einfach::Unbekannt => Specificity(0, 1, 0),
         Einfach::Nth { von, .. } => {
             Specificity(0, 1, 0).plus(von.as_deref().map(spez_liste).unwrap_or_default())
@@ -1218,6 +1225,14 @@ mod tests {
         assert_eq!(t("li:first-child"), Match::Yes);
         assert_eq!(t("h2:last-child"), Match::No);
         assert_eq!(t("html:root"), Match::Yes);
+    }
+
+    #[test]
+    fn host_trifft_im_dokument_nie() {
+        assert_eq!(t(":host"), Match::No);
+        assert_eq!(t(":host(.card)"), Match::No);
+        assert_eq!(t(":host-context(main)"), Match::No);
+        assert_eq!(t(":root, :host"), Match::Yes);
     }
 
     #[test]
