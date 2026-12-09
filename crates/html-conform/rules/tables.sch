@@ -60,8 +60,11 @@
     <rule context="h:td[@headers] | h:th[@headers]">
       <let name="me" value="."/>
       <let name="table" value="ancestor::h:table[1]"/>
+      <!-- Every token must resolve: id() already succeeds if one does, so
+           compare the resolved count with the token count. -->
+      <let name="tokens" value="normalize-space(@headers)"/>
       <assert id="tables.headers-ref-th" role="error"
-        test="id(@headers)[self::h:th and ancestor::h:table[1] = $table]">
+        test="count(id(@headers)[self::h:th and ancestor::h:table[1] = $table]) = string-length($tokens) - string-length(translate($tokens, ' ', '')) + 1">
         The "headers" attribute on the element refers to an ID, but there is no "th" element with that ID in the same table.
       </assert>
     </rule>

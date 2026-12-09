@@ -882,6 +882,17 @@ impl<'a> xpath_eval::Node<'a> for NormalizedNode<'a> {
         }
     }
 
+    /// DOM Standard §4.9: an element's ID is the value of its `id` attribute
+    /// in no namespace, on every element. Without this, XPath's `id()`
+    /// finds nothing and `id(@list)` / `id(@headers)` rules always fire
+    /// (casoon/barrierlab#324).
+    fn is_id_attribute(self) -> bool {
+        matches!(
+            &self.data().kind,
+            Kind::Attribute { name, .. } if name.namespace.is_none() && name.local_name == "id"
+        )
+    }
+
     fn with_string_value<R>(self, f: impl FnOnce(&str) -> R) -> R {
         match &self.data().kind {
             Kind::Attribute { value, .. } => f(value),

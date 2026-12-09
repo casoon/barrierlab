@@ -417,6 +417,10 @@
       <assert id="elements.input-list-ref" role="error" test="id(@list)[self::h:datalist]">
         The "list" attribute of the "input" element must refer to a "datalist" element.
       </assert>
+      <assert id="elements.input-list-type" role="error"
+        test="not(@type) or @type = 'color' or @type = 'date' or @type = 'datetime-local' or @type = 'email' or @type = 'month' or @type = 'number' or @type = 'range' or @type = 'search' or @type = 'tel' or @type = 'text' or @type = 'time' or @type = 'url' or @type = 'week'">
+        Attribute "list" is only allowed when the input type is "color", "date", "datetime-local", "email", "month", "number", "range", "search", "tel", "text", "time", "url", or "week".
+      </assert>
     </rule>
   </pattern>
 
