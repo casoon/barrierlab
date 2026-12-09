@@ -4,7 +4,7 @@ description: "Was im Repository liegt und wo die offenen Aufgaben stehen."
 order: 5
 ---
 
-**Stand: 2026-12-05**
+**Stand: 2026-12-09**
 
 ## Was ist das
 
@@ -59,8 +59,9 @@ Die visuelle Audit-Suite ist als 0.1.0 auf crates.io und npm veröffentlicht:
 und an 24 echten Seiten kalibriert (siehe [visual-audit](packages/visual-audit.md)).
 Die a11y-Crates stehen auf 0.31.6.
 
-Offene Aufgaben stehen als GitHub-Issues im Repository (Konsolidierung von Doku, CI und Tests, zwei
-Befunde der Kontrastregeln); die Liste dort ist maßgeblich, nicht diese Seite. Extern offen sind die beiden
+Die Konsolidierung von Doku, CI, Tests, Locale und `unsafe`-Verbot ist abgeschlossen
+(#304–#309, #315). Offene Aufgaben stehen als GitHub-Issues im Repository; die Liste dort
+ist maßgeblich, nicht diese Seite. Extern offen sind die beiden
 ACT-Implementierungsanträge beim W3C
 ([w3c/wcag-act-rules#481](https://github.com/w3c/wcag-act-rules/issues/481),
 [#482](https://github.com/w3c/wcag-act-rules/issues/482)).
