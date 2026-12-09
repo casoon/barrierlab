@@ -287,6 +287,52 @@ mod tests {
         assert_eq!(failures[0].rule_id, "tables.th-scope-enum");
     }
 
+    /// casoon/barrierlab#324: `id(@list)` must resolve HTML `id` attributes.
+    #[test]
+    fn input_list_ref_resolves_datalist_by_id() {
+        assert!(check_body(r#"<input id="i" list="p"><datalist id="p"></datalist>"#).is_empty());
+        assert!(
+            check_body(
+                r#"<datalist id="p"><option value="a">A</option></datalist><input type="text" list="p">"#
+            )
+            .is_empty()
+        );
+        let missing = check_body(r#"<input list="p">"#);
+        assert_eq!(missing.len(), 1);
+        assert_eq!(missing[0].rule_id, "elements.input-list-ref");
+        let wrong_kind = check_body(r#"<input list="p"><div id="p"></div>"#);
+        assert_eq!(wrong_kind.len(), 1);
+        assert_eq!(wrong_kind[0].rule_id, "elements.input-list-ref");
+        // vnu corpus html/elements/input/list-checkbox-novalid.html
+        let checkbox =
+            check_body(r#"<input type="checkbox" list="p"><datalist id="p"></datalist>"#);
+        assert_eq!(checkbox.len(), 1);
+        assert_eq!(checkbox[0].rule_id, "elements.input-list-type");
+    }
+
+    /// Same `id()` pattern as #324 in `rules/tables.sch`.
+    #[test]
+    fn headers_ref_resolves_th_by_id() {
+        assert!(
+            check_body(
+                r#"<table><tr><th id="h">A</th></tr><tr><td headers="h">1</td></tr></table>"#
+            )
+            .is_empty()
+        );
+        let missing =
+            check_body(r#"<table><tr><th>A</th></tr><tr><td headers="h">1</td></tr></table>"#);
+        assert_eq!(missing.len(), 1);
+        assert_eq!(missing[0].rule_id, "tables.headers-ref-th");
+        let two = r#"<table><tr><th id="a">A</th><th id="b">B</th></tr><tr><td headers=" a  b ">1</td><td>2</td></tr></table>"#;
+        assert!(check_body(two).is_empty());
+        // vnu corpus html/elements/table/headers-references-nonexistent-novalid.html
+        let partial = check_body(
+            r#"<table><tr><th id="a">A</th><td headers="a nonexistent">1</td></tr></table>"#,
+        );
+        assert_eq!(partial.len(), 1);
+        assert_eq!(partial[0].rule_id, "tables.headers-ref-th");
+    }
+
     #[test]
     fn obsolete_elements_fire_and_ordinary_elements_dont() {
         let failures = check_body("<font>x</font><center>y</center>");
