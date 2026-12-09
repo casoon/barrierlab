@@ -5,6 +5,13 @@ All notable changes to this crate are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-09
+
+### Fixed
+
+- **Checks:** built on `html-conform` 0.9.2, so `input[list]` with a matching `datalist` and
+  `headers` that name an existing `th` are no longer reported (casoon/barrierlab#324).
+
 ## [0.4.0] - 2026-11-11
 
 ### Changed
