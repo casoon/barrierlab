@@ -6,17 +6,18 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-09
+
 ### Added
 
-- **Assertions:** `elements.input-list-type` reports `list` on an `input` whose type does not
-  allow it (`checkbox`, `radio`, `file`, …), as vnu does.
+- **Assertions:** `elements.input-list-type` reports `list` on an `input` type that does not
+  allow it, such as `checkbox`, as vnu does.
 
 ### Fixed
 
-- **Assertions:** XPath `id()` now finds elements by their `id` attribute. Before, it found
-  nothing, so `elements.input-list-ref` fired on every `input[list]` and `tables.headers-ref-th`
-  on every `headers` attribute, even when the target existed (casoon/barrierlab#324).
-  `tables.headers-ref-th` now requires every token of `headers` to name a `th` in the same table.
+- **Assertions:** XPath `id()` finds elements by their `id` attribute. Before, it found nothing,
+  so `elements.input-list-ref` fired on every `input[list]` and `tables.headers-ref-th` on every
+  `headers` attribute (casoon/barrierlab#324). `tables.headers-ref-th` now checks every token.
 
 ## [0.9.1] - 2026-12-04
 
