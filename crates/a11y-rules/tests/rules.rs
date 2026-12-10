@@ -2166,9 +2166,8 @@ fn meaningless_link_text_is_its_own_rule() {
         .filter(|f| f.rule_id == "links/generic-name")
         .map(|f| f.message.as_str())
         .collect();
-    // Dazu „Start" aus der Navigation der Vorlage: Seit der Übernahme von
-    // auditmysites Liste (Plan 98) zählen auch Beschriftungen ohne Ziel.
-    assert_eq!(generic.len(), 3, "{:?}", ids(&r));
+    // „Start" aus der Navigation der Vorlage zählt nicht (astro-post-audit#156).
+    assert_eq!(generic.len(), 2, "{:?}", ids(&r));
     // Heuristisch -- die Liste kann einen Namen treffen, der im Zusammenhang
     // doch eindeutig ist.
     assert!(
@@ -2681,4 +2680,14 @@ fn only_link_text_ignores_context() {
     });
     let r = run_with_semantics(&WithSemantics::new(&arena));
     assert_eq!(findings(&r, "links/purpose-link-only").len(), 1);
+}
+
+/// casoon/astro-post-audit#156: „Start" ist der übliche deutsche Name des
+/// Startseiten-Links und kein Befund.
+#[test]
+fn start_is_not_a_generic_link_name_astro_post_audit_156() {
+    let arena = with_body(|b| b.open("a").attr("href", "/").text("Start").close());
+    let r = run_with_semantics(&WithSemantics::new(&arena));
+    assert!(findings(&r, "links/generic-name").is_empty());
+    assert!(findings(&r, "links/purpose-link-only").is_empty());
 }

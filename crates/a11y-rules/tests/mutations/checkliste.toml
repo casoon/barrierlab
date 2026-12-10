@@ -869,7 +869,7 @@ file = "src/stylesheet_rules.rs"
 kind = "drop-condition"
 find = '''
             if let Some(b) = evidence
-                && any_match(doc, selector, Mode::Possible) != Match::No
+                && any_match(doc, &originating_element(selector), Mode::Possible) != Match::No
             {
 '''
 replace = '''
