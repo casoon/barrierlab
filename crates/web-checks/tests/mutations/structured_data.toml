@@ -372,3 +372,81 @@ replace = '''
                 &[],
                 &["name", "mainEntity", "isPartOf"],'''
 expect = "killed"
+
+[[mutation]]
+id = "faq"
+file = "src/structured_data/rules.rs"
+kind = "status"
+test = "korpus"
+find = '''
+        SchemaFeature::Faq,
+        SchemaFeatureAvailability::Retired,'''
+replace = '''
+        SchemaFeature::Faq,
+        SchemaFeatureAvailability::Limited,'''
+expect = "killed"
+
+[[mutation]]
+id = "image_metadata"
+file = "src/structured_data/rules.rs"
+kind = "drop-requirement"
+test = "korpus"
+find = '''
+                "creator | creditText | copyrightNotice | license",
+            ],'''
+replace = '''
+            ],'''
+expect = "killed"
+
+[[mutation]]
+id = "image_metadata"
+file = "src/structured_data/rules.rs"
+kind = "drop-recommendation"
+test = "korpus"
+find = '''
+                "acquireLicensePage",
+            ],
+            content,
+            IMAGE_METADATA_SOURCE,'''
+replace = '''
+            ],
+            content,
+            IMAGE_METADATA_SOURCE,'''
+expect = "killed"
+
+[[mutation]]
+id = "paywalled_content"
+file = "src/structured_data/rules.rs"
+kind = "invert"
+test = "korpus"
+find = '''
+    values_at_path(content, "isAccessibleForFree")
+        .iter()
+        .any(|value| is_false(value))'''
+replace = '''
+    values_at_path(content, "isAccessibleForFree")
+        .iter()
+        .any(|value| !is_false(value))'''
+expect = "killed"
+
+[[mutation]]
+id = "paywalled_content"
+file = "src/structured_data/rules.rs"
+kind = "drop-recommendation"
+test = "korpus"
+find = '''
+            (is_present_at(part, "cssSelector"), "cssSelector"),'''
+replace = '''
+            (true, "cssSelector"),'''
+expect = "killed"
+
+[[mutation]]
+id = "paywalled_content"
+file = "src/structured_data/rules.rs"
+kind = "drop-condition"
+test = "korpus"
+find = '''
+        Value::String(value) => value.trim().eq_ignore_ascii_case("false"),'''
+replace = '''
+        Value::String(_) => false,'''
+expect = "killed"

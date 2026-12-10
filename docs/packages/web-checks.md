@@ -112,6 +112,9 @@ feature and carries the table's version. The decisions in detail:
 | BreadcrumbList | `name` also via `item.name` | ≥ 2 entries, `item` except for the last, `name` directly | ≥ 2 entries, `item` except for the last, `name` also via `item.name` |
 | Duplicate `@type` across blocks | yes | no | `duplicate_types`, the host switches it |
 | Service, SoftwareSourceCode, CreativeWork, CreativeWorkSeries, CollectionPage | — | — | recommendations only (schema.org, no Google feature); `CreativeWork` matches only the exact types `CreativeWork` and `CreativeWorkSeries`; `CollectionPage` is assessed twice (`item_list` as before, plus `collection_page`) |
+| FAQPage availability | `limited` | — | `retired`: Google stopped showing FAQ rich results on 7 May 2026 and removed the documentation (Search Central changelog, 8 May and 15 June 2026); the required-property check stays, `FAQPage` remains valid schema.org |
+| ImageObject (`image_metadata`) | — | — | Google image metadata: required `contentUrl` (`url` accepted as fallback) and one of `creator`, `creditText`, `copyrightNotice`, `license`; recommended those four, `contentUrl` and `acquireLicensePage`. Only a node whose `@type` is `ImageObject` is assessed; an `ImageObject` nested in another node is assessed when the host passes it in |
+| CreativeWork family with `isAccessibleForFree: false` (`paywalled_content`) | — | — | Google paywalled content: an extra assessment next to the profile of the type (Article etc.), only when `isAccessibleForFree` is `false` or `"False"`/`"false"`. Google lists `isAccessibleForFree` as the only required property; `hasPart` with `@type` `WebPageElement`, `isAccessibleForFree` false and `cssSelector` is recommended and checked per entry |
 | Event, Recipe, VideoObject, JobPosting, SoftwareApplication, ProfilePage, CollectionPage, ItemList, Merchant Listing | — | yes | yes |
 
 Since 0.10.0 the package carries an offline snapshot of the schema.org vocabulary
