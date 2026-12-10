@@ -1,0 +1,273 @@
+//! Die WASM-Grenze der strukturierten Daten von `web-checks`.
+//!
+//! Dieses Crate enthält **keine eigene Prüfung**. Es ruft `parse_blocks`,
+//! `assess_node`, `validate_vocabulary` und `duplicate_types` aus
+//! `web_checks::structured_data` auf und gibt deren Ergebnis als einfache
+//! Objekte an JavaScript zurück. Befundkennungen, Schweregrade und Texte bildet
+//! der Host. Eine Regel gehört nach `web-checks`.
+
+#![forbid(unsafe_code)]
+
+use serde::Serialize;
+use wasm_bindgen::prelude::*;
+use web_checks::structured_data::{
+    DuplicateType, ProductRuleContext, RULESET_VERSION, SCHEMA_ORG_VERSION, SchemaRuleAssessment,
+    StructuralIssue, VocabIssue, assess_node, duplicate_types, parse_blocks, validate_vocabulary,
+};
+
+#[wasm_bindgen(typescript_custom_section)]
+const _TYPES_TS: &str = include_str!("structured_data.d.ts");
+
+/// Ein Vokabularproblem, dem Typ zugeordnet, gegen den der Knoten geprüft wurde.
+#[derive(Debug, Serialize)]
+pub struct TypedVocabIssue {
+    pub schema_type: String,
+    #[serde(flatten)]
+    pub issue: VocabIssue,
+}
+
+/// Ein Knoten eines Blocks mit seinen Bewertungen.
+#[derive(Debug, Serialize)]
+pub struct NodeAssessment {
+    /// Position des Knotens im Block, wie in `SchemaRuleAssessment::node_index`.
+    pub index: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    pub types: Vec<String>,
+    pub assessments: Vec<SchemaRuleAssessment>,
+    pub vocab_issues: Vec<TypedVocabIssue>,
+}
+
+/// Ein `<script type="application/ld+json">`, gelesen und bewertet.
+#[derive(Debug, Serialize)]
+pub struct BlockAssessment {
+    pub index: usize,
+    pub issues: Vec<StructuralIssue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub json_error: Option<String>,
+    pub nodes: Vec<NodeAssessment>,
+}
+
+/// Alle Blöcke einer Seite.
+#[derive(Debug, Serialize)]
+pub struct PageAssessment {
+    pub ruleset_version: &'static str,
+    pub schema_org_version: &'static str,
+    pub blocks: Vec<BlockAssessment>,
+    pub duplicate_types: Vec<DuplicateType>,
+}
+
+/// Liest jeden Script-Text und bewertet jeden Knoten für jeden seiner Typen.
+pub fn assess_page<S: AsRef<str>>(scripts: &[S], context: ProductRuleContext) -> PageAssessment {
+    let parsed = parse_blocks(scripts);
+    let blocks = parsed
+        .iter()
+        .enumerate()
+        .map(|(index, block)| BlockAssessment {
+            index,
+            issues: block.issues.clone(),
+            json_error: block.json_error.clone(),
+            nodes: block
+                .nodes
+                .iter()
+                .enumerate()
+                .map(|(node_index, node)| NodeAssessment {
+                    index: node_index,
+                    id: node
+                        .content
+                        .get("@id")
+                        .and_then(|id| id.as_str())
+                        .map(str::to_string),
+                    types: node.types.clone(),
+                    assessments: node
+                        .types
+                        .iter()
+                        .flat_map(|t| assess_node(node_index, t, &node.content, context))
+                        .collect(),
+                    vocab_issues: node
+                        .types
+                        .iter()
+                        .flat_map(|t| {
+                            validate_vocabulary(t, &node.content)
+                                .into_iter()
+                                .map(|issue| TypedVocabIssue {
+                                    schema_type: t.clone(),
+                                    issue,
+                                })
+                        })
+                        .collect(),
+                })
+                .collect(),
+        })
+        .collect();
+    PageAssessment {
+        ruleset_version: RULESET_VERSION,
+        schema_org_version: SCHEMA_ORG_VERSION,
+        blocks,
+        duplicate_types: duplicate_types(&parsed),
+    }
+}
+
+/// Der Seitenkontext eines Produkts als Text; `None` ist `indeterminate`.
+pub fn parse_context(name: Option<&str>) -> Result<ProductRuleContext, String> {
+    match name {
+        None | Some("indeterminate") => Ok(ProductRuleContext::Indeterminate),
+        Some("merchant_product_detail") => Ok(ProductRuleContext::MerchantProductDetail),
+        Some("editorial_product") => Ok(ProductRuleContext::EditorialProduct),
+        Some(other) => Err(format!(
+            "unknown product context {other:?} (merchant_product_detail, editorial_product, indeterminate)"
+        )),
+    }
+}
+
+/// Liest und bewertet die JSON-LD-Blöcke einer Seite.
+///
+/// `scripts` ist der Text jedes `<script type="application/ld+json">`.
+/// `product_context` ist `"merchant_product_detail"`, `"editorial_product"` oder
+/// `"indeterminate"` (Vorgabe). Wirft einen `Error` bei einem unbekannten Wert.
+#[wasm_bindgen(skip_typescript)]
+pub fn assess(scripts: Vec<String>, product_context: Option<String>) -> Result<JsValue, JsValue> {
+    let context = parse_context(product_context.as_deref()).map_err(|m| JsError::new(&m))?;
+    let page = assess_page(&scripts, context);
+    page.serialize(&serde_wasm_bindgen::Serializer::json_compatible())
+        .map_err(JsValue::from)
+}
+
+/// Stand der Regeltabelle (`RULESET_VERSION`).
+#[wasm_bindgen(js_name = rulesetVersion, skip_typescript)]
+pub fn ruleset_version() -> String {
+    RULESET_VERSION.to_string()
+}
+
+/// Version des gebündelten schema.org-Vokabulars (`SCHEMA_ORG_VERSION`).
+#[wasm_bindgen(js_name = schemaOrgVersion, skip_typescript)]
+pub fn schema_org_version() -> String {
+    SCHEMA_ORG_VERSION.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    const TYPES_TS: &str = include_str!("structured_data.d.ts");
+
+    fn ts_felder(name: &str) -> BTreeSet<String> {
+        let kopf = format!("export interface {name} {{");
+        let rest = TYPES_TS.split(&kopf).nth(1).expect("Interface fehlt");
+        rest.split("\n}")
+            .next()
+            .unwrap()
+            .lines()
+            .filter_map(|z| z.trim().split(':').next())
+            .filter(|f| !f.is_empty() && !f.starts_with("/**"))
+            .map(|f| f.trim_end_matches('?').to_string())
+            .collect()
+    }
+
+    fn json_felder(v: &serde_json::Value) -> BTreeSet<String> {
+        v.as_object().unwrap().keys().cloned().collect()
+    }
+
+    fn page(scripts: &[&str]) -> serde_json::Value {
+        serde_json::to_value(assess_page(scripts, ProductRuleContext::Indeterminate)).unwrap()
+    }
+
+    #[test]
+    fn assesses_nodes_per_type_with_missing_paths() {
+        let p = page(&[
+            r#"{"@context":"https://schema.org","@type":"Service","@id":"https://x.example/#s","name":"S"}"#,
+        ]);
+        let node = &p["blocks"][0]["nodes"][0];
+        assert_eq!(node["id"], "https://x.example/#s");
+        let a = &node["assessments"][0];
+        assert_eq!(a["feature"], "service");
+        assert_eq!(a["requirement_status"], "recommendations_only");
+        assert!(
+            a["missing_recommended"]
+                .as_array()
+                .unwrap()
+                .contains(&"provider".into())
+        );
+        assert_eq!(p["ruleset_version"], RULESET_VERSION);
+        assert_eq!(p["schema_org_version"], SCHEMA_ORG_VERSION);
+    }
+
+    #[test]
+    fn structural_vocab_and_duplicate_findings_are_data() {
+        let p = page(&[
+            "{not json",
+            r#"{"@context":"https://schema.org","@type":"Persn","name":"A"}"#,
+            r#"{"@context":"https://schema.org","@type":"Person","name":"A","adress":"x"}"#,
+            r#"{"@context":"https://schema.org","@type":"Person","name":"B"}"#,
+        ]);
+        assert_eq!(p["blocks"][0]["issues"][0], "invalid_json");
+        assert!(p["blocks"][0]["json_error"].is_string());
+        let v = &p["blocks"][1]["nodes"][0]["vocab_issues"][0];
+        assert_eq!(v["kind"], "unknown_type");
+        assert_eq!(v["schema_type"], "Persn");
+        assert_eq!(
+            p["blocks"][2]["nodes"][0]["vocab_issues"][0]["property"],
+            "adress"
+        );
+        assert_eq!(p["duplicate_types"][0]["schema_type"], "Person");
+        assert_eq!(p["duplicate_types"][0]["blocks"], serde_json::json!([2, 3]));
+    }
+
+    #[test]
+    fn product_context_decides_merchant_listing() {
+        let script = r#"{"@context":"https://schema.org","@type":"Product","name":"G"}"#;
+        let features = |c| {
+            let p = serde_json::to_value(assess_page(&[script], c)).unwrap();
+            p["blocks"][0]["nodes"][0]["assessments"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|a| a["requirement_status"].as_str().unwrap().to_string())
+                .collect::<Vec<_>>()
+        };
+        assert!(features(ProductRuleContext::Indeterminate).contains(&"not_evaluated".to_string()));
+        assert!(
+            features(ProductRuleContext::MerchantProductDetail)
+                .contains(&"missing_required_properties".to_string())
+        );
+        assert!(parse_context(Some("nope")).is_err());
+        assert_eq!(
+            parse_context(None).unwrap(),
+            ProductRuleContext::Indeterminate
+        );
+    }
+
+    /// Die Typen driften nicht: jedes Interface nennt die Felder der Serialisierung.
+    #[test]
+    fn typescript_interfaces_cover_the_serialisation() {
+        let p = page(&[
+            r#"{"@context":"https://schema.org","@type":"Persn","@id":"x","name":"A"}"#,
+            r#"{"@context":"https://schema.org","@type":"Persn"}"#,
+            "{",
+        ]);
+        assert_eq!(json_felder(&p), ts_felder("PageAssessment"));
+        let block = &p["blocks"][2];
+        assert!(json_felder(block).is_subset(&ts_felder("BlockAssessment")));
+        let node = &p["blocks"][0]["nodes"][0];
+        assert_eq!(json_felder(node), ts_felder("NodeAssessment"));
+        assert_eq!(
+            json_felder(&p["blocks"][0]["nodes"][0]["vocab_issues"][0]),
+            ["kind", "schema_type", "suggestion"]
+                .iter()
+                .map(|s| s.to_string())
+                .collect()
+        );
+        let a = serde_json::to_value(
+            assess_node(
+                0,
+                "Service",
+                &serde_json::json!({"name":"S"}),
+                ProductRuleContext::Indeterminate,
+            )
+            .remove(0),
+        )
+        .unwrap();
+        assert!(json_felder(&a).is_subset(&ts_felder("SchemaRuleAssessment")));
+    }
+}
