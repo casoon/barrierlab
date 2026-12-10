@@ -5,7 +5,18 @@ Alle nennenswerten Änderungen an `web-checks` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Breaking
+
+- **structured_data:** `SchemaFeatureAvailability` hat die neue Variante `Retired` und `SchemaFeature` die neuen Varianten `ImageMetadata` und `PaywalledContent` (`SchemaFeature::ALL` hat 23 Einträge); die Enums sind nicht `#[non_exhaustive]`, ein erschöpfendes `match` muss sie behandeln. `FAQPage` meldet jetzt `Retired` statt `Limited`.
+
+### Changed
+
+- **structured_data:** FAQ gilt als eingestellt: Google zeigt seit dem 7. Mai 2026 keine FAQ-Rich-Ergebnisse mehr und hat die Dokumentation entfernt (Search Central, 8. Mai und 15. Juni 2026). Die Pflichtprüfung bleibt, `FAQPage` ist weiter gültiges schema.org. `RULESET_VERSION` ist `2026-12-11`.
+
 ### Added
+
+- **structured_data:** Neues Profil `SchemaFeature::ImageMetadata` für `ImageObject` (Google Image metadata): Pflicht `contentUrl` (`url` als Rückfall) und eines von `creator`, `creditText`, `copyrightNotice`, `license`; empfohlen diese vier, `contentUrl` und `acquireLicensePage`.
+- **structured_data:** Neues Profil `SchemaFeature::PaywalledContent` (Google Subscription and paywalled content): `assess_node` liefert für jedes Werk (`CreativeWork` und Untertypen) mit `isAccessibleForFree` `false` bzw. `"False"` eine zweite Bewertung neben dem Profil des Typs; empfohlen je `hasPart`-Eintrag `@type` `WebPageElement`, `isAccessibleForFree` false und `cssSelector`.
 
 - **structured_data:** Neue Merkmalsprofile `SchemaFeature::{Service, SoftwareSourceCode, CreativeWork, CollectionPage}` (nur Empfehlungen, Quelle schema.org; `SchemaFeature::ALL` hat jetzt 21 Einträge). `CreativeWork` gilt nur für Knoten mit genau dem `@type` `CreativeWork` oder `CreativeWorkSeries` (bei der Serie zusätzlich `hasPart`), nicht für Untertypen wie Article oder WebPage. `CollectionPage` liefert die zweite Bewertung neben dem bestehenden `ItemList`-Profil (Name, `mainEntity`, `primaryImageOfPage`, `isPartOf`).
 

@@ -30,8 +30,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 use web_checks::structured_data::{
-    ManualReview, ProductRuleContext, SchemaFeature, SchemaRequirementStatus, SchemaRuleAssessment,
-    assess_node, parse_block,
+    ManualReview, ProductRuleContext, SchemaFeature, SchemaFeatureAvailability,
+    SchemaRequirementStatus, SchemaRuleAssessment, assess_node, parse_block,
 };
 
 use ManualReview as M;
@@ -43,10 +43,15 @@ fn profil(f: SchemaFeature) -> (bool, bool) {
     use SchemaFeature::*;
     match f {
         Article | Organization | WebPage | WebSite | Person | Service | SoftwareSourceCode
-        | CreativeWork | CollectionPage => (false, false),
+        | CreativeWork | CollectionPage | PaywalledContent => (false, false),
         MerchantListing => (true, true),
         _ => (true, false),
     }
+}
+
+/// Merkmale, die Google nicht mehr anzeigt: die Bewertung muss das melden.
+fn ist_eingestellt(f: SchemaFeature) -> bool {
+    f == SchemaFeature::Faq
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -203,6 +208,12 @@ fn pruefe(fall: &Fall) -> Result<(), String> {
             r.len()
         ));
     };
+    if ist_eingestellt(fall.feature) && a.availability != SchemaFeatureAvailability::Retired {
+        return Err(format!(
+            "Verfügbarkeit Retired erwartet, erhalten {:?}",
+            a.availability
+        ));
+    }
     let status = match fall.art {
         Art::NichtBewertet => S::NotEvaluated,
         _ => fall.status.expect("Status"),
@@ -272,6 +283,8 @@ fn faelle() -> Vec<Fall> {
         "schema.org/Service — no Google feature, recommendations only (casoon.de service())";
     const SC: &str = "schema.org/SoftwareSourceCode — no Google feature, recommendations only (casoon insights projektNode)";
     const CW: &str = "schema.org/CreativeWork, CreativeWorkSeries — no Google feature, recommendations only (casoon ReferenzSchema, insights seriesSchema)";
+    const IM: &str = "Google: Image metadata — required contentUrl (url as fallback) and one of creator, creditText, copyrightNotice, license; recommended acquireLicensePage (modelled on the Google documentation example)";
+    const PW: &str = "Google: Subscription and paywalled content — isAccessibleForFree false; recommended hasPart WebPageElement with isAccessibleForFree false and cssSelector (modelled on the Google documentation examples)";
     const CP: &str = "schema.org/CollectionPage — no Google feature, recommendations only (casoon insights CategorySchema)";
     vec![
         // --- product_snippet ---
@@ -354,6 +367,8 @@ fn faelle() -> Vec<Fall> {
         fehlt(F::Faq, r#"{"@context":"https://schema.org","@type":"FAQPage"}"#, &["mainEntity"], FQ),
         erfuellt(F::Faq, r#"{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"A?","acceptedAnswer":{"@type":"Answer","text":"Yes"}}]}"#, FQ),
         na(F::Faq, r#"{"@context":"https://schema.org","@type":"WebPage","name":"FAQ"}"#, FQ),
+        fehlt(F::Faq, r#"{"@context":"https://schema.org","@type":"FAQPage"}"#, &["mainEntity"],
+            "Google: FAQ rich result retired 7 May 2026 (Search Central changelog 8 May and 15 June 2026); availability retired, FAQPage stays valid schema.org"),
         // --- event ---
         fehlt(F::Event, r#"{"@context":"https://schema.org","@type":"Event","name":"Concert","location":{"@type":"Place","name":"Hall"}}"#,
             &["startDate"], EV).manuell(&[M::EventIsSinglePublicEvent]),
@@ -471,6 +486,40 @@ fn faelle() -> Vec<Fall> {
             "WebPage is a CreativeWork subtype with its own profile"),
         na(F::CreativeWork, r##"{"@context":"https://schema.org","@type":"Book","name":"Buch"}"##,
             "an unprofiled CreativeWork subtype is not matched through subtyping"),
+        // --- image_metadata ---
+        // Beispiel aus der Google-Dokumentation (Image metadata).
+        erfuellt(F::ImageMetadata, r##"{"@context":"https://schema.org/","@type":"ImageObject","contentUrl":"https://example.com/photos/1x1/photo.jpg","license":"https://example.com/license","acquireLicensePage":"https://example.com/how-to-use-my-images","creditText":"Labrador PhotoCo","creator":{"@type":"Person","name":"Brixton Brewer"},"copyrightNotice":"Clara Kent"}"##, IM)
+            .nicht_empfohlen(&["contentUrl", "creator", "creditText", "copyrightNotice", "license", "acquireLicensePage"]),
+        erfuellt(F::ImageMetadata, r##"{"@context":"https://schema.org","@type":"ImageObject","contentUrl":"https://example.com/a.jpg","creditText":"Labrador PhotoCo"}"##, IM)
+            .empfohlen(&["creator", "copyrightNotice", "license", "acquireLicensePage"]),
+        erfuellt(F::ImageMetadata, r##"{"@context":"https://schema.org","@type":"ImageObject","url":"https://example.com/a.jpg","license":"https://example.com/license"}"##,
+            "Google: url is accepted as fallback for contentUrl").empfohlen(&["contentUrl"]),
+        fehlt(F::ImageMetadata, r##"{"@context":"https://schema.org","@type":"ImageObject","contentUrl":"https://example.com/a.jpg"}"##,
+            &["creator | creditText | copyrightNotice | license"], IM),
+        fehlt(F::ImageMetadata, r##"{"@context":"https://schema.org","@type":"ImageObject","license":"https://example.com/license"}"##,
+            &["contentUrl | url"], IM),
+        fehlt(F::ImageMetadata, r##"{"@context":"https://schema.org","@type":"ImageObject","contentUrl":"","creator":{"@type":"Person","name":""}}"##,
+            &["contentUrl | url"], "Google: an empty contentUrl is no value"),
+        na(F::ImageMetadata, r##"{"@context":"https://schema.org","@type":"VideoObject","name":"V","contentUrl":"https://example.com/v.mp4"}"##, IM),
+        na(F::ImageMetadata, r##"{"@context":"https://schema.org","@type":"Article","image":{"@type":"ImageObject","contentUrl":"https://example.com/a.jpg"}}"##,
+            "a nested ImageObject is assessed only when the host passes it in as a node"),
+        // --- paywalled_content ---
+        // Beispiele aus der Google-Dokumentation (Subscription and paywalled content).
+        vollstaendig(F::PaywalledContent, r##"{"@context":"https://schema.org","@type":"NewsArticle","headline":"Article headline","isAccessibleForFree":false,"hasPart":{"@type":"WebPageElement","isAccessibleForFree":false,"cssSelector":".paywall"}}"##, PW),
+        vollstaendig(F::PaywalledContent, r##"{"@context":"https://schema.org","@type":"NewsArticle","isAccessibleForFree":"False","hasPart":[{"@type":"WebPageElement","isAccessibleForFree":"False","cssSelector":".section1"},{"@type":"WebPageElement","isAccessibleForFree":"False","cssSelector":".section2"}]}"##,
+            "Google: the recommended-properties table writes the value as False; strings are accepted"),
+        nur_empfehlung(F::PaywalledContent, r##"{"@context":"https://schema.org","@type":"NewsArticle","isAccessibleForFree":false}"##,
+            &["hasPart"], PW),
+        nur_empfehlung(F::PaywalledContent, r##"{"@context":"https://schema.org","@type":"BlogPosting","isAccessibleForFree":"false","hasPart":{"@type":"WebPageElement","isAccessibleForFree":false}}"##,
+            &["hasPart[0].cssSelector"], PW).nicht_empfohlen(&["hasPart[0].@type", "hasPart[0].isAccessibleForFree"]),
+        nur_empfehlung(F::PaywalledContent, r##"{"@context":"https://schema.org","@type":"Article","isAccessibleForFree":false,"hasPart":[{"@type":"WebPageElement","isAccessibleForFree":false,"cssSelector":".a"},{"@type":"Thing","cssSelector":".b"}]}"##,
+            &["hasPart[1].@type", "hasPart[1].isAccessibleForFree"], PW).nicht_empfohlen(&["hasPart[0].cssSelector"]),
+        nur_empfehlung(F::PaywalledContent, r##"{"@context":"https://schema.org","@type":"WebPage","isAccessibleForFree":false}"##,
+            &["hasPart"], "Google: WebPage is a supported type"),
+        na(F::PaywalledContent, r##"{"@context":"https://schema.org","@type":"NewsArticle","isAccessibleForFree":true,"hasPart":{"@type":"WebPageElement","isAccessibleForFree":false,"cssSelector":".paywall"}}"##, PW),
+        na(F::PaywalledContent, r##"{"@context":"https://schema.org","@type":"NewsArticle","headline":"Free"}"##, PW),
+        na(F::PaywalledContent, r##"{"@context":"https://schema.org","@type":"Organization","isAccessibleForFree":false}"##,
+            "only CreativeWork and its subtypes carry the paywall markup"),
         // --- collection_page ---
         // Modelliert nach CategorySchema.astro; dort steht `image`, nicht `primaryImageOfPage`.
         nur_empfehlung(F::CollectionPage, r##"{"@context":"https://schema.org","@type":"CollectionPage","@id":"https://insights.casoon.de/kategorie/web/","name":"Web","description":"Notizen","url":"https://insights.casoon.de/kategorie/web/","image":{"@type":"ImageObject","url":"https://insights.casoon.de/og-notizen.webp"},"inLanguage":"de","isPartOf":{"@id":"https://insights.casoon.de/#website"},"mainEntity":{"@type":"ItemList","numberOfItems":1,"itemListElement":[{"@type":"ListItem","position":1,"url":"https://insights.casoon.de/artikel/a/"}]}}"##,

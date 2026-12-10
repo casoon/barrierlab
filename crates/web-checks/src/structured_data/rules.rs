@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// Stand der Regeltabelle; steht in jeder Bewertung als `reviewed_at`.
-pub const RULESET_VERSION: &str = "2026-09-28";
+pub const RULESET_VERSION: &str = "2026-12-11";
 
 const PRODUCT_SNIPPET_SOURCE: &str =
     "https://developers.google.com/search/docs/appearance/structured-data/product-snippet";
@@ -47,6 +47,10 @@ const PROFILE_PAGE_SOURCE: &str =
     "https://developers.google.com/search/docs/appearance/structured-data/profile-page";
 const CAROUSEL_SOURCE: &str =
     "https://developers.google.com/search/docs/appearance/structured-data/carousel";
+const IMAGE_METADATA_SOURCE: &str =
+    "https://developers.google.com/search/docs/appearance/structured-data/image-license-metadata";
+const PAYWALLED_CONTENT_SOURCE: &str =
+    "https://developers.google.com/search/docs/appearance/structured-data/paywalled-content";
 const WEBPAGE_SOURCE: &str = "https://schema.org/WebPage";
 const WEBSITE_SOURCE: &str = "https://schema.org/WebSite";
 const PERSON_SOURCE: &str = "https://schema.org/Person";
@@ -80,12 +84,14 @@ pub enum SchemaFeature {
     SoftwareSourceCode,
     CreativeWork,
     CollectionPage,
+    ImageMetadata,
+    PaywalledContent,
 }
 
 impl SchemaFeature {
     /// Alle Merkmale in Deklarationsreihenfolge — für Hosts, die ein Inventar
     /// oder eine Abdeckung darüber führen.
-    pub const ALL: [SchemaFeature; 21] = [
+    pub const ALL: [SchemaFeature; 23] = [
         Self::ProductSnippet,
         Self::MerchantListing,
         Self::Article,
@@ -107,6 +113,8 @@ impl SchemaFeature {
         Self::SoftwareSourceCode,
         Self::CreativeWork,
         Self::CollectionPage,
+        Self::ImageMetadata,
+        Self::PaywalledContent,
     ];
 
     /// Stabiler Schlüssel, gleich der serde-Form.
@@ -133,6 +141,8 @@ impl SchemaFeature {
             Self::SoftwareSourceCode => "software_source_code",
             Self::CreativeWork => "creative_work",
             Self::CollectionPage => "collection_page",
+            Self::ImageMetadata => "image_metadata",
+            Self::PaywalledContent => "paywalled_content",
         }
     }
 }
@@ -143,6 +153,9 @@ impl SchemaFeature {
 pub enum SchemaFeatureAvailability {
     General,
     Limited,
+    /// Google zeigt für das Merkmal kein Rich-Ergebnis mehr und hat die
+    /// Dokumentation entfernt. Das Schema bleibt gültig schema.org.
+    Retired,
     ContextDependent,
 }
 
@@ -220,8 +233,23 @@ pub enum ProductRuleContext {
 
 /// Bewertet einen Knoten für einen seiner Typen. Ein Typ ohne Profil ergibt
 /// nichts; ein Produkt ergibt zwei Bewertungen (Product Snippet und Merchant
-/// Listing). `node_index` wird unverändert übernommen.
+/// Listing). Ein Werk mit `isAccessibleForFree: false` ergibt zusätzlich die
+/// Bewertung für Paywall-Inhalte, neben dem Profil seines Typs.
+/// `node_index` wird unverändert übernommen.
 pub fn assess_node(
+    node_index: usize,
+    schema_type: &str,
+    content: &Value,
+    product_context: ProductRuleContext,
+) -> Vec<SchemaRuleAssessment> {
+    let mut results = assess_profile(node_index, schema_type, content, product_context);
+    if super::vocab::is_subtype_of(schema_type, "CreativeWork") && is_paywalled(content) {
+        results.push(assess_paywalled_content(node_index, schema_type, content));
+    }
+    results
+}
+
+fn assess_profile(
     node_index: usize,
     schema_type: &str,
     content: &Value,
@@ -341,6 +369,27 @@ pub fn assess_node(
             ),
         ],
         "ItemList" => vec![assess_item_list(node_index, content)],
+        "ImageObject" => vec![assessment(
+            node_index,
+            schema_type,
+            SchemaFeature::ImageMetadata,
+            SchemaFeatureAvailability::General,
+            // Google: `url` ist Rückfall, `contentUrl` wird empfohlen.
+            &[
+                "contentUrl | url",
+                "creator | creditText | copyrightNotice | license",
+            ],
+            &[
+                "contentUrl",
+                "creator",
+                "creditText",
+                "copyrightNotice",
+                "license",
+                "acquireLicensePage",
+            ],
+            content,
+            IMAGE_METADATA_SOURCE,
+        )],
         "WebPage" => vec![assessment(
             node_index,
             schema_type,
@@ -448,7 +497,7 @@ fn assess_as_parent(
     content: &Value,
     product_context: ProductRuleContext,
 ) -> Vec<SchemaRuleAssessment> {
-    let mut results = assess_node(node_index, parent_type, content, product_context);
+    let mut results = assess_profile(node_index, parent_type, content, product_context);
     for result in &mut results {
         result.schema_type = concrete_type.to_string();
     }
@@ -877,7 +926,7 @@ fn assess_faq(node_index: usize, content: &Value) -> SchemaRuleAssessment {
         node_index,
         "FAQPage",
         SchemaFeature::Faq,
-        SchemaFeatureAvailability::Limited,
+        SchemaFeatureAvailability::Retired,
         &["mainEntity"],
         &[],
         content,
@@ -902,6 +951,72 @@ fn assess_faq(node_index: usize, content: &Value) -> SchemaRuleAssessment {
         }
     }
     finalize_required_status(&mut result);
+    result
+}
+
+/// `isAccessibleForFree` ist `false`, auch als Zeichenkette (`"False"`) wie in
+/// Googles Beispielen.
+fn is_paywalled(content: &Value) -> bool {
+    values_at_path(content, "isAccessibleForFree")
+        .iter()
+        .any(|value| is_false(value))
+}
+
+fn is_false(value: &Value) -> bool {
+    match value {
+        Value::Bool(value) => !value,
+        Value::String(value) => value.trim().eq_ignore_ascii_case("false"),
+        _ => false,
+    }
+}
+
+/// Google: Pflicht ist `isAccessibleForFree`, hier die Bedingung der
+/// Bewertung. `hasPart` mit `WebPageElement`, `isAccessibleForFree` und
+/// `cssSelector` führt Google als empfohlen — je Eintrag geprüft, damit ein
+/// vollständiger Abschnitt einen unvollständigen nicht verdeckt.
+fn assess_paywalled_content(
+    node_index: usize,
+    schema_type: &str,
+    content: &Value,
+) -> SchemaRuleAssessment {
+    let mut result = assessment(
+        node_index,
+        schema_type,
+        SchemaFeature::PaywalledContent,
+        SchemaFeatureAvailability::General,
+        &[],
+        &[],
+        content,
+        PAYWALLED_CONTENT_SOURCE,
+    );
+    let parts = values_at(content, "hasPart");
+    let mut recommended = 0usize;
+    if parts.is_empty() {
+        result.missing_recommended.push("hasPart".to_string());
+        recommended = 1;
+    }
+    for (index, part) in parts.iter().enumerate() {
+        let is_element = super::parse::extract_types(part)
+            .iter()
+            .any(|t| t == "WebPageElement");
+        let paywalled_part = values_at_path(part, "isAccessibleForFree")
+            .iter()
+            .any(|value| is_false(value));
+        for (ok, path) in [
+            (is_element, "@type"),
+            (paywalled_part, "isAccessibleForFree"),
+            (is_present_at(part, "cssSelector"), "cssSelector"),
+        ] {
+            recommended += 1;
+            if !ok {
+                result
+                    .missing_recommended
+                    .push(format!("hasPart[{index}].{path}"));
+            }
+        }
+    }
+    result.quality_score =
+        Some(((recommended - result.missing_recommended.len()) * 100 / recommended) as u32);
     result
 }
 

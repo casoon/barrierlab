@@ -5,6 +5,10 @@ Alle nennenswerten Änderungen an `structured-data-wasm` stehen hier. Das Format
 
 ## [Unreleased]
 
+### Changed
+
+- **types:** `SchemaFeatureAvailability` kennt `"retired"` (FAQ), `SchemaFeature` kennt `"image_metadata"` und `"paywalled_content"` (aus `web-checks`).
+
 ### Added
 
 - **api:** `assess(scripts, productContext?)` liest die JSON-LD-Blöcke einer Seite und liefert je Block Strukturprobleme und je Knoten die Bewertungen der Merkmalsprofile (fehlende Pflicht- und Empfehlungspfade, Quelle, Stand), Vokabularprobleme und die Typen, die in mehreren Blöcken stehen; dazu `rulesetVersion()` und `schemaOrgVersion()`.

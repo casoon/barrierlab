@@ -34,9 +34,12 @@ export type SchemaFeature =
   | "service"
   | "software_source_code"
   | "creative_work"
-  | "collection_page";
+  | "collection_page"
+  | "image_metadata"
+  | "paywalled_content";
 
-export type SchemaFeatureAvailability = "general" | "limited" | "context_dependent";
+/** `retired`: Google zeigt kein Rich-Ergebnis mehr (z. B. FAQ seit 7. Mai 2026); das Schema bleibt gültig. */
+export type SchemaFeatureAvailability = "general" | "limited" | "retired" | "context_dependent";
 
 export type SchemaRequirementStatus =
   | "meets_required_properties"
