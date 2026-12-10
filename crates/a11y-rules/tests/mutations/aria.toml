@@ -93,9 +93,9 @@ expect = "killed"
 [[mutation]]
 id = "inert/dialog-inert"
 file = "src/aria.rs"
-kind = "swap-outcome"
-find = 'let f = if open {'
-replace = 'let f = if !open {'
+kind = "drop-condition"
+find = 'if !(n.is_element("dialog") && n.has_attr("open")) {'
+replace = 'if !n.is_element("dialog") {'
 test = "korpus"
 expect = "killed"
 
