@@ -1,0 +1,34 @@
+{
+  "name": "@casoon/structured-data-wasm",
+  "version": "0.1.0",
+  "description": "Structured data profiles as WebAssembly: assess(scripts) reads JSON-LD blocks and reports per node the missing required and recommended paths, vocabulary issues and duplicate types.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/casoon/barrierlab.git",
+    "directory": "packages/structured-data-wasm"
+  },
+  "homepage": "https://casoon.github.io/barrierlab",
+  "types": "./pkg/structured_data_wasm.d.ts",
+  "exports": {
+    ".": {
+      "types": "./pkg/structured_data_wasm.d.ts",
+      "default": "./pkg/structured_data_wasm.js"
+    },
+    "./structured_data_wasm_bg.wasm": "./pkg/structured_data_wasm_bg.wasm"
+  },
+  "files": [
+    "pkg/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test",
+    "prepublishOnly": "node build.mjs"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

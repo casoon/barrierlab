@@ -1,0 +1,29 @@
+[package]
+name = "structured-data-wasm"
+version = "0.1.0"
+# Bis zur ersten Veröffentlichung nicht für crates.io vorgesehen: Der Maintainer
+# setzt `publish` beim ersten Release auf true (oder entfernt die Zeile) und trägt
+# den Trusted Publisher auf crates.io ein (docs/releasing.md).
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+description = "WASM boundary for the structured data profiles of web-checks: JSON-LD parsing, per-node feature assessment and schema.org vocabulary checks in the browser, Node and Workers."
+categories = ["web-programming", "wasm"]
+keywords = ["json-ld", "schema-org", "structured-data", "wasm", "webassembly"]
+readme = "README.md"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde = { workspace = true }
+serde-wasm-bindgen = "0.6"
+wasm-bindgen = "0.2"
+web-checks = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

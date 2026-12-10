@@ -16,14 +16,14 @@ Repositories und binden die Pakete aus den Registries ein
 
 ## Was im Repository liegt
 
-26 Crates unter `crates/`, dazu die npm-Pakete `packages/a11y-wasm`, `packages/html-conform-wasm` und `packages/visual-wasm`:
+27 Crates unter `crates/`, dazu die npm-Pakete `packages/a11y-wasm`, `packages/html-conform-wasm`, `packages/visual-wasm` und `packages/structured-data-wasm`:
 
 | Schicht | Pakete |
 |---|---|
 | L0 | `html5-parser`, `css-tokenize`, `csp-parse`, `media-query-parse`, `xpath-eval`, `relax-ng`, `schematron-engine`, `pixel-diff` |
 | L1 | `a11y-dom`, `a11y-report`, `html-conform`, `stylesheet-parse`, `xml-adapters`, `visual-evidence` |
 | L2 | `accname`, `style-cascade`, `a11y-rules`, `a11y-static`, `a11y-perception`, `web-checks`, `visual-audit`, `audit-score` |
-| L3 | `a11y-wasm` (Crate und npm-Paket `@casoon/a11y-wasm`, gebaut über `packages/a11y-wasm/build.mjs`), `html-conform-wasm` (Crate und npm-Paket `@casoon/html-conform-wasm`, gebaut über `packages/html-conform-wasm/build.mjs`), `visual-wasm` (Crate und npm-Paket `@casoon/visual-wasm`, gebaut über `packages/visual-wasm/build.mjs`) |
+| L3 | `a11y-wasm` (Crate und npm-Paket `@casoon/a11y-wasm`, gebaut über `packages/a11y-wasm/build.mjs`), `html-conform-wasm` (Crate und npm-Paket `@casoon/html-conform-wasm`, gebaut über `packages/html-conform-wasm/build.mjs`), `visual-wasm` (Crate und npm-Paket `@casoon/visual-wasm`, gebaut über `packages/visual-wasm/build.mjs`), `structured-data-wasm` (Crate und npm-Paket `@casoon/structured-data-wasm`, gebaut über `packages/structured-data-wasm/build.mjs`; noch `publish = false`) |
 
 Dazu kommt `a11y-corpus`, eine unveröffentlichte Crate (`publish = false`) ohne
 Schicht: Sie bettet den gemeinsamen Konformanz-Korpus aus `corpus/` ein
@@ -34,9 +34,9 @@ Schichten und Regeln: [Architektur](architecture.md). Je Paket eine Seite unter
 
 ```
 .
-├── crates/          # die 26 Crates
+├── crates/          # die 27 Crates
 ├── corpus/          # Konformanz-Korpus (HTML + erwartete Befunde)
-├── packages/        # a11y-wasm, html-conform-wasm, visual-wasm (npm)
+├── packages/        # a11y-wasm, html-conform-wasm, visual-wasm, structured-data-wasm (npm)
 ├── examples/a11y/   # Beispielgenerator der a11y-Crates (eigener Workspace)
 ├── docs/            # diese Doku
 ├── site/            # Projektseite (Pages)

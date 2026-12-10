@@ -47,6 +47,7 @@ flowchart BT
     wasm[a11y-wasm]
     hcwasm[html-conform-wasm]
     vwasm[visual-wasm]
+    sdwasm[structured-data-wasm]
   end
   subgraph L4["L4 · Werkzeuge, eigene Repositories"]
     ams[auditmysite]
@@ -71,6 +72,7 @@ flowchart BT
   wasm --> rules & acc
   hcwasm --> hc & rep
   vwasm --> va & ev
+  sdwasm --> wc
   ams --> rules & hc & perc & wc
   apa --> rules & hc & wc
   la --> wasm
@@ -91,7 +93,7 @@ Kennungen, Schweregrade und Texte gehören ihm. Befund-Crates dagegen (`a11y-rul
 | L0 | Syntax lesen: HTML, CSP, Media Queries, XPath, RELAX NG, Schematron; Pixelvergleich roher RGBA-Bilder (`pixel-diff`) | keine Bewertung, keine Zugänglichkeitsbegriffe |
 | L1 | Datenmodell: Baum, Befund, Konformanz, Stylesheet; Adapter fremder Bäume für L0 | ein Befundmodell für alle Hosts (`a11y-report`); `xml-adapters` bindet `roxmltree` an `relax-ng`/`xpath-eval` (und damit `schematron-engine`), die Kerne bleiben formatfrei; `visual-evidence` bereitet Screenshots zu Belegen auf (Ausschnitt, Markierung, Hash), ohne zu bewerten |
 | L2 | Berechnung: Name, Kaskade, Regeln, Wahrnehmung, Prüfungen | reine Funktionen über L1, browserfrei; `a11y-rules` darf auf `accname` und `style-cascade` aufbauen; `a11y-static` steht darüber und fügt Parser, Modell, Regeln und Kaskade zum Lauf über statisches HTML zusammen; `visual-audit` prüft Screenshot und Layout-Geometrie im selben Befundmodell und übernimmt von `a11y-rules` nur den Typ `Locale`, `audit-score` rechnet optional Kennzahlen über einen fertigen Bericht — `a11y-report` selbst bleibt ohne Score |
-| L3 | Auslieferung in andere Laufzeiten (WASM) | reicht durch, bewertet nicht; `a11y-wasm` (Regeln), `html-conform-wasm` (Konformanz) und `visual-wasm` (visuelle Audits) sind getrennte Pakete, damit das Größenbudget von `a11y-wasm` unberührt bleibt |
+| L3 | Auslieferung in andere Laufzeiten (WASM) | reicht durch, bewertet nicht; `a11y-wasm` (Regeln), `html-conform-wasm` (Konformanz), `visual-wasm` (visuelle Audits) und `structured-data-wasm` (JSON-LD-Profile aus `web-checks`) sind getrennte Pakete, damit das Größenbudget von `a11y-wasm` unberührt bleibt |
 | L4 | Erhebung, Orchestrierung, Ausgabe | außerhalb dieses Repositorys |
 
 ## Feste Regeln
