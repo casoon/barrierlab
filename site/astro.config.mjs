@@ -17,6 +17,7 @@ export default defineConfig({
   integrations: [
     casoonPages({
       name: 'BarrierLab',
+      casoon: { path: '/barrierefreiheit/', label: 'Barrierefreiheit' },
       description:
         'One rule set for web audits: WCAG 2.2 accessibility rules, HTML conformance, perception and web checks as pure-Rust libraries, with WebAssembly for the browser.',
       tagline: 'Rust libraries for web audits',
