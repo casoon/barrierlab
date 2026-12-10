@@ -157,6 +157,11 @@ jobs:
       - run: node packages/visual-wasm/build.mjs
       - run: npm test
         working-directory: packages/visual-wasm
+      # Groessenbudget (66 KiB gzip) und Tests des Pakets structured-data-wasm:
+      # build.mjs bricht bei Ueberschreitung ab.
+      - run: node packages/structured-data-wasm/build.mjs
+      - run: npm test
+        working-directory: packages/structured-data-wasm
       # Groesse und Speicher des Moduls gegen die eingecheckte Baseline
       # (peakmark.toml, peakmark.baseline.json); alle drei Module muessen
       # vorher gebaut sein. Das Binary kommt aus dem

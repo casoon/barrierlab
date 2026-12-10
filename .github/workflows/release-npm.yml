@@ -1,6 +1,7 @@
 name: Release npm
 
-# Tag `<package>-npm-vX.Y.Z` (a11y-wasm, html-conform-wasm or visual-wasm) → build
+# Tag `<package>-npm-vX.Y.Z` (a11y-wasm, html-conform-wasm, visual-wasm or
+# structured-data-wasm) → build
 # `@casoon/<package>`, then publish it to npm with Trusted Publishing
 # (provenance, no stored token) after approval in the `npm` environment. The
 # tag must match `packages/<package>/package.json`.
@@ -12,6 +13,7 @@ on:
       - "a11y-wasm-npm-v*"
       - "html-conform-wasm-npm-v*"
       - "visual-wasm-npm-v*"
+      - "structured-data-wasm-npm-v*"
 
 permissions:
   contents: read
@@ -22,7 +24,7 @@ jobs:
     timeout-minutes: 30
     env:
       # `a11y-wasm-npm-v0.16.0` -> `a11y-wasm`
-      PKG: ${{ startsWith(github.ref_name, 'html-conform-wasm-npm-v') && 'html-conform-wasm' || startsWith(github.ref_name, 'visual-wasm-npm-v') && 'visual-wasm' || 'a11y-wasm' }}
+      PKG: ${{ startsWith(github.ref_name, 'html-conform-wasm-npm-v') && 'html-conform-wasm' || startsWith(github.ref_name, 'visual-wasm-npm-v') && 'visual-wasm' || startsWith(github.ref_name, 'structured-data-wasm-npm-v') && 'structured-data-wasm' || 'a11y-wasm' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
@@ -65,7 +67,7 @@ jobs:
     timeout-minutes: 15
     environment: npm
     env:
-      PKG: ${{ startsWith(github.ref_name, 'html-conform-wasm-npm-v') && 'html-conform-wasm' || startsWith(github.ref_name, 'visual-wasm-npm-v') && 'visual-wasm' || 'a11y-wasm' }}
+      PKG: ${{ startsWith(github.ref_name, 'html-conform-wasm-npm-v') && 'html-conform-wasm' || startsWith(github.ref_name, 'visual-wasm-npm-v') && 'visual-wasm' || startsWith(github.ref_name, 'structured-data-wasm-npm-v') && 'structured-data-wasm' || 'a11y-wasm' }}
     permissions:
       contents: read
       id-token: write
