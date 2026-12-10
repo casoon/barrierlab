@@ -42,7 +42,8 @@ use SchemaRequirementStatus as S;
 fn profil(f: SchemaFeature) -> (bool, bool) {
     use SchemaFeature::*;
     match f {
-        Article | Organization | WebPage | WebSite | Person => (false, false),
+        Article | Organization | WebPage | WebSite | Person | Service | SoftwareSourceCode
+        | CreativeWork | CollectionPage => (false, false),
         MerchantListing => (true, true),
         _ => (true, false),
     }
@@ -267,6 +268,11 @@ fn faelle() -> Vec<Fall> {
     const WP: &str = "schema.org/WebPage — no Google feature, recommendations only";
     const WS: &str = "schema.org/WebSite — no Google feature, recommendations only";
     const PE: &str = "schema.org/Person — no Google feature, recommendations only";
+    const SV: &str =
+        "schema.org/Service — no Google feature, recommendations only (casoon.de service())";
+    const SC: &str = "schema.org/SoftwareSourceCode — no Google feature, recommendations only (casoon insights projektNode)";
+    const CW: &str = "schema.org/CreativeWork, CreativeWorkSeries — no Google feature, recommendations only (casoon ReferenzSchema, insights seriesSchema)";
+    const CP: &str = "schema.org/CollectionPage — no Google feature, recommendations only (casoon insights CategorySchema)";
     vec![
         // --- product_snippet ---
         fehlt(F::ProductSnippet, r#"{"@context":"https://schema.org","@type":"Product","name":"Gadget"}"#,
@@ -429,6 +435,56 @@ fn faelle() -> Vec<Fall> {
         vollstaendig(F::Person, r#"{"@context":"https://schema.org","@type":"Person","name":"Ada","url":"https://example.com/ada","image":"https://example.com/a.jpg","jobTitle":"Engineer","worksFor":{"@type":"Organization"},"sameAs":"https://x.example/ada"}"#, PE),
         na(F::Person, r#"{"@context":"https://schema.org","@type":"ProfilePage","mainEntity":{"@type":"Organization","name":"ACME"}}"#,
             "a Person only nested in mainEntity is not a node of its own"),
+        // --- service ---
+        // Modelliert nach casoon.de `service()` (apps/homepage/src/lib/schema.ts).
+        nur_empfehlung(F::Service, r##"{"@context":"https://schema.org","@type":"Service","@id":"https://www.casoon.de/performance-optimierung/#service","name":"Performance-Audit","description":"Messung und Umbau","url":"https://www.casoon.de/performance-optimierung/","mainEntityOfPage":{"@id":"https://www.casoon.de/performance-optimierung/"}}"##,
+            &["serviceType", "provider", "areaServed", "offers | hasOfferCatalog", "audience"], SV).nicht_empfohlen(&["name"]),
+        nur_empfehlung(F::Service, r##"{"@context":"https://schema.org","@type":"Service","name":"Performance-Audit","serviceType":"Performance-Audit","provider":{"@id":"https://www.casoon.de/#organization"},"areaServed":[{"@type":"City","name":"Rostock"}]}"##,
+            &["offers | hasOfferCatalog", "audience"], SV).nicht_empfohlen(&["serviceType", "provider", "areaServed"]),
+        vollstaendig(F::Service, r##"{"@context":"https://schema.org","@type":"Service","@id":"https://www.casoon.de/web-entwicklung/#service","name":"Webentwicklung","description":"Websites","serviceType":"Webentwicklung","url":"https://www.casoon.de/web-entwicklung/","provider":{"@id":"https://www.casoon.de/#organization"},"areaServed":[{"@type":"City","name":"Rostock"},{"@type":"Country","name":"Deutschland"}],"audience":{"@type":"Audience","audienceType":"Handwerker"},"offers":{"@type":"Offer","priceCurrency":"EUR","priceSpecification":{"@type":"PriceSpecification","priceCurrency":"EUR","minPrice":"1500","valueAddedTaxIncluded":false}}}"##, SV),
+        vollstaendig(F::Service, r##"{"@context":"https://schema.org","@type":"Service","name":"Webentwicklung","serviceType":"Webentwicklung","provider":{"@id":"https://www.casoon.de/#organization"},"areaServed":"DE","audience":"Handwerker","hasOfferCatalog":{"@type":"OfferCatalog","name":"Pakete"}}"##,
+            "schema.org/Service: offers | hasOfferCatalog — either one is enough"),
+        na(F::Service, r##"{"@context":"https://schema.org","@type":"ProfessionalService","name":"CASOON","address":"Rostock"}"##,
+            "ProfessionalService is a LocalBusiness subtype, not a Service node"),
+        na(F::Service, r##"{"@context":"https://schema.org","@type":"Offer","price":"10"}"##, SV),
+        // --- software_source_code ---
+        // Modelliert nach projektNode in apps/insights/src/pages/artikel/[...slug].astro.
+        nur_empfehlung(F::SoftwareSourceCode, r##"{"@context":"https://schema.org","@type":"SoftwareSourceCode","@id":"https://insights.casoon.de/projekte/barrierlab/#projekt","name":"barrierlab","description":"Bibliotheken für Web-Audits","url":"https://insights.casoon.de/projekte/barrierlab/","codeRepository":"https://github.com/casoon/barrierlab","author":{"@id":"https://www.casoon.de/#person"},"subjectOf":{"@id":"https://insights.casoon.de/artikel/x/#article"}}"##,
+            &["programmingLanguage", "license"], SC).nicht_empfohlen(&["codeRepository", "author"]),
+        nur_empfehlung(F::SoftwareSourceCode, r##"{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"barrierlab","url":"https://insights.casoon.de/projekte/barrierlab/","author":{"@id":"https://www.casoon.de/#person"}}"##,
+            &["codeRepository"], "casoon projektNode: codeRepository is only set when the project has a GitHub URL"),
+        vollstaendig(F::SoftwareSourceCode, r##"{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"barrierlab","codeRepository":"https://github.com/casoon/barrierlab","programmingLanguage":"Rust","author":{"@id":"https://www.casoon.de/#person"},"license":"https://spdx.org/licenses/MIT.html"}"##, SC),
+        na(F::SoftwareSourceCode, r##"{"@context":"https://schema.org","@type":"SoftwareApplication","name":"App"}"##,
+            "SoftwareApplication is a sibling under CreativeWork, not SoftwareSourceCode"),
+        // --- creative_work ---
+        // Modelliert nach ReferenzSchema.astro (CreativeWork) und series-schema.ts (CreativeWorkSeries).
+        nur_empfehlung(F::CreativeWork, r##"{"@context":"https://schema.org","@type":"CreativeWork","@id":"https://www.casoon.de/referenzen/bildplattform/#referenz","name":"Bildplattform","mainEntityOfPage":{"@id":"https://www.casoon.de/referenzen/bildplattform/"},"about":{"@id":"https://www.casoon.de/referenzen/bildplattform/#app"}}"##,
+            &["description", "url", "inLanguage"], CW).nicht_empfohlen(&["name", "hasPart"]),
+        nur_empfehlung(F::CreativeWork, r##"{"@context":"https://schema.org","@type":"CreativeWorkSeries","@id":"https://insights.casoon.de/serien/web-audits/#series","name":"Web-Audits","description":"Eine Reihe","url":"https://insights.casoon.de/serien/web-audits/","inLanguage":"de"}"##,
+            &["hasPart"], CW),
+        vollstaendig(F::CreativeWork, r##"{"@context":"https://schema.org","@type":"CreativeWork","@id":"https://www.casoon.de/referenzen/bildplattform/#referenz","name":"Bildplattform","description":"Eine Plattform","url":"https://www.casoon.de/referenzen/bildplattform/","inLanguage":"de","mainEntityOfPage":{"@id":"https://www.casoon.de/referenzen/bildplattform/"},"about":{"@id":"https://www.casoon.de/referenzen/bildplattform/#app"}}"##, CW),
+        vollstaendig(F::CreativeWork, r##"{"@context":"https://schema.org","@graph":[{"@type":"CreativeWorkSeries","@id":"https://insights.casoon.de/serien/web-audits/#series","name":"Web-Audits","description":"Eine Reihe","url":"https://insights.casoon.de/serien/web-audits/","inLanguage":"de","hasPart":[{"@type":"BlogPosting","@id":"https://insights.casoon.de/artikel/a/#article","headline":"Teil 1","url":"https://insights.casoon.de/artikel/a/"}]}]}"##,
+            "casoon seriesSchema: series with hasPart parts inside a @graph"),
+        na(F::CreativeWork, r##"{"@context":"https://schema.org","@type":"BlogPosting","headline":"Teil 1","url":"https://insights.casoon.de/artikel/a/"}"##,
+            "BlogPosting is a CreativeWork subtype with its own profile (article), not the creative_work one"),
+        na(F::CreativeWork, r##"{"@context":"https://schema.org","@type":"WebPage","name":"Home"}"##,
+            "WebPage is a CreativeWork subtype with its own profile"),
+        na(F::CreativeWork, r##"{"@context":"https://schema.org","@type":"Book","name":"Buch"}"##,
+            "an unprofiled CreativeWork subtype is not matched through subtyping"),
+        // --- collection_page ---
+        // Modelliert nach CategorySchema.astro; dort steht `image`, nicht `primaryImageOfPage`.
+        nur_empfehlung(F::CollectionPage, r##"{"@context":"https://schema.org","@type":"CollectionPage","@id":"https://insights.casoon.de/kategorie/web/","name":"Web","description":"Notizen","url":"https://insights.casoon.de/kategorie/web/","image":{"@type":"ImageObject","url":"https://insights.casoon.de/og-notizen.webp"},"inLanguage":"de","isPartOf":{"@id":"https://insights.casoon.de/#website"},"mainEntity":{"@type":"ItemList","numberOfItems":1,"itemListElement":[{"@type":"ListItem","position":1,"url":"https://insights.casoon.de/artikel/a/"}]}}"##,
+            &["primaryImageOfPage"], CP).nicht_empfohlen(&["name", "mainEntity", "isPartOf"]),
+        nur_empfehlung(F::CollectionPage, r##"{"@context":"https://schema.org","@type":"CollectionPage","url":"https://insights.casoon.de/serien/"}"##,
+            &["name", "mainEntity", "primaryImageOfPage", "isPartOf"], CP),
+        vollstaendig(F::CollectionPage, r##"{"@context":"https://schema.org","@type":"CollectionPage","name":"Lesepfade","url":"https://insights.casoon.de/serien/","primaryImageOfPage":{"@type":"ImageObject","url":"https://insights.casoon.de/og-homepage1000.webp"},"isPartOf":{"@id":"https://insights.casoon.de/#website"},"mainEntity":{"@type":"ItemList","itemListElement":[]}}"##, CP),
+        na(F::CollectionPage, r##"{"@context":"https://schema.org","@type":"WebPage","name":"Home"}"##, CP),
+        na(F::CollectionPage, r##"{"@context":"https://schema.org","@type":"ItemList","itemListElement":[]}"##, CP),
+        // ContactPage und AboutPage sind WebPage-Untertypen und laufen über das WebPage-Profil.
+        nur_empfehlung(F::WebPage, r#"{"@context":"https://schema.org","@type":"ContactPage","name":"Kontakt"}"#,
+            &["url", "description", "inLanguage", "isPartOf"], "schema.org/ContactPage is a WebPage subtype, assessed with the web_page profile"),
+        nur_empfehlung(F::WebPage, r#"{"@context":"https://schema.org","@type":"AboutPage","name":"Über uns"}"#,
+            &["url", "description", "inLanguage", "isPartOf"], "schema.org/AboutPage is a WebPage subtype, assessed with the web_page profile"),
     ]
 }
 

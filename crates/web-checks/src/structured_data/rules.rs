@@ -3,7 +3,10 @@
 //! Grundlage ist, was Google Search Central je Merkmal als erforderlich und
 //! empfohlen dokumentiert; jede Bewertung trägt ihre Quelle und
 //! [`RULESET_VERSION`]. Typen ohne Google-Merkmal (WebPage, WebSite, Person)
-//! verweisen auf schema.org und haben nur Empfehlungen.
+//! verweisen auf schema.org und haben nur Empfehlungen; ebenso Service,
+//! SoftwareSourceCode, CreativeWork und CollectionPage. CreativeWork gilt nur
+//! für Knoten, deren `@type` genau `CreativeWork` oder `CreativeWorkSeries`
+//! ist — Untertypen mit eigenem Profil (Article, WebPage …) bleiben dort.
 //!
 //! Pfade in `missing_required` und `missing_recommended` sind Daten: `a.b`
 //! steigt in Objekte und Listen ab, `a | b` heißt „eines von beiden",
@@ -47,6 +50,10 @@ const CAROUSEL_SOURCE: &str =
 const WEBPAGE_SOURCE: &str = "https://schema.org/WebPage";
 const WEBSITE_SOURCE: &str = "https://schema.org/WebSite";
 const PERSON_SOURCE: &str = "https://schema.org/Person";
+const SERVICE_SOURCE: &str = "https://schema.org/Service";
+const SOFTWARE_SOURCE_CODE_SOURCE: &str = "https://schema.org/SoftwareSourceCode";
+const CREATIVE_WORK_SOURCE: &str = "https://schema.org/CreativeWork";
+const COLLECTION_PAGE_SOURCE: &str = "https://schema.org/CollectionPage";
 
 /// Das Suchmerkmal, für das ein Knoten bewertet wird.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -69,12 +76,16 @@ pub enum SchemaFeature {
     WebPage,
     WebSite,
     Person,
+    Service,
+    SoftwareSourceCode,
+    CreativeWork,
+    CollectionPage,
 }
 
 impl SchemaFeature {
     /// Alle Merkmale in Deklarationsreihenfolge — für Hosts, die ein Inventar
     /// oder eine Abdeckung darüber führen.
-    pub const ALL: [SchemaFeature; 17] = [
+    pub const ALL: [SchemaFeature; 21] = [
         Self::ProductSnippet,
         Self::MerchantListing,
         Self::Article,
@@ -92,6 +103,10 @@ impl SchemaFeature {
         Self::WebPage,
         Self::WebSite,
         Self::Person,
+        Self::Service,
+        Self::SoftwareSourceCode,
+        Self::CreativeWork,
+        Self::CollectionPage,
     ];
 
     /// Stabiler Schlüssel, gleich der serde-Form.
@@ -114,6 +129,10 @@ impl SchemaFeature {
             Self::WebPage => "web_page",
             Self::WebSite => "web_site",
             Self::Person => "person",
+            Self::Service => "service",
+            Self::SoftwareSourceCode => "software_source_code",
+            Self::CreativeWork => "creative_work",
+            Self::CollectionPage => "collection_page",
         }
     }
 }
@@ -299,16 +318,28 @@ pub fn assess_node(
             )]
         }
         "ProfilePage" => vec![assess_profile_page(node_index, content)],
-        "CollectionPage" => vec![assessment(
-            node_index,
-            schema_type,
-            SchemaFeature::ItemList,
-            SchemaFeatureAvailability::ContextDependent,
-            &[],
-            &["name", "url", "mainEntity | hasPart"],
-            content,
-            CAROUSEL_SOURCE,
-        )],
+        "CollectionPage" => vec![
+            assessment(
+                node_index,
+                schema_type,
+                SchemaFeature::ItemList,
+                SchemaFeatureAvailability::ContextDependent,
+                &[],
+                &["name", "url", "mainEntity | hasPart"],
+                content,
+                CAROUSEL_SOURCE,
+            ),
+            assessment(
+                node_index,
+                schema_type,
+                SchemaFeature::CollectionPage,
+                SchemaFeatureAvailability::ContextDependent,
+                &[],
+                &["name", "mainEntity", "primaryImageOfPage", "isPartOf"],
+                content,
+                COLLECTION_PAGE_SOURCE,
+            ),
+        ],
         "ItemList" => vec![assess_item_list(node_index, content)],
         "WebPage" => vec![assessment(
             node_index,
@@ -339,6 +370,52 @@ pub fn assess_node(
             &["name", "url", "image", "jobTitle", "worksFor", "sameAs"],
             content,
             PERSON_SOURCE,
+        )],
+        "Service" => vec![assessment(
+            node_index,
+            schema_type,
+            SchemaFeature::Service,
+            SchemaFeatureAvailability::ContextDependent,
+            &[],
+            &[
+                "serviceType",
+                "provider",
+                "areaServed",
+                "offers | hasOfferCatalog",
+                "audience",
+            ],
+            content,
+            SERVICE_SOURCE,
+        )],
+        "SoftwareSourceCode" => vec![assessment(
+            node_index,
+            schema_type,
+            SchemaFeature::SoftwareSourceCode,
+            SchemaFeatureAvailability::ContextDependent,
+            &[],
+            &["codeRepository", "programmingLanguage", "author", "license"],
+            content,
+            SOFTWARE_SOURCE_CODE_SOURCE,
+        )],
+        "CreativeWork" => vec![assessment(
+            node_index,
+            schema_type,
+            SchemaFeature::CreativeWork,
+            SchemaFeatureAvailability::ContextDependent,
+            &[],
+            &["name", "description", "url", "inLanguage"],
+            content,
+            CREATIVE_WORK_SOURCE,
+        )],
+        "CreativeWorkSeries" => vec![assessment(
+            node_index,
+            schema_type,
+            SchemaFeature::CreativeWork,
+            SchemaFeatureAvailability::ContextDependent,
+            &[],
+            &["name", "description", "url", "inLanguage", "hasPart"],
+            content,
+            CREATIVE_WORK_SOURCE,
         )],
         other if super::vocab::is_subtype_of(other, "LocalBusiness") => assess_as_parent(
             node_index,

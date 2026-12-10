@@ -323,3 +323,52 @@ replace = '''
             content,
             PERSON_SOURCE,'''
 expect = "killed"
+
+[[mutation]]
+id = "service"
+file = "src/structured_data/rules.rs"
+kind = "drop-recommendation"
+test = "korpus"
+find = '''
+                "serviceType",
+                "provider",
+                "areaServed",'''
+replace = '''
+                "serviceType",
+                "areaServed",'''
+expect = "killed"
+
+[[mutation]]
+id = "software_source_code"
+file = "src/structured_data/rules.rs"
+kind = "drop-recommendation"
+test = "korpus"
+find = '''
+            &["codeRepository", "programmingLanguage", "author", "license"],'''
+replace = '''
+            &["codeRepository", "author", "license"],'''
+expect = "killed"
+
+[[mutation]]
+id = "creative_work"
+file = "src/structured_data/rules.rs"
+kind = "drop-recommendation"
+test = "korpus"
+find = '''
+            &["name", "description", "url", "inLanguage", "hasPart"],'''
+replace = '''
+            &["name", "description", "url", "inLanguage"],'''
+expect = "killed"
+
+[[mutation]]
+id = "collection_page"
+file = "src/structured_data/rules.rs"
+kind = "drop-recommendation"
+test = "korpus"
+find = '''
+                &[],
+                &["name", "mainEntity", "primaryImageOfPage", "isPartOf"],'''
+replace = '''
+                &[],
+                &["name", "mainEntity", "isPartOf"],'''
+expect = "killed"

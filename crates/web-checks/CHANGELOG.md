@@ -5,6 +5,10 @@ Alle nennenswerten Änderungen an `web-checks` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Added
+
+- **structured_data:** Neue Merkmalsprofile `SchemaFeature::{Service, SoftwareSourceCode, CreativeWork, CollectionPage}` (nur Empfehlungen, Quelle schema.org; `SchemaFeature::ALL` hat jetzt 21 Einträge). `CreativeWork` gilt nur für Knoten mit genau dem `@type` `CreativeWork` oder `CreativeWorkSeries` (bei der Serie zusätzlich `hasPart`), nicht für Untertypen wie Article oder WebPage. `CollectionPage` liefert die zweite Bewertung neben dem bestehenden `ItemList`-Profil (Name, `mainEntity`, `primaryImageOfPage`, `isPartOf`).
+
 ## [0.11.0] - 2026-12-02
 
 ### Added

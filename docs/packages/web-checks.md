@@ -111,6 +111,7 @@ feature and carries the table's version. The decisions in detail:
 | FAQPage | `acceptedAnswer` per question | only `mainEntity` | both, plus `name` per question and `text` per answer (Google FAQ) |
 | BreadcrumbList | `name` also via `item.name` | ≥ 2 entries, `item` except for the last, `name` directly | ≥ 2 entries, `item` except for the last, `name` also via `item.name` |
 | Duplicate `@type` across blocks | yes | no | `duplicate_types`, the host switches it |
+| Service, SoftwareSourceCode, CreativeWork, CreativeWorkSeries, CollectionPage | — | — | recommendations only (schema.org, no Google feature); `CreativeWork` matches only the exact types `CreativeWork` and `CreativeWorkSeries`; `CollectionPage` is assessed twice (`item_list` as before, plus `collection_page`) |
 | Event, Recipe, VideoObject, JobPosting, SoftwareApplication, ProfilePage, CollectionPage, ItemList, Merchant Listing | — | yes | yes |
 
 Since 0.10.0 the package carries an offline snapshot of the schema.org vocabulary
