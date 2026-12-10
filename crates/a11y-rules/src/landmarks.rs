@@ -246,7 +246,7 @@ fn has_content<'n, D: Semantics>(doc: &'n D, n: D::N<'n>, jump: &HashSet<NodeId>
     match n.kind() {
         NodeKind::Text => !n.text().trim().is_empty(),
         NodeKind::Element => {
-            if no_content(n) || jump.contains(&n.id()) {
+            if no_content(n) || n.has_attr("inert") || jump.contains(&n.id()) {
                 return false;
             }
             let is_named = doc
@@ -292,6 +292,10 @@ pub(crate) fn content_outside<D: Semantics>(doc: &D, locale: Locale, out: &mut V
                 // `div` in Chrome), behält erreichbaren Inhalt und zählt
                 // weiter; eine ausgelassene Landmark (das inerte `main` um den
                 // offenen Dialog) verliert ihre Rolle nicht.
+                // `inert`: nicht im Accessibility-Tree, auch wenn der Host das
+                // nicht meldet (ein geschlossenes Overlay im statischen HTML,
+                // casoon/astro-post-audit#149).
+                NodeKind::Element if k.has_attr("inert") => {}
                 NodeKind::Element
                     if doc.is_ignored(k) && (!reachable(doc, k) || landmark(doc, k).is_some()) => {}
                 NodeKind::Element => {

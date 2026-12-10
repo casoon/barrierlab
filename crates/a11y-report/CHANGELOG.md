@@ -7,6 +7,12 @@ Repository `casoon/a11y-core`.
 
 ## [Unreleased]
 
+## [0.31.8] - 2026-12-10
+
+### Changed
+
+- **Gleichschritt:** mit `a11y-dom` 0.31.8; keine eigene Änderung.
+
 ## [0.31.7] - 2026-12-10
 
 ### Changed

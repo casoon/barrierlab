@@ -537,17 +537,15 @@ fn inert_open_dialog_modern_attributes() {
                  <div id="aria" role="dialog" aria-label="D" inert><button>OK</button></div>
                  <dialog id="frei" open><button>OK</button></dialog>"#;
     let r = run(&html(src));
-    assert_eq!(
-        findings_at(src, &r, "inert/dialog-inert"),
-        ["aria", "offen"]
+    // Nur das offene `<dialog>`; `inert` am geschlossenen Overlay ist sein
+    // Ruhezustand (casoon/astro-post-audit#149).
+    assert_eq!(findings_at(src, &r, "inert/dialog-inert"), ["offen"]);
+    assert!(
+        r.findings
+            .iter()
+            .filter(|f| f.rule_id == "inert/dialog-inert")
+            .all(|f| f.outcome == Outcome::Fail)
     );
-    let f: Vec<_> = r
-        .findings
-        .iter()
-        .filter(|f| f.rule_id == "inert/dialog-inert")
-        .map(|f| f.outcome)
-        .collect();
-    assert!(f.contains(&Outcome::Fail) && f.contains(&Outcome::Review));
 }
 
 // --- aria/reference-missing (erweitert) ------------------------------------
@@ -636,4 +634,20 @@ fn menubar_with_submenu_and_stray_text_is_fine_astro_post_audit_150() {
         findings_at(bad, &with_semantics(bad), "aria/required-children-missing"),
         ["m"]
     );
+}
+
+/// casoon/astro-post-audit#149: Das geschlossene Overlay mit `aria-hidden`,
+/// `inert` und `role="dialog"` zugleich besteht alle drei Regeln.
+#[test]
+fn closed_overlay_with_inert_passes_all_rules_astro_post_audit_149() {
+    let src = r#"<main><h1>T</h1></main>
+                 <div id="m" role="dialog" aria-modal="true" aria-label="Navigation" aria-hidden="true" inert><a href="/">Home</a></div>"#;
+    let r = run(&html(src));
+    for id in [
+        "inert/dialog-inert",
+        "keyboard/hidden-focusable",
+        "aria/attribute-prohibited",
+    ] {
+        assert!(findings_at(src, &r, id).is_empty(), "{id}");
+    }
 }

@@ -10,6 +10,14 @@ abweichen, steht je Schritt in
 
 ## [Unreleased]
 
+## [0.31.8] - 2026-12-10
+
+### Fixed
+
+- **`inert/dialog-inert`:** meldet nur noch ein offenes `<dialog open>`, das `inert` ist. Ein `role="dialog"` oder ein `<dialog>` ohne `open` mit `inert` ist der Ruhezustand eines Overlays, das ein Skript öffnet; die Kombination konnte vorher nie bestehen. Der Befund ist immer `FAIL`, das `REVIEW` für `role="dialog"` entfällt (casoon/astro-post-audit#149).
+- **`landmarks/content-outside`:** Inhalt in einem `inert`-Teilbaum zählt nicht, auch wenn der Host ihn nicht als ausgelassen meldet; er steht nicht im Accessibility-Tree (casoon/astro-post-audit#149).
+- **`keyboard/hidden-focusable`:** unverändert (`inert`-Teilbäume werden übersprungen); neuer Test für `aria-hidden`, `inert` und `role="dialog"` zusammen.
+
 ## [0.31.7] - 2026-12-10
 
 ### Fixed

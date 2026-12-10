@@ -591,20 +591,21 @@ pub(crate) fn popover<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Findin
 
 // --- inert ----------------------------------------------------------------
 
-/// Ein offener Dialog, der selbst oder über einen Vorfahren `inert` ist: Er
-/// ist zu sehen, lässt sich aber weder fokussieren noch bedienen, und die
-/// Assistenztechnik bekommt ihn nicht (HTML, „The inert attribute").
+/// Ein offener `<dialog open>`, der selbst oder über einen Vorfahren `inert`
+/// ist: Er ist zu sehen, lässt sich aber weder fokussieren noch bedienen, und
+/// die Assistenztechnik bekommt ihn nicht (HTML, „The inert attribute").
 ///
-/// `FAIL` nur für `<dialog open>` — dessen Offenheit steht im Markup. Ein
-/// `role="dialog"` kann auch ein geschlossener Dialog sein, den ein Stylesheet
-/// ausblendet; ohne berechnete Stile ist das nicht zu unterscheiden, deshalb
-/// `REVIEW`. auditmysite prüft auch sichtbare `role="menu"`; das ist hier
-/// ausgelassen, weil ein per `transform` aus dem Bild geschobenes Menü mit
-/// `inert` genau richtig gebaut ist. Beleg: auditmysite `modern_attributes`.
+/// Nur `<dialog open>` — dessen Offenheit steht im Markup. Ein `role="dialog"`
+/// oder ein `<dialog>` ohne `open` mit `inert` ist der Ruhezustand eines
+/// Overlays, das ein Skript öffnet: `inert` ist dort richtig, und ohne diese
+/// Ausnahme könnte die Kombination nie bestehen. Ein `role="dialog"` ohne
+/// berechnete Stile lässt sich nicht als offen erkennen. auditmysite prüft
+/// auch sichtbare `role="menu"`; das ist hier ausgelassen, weil ein per
+/// `transform` aus dem Bild geschobenes Menü mit `inert` genau richtig gebaut
+/// ist. Beleg: auditmysite `modern_attributes`, casoon/astro-post-audit#149.
 pub(crate) fn inert_dialog<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
     for n in elements(doc) {
-        let open = n.is_element("dialog") && n.has_attr("open");
-        if !open && !matches!(explicit_role(n), Some("dialog" | "alertdialog")) {
+        if !(n.is_element("dialog") && n.has_attr("open")) {
             continue;
         }
         if !n.has_attr("inert") && !ancestors(n).any(|a| a.has_attr("inert")) {
@@ -615,13 +616,9 @@ pub(crate) fn inert_dialog<D: Document>(doc: &D, locale: Locale, out: &mut Vec<F
             "The dialog is inert: it cannot be focused or operated.",
             "Der Dialog ist inert: Er lässt sich weder fokussieren noch bedienen.",
         );
-        let f = if open {
-            Finding::fail("inert/dialog-inert", text)
-        } else {
-            Finding::review("inert/dialog-inert", text)
-        };
         out.push(
-            f.with_severity(Severity::High)
+            Finding::fail("inert/dialog-inert", text)
+                .with_severity(Severity::High)
                 .with_wcag(["2.1.1", "4.1.2"])
                 .at(at(n.id())),
         );

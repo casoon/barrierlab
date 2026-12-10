@@ -801,3 +801,24 @@ fn chrome_ignores_inert_behind_modal_dialog_is_not_outside() {
         r.findings
     );
 }
+
+/// casoon/astro-post-audit#149: Ein geschlossenes Overlay mit `inert` im
+/// statischen HTML ist kein Inhalt außerhalb der Landmarks.
+#[test]
+fn inert_overlay_is_not_content_outside() {
+    let src = r#"<main><h1>Main</h1></main><div id="drawer" inert><p>Menu</p><button>Close</button></div>"#;
+    for r in both(src) {
+        assert_eq!(
+            count(&r, "landmarks/content-outside"),
+            0,
+            "{:?}",
+            r.findings
+        );
+    }
+    let open = r#"<main><h1>Main</h1></main><div id="drawer"><p>Menu</p></div>"#;
+    let [r, _] = both(open);
+    assert_eq!(
+        findings_at(open, &r, "landmarks/content-outside"),
+        ["drawer"]
+    );
+}

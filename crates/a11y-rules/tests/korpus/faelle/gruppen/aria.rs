@@ -324,12 +324,16 @@ pub fn cases() -> Vec<Fall> {
             HTML_INERT,
         )
         .variant("inert am Vorfahren"),
-        review(
+        negative(
             "inert/dialog-inert",
             r#"<div role="dialog" aria-label="D" inert><button>OK</button></div>"#,
-            HTML_INERT,
-        )
-        .variant("ARIA-Rolle: Offenheit nicht im Markup → REVIEW"),
+            "HTML inert: ein inertes role=dialog ist der Ruhezustand eines Overlays (astro-post-audit#149)",
+        ),
+        negative(
+            "inert/dialog-inert",
+            r#"<dialog aria-label="D" inert><button>OK</button></dialog>"#,
+            "HTML inert: ein geschlossenes <dialog> darf inert sein (astro-post-audit#149)",
+        ),
         negative(
             "inert/dialog-inert",
             r#"<dialog open aria-label="D"><button>OK</button></dialog><main inert><p>Hintergrund</p></main>"#,
