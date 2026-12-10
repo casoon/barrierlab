@@ -10,6 +10,15 @@ abweichen, steht je Schritt in
 
 ## [Unreleased]
 
+## [0.31.7] - 2026-12-10
+
+### Fixed
+
+- **`aria/required-children-missing`:** Das Untermenü (`role="menu"`/`menubar`) neben dem Menüpunkt zählt für `menubar` und `menu` nicht als fremde Rolle (APG-Menubar-Muster), und loser Text neben einem erforderlichen Bestandteil macht den Behälter nicht mehr leer. Eine fremde Rolle neben dem Bestandteil bleibt ein Befund (ACT bc4a75; casoon/astro-post-audit#150).
+- **`links/generic-name`, `links/purpose-link-only`:** „Start" ist kein nichtssagender Linkname mehr. Auf deutschen Seiten ist es die übliche Beschriftung des Startseiten-Links; die Liste ist nicht nach Dokumentsprache getrennt, der Eintrag fällt deshalb ganz weg (casoon/astro-post-audit#156).
+- **`motion/reduced-motion-ignored`:** Ein `prefers-reduced-motion: reduce`-Wächter, der das bewegte Element über eine andere seiner Klassen trifft (`.wave-1` bewegt, `.wave` schaltet ab), gilt als Wächter; entschieden wird je Element, nicht nach Selektortext (casoon/astro-post-audit#151).
+- **Pseudo-Elemente:** Mit `style-cascade` 0.4.4 trifft ein Selektor auf ein Pseudo-Element das Ursprungselement nicht mehr; eine Regel auf `::-webkit-calendar-picker-indicator { line-height: 1 }` macht Absätze nicht mehr zu `text/line-height-tight` (casoon/astro-post-audit#164).
+
 ## [0.31.6] - 2026-12-07
 
 ### Fixed

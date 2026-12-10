@@ -442,6 +442,31 @@ fn position(media: &[&str]) -> Position {
 /// Neutralisiert ab dieser Dauer (ms): die üblichen Resets `0.01ms`/`1ms`.
 const NEUTRALISED_UNTIL_MS: f64 = 50.0;
 
+/// Der Selektor ohne ein abschließendes Pseudo-Element: das Element, dessen
+/// Pseudo-Element die Regel gestaltet. Ein Pseudo-Element selbst trifft im
+/// Dokument kein Element (`style-cascade`).
+fn originating_element(s: &str) -> String {
+    let t = s.trim();
+    let lower = t.to_ascii_lowercase();
+    let cut = lower.find("::").or_else(|| {
+        [":before", ":after", ":first-line", ":first-letter"]
+            .iter()
+            .filter_map(|p| lower.rfind(p))
+            .min()
+    });
+    match cut {
+        Some(i) => {
+            let base = t[..i].trim_end();
+            if base.is_empty() || base.ends_with(['>', '+', '~']) {
+                format!("{base}*")
+            } else {
+                base.to_string()
+            }
+        }
+        None => t.to_string(),
+    }
+}
+
 fn selector_parts(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -516,9 +541,38 @@ pub(crate) fn reduced_motion_ignored<D: Document>(
         .collect();
     let switched_off = |selector: &str, animation: bool| {
         let s = selector_parts(selector);
-        switch_offs.iter().any(|(sel, a, u)| {
-            (if animation { *a } else { *u }) && sel.iter().any(|x| x.contains('*') || *x == s)
-        })
+        let guards: Vec<&String> = switch_offs
+            .iter()
+            .filter(|(_, a, u)| if animation { *a } else { *u })
+            .flat_map(|(sel, _, _)| sel)
+            .collect();
+        if guards.iter().any(|x| x.contains('*') || **x == s) {
+            return true;
+        }
+        // Ein Wächter, der das Element über eine andere seiner Klassen trifft
+        // (`.wave-1` bewegt, `.wave` schaltet ab): je Element entscheiden, nicht
+        // nach Selektortext (casoon/astro-post-audit#151). Jedes getroffene
+        // Element muss einen Wächter haben, sonst bleibt es bei der Meldung.
+        let moving = Selector::parse(&originating_element(selector));
+        let guards: Vec<Selector> = guards
+            .iter()
+            .filter(|g| !g.contains(':'))
+            .map(|g| Selector::parse(g))
+            .collect();
+        let mut any = false;
+        for n in elements(doc) {
+            if moving.matches(n, Mode::Resting) != Match::Yes {
+                continue;
+            }
+            any = true;
+            if !guards
+                .iter()
+                .any(|g| g.matches(n, Mode::Resting) == Match::Yes)
+            {
+                return false;
+            }
+        }
+        any
     };
 
     let mut evidences: Vec<String> = Vec::new();
@@ -556,7 +610,7 @@ pub(crate) fn reduced_motion_ignored<D: Document>(
                 }
             }
             if let Some(b) = evidence
-                && any_match(doc, selector, Mode::Possible) != Match::No
+                && any_match(doc, &originating_element(selector), Mode::Possible) != Match::No
             {
                 evidences.push(b);
             }

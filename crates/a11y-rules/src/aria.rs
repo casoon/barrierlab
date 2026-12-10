@@ -1163,13 +1163,17 @@ fn owns<'n, D: Semantics>(
     let mut needed_seen = false;
     let mut something = false;
     let mut unknown = false;
+    // Text im Behälter: erst entscheiden, wenn der ganze Teilbaum gesehen ist.
+    // Neben einem erforderlichen Bestandteil stört loser Text nicht
+    // (casoon/astro-post-audit#150).
+    let mut foreign = false;
     while let Some((k, b, text)) = stack.pop() {
         if owner_of(owner, k).is_some_and(|o| o != b) {
             continue;
         }
         if k.kind() == a11y_dom::NodeKind::Text {
             if text && !k.text().trim().is_empty() && !doc.is_ignored(k) {
-                return Owned::Wrong;
+                foreign = true;
             }
             continue;
         }
@@ -1185,6 +1189,9 @@ fn owns<'n, D: Semantics>(
                     needed_seen = true;
                 } else if also.contains(&r) {
                     something = true;
+                } else if needed.contains(&"menuitem") && matches!(r, "menu" | "menubar") {
+                    // Das Untermenü eines Menüpunkts (APG-Menubar-Muster)
+                    // gehört dem Menüpunkt, nicht dem Behälter.
                 } else {
                     return Owned::Wrong;
                 }
@@ -1197,7 +1204,7 @@ fn owns<'n, D: Semantics>(
     }
     if needed_seen {
         Owned::Fine
-    } else if something && !unknown {
+    } else if foreign || (something && !unknown) {
         Owned::Wrong
     } else {
         Owned::Undecided

@@ -364,3 +364,31 @@ fn pseudo_element_line_height_does_not_tighten_paragraphs() {
         assert!(verdicts(&check("<p>Text</p>", css), "text/line-height-tight").is_empty());
     }
 }
+
+/// casoon/astro-post-audit#151: Der Wächter trifft das Element über eine andere
+/// seiner Klassen.
+#[test]
+fn guard_through_another_class_of_the_element_astro_post_audit_151() {
+    let body = r#"<div class="waves"><div class="wave wave-1"></div></div>"#;
+    let keyframes = "@keyframes drift { from { transform: translateX(0) } to { transform: translateX(-100px) } }";
+    let guarded = format!(
+        ".wave-1 {{ animation: drift 10s linear infinite }} {keyframes} \
+         @media (prefers-reduced-motion: reduce) {{ .wave {{ animation: none }} }}"
+    );
+    assert!(verdicts(&check(body, &guarded), "motion/reduced-motion-ignored").is_empty());
+    // Ein Wächter, der das Element nicht trifft, bleibt wirkungslos.
+    let missed = format!(
+        ".wave-1 {{ animation: drift 10s linear infinite }} {keyframes} \
+         @media (prefers-reduced-motion: reduce) {{ .other {{ animation: none }} }}"
+    );
+    assert_eq!(
+        verdicts(&check(body, &missed), "motion/reduced-motion-ignored").len(),
+        1
+    );
+    // Ein bewegtes Pseudo-Element zählt weiter.
+    let pseudo = format!(".wave::after {{ animation: drift 10s linear infinite }} {keyframes}");
+    assert_eq!(
+        verdicts(&check(body, &pseudo), "motion/reduced-motion-ignored").len(),
+        1
+    );
+}

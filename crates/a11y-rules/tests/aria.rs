@@ -611,3 +611,29 @@ fn module_roles_are_valid() {
         .count();
     assert_eq!(n, 1, "{:?}", r.findings);
 }
+
+/// casoon/astro-post-audit#150: Ein Untermenü und loser Text neben dem Menüpunkt
+/// machen die Menüleiste nicht leer; eine fremde Rolle neben dem Menüpunkt
+/// bleibt ein Befund (ACT bc4a75).
+#[test]
+fn menubar_with_submenu_and_stray_text_is_fine_astro_post_audit_150() {
+    let ok = [
+        r#"<ul id="m" role="menubar"><li role="none"><a href="/a/" role="menuitem">A</a></li>
+           <li role="none"><button type="button" role="menuitem" aria-haspopup="true">More</button>
+           <ul role="menu" aria-label="More"><li role="none"><a href="/b/" role="menuitem">B</a></li></ul></li></ul>"#,
+        r#"<ul id="m" role="menubar"><li role="none"><a href="/a/" role="menuitem">A</a><span>x</span></li></ul>"#,
+        r#"<div id="m" role="menubar"><a href="/a/" role="menuitem">A</a><span>x</span></div>"#,
+    ];
+    for src in ok {
+        let r = with_semantics(src);
+        assert!(
+            findings_at(src, &r, "aria/required-children-missing").is_empty(),
+            "{src}"
+        );
+    }
+    let bad = r#"<div id="m" role="menubar"><a href="/a/" role="menuitem">A</a><p>x</p></div>"#;
+    assert_eq!(
+        findings_at(bad, &with_semantics(bad), "aria/required-children-missing"),
+        ["m"]
+    );
+}
