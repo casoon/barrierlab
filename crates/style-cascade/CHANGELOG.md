@@ -5,8 +5,11 @@ Alle nennenswerten Änderungen an `style-cascade` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-10
+
 ### Fixed
 
+- **Selektoren:** Ein Selektor, der auf ein Pseudo-Element endet (`::placeholder`, `::before`, `::after`, `::-webkit-calendar-picker-indicator`, jedes `::-vendor-…`), gestaltet nur dieses Pseudo-Element und trifft das Ursprungselement in keinem Modus mehr (Selectors 4 §3.6); Zustands-Pseudoklassen wie `:hover` bleiben unverändert. Tailwind-v4-Preflight enthält `::-webkit-calendar-picker-indicator { line-height: 1 }`, wodurch jeder Absatz mit Zeilenhöhe 1 galt (casoon/astro-post-audit#164).
 - **Selektoren:** `:host`, `:host()` und `:host-context()` treffen im Dokument kein Element, statt als unbekannt zu gelten. Tailwind v4 schreibt sein Theme als `:root, :host { … }`; bisher machte der unbekannte `:host`-Teil alle Theme-Variablen unbestimmt, und der Kontrast ganzer Seiten blieb ungeprüft.
 
 ## [0.4.3] - 2026-12-07

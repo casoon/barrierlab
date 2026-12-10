@@ -1219,3 +1219,24 @@ fn bild_ohne_treffendes_element_und_mit_unaufgeloestem_import() {
         None
     );
 }
+
+/// casoon/astro-post-audit#164: Tailwind-v4-Preflight enthält
+/// `::-webkit-calendar-picker-indicator { line-height: 1 }`; das gestaltet nur
+/// das Pseudo-Element, nie den Absatz.
+#[test]
+fn pseudo_element_regel_aendert_das_ursprungselement_nicht() {
+    let d = seite(r#"<p id="a">t</p>"#);
+    for css in [
+        "body{line-height:1.6}",
+        "body{line-height:1.6}::-webkit-calendar-picker-indicator{line-height:1}",
+        "body{line-height:1.6}::placeholder{line-height:1}",
+        "body{line-height:1.6}p::before{line-height:1}p:after{line-height:1}",
+    ] {
+        let c = kaskade(css);
+        assert_eq!(
+            c.specified(finde(&d, "a"), "line-height"),
+            Specified::Set("1.6".into()),
+            "{css}"
+        );
+    }
+}

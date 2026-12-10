@@ -602,7 +602,9 @@ fn einfach<'a, N: Node<'a>>(n: N, e: &Einfach, m: Mode) -> Match {
         } => nth_abgleich(n, *a, *b, *letzter, *typ, von.as_deref(), m),
         Einfach::Erfuellt => Match::Yes,
         Einfach::Nie => Match::No,
-        Einfach::PseudoElement => ja(m == Mode::Possible),
+        // Ein Pseudo-Element gestaltet nur sich selbst (Selectors 4 §3.6),
+        // nie das Ursprungselement – in jedem Modus.
+        Einfach::PseudoElement => Match::No,
         Einfach::Zustand(z) => zustand(n, z, m),
         Einfach::Unbekannt => Match::Unknown,
     }
@@ -1209,11 +1211,14 @@ mod tests {
     }
 
     #[test]
-    fn zustaende_und_pseudo_elemente_gelten_als_erfuellt() {
+    fn zustaende_gelten_als_erfuellt_pseudo_elemente_nie() {
         assert_eq!(t(".card:hover"), Match::Yes);
-        assert_eq!(t("a:focus-visible::after"), Match::Yes);
         assert_eq!(t(".spinner:hover"), Match::No);
-        assert_eq!(t("li:before"), Match::Yes);
+        assert_eq!(t("a:focus-visible::after"), Match::No);
+        assert_eq!(t("li:before"), Match::No);
+        assert_eq!(t("li::placeholder"), Match::No);
+        assert_eq!(t("::-webkit-calendar-picker-indicator"), Match::No);
+        assert_eq!(any_match(&seite(), "li::after", Mode::Possible), Match::No);
     }
 
     #[test]

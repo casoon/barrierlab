@@ -352,3 +352,15 @@ fn spelled_out_shorthand_from_chrome() {
         .is_empty()
     );
 }
+
+/// casoon/astro-post-audit#164: Eine Regel auf ein Pseudo-Element (Tailwind-
+/// Preflight) macht den Absatz nicht eng.
+#[test]
+fn pseudo_element_line_height_does_not_tighten_paragraphs() {
+    for css in [
+        "body { line-height: 1.6 } ::-webkit-calendar-picker-indicator { line-height: 1 }",
+        "body { line-height: 1.6 } ::placeholder { line-height: 1 }",
+    ] {
+        assert!(verdicts(&check("<p>Text</p>", css), "text/line-height-tight").is_empty());
+    }
+}
