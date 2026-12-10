@@ -74,7 +74,9 @@ eintragen und den Eintrag entfernen. So zuletzt bei der visuellen Audit-Suite
 Nur für Pakete unter `packages/`. Veröffentlicht werden `@casoon/a11y-wasm`,
 `@casoon/html-conform-wasm` (Tag-Präfix `html-conform-wasm-npm-v`) und
 `@casoon/visual-wasm` (Tag-Präfix `visual-wasm-npm-v`, Größenbudget 103 KiB gzip in
-`packages/visual-wasm/build.mjs`), sonst derselbe Ablauf, über
+`packages/visual-wasm/build.mjs`) und `@casoon/structured-data-wasm` (Tag-Präfix
+`structured-data-wasm-npm-v`, Größenbudget 66 KiB gzip in
+`packages/structured-data-wasm/build.mjs`), sonst derselbe Ablauf, über
 **npm Trusted Publishing** (GitHub OIDC, Provenance, kein Token) aus
 `.github/workflows/release-npm.yml`:
 

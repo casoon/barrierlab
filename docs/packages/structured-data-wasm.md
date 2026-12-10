@@ -10,9 +10,10 @@ types. The package translates, it does not judge.
 
 ## Status
 
-Crate and npm package `@casoon/structured-data-wasm`, **not yet published**: the crate is
-`publish = false`, and `release-npm.yml` has no tag pattern for it. The maintainer flips
-`publish` at the first release and registers the Trusted Publishers on crates.io and npm
+Crate and npm package `@casoon/structured-data-wasm`, **not yet published**. The npm package
+is released like the other WASM packages (tag prefix `structured-data-wasm-npm-v` in
+`release-npm.yml`); the npm Trusted Publisher must be registered before the first tag. The crate
+is `publish = false`; whether it is published to crates.io as well is decided at the first release
 ([Releases](https://github.com/casoon/barrierlab/blob/main/docs/releasing.md)). Intended use:
 validating generated JSON-LD in `@casoon/astro-structured-data` with the same rules as
 astro-post-audit and auditmysite.
