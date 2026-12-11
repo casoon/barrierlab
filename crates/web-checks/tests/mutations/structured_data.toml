@@ -450,3 +450,234 @@ find = '''
 replace = '''
         Value::String(_) => false,'''
 expect = "killed"
+
+[[mutation]]
+id = "discussion_forum"
+file = "src/structured_data/rules.rs"
+kind = "drop-requirement"
+test = "korpus"
+find = '''
+            "datePublished",
+            "text | image | video",
+        ],'''
+replace = '''
+            "datePublished",
+        ],'''
+expect = "killed"
+
+[[mutation]]
+id = "discussion_forum"
+file = "src/structured_data/rules.rs"
+kind = "drop-recommendation"
+test = "korpus"
+find = '''
+            "isPartOf",
+            "url",
+        ],
+        content,
+        DISCUSSION_FORUM_SOURCE,'''
+replace = '''
+            "isPartOf",
+        ],
+        content,
+        DISCUSSION_FORUM_SOURCE,'''
+expect = "killed"
+
+[[mutation]]
+id = "qa_page"
+file = "src/structured_data/rules.rs"
+kind = "drop-requirement"
+test = "korpus"
+find = '''
+        for property in ["name", "answerCount"] {'''
+replace = '''
+        for property in ["name"] {'''
+expect = "killed"
+
+[[mutation]]
+id = "qa_page"
+file = "src/structured_data/rules.rs"
+kind = "invert"
+test = "korpus"
+find = '''
+                if !is_present_at(answer, "text") {'''
+replace = '''
+                if is_present_at(answer, "text") {'''
+expect = "killed"
+
+[[mutation]]
+id = "qa_page"
+file = "src/structured_data/rules.rs"
+kind = "drop-recommendation"
+test = "korpus"
+find = '''
+                for property in ["url", "author", "datePublished", "upvoteCount"] {'''
+replace = '''
+                for property in ["author", "datePublished", "upvoteCount"] {'''
+expect = "killed"
+
+[[mutation]]
+id = "course_list"
+file = "src/structured_data/rules.rs"
+kind = "drop-requirement"
+test = "korpus"
+find = '''
+        &["name", "description"],
+        &["provider"],'''
+replace = '''
+        &["name"],
+        &["provider"],'''
+expect = "killed"
+
+[[mutation]]
+id = "course_list"
+file = "src/structured_data/rules.rs"
+kind = "drop-condition"
+test = "korpus"
+find = '''
+    if courses.len() < 3 {'''
+replace = '''
+    if courses.len() < 2 {'''
+expect = "killed"
+
+[[mutation]]
+id = "course_list"
+file = "src/structured_data/rules.rs"
+kind = "drop-recommendation"
+test = "korpus"
+find = '''
+        if !is_present_at(course, "provider") {'''
+replace = '''
+        if false {'''
+expect = "killed"
+
+[[mutation]]
+id = "employer_aggregate_rating"
+file = "src/structured_data/rules.rs"
+kind = "drop-requirement"
+test = "korpus"
+find = '''
+        &["itemReviewed", "ratingValue", "ratingCount | reviewCount"],'''
+replace = '''
+        &["itemReviewed", "ratingValue"],'''
+expect = "killed"
+
+[[mutation]]
+id = "employer_aggregate_rating"
+file = "src/structured_data/rules.rs"
+kind = "invert"
+test = "korpus"
+find = '''
+        && !reviewed.iter().any(|item| {'''
+replace = '''
+        && reviewed.iter().any(|item| {'''
+expect = "killed"
+
+[[mutation]]
+id = "employer_aggregate_rating"
+file = "src/structured_data/rules.rs"
+kind = "drop-recommendation"
+test = "korpus"
+find = '''
+        &["bestRating", "worstRating"],
+        content,
+        EMPLOYER_RATING_SOURCE,'''
+replace = '''
+        &["bestRating"],
+        content,
+        EMPLOYER_RATING_SOURCE,'''
+expect = "killed"
+
+[[mutation]]
+id = "review_snippet"
+file = "src/structured_data/rules.rs"
+kind = "drop-requirement"
+test = "korpus"
+find = '''
+            &["author", "itemReviewed.name", "reviewRating.ratingValue"],'''
+replace = '''
+            &["author", "itemReviewed.name"],'''
+expect = "killed"
+
+[[mutation]]
+id = "review_snippet"
+file = "src/structured_data/rules.rs"
+kind = "drop-recommendation"
+test = "korpus"
+find = '''
+                "reviewRating.bestRating",
+                "reviewRating.worstRating",
+            ],
+            content,
+            REVIEW_SNIPPET_SOURCE,'''
+replace = '''
+                "reviewRating.bestRating",
+            ],
+            content,
+            REVIEW_SNIPPET_SOURCE,'''
+expect = "killed"
+
+[[mutation]]
+id = "review_snippet"
+file = "src/structured_data/rules.rs"
+kind = "drop-requirement"
+test = "korpus"
+find = '''
+        if !any_present(rating, &["ratingCount", "reviewCount"]) {'''
+replace = '''
+        if false {'''
+expect = "killed"
+
+[[mutation]]
+id = "review_snippet"
+file = "src/structured_data/rules.rs"
+kind = "drop-condition"
+test = "korpus"
+find = '''
+    if reviews.is_empty() && ratings.is_empty() {'''
+replace = '''
+    if false {'''
+expect = "killed"
+
+[[mutation]]
+id = "review_snippet"
+file = "src/structured_data/rules.rs"
+kind = "drop-condition"
+test = "korpus"
+find = '''
+                .any(|t| t == "EmployerAggregateRating")'''
+replace = '''
+                .any(|_| false)'''
+expect = "killed"
+
+[[mutation]]
+id = "review_snippet"
+file = "src/structured_data/rules.rs"
+kind = "drop-condition"
+test = "korpus"
+find = '''
+    if super::vocab::is_subtype_of(schema_type, "Organization") {
+        result
+            .manual_review'''
+replace = '''
+    if false {
+        result
+            .manual_review'''
+expect = "killed"
+
+[[mutation]]
+id = "review_snippet"
+file = "src/structured_data/rules.rs"
+kind = "drop-requirement"
+test = "korpus"
+find = '''
+        &["name"],
+        &[],
+        content,
+        REVIEW_SNIPPET_SOURCE,'''
+replace = '''
+        &[],
+        &[],
+        content,
+        REVIEW_SNIPPET_SOURCE,'''
+expect = "killed"

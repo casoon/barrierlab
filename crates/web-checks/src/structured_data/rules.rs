@@ -51,6 +51,16 @@ const IMAGE_METADATA_SOURCE: &str =
     "https://developers.google.com/search/docs/appearance/structured-data/image-license-metadata";
 const PAYWALLED_CONTENT_SOURCE: &str =
     "https://developers.google.com/search/docs/appearance/structured-data/paywalled-content";
+const DISCUSSION_FORUM_SOURCE: &str =
+    "https://developers.google.com/search/docs/appearance/structured-data/discussion-forum";
+const QA_PAGE_SOURCE: &str =
+    "https://developers.google.com/search/docs/appearance/structured-data/qapage";
+const COURSE_SOURCE: &str =
+    "https://developers.google.com/search/docs/appearance/structured-data/course";
+const EMPLOYER_RATING_SOURCE: &str =
+    "https://developers.google.com/search/docs/appearance/structured-data/employer-rating";
+const REVIEW_SNIPPET_SOURCE: &str =
+    "https://developers.google.com/search/docs/appearance/structured-data/review-snippet";
 const WEBPAGE_SOURCE: &str = "https://schema.org/WebPage";
 const WEBSITE_SOURCE: &str = "https://schema.org/WebSite";
 const PERSON_SOURCE: &str = "https://schema.org/Person";
@@ -86,12 +96,17 @@ pub enum SchemaFeature {
     CollectionPage,
     ImageMetadata,
     PaywalledContent,
+    DiscussionForum,
+    QaPage,
+    CourseList,
+    EmployerAggregateRating,
+    ReviewSnippet,
 }
 
 impl SchemaFeature {
     /// Alle Merkmale in Deklarationsreihenfolge — für Hosts, die ein Inventar
     /// oder eine Abdeckung darüber führen.
-    pub const ALL: [SchemaFeature; 23] = [
+    pub const ALL: [SchemaFeature; 28] = [
         Self::ProductSnippet,
         Self::MerchantListing,
         Self::Article,
@@ -115,6 +130,11 @@ impl SchemaFeature {
         Self::CollectionPage,
         Self::ImageMetadata,
         Self::PaywalledContent,
+        Self::DiscussionForum,
+        Self::QaPage,
+        Self::CourseList,
+        Self::EmployerAggregateRating,
+        Self::ReviewSnippet,
     ];
 
     /// Stabiler Schlüssel, gleich der serde-Form.
@@ -143,6 +163,11 @@ impl SchemaFeature {
             Self::CollectionPage => "collection_page",
             Self::ImageMetadata => "image_metadata",
             Self::PaywalledContent => "paywalled_content",
+            Self::DiscussionForum => "discussion_forum",
+            Self::QaPage => "qa_page",
+            Self::CourseList => "course_list",
+            Self::EmployerAggregateRating => "employer_aggregate_rating",
+            Self::ReviewSnippet => "review_snippet",
         }
     }
 }
@@ -219,6 +244,9 @@ pub enum ManualReview {
     ProfilePageSubject,
     /// Jede URL eindeutig und kanonisch, in der sichtbaren Liste enthalten?
     ItemListCanonicalUrls,
+    /// Organisation oder lokales Unternehmen mit eigener Bewertung: Google
+    /// schließt selbst gesteuerte Bewertungen vom Sterne-Ergebnis aus.
+    ReviewNotSelfServing,
 }
 
 /// Ob ein Produkt auf einer kaufbaren Detailseite steht. Nur dann bewertet
@@ -234,7 +262,9 @@ pub enum ProductRuleContext {
 /// Bewertet einen Knoten für einen seiner Typen. Ein Typ ohne Profil ergibt
 /// nichts; ein Produkt ergibt zwei Bewertungen (Product Snippet und Merchant
 /// Listing). Ein Werk mit `isAccessibleForFree: false` ergibt zusätzlich die
-/// Bewertung für Paywall-Inhalte, neben dem Profil seines Typs.
+/// Bewertung für Paywall-Inhalte, neben dem Profil seines Typs. Ein Knoten
+/// eines von Googles Rezensions-Snippet unterstützten Typs mit `review` oder
+/// `aggregateRating` ergibt zusätzlich die Bewertung dieser Angaben.
 /// `node_index` wird unverändert übernommen.
 pub fn assess_node(
     node_index: usize,
@@ -245,6 +275,12 @@ pub fn assess_node(
     let mut results = assess_profile(node_index, schema_type, content, product_context);
     if super::vocab::is_subtype_of(schema_type, "CreativeWork") && is_paywalled(content) {
         results.push(assess_paywalled_content(node_index, schema_type, content));
+    }
+    if REVIEW_SNIPPET_ITEM_TYPES
+        .iter()
+        .any(|item_type| super::vocab::is_subtype_of(schema_type, item_type))
+    {
+        results.extend(assess_review_snippet_host(node_index, schema_type, content));
     }
     results
 }
@@ -368,7 +404,11 @@ fn assess_profile(
                 COLLECTION_PAGE_SOURCE,
             ),
         ],
-        "ItemList" => vec![assess_item_list(node_index, content)],
+        "ItemList" => {
+            let mut results = vec![assess_item_list(node_index, content)];
+            results.extend(assess_course_list(node_index, content));
+            results
+        }
         "ImageObject" => vec![assessment(
             node_index,
             schema_type,
@@ -389,6 +429,59 @@ fn assess_profile(
             ],
             content,
             IMAGE_METADATA_SOURCE,
+        )],
+        "DiscussionForumPosting" | "SocialMediaPosting" => {
+            // Beide waren bisher Artikel (schema.org: SocialMediaPosting ⊂ Article).
+            let mut results = vec![assess_discussion_forum(node_index, schema_type, content)];
+            results.extend(assess_as_parent(
+                node_index,
+                schema_type,
+                "Article",
+                content,
+                product_context,
+            ));
+            results
+        }
+        "QAPage" => {
+            let mut results = vec![assess_qa_page(node_index, content)];
+            results.extend(assess_as_parent(
+                node_index,
+                schema_type,
+                "WebPage",
+                content,
+                product_context,
+            ));
+            results
+        }
+        "Course" => vec![assess_course(node_index, content)],
+        "EmployerAggregateRating" => vec![assess_employer_rating(node_index, content)],
+        "Review" => vec![assessment(
+            node_index,
+            schema_type,
+            SchemaFeature::ReviewSnippet,
+            SchemaFeatureAvailability::General,
+            &["author", "itemReviewed.name", "reviewRating.ratingValue"],
+            &[
+                "datePublished",
+                "reviewRating.bestRating",
+                "reviewRating.worstRating",
+            ],
+            content,
+            REVIEW_SNIPPET_SOURCE,
+        )],
+        "AggregateRating" => vec![assessment(
+            node_index,
+            schema_type,
+            SchemaFeature::ReviewSnippet,
+            SchemaFeatureAvailability::General,
+            &[
+                "itemReviewed.name",
+                "ratingValue",
+                "ratingCount | reviewCount",
+            ],
+            &["bestRating", "worstRating"],
+            content,
+            REVIEW_SNIPPET_SOURCE,
         )],
         "WebPage" => vec![assessment(
             node_index,
@@ -1020,6 +1113,324 @@ fn assess_paywalled_content(
     result
 }
 
+/// Typen, für die Google Rezensions-Snippets dokumentiert (Review snippet,
+/// „Supported types“). Untertypen zählen mit.
+const REVIEW_SNIPPET_ITEM_TYPES: &[&str] = &[
+    "Book",
+    "Course",
+    "CreativeWorkSeason",
+    "CreativeWorkSeries",
+    "Episode",
+    "Event",
+    "Game",
+    "HowTo",
+    "LocalBusiness",
+    "MediaObject",
+    "Movie",
+    "MusicPlaylist",
+    "MusicRecording",
+    "Organization",
+    "Product",
+    "Recipe",
+    "SoftwareApplication",
+];
+
+/// Google, Review snippet: `Review` braucht `author` und
+/// `reviewRating.ratingValue`, `AggregateRating` `ratingValue` und
+/// `ratingCount` oder `reviewCount`; `itemReviewed` entfällt, wenn die Angabe
+/// im bewerteten Knoten steckt — dann zählt dessen `name`. Ohne `review` und
+/// `aggregateRating` gibt es nichts zu bewerten. Googles
+/// `EmployerAggregateRating` hat ein eigenes Profil.
+fn assess_review_snippet_host(
+    node_index: usize,
+    schema_type: &str,
+    content: &Value,
+) -> Option<SchemaRuleAssessment> {
+    let reviews = values_at(content, "review");
+    let ratings: Vec<&Value> = values_at(content, "aggregateRating")
+        .into_iter()
+        .filter(|rating| {
+            !super::parse::extract_types(rating)
+                .iter()
+                .any(|t| t == "EmployerAggregateRating")
+        })
+        .collect();
+    if reviews.is_empty() && ratings.is_empty() {
+        return None;
+    }
+    let mut result = assessment(
+        node_index,
+        schema_type,
+        SchemaFeature::ReviewSnippet,
+        SchemaFeatureAvailability::General,
+        &["name"],
+        &[],
+        content,
+        REVIEW_SNIPPET_SOURCE,
+    );
+    let mut recommended = 0usize;
+    for (index, review) in reviews.iter().enumerate() {
+        let prefix = indexed("review", reviews.len(), index);
+        for property in ["author", "reviewRating.ratingValue"] {
+            if !is_present_at(review, property) {
+                result.missing_required.push(format!("{prefix}.{property}"));
+            }
+        }
+        for property in [
+            "datePublished",
+            "reviewRating.bestRating",
+            "reviewRating.worstRating",
+        ] {
+            recommended += 1;
+            if !is_present_at(review, property) {
+                result
+                    .missing_recommended
+                    .push(format!("{prefix}.{property}"));
+            }
+        }
+    }
+    for (index, rating) in ratings.iter().enumerate() {
+        let prefix = indexed("aggregateRating", ratings.len(), index);
+        if !is_present_at(rating, "ratingValue") {
+            result
+                .missing_required
+                .push(format!("{prefix}.ratingValue"));
+        }
+        if !any_present(rating, &["ratingCount", "reviewCount"]) {
+            result
+                .missing_required
+                .push(format!("{prefix}.ratingCount | {prefix}.reviewCount"));
+        }
+        for property in ["bestRating", "worstRating"] {
+            recommended += 1;
+            if !is_present_at(rating, property) {
+                result
+                    .missing_recommended
+                    .push(format!("{prefix}.{property}"));
+            }
+        }
+    }
+    result.quality_score =
+        Some(((recommended - result.missing_recommended.len()) * 100 / recommended) as u32);
+    if super::vocab::is_subtype_of(schema_type, "Organization") {
+        result
+            .manual_review
+            .push(ManualReview::ReviewNotSelfServing);
+    }
+    finalize_required_status(&mut result);
+    Some(result)
+}
+
+/// Google, Discussion forum: Pflicht sind `author` mit `author.name`,
+/// `datePublished` und eines von `text`, `image`, `video`. Google nimmt die
+/// Angabe aus, wenn der Beitrag eine andere Seite mit eigener `url` abbildet
+/// (spätere Seiten eines Threads, Kategorieseiten); das lässt sich im Markup
+/// nicht erkennen und bleibt Sache des Hosts.
+fn assess_discussion_forum(
+    node_index: usize,
+    schema_type: &str,
+    content: &Value,
+) -> SchemaRuleAssessment {
+    assessment(
+        node_index,
+        schema_type,
+        SchemaFeature::DiscussionForum,
+        SchemaFeatureAvailability::General,
+        &[
+            "author",
+            "author.name",
+            "datePublished",
+            "text | image | video",
+        ],
+        &[
+            "author.url",
+            "comment",
+            "commentCount",
+            "dateModified",
+            "headline",
+            "interactionStatistic",
+            "isPartOf",
+            "url",
+        ],
+        content,
+        DISCUSSION_FORUM_SOURCE,
+    )
+}
+
+/// Google, Q&A page: `QAPage.mainEntity` ist die `Question` mit `name`,
+/// `answerCount` (auch 0) und `acceptedAnswer` oder `suggestedAnswer`; jede
+/// `Answer` braucht `text`. Empfohlen am Fragenden und an den Antworten.
+fn assess_qa_page(node_index: usize, content: &Value) -> SchemaRuleAssessment {
+    let mut result = assessment(
+        node_index,
+        "QAPage",
+        SchemaFeature::QaPage,
+        SchemaFeatureAvailability::General,
+        &["mainEntity"],
+        &[],
+        content,
+        QA_PAGE_SOURCE,
+    );
+    let questions = values_at(content, "mainEntity");
+    let mut recommended = 0usize;
+    for (index, question) in questions.iter().enumerate() {
+        let prefix = indexed("mainEntity", questions.len(), index);
+        for property in ["name", "answerCount"] {
+            if !is_present_at(question, property) {
+                result.missing_required.push(format!("{prefix}.{property}"));
+            }
+        }
+        if !any_present(question, &["acceptedAnswer", "suggestedAnswer"]) {
+            result.missing_required.push(format!(
+                "{prefix}.acceptedAnswer | {prefix}.suggestedAnswer"
+            ));
+        }
+        for property in ["author", "datePublished", "text", "upvoteCount"] {
+            recommended += 1;
+            if !is_present_at(question, property) {
+                result
+                    .missing_recommended
+                    .push(format!("{prefix}.{property}"));
+            }
+        }
+        for key in ["acceptedAnswer", "suggestedAnswer"] {
+            let answers = values_at(question, key);
+            for (answer_index, answer) in answers.iter().enumerate() {
+                let answer_prefix =
+                    indexed(&format!("{prefix}.{key}"), answers.len(), answer_index);
+                if !is_present_at(answer, "text") {
+                    result
+                        .missing_required
+                        .push(format!("{answer_prefix}.text"));
+                }
+                for property in ["url", "author", "datePublished", "upvoteCount"] {
+                    recommended += 1;
+                    if !is_present_at(answer, property) {
+                        result
+                            .missing_recommended
+                            .push(format!("{answer_prefix}.{property}"));
+                    }
+                }
+            }
+        }
+    }
+    result.quality_score = ((recommended - result.missing_recommended.len()) * 100)
+        .checked_div(recommended)
+        .map(|score| score as u32);
+    finalize_required_status(&mut result);
+    result
+}
+
+/// Google, Course list: Pflicht je Kurs `name` und `description`, empfohlen
+/// `provider`. Die Kursinfo (einzelne Kursseite) hat Google eingestellt; die
+/// Kursliste gilt nur im Karussell einer Übersichtsseite, deshalb
+/// `ContextDependent`.
+fn assess_course(node_index: usize, content: &Value) -> SchemaRuleAssessment {
+    assessment(
+        node_index,
+        "Course",
+        SchemaFeature::CourseList,
+        SchemaFeatureAvailability::ContextDependent,
+        &["name", "description"],
+        &["provider"],
+        content,
+        COURSE_SOURCE,
+    )
+}
+
+/// Google, Course list: ein Karussell aus `ItemList` mit `Course`-Einträgen,
+/// mindestens drei, je mit `name` und `description` (empfohlen `provider`).
+/// `position` und `url` prüft das `ItemList`-Profil. Eine Liste ohne
+/// `Course`-Eintrag ist keine Kursliste.
+fn assess_course_list(node_index: usize, content: &Value) -> Option<SchemaRuleAssessment> {
+    let courses: Vec<(usize, &Value)> = values_at(content, "itemListElement")
+        .into_iter()
+        .enumerate()
+        .filter_map(|(index, entry)| {
+            let course = entry.get("item").unwrap_or(entry);
+            super::parse::extract_types(course)
+                .iter()
+                .any(|t| t == "Course")
+                .then_some((index, course))
+        })
+        .collect();
+    if courses.is_empty() {
+        return None;
+    }
+    let mut result = assessment(
+        node_index,
+        "ItemList",
+        SchemaFeature::CourseList,
+        SchemaFeatureAvailability::ContextDependent,
+        &[],
+        &[],
+        content,
+        COURSE_SOURCE,
+    );
+    if courses.len() < 3 {
+        result
+            .missing_required
+            .push("itemListElement (at least 3 courses)".to_string());
+    }
+    for &(index, course) in &courses {
+        for property in ["name", "description"] {
+            if !is_present_at(course, property) {
+                result
+                    .missing_required
+                    .push(format!("itemListElement[{index}].item.{property}"));
+            }
+        }
+        if !is_present_at(course, "provider") {
+            result
+                .missing_recommended
+                .push(format!("itemListElement[{index}].item.provider"));
+        }
+    }
+    result.quality_score =
+        Some(((courses.len() - result.missing_recommended.len()) * 100 / courses.len()) as u32);
+    finalize_required_status(&mut result);
+    Some(result)
+}
+
+/// Google, Employer aggregate rating: Pflicht sind `itemReviewed` (eine
+/// bestimmte `Organization`), `ratingValue` und `ratingCount` oder
+/// `reviewCount`; empfohlen `bestRating` und `worstRating`.
+fn assess_employer_rating(node_index: usize, content: &Value) -> SchemaRuleAssessment {
+    let mut result = assessment(
+        node_index,
+        "EmployerAggregateRating",
+        SchemaFeature::EmployerAggregateRating,
+        SchemaFeatureAvailability::General,
+        &["itemReviewed", "ratingValue", "ratingCount | reviewCount"],
+        &["bestRating", "worstRating"],
+        content,
+        EMPLOYER_RATING_SOURCE,
+    );
+    let reviewed = values_at(content, "itemReviewed");
+    if !reviewed.is_empty()
+        && !reviewed.iter().any(|item| {
+            super::parse::extract_types(item)
+                .iter()
+                .any(|t| super::vocab::is_subtype_of(t, "Organization"))
+        })
+    {
+        result
+            .missing_required
+            .push("itemReviewed.@type = Organization".to_string());
+    }
+    finalize_required_status(&mut result);
+    result
+}
+
+/// Pfad eines Eintrags: ohne Index, wenn es nur einen gibt.
+fn indexed(base: &str, len: usize, index: usize) -> String {
+    if len == 1 {
+        base.to_string()
+    } else {
+        format!("{base}[{index}]")
+    }
+}
+
 fn assess_breadcrumb(node_index: usize, content: &Value) -> SchemaRuleAssessment {
     let mut result = assessment(
         node_index,
@@ -1503,6 +1914,33 @@ mod tests {
                 .missing_required
                 .iter()
                 .any(|property| property.starts_with("applicantLocationRequirements"))
+        );
+    }
+
+    #[test]
+    fn forum_and_qa_types_keep_their_article_and_web_page_profiles() {
+        let features = |schema_type: &str| -> Vec<SchemaFeature> {
+            assess_node(
+                0,
+                schema_type,
+                &serde_json::json!({}),
+                ProductRuleContext::Indeterminate,
+            )
+            .iter()
+            .map(|a| a.feature)
+            .collect()
+        };
+        assert_eq!(
+            features("DiscussionForumPosting"),
+            [SchemaFeature::DiscussionForum, SchemaFeature::Article]
+        );
+        assert_eq!(
+            features("SocialMediaPosting"),
+            [SchemaFeature::DiscussionForum, SchemaFeature::Article]
+        );
+        assert_eq!(
+            features("QAPage"),
+            [SchemaFeature::QaPage, SchemaFeature::WebPage]
         );
     }
 

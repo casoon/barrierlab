@@ -47,7 +47,7 @@ types are hand-written and a test compares their fields with the serialisation.
 
 `packages/structured-data-wasm/build.mjs` builds like the other WASM packages
 (`[profile.wasm-release]`, the `wasm-bindgen` CLI of `Cargo.lock`, `wasm-opt -Oz` if present) and
-checks the size budget (66 KiB gzip; measured 64.2 KiB without `wasm-opt`). `npm test` runs the
+checks the size budget (69 KiB gzip; measured 67.5 KiB with `wasm-opt`, 65.0 KiB before the forum, Q&A, course list, employer rating and review snippet profiles). `npm test` runs the
 Node tests against `pkg/`.
 
 ## Dependencies
