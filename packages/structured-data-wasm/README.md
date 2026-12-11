@@ -23,6 +23,11 @@ page.blocks[0].nodes[0].assessments; // SchemaRuleAssessment[]
   `assessments` and `vocab_issues`) and `duplicate_types`.
 - `rulesetVersion()` and `schemaOrgVersion()` return the versions of the rule table and the
   bundled schema.org vocabulary.
+- `collectTypes(scripts)` lists the types on one page; union them over all pages and pass them to
+  `assessSiteProfile(profile, foundTypes, ignore?)`, which returns the commonly expected types of
+  a site kind (`company`, `local_business`, `blog`, `shop`, `software`, `agency`, `docs`, `event`,
+  `association`, `person`, `none`) that occur nowhere in the build, as `{ alternatives, reason }`.
+  Hints only. `siteProfiles()` lists all profiles with their expectations.
 
 ## License
 

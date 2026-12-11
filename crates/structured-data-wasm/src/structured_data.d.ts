@@ -142,3 +142,57 @@ export function rulesetVersion(): string;
 
 /** Version des gebündelten schema.org-Vokabulars (`SCHEMA_ORG_VERSION`). */
 export function schemaOrgVersion(): string;
+
+/** Die Art einer Website, für die eine Erwartungsliste gilt; `none` erwartet nichts. */
+export type SiteProfile =
+  | "company"
+  | "local_business"
+  | "blog"
+  | "shop"
+  | "software"
+  | "agency"
+  | "docs"
+  | "event"
+  | "association"
+  | "person"
+  | "none";
+
+/** Eine Erwartung des Profils: erfüllt, wenn irgendeine Alternative (oder eine Unterart) im Build vorkommt. */
+export interface Expectation {
+  /** schema.org-Typnamen; `["Service", "Product"]` heißt „einer von beiden". */
+  alternatives: string[];
+  /** Warum das Profil den Typ erwartet; kurz, mit Quelle. */
+  reason: string;
+}
+
+/** Eine nicht erfüllte Erwartung. */
+export type MissingExpectation = Expectation;
+
+export interface SiteProfileInfo {
+  profile: SiteProfile;
+  /** In fester Reihenfolge; bei `none` leer. */
+  expectations: Expectation[];
+}
+
+/**
+ * Die Typen, die in den JSON-LD-Blöcken **einer Seite** vorkommen, sortiert und ohne
+ * Wiederholung: Knoten (auch in `@graph` und Wurzel-Listen) und darin verschachtelte Objekte. Ein
+ * Host vereinigt die Ergebnisse aller Seiten und übergibt sie an `assessSiteProfile`.
+ */
+export function collectTypes(scripts: string[]): string[];
+
+/**
+ * Welche üblichen Typen des Profils im ganzen Build nirgends vorkommen, in der Reihenfolge der
+ * Profilliste. `foundTypes` sind die Typen aller Seiten; auch eine Unterart erfüllt (eine
+ * `ProfessionalService` erfüllt `Organization` und `LocalBusiness`). `ignore` nennt Typen, die
+ * bewusst fehlen: Erwartungen, deren Alternativen einen davon enthalten, entfallen. Nur
+ * Hinweise, nie ein Fehler. Wirft bei einem unbekannten Profil.
+ */
+export function assessSiteProfile(
+  profile: SiteProfile,
+  foundTypes: string[],
+  ignore?: string[],
+): MissingExpectation[];
+
+/** Alle Profile mit ihren Erwartungen, in fester Reihenfolge (`none` zuletzt). */
+export function siteProfiles(): SiteProfileInfo[];

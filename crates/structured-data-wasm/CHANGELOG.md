@@ -11,5 +11,6 @@ Alle nennenswerten Änderungen an `structured-data-wasm` stehen hier. Das Format
 
 ### Added
 
+- **api:** `assessSiteProfile(profile, foundTypes, ignore?)` meldet, welche üblichen Typen eines Seitenprofils im ganzen Build fehlen (wirft bei einem unbekannten Profil), `siteProfiles()` listet alle Profile mit ihren Erwartungen, `collectTypes(scripts)` die Typen einer Seite; dazu die Typen `SiteProfile`, `Expectation`, `MissingExpectation`, `SiteProfileInfo`. Das Größenbudget steigt von 69 auf 76 KiB gzip (gemessen 73,5 KiB, vorher 67,5 KiB).
 - **api:** `assess(scripts, productContext?)` liest die JSON-LD-Blöcke einer Seite und liefert je Block Strukturprobleme und je Knoten die Bewertungen der Merkmalsprofile (fehlende Pflicht- und Empfehlungspfade, Quelle, Stand), Vokabularprobleme und die Typen, die in mehreren Blöcken stehen; dazu `rulesetVersion()` und `schemaOrgVersion()`.
 - **types:** `structured_data.d.ts` beschreibt die Ergebnisobjekte; ein Test vergleicht die Felder mit der Serialisierung.

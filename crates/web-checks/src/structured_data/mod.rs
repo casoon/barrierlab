@@ -14,17 +14,26 @@
 //! [`duplicate_types`] meldet Typen, die in mehreren Blöcken derselben Seite
 //! stehen.
 //!
+//! [`assess_site_profile`] meldet für die Art einer Website ([`SiteProfile`]),
+//! welche üblichen Typen im ganzen Build nirgends vorkommen; [`collect_types`]
+//! sammelt dafür die Typen einer Seite.
+//!
 //! Was draußen bleibt: Abgleich mit sichtbarem Inhalt (braucht die gerenderte
-//! Seite), Konsistenz über mehrere Seiten (braucht den ganzen Build),
+//! Seite), Konsistenz über mehrere Seiten (braucht den ganzen Build; nur das Profil
+//! fragt build-weit, ob ein Typ irgendwo vorkommt),
 //! Microdata und RDFa. Befundkennungen, Schweregrade und Texte bildet der Host.
 
 mod parse;
+mod profile;
 mod rules;
 mod vocab;
 
 pub use parse::{
     Block, DuplicateType, Node, StructuralIssue, duplicate_types, extract_types,
     has_schema_org_context, normalize_schema_type, parse_block, parse_blocks,
+};
+pub use profile::{
+    Expectation, MissingExpectation, SiteProfile, assess_site_profile, collect_types,
 };
 pub use rules::{
     ManualReview, ProductRuleContext, RULESET_VERSION, SchemaFeature, SchemaFeatureAvailability,
