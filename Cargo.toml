@@ -72,7 +72,7 @@ a11y-report = { version = "0.31.8", path = "crates/a11y-report" }
 # Ohne Vorgabe-Features: Wer die deutschen Texte braucht, schaltet `de` zu.
 a11y-rules = { version = "0.31.8", path = "crates/a11y-rules", default-features = false }
 a11y-dom = { version = "0.31.8", path = "crates/a11y-dom" }
-web-checks = { version = "0.12.0", path = "crates/web-checks" }
+web-checks = { version = "0.13.0", path = "crates/web-checks" }
 accname = { version = "0.31.8", path = "crates/accname" }
 # Visuelle Audit-Suite
 pixel-diff = { version = "0.1.0", path = "crates/pixel-diff" }

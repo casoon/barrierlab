@@ -1,6 +1,6 @@
 {
   "name": "@casoon/structured-data-wasm",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Structured data profiles as WebAssembly: assess(scripts) reads JSON-LD blocks and reports per node the missing required and recommended paths, vocabulary issues and duplicate types.",
   "license": "MIT",
   "type": "module",
