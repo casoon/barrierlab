@@ -36,7 +36,12 @@ export type SchemaFeature =
   | "creative_work"
   | "collection_page"
   | "image_metadata"
-  | "paywalled_content";
+  | "paywalled_content"
+  | "discussion_forum"
+  | "qa_page"
+  | "course_list"
+  | "employer_aggregate_rating"
+  | "review_snippet";
 
 /** `retired`: Google zeigt kein Rich-Ergebnis mehr (z. B. FAQ seit 7. Mai 2026); das Schema bleibt gültig. */
 export type SchemaFeatureAvailability = "general" | "limited" | "retired" | "context_dependent";
@@ -57,7 +62,8 @@ export type ManualReview =
   | "job_posting_is_open_position"
   | "software_rating_is_genuine"
   | "profile_page_subject"
-  | "item_list_canonical_urls";
+  | "item_list_canonical_urls"
+  | "review_not_self_serving";
 
 /**
  * Bewertung eines Knotens für ein Merkmal. Pfade: `a.b` steigt ab, `a | b` heißt „eines von

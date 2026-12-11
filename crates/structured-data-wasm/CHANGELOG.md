@@ -7,7 +7,7 @@ Alle nennenswerten Änderungen an `structured-data-wasm` stehen hier. Das Format
 
 ### Changed
 
-- **types:** `SchemaFeatureAvailability` kennt `"retired"` (FAQ), `SchemaFeature` kennt `"image_metadata"` und `"paywalled_content"` (aus `web-checks`).
+- **types:** `SchemaFeatureAvailability` kennt `"retired"` (FAQ), `SchemaFeature` kennt `"image_metadata"`, `"paywalled_content"`, `"discussion_forum"`, `"qa_page"`, `"course_list"`, `"employer_aggregate_rating"` und `"review_snippet"`, `ManualReview` kennt `"review_not_self_serving"` (aus `web-checks`).
 
 ### Added
 

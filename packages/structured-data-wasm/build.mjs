@@ -21,11 +21,13 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
- * Größenbudget in KiB gzip: gemessen 64,2 KiB (ohne wasm-opt, das lokal fehlt)
- * bei der ersten Messung, dazu rund 3 % Spielraum (CI misst etwas anders). Eine
+ * Größenbudget in KiB gzip: gemessen 64,2 KiB bei der ersten Messung, dazu
+ * rund 3 % Spielraum (CI misst etwas anders). Auf 69 angehoben, weil die
+ * Profile Diskussionsforum, Q&A, Kursliste, Arbeitgeberbewertung und
+ * Rezensions-Snippet das Artefakt von 65,0 auf 67,5 KiB wachsen lassen. Eine
  * Anhebung ist eine Entscheidung, kein Nebeneffekt.
  */
-const BUDGET_KIB = 66;
+const BUDGET_KIB = 69;
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = dirname(dirname(here));
