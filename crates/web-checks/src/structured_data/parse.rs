@@ -260,10 +260,12 @@ pub struct DuplicateType {
 /// wird nie in sich selbst aufgelöst, und die Tiefe ist begrenzt, damit
 /// Kreise enden. Die Knoten der Blöcke selbst bleiben unverändert.
 pub fn resolve_references(blocks: &[Block]) -> Vec<Vec<Value>> {
-    let mut index: std::collections::HashMap<&str, &Value> = std::collections::HashMap::new();
+    let mut index: Vec<(&str, &Value)> = Vec::new();
     for node in blocks.iter().flat_map(|block| &block.nodes) {
         if let Some(id) = node.content.get("@id").and_then(Value::as_str) {
-            index.entry(id).or_insert(&node.content);
+            if !index.iter().any(|(known, _)| *known == id) {
+                index.push((id, &node.content));
+            }
         }
     }
     blocks
@@ -279,7 +281,9 @@ pub fn resolve_references(blocks: &[Block]) -> Vec<Vec<Value>> {
                         .and_then(Value::as_str)
                         .into_iter()
                         .collect();
-                    resolve_children(&node.content, &index, &mut seen)
+                    let mut content = node.content.clone();
+                    resolve_children(&mut content, &index, &mut seen);
+                    content
                 })
                 .collect()
         })
@@ -289,64 +293,52 @@ pub fn resolve_references(blocks: &[Block]) -> Vec<Vec<Value>> {
 /// Maximale Verschachtelung aufgelöster Verweise.
 const MAX_REFERENCE_DEPTH: usize = 4;
 
-/// Der Knoten selbst bleibt, seine Werte werden aufgelöst.
-fn resolve_children<'a>(
-    node: &'a Value,
-    index: &std::collections::HashMap<&'a str, &'a Value>,
-    seen: &mut Vec<&'a str>,
-) -> Value {
-    match node {
-        Value::Object(object) => Value::Object(
-            object
-                .iter()
-                .map(|(key, value)| {
-                    let resolved = if key == "@context" || key == "@id" {
-                        value.clone()
-                    } else {
-                        resolve_value(value, index, seen)
-                    };
-                    (key.clone(), resolved)
-                })
-                .collect(),
-        ),
-        other => other.clone(),
+/// Löst die Werte eines Knotens auf; `@id` und `@context` am Knoten selbst bleiben.
+fn resolve_children<'a>(node: &mut Value, index: &[(&'a str, &'a Value)], seen: &mut Vec<&'a str>) {
+    if let Value::Object(object) = node {
+        for (key, value) in object.iter_mut() {
+            if key != "@context" && key != "@id" {
+                resolve_value(value, index, seen);
+            }
+        }
     }
 }
 
-fn resolve_value<'a>(
-    value: &'a Value,
-    index: &std::collections::HashMap<&'a str, &'a Value>,
-    seen: &mut Vec<&'a str>,
-) -> Value {
+fn resolve_value<'a>(value: &mut Value, index: &[(&'a str, &'a Value)], seen: &mut Vec<&'a str>) {
     match value {
-        Value::Array(items) => Value::Array(
-            items
-                .iter()
-                .map(|item| resolve_value(item, index, seen))
-                .collect(),
-        ),
+        Value::Array(items) => {
+            for item in items {
+                resolve_value(item, index, seen);
+            }
+        }
         Value::Object(object) => {
             let target = object
                 .get("@id")
                 .and_then(Value::as_str)
                 .filter(|id| seen.len() < MAX_REFERENCE_DEPTH && !seen.contains(id))
-                .and_then(|id| index.get(id).map(|target| (id, *target)));
-            match target {
-                Some((id, target)) => {
-                    seen.push(id);
-                    let mut merged = resolve_children(target, index, seen);
-                    if let (Value::Object(merged), Value::Object(own)) =
-                        (&mut merged, resolve_children(value, index, seen))
-                    {
-                        merged.extend(own);
+                .and_then(|id| {
+                    index
+                        .iter()
+                        .find(|(known, _)| *known == id)
+                        .map(|(known, target)| (*known, *target))
+                });
+            if let Some((id, target)) = target {
+                seen.push(id);
+                let mut merged = target.clone();
+                resolve_children(&mut merged, index, seen);
+                resolve_children(value, index, seen);
+                seen.pop();
+                if let (Value::Object(merged), Value::Object(own)) = (&mut merged, &mut *value) {
+                    for (key, own_value) in std::mem::take(own) {
+                        merged.insert(key, own_value);
                     }
-                    seen.pop();
-                    merged
                 }
-                None => resolve_children(value, index, seen),
+                *value = merged;
+            } else {
+                resolve_children(value, index, seen);
             }
         }
-        other => other.clone(),
+        _ => {}
     }
 }
 
