@@ -12,9 +12,9 @@ passed.
 
 ## Status
 
-npm package `@casoon/a11y-browser`, **not yet published**. Released like the other npm packages
-(tag prefix `a11y-browser-npm-v` in `release-npm.yml`); the first version is published by hand and
-the npm Trusted Publisher registered afterwards ([Releases](../releasing.md)). The code was moved
+npm package `@casoon/a11y-browser`, published since 0.1.0. Released like the other npm packages
+(tag prefix `a11y-browser-npm-v` in `release-npm.yml`, npm Trusted Publishing,
+[Releases](../releasing.md)); 0.1.0 was published by hand and carries no provenance. The code was moved
 here from the LiveAudit repository so that LiveAudit, astro-webvitals and other tools share one
 collector; comments in the sources still refer to LiveAudit decisions.
 

@@ -2,7 +2,7 @@
 
 The JSON-LD profiles of [web-checks](https://casoon.github.io/barrierlab/docs/packages/web-checks/)
 as WebAssembly, for the browser, Node and Workers. The package translates, it does not judge:
-the rules live in the Rust crate. Not yet published to npm.
+the rules live in the Rust crate.
 
 ```js
 // Node
