@@ -11,13 +11,13 @@ the whole build. The package translates, it does not judge.
 
 ## Status
 
-Crate and npm package `@casoon/structured-data-wasm`, **not yet published**. The npm package
-is released like the other WASM packages (tag prefix `structured-data-wasm-npm-v` in
-`release-npm.yml`); the npm Trusted Publisher must be registered before the first tag. The crate
-is `publish = false`; whether it is published to crates.io as well is decided at the first release
-([Releases](https://github.com/casoon/barrierlab/blob/main/docs/releasing.md)). Intended use:
-validating generated JSON-LD in `@casoon/astro-structured-data` with the same rules as
-astro-post-audit and auditmysite.
+npm package `@casoon/structured-data-wasm`, published since 0.1.0. It is released like the other
+WASM packages (tag prefix `structured-data-wasm-npm-v` in `release-npm.yml`, npm Trusted
+Publishing, [Releases](https://github.com/casoon/barrierlab/blob/main/docs/releasing.md)); 0.1.0
+was published by hand and carries no provenance. The crate stays `publish = false`: the npm
+package is its only consumer-facing form. Used by `@casoon/astro-structured-data` (build and Dev
+Toolbar) and the `@casoon/astro-webvitals` debug overlay, with the same rules as astro-post-audit
+and auditmysite.
 
 ## Structure
 
