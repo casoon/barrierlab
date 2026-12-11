@@ -462,11 +462,15 @@ fn assess_profile(
                 SchemaFeature::ReviewSnippet,
                 SchemaFeatureAvailability::General,
                 &["author", "itemReviewed.name", "reviewRating.ratingValue"],
-                &[
-                    "datePublished",
-                    "reviewRating.bestRating",
-                    "reviewRating.worstRating",
-                ],
+                if on_default_scale(content, "reviewRating.ratingValue") {
+                    &["datePublished"]
+                } else {
+                    &[
+                        "datePublished",
+                        "reviewRating.bestRating",
+                        "reviewRating.worstRating",
+                    ]
+                },
                 content,
                 REVIEW_SNIPPET_SOURCE,
             );
@@ -486,7 +490,11 @@ fn assess_profile(
                     "ratingValue",
                     "ratingCount | reviewCount",
                 ],
-                &["bestRating", "worstRating"],
+                if on_default_scale(content, "ratingValue") {
+                    &[]
+                } else {
+                    &["bestRating", "worstRating"]
+                },
                 content,
                 REVIEW_SNIPPET_SOURCE,
             );
@@ -1227,11 +1235,16 @@ fn assess_review_snippet_host(
             }
         }
         check_author_name_length(&mut result, review, &format!("{prefix}."));
-        for property in [
-            "datePublished",
-            "reviewRating.bestRating",
-            "reviewRating.worstRating",
-        ] {
+        let scale_properties: &[&str] = if on_default_scale(review, "reviewRating.ratingValue") {
+            &["datePublished"]
+        } else {
+            &[
+                "datePublished",
+                "reviewRating.bestRating",
+                "reviewRating.worstRating",
+            ]
+        };
+        for &property in scale_properties {
             recommended += 1;
             if !is_present_at(review, property) {
                 result
@@ -1252,7 +1265,12 @@ fn assess_review_snippet_host(
                 .missing_required
                 .push(format!("{prefix}.ratingCount | {prefix}.reviewCount"));
         }
-        for property in ["bestRating", "worstRating"] {
+        let scale_properties: &[&str] = if on_default_scale(rating, "ratingValue") {
+            &[]
+        } else {
+            &["bestRating", "worstRating"]
+        };
+        for &property in scale_properties {
             recommended += 1;
             if !is_present_at(rating, property) {
                 result
@@ -1261,8 +1279,9 @@ fn assess_review_snippet_host(
             }
         }
     }
-    result.quality_score =
-        Some(((recommended - result.missing_recommended.len()) * 100 / recommended) as u32);
+    result.quality_score = ((recommended - result.missing_recommended.len()) * 100)
+        .checked_div(recommended)
+        .map(|score| score as u32);
     if super::vocab::is_subtype_of(schema_type, "Organization") {
         result
             .manual_review
@@ -1634,6 +1653,13 @@ fn values_at_path<'a>(value: &'a Value, path: &str) -> Vec<&'a Value> {
     let mut output = Vec::new();
     collect(value, &path.split('.').collect::<Vec<_>>(), &mut output);
     output
+}
+
+/// Google, Review snippet: ohne `bestRating`/`worstRating` gilt die 5-Punkte-Skala von 1 bis 5.
+/// Liegt der Wert darin, sind beide Angaben nichts, was fehlt. Prozent, Brüche und Werte
+/// außerhalb von 1–5 deuten auf eine andere Skala und behalten die Empfehlung.
+fn on_default_scale(value: &Value, rating_path: &str) -> bool {
+    number_at(value, rating_path).is_some_and(|rating| (1.0..=5.0).contains(&rating))
 }
 
 fn number_at(value: &Value, path: &str) -> Option<f64> {

@@ -605,16 +605,40 @@ file = "src/structured_data/rules.rs"
 kind = "drop-recommendation"
 test = "korpus"
 find = '''
-                    "reviewRating.bestRating",
-                    "reviewRating.worstRating",
-                ],
+                        "reviewRating.bestRating",
+                        "reviewRating.worstRating",
+                    ]
+                },
                 content,
                 REVIEW_SNIPPET_SOURCE,'''
 replace = '''
-                    "reviewRating.bestRating",
-                ],
+                        "reviewRating.bestRating",
+                    ]
+                },
                 content,
                 REVIEW_SNIPPET_SOURCE,'''
+expect = "killed"
+
+[[mutation]]
+id = "review_snippet"
+file = "src/structured_data/rules.rs"
+kind = "drop-condition"
+test = "korpus"
+find = '''
+    number_at(value, rating_path).is_some_and(|rating| (1.0..=5.0).contains(&rating))'''
+replace = '''
+    number_at(value, rating_path).is_some_and(|rating| (1.0..=5.0).contains(&rating) || true)'''
+expect = "killed"
+
+[[mutation]]
+id = "review_snippet"
+file = "src/structured_data/rules.rs"
+kind = "invert"
+test = "korpus"
+find = '''
+    number_at(value, rating_path).is_some_and(|rating| (1.0..=5.0).contains(&rating))'''
+replace = '''
+    number_at(value, rating_path).is_some_and(|rating| (1.0..=4.0).contains(&rating))'''
 expect = "killed"
 
 [[mutation]]
