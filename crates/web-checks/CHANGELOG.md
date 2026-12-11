@@ -5,6 +5,10 @@ Alle nennenswerten Änderungen an `web-checks` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Changed
+
+- **structured_data:** `review_snippet` empfiehlt `bestRating` und `worstRating` nicht mehr, wenn `ratingValue` eine Zahl von 1 bis 5 ist; Google nimmt dann die 5-Punkte-Skala an. Prozent, Brüche und Werte außerhalb von 1–5 behalten die Empfehlung.
+
 ## [0.12.0] - 2026-12-11
 
 ### Breaking

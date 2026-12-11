@@ -583,11 +583,28 @@ fn faelle() -> Vec<Fall> {
         erfuellt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Review","itemReviewed":{"@type":"Book","name":"A Tale"},"author":{"@type":"Person","name":"Bob"},"reviewRating":{"@type":"Rating","ratingValue":4,"bestRating":5,"worstRating":1},"datePublished":"2026-01-01"}"##, RS)
             .nicht_empfohlen(&["datePublished", "reviewRating.bestRating", "reviewRating.worstRating"]),
         erfuellt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Review","itemReviewed":{"@type":"Movie","name":"Film"},"author":"Bob","reviewRating":{"@type":"Rating","ratingValue":"3"}}"##, RS)
-            .empfohlen(&["datePublished", "reviewRating.bestRating", "reviewRating.worstRating"]),
+            .empfohlen(&["datePublished"])
+            .nicht_empfohlen(&["reviewRating.bestRating", "reviewRating.worstRating"]),
+        // Eine andere Skala als 1–5 (Wert darüber, Prozent, Bruch, 0) behält die Empfehlung.
+        erfuellt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Review","itemReviewed":{"@type":"Movie","name":"Film"},"author":"Bob","reviewRating":{"@type":"Rating","ratingValue":8}}"##,
+            "Google: another scale needs bestRating and worstRating")
+            .empfohlen(&["reviewRating.bestRating", "reviewRating.worstRating"]),
+        erfuellt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Review","itemReviewed":{"@type":"Movie","name":"Film"},"author":"Bob","reviewRating":{"@type":"Rating","ratingValue":"60%"}}"##,
+            "Google: a percentage is another scale")
+            .empfohlen(&["reviewRating.bestRating", "reviewRating.worstRating"]),
+        erfuellt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Review","itemReviewed":{"@type":"Movie","name":"Film"},"author":"Bob","reviewRating":{"@type":"Rating","ratingValue":0}}"##,
+            "Google: 0 lies below the default worst rating of 1")
+            .empfohlen(&["reviewRating.bestRating", "reviewRating.worstRating"]),
         fehlt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Review","author":{"@type":"Person","name":"Bob"},"itemReviewed":{"@type":"Book"}}"##,
             &["itemReviewed.name", "reviewRating.ratingValue"], RS),
         erfuellt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"AggregateRating","itemReviewed":{"@type":"Book","name":"A Tale"},"ratingValue":4.4,"ratingCount":89,"bestRating":5}"##, RS)
-            .empfohlen(&["worstRating"]),
+            .nicht_empfohlen(&["bestRating", "worstRating"]),
+        erfuellt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"AggregateRating","itemReviewed":{"@type":"Book","name":"A Tale"},"ratingValue":88,"ratingCount":89}"##,
+            "Google: another scale needs bestRating and worstRating")
+            .empfohlen(&["bestRating", "worstRating"]),
+        erfuellt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"AggregateRating","itemReviewed":{"@type":"Book","name":"A Tale"},"ratingValue":"6/10","ratingCount":89}"##,
+            "Google: a fraction is another scale")
+            .empfohlen(&["bestRating", "worstRating"]),
         fehlt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"AggregateRating","ratingValue":4.4}"##,
             &["itemReviewed.name", "ratingCount | reviewCount"], RS),
         // itemReviewed muss ein unterstützter Typ sein (Untertypen zählen)
@@ -612,7 +629,10 @@ fn faelle() -> Vec<Fall> {
             &["review[1].author.name < 100 characters"], "Google: applies to nested reviews too"),
         // review/aggregateRating an unterstützten Typen
         erfuellt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Product","name":"Gadget","review":{"@type":"Review","author":{"@type":"Person","name":"Bob"},"reviewRating":{"@type":"Rating","ratingValue":5,"bestRating":5},"datePublished":"2026-01-01"},"aggregateRating":{"@type":"AggregateRating","ratingValue":4.4,"reviewCount":89,"bestRating":5,"worstRating":1}}"##, RS)
-            .nicht_empfohlen(&["review.datePublished", "review.reviewRating.bestRating", "aggregateRating.bestRating"]).empfohlen(&["review.reviewRating.worstRating"]),
+            .nicht_empfohlen(&["review.datePublished", "review.reviewRating.bestRating", "review.reviewRating.worstRating", "aggregateRating.bestRating", "aggregateRating.worstRating"]),
+        erfuellt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Product","name":"Gadget","review":{"@type":"Review","author":{"@type":"Person","name":"Bob"},"reviewRating":{"@type":"Rating","ratingValue":88}},"aggregateRating":{"@type":"AggregateRating","ratingValue":"60%","reviewCount":89}}"##,
+            "Google: nested ratings on another scale keep the recommendation")
+            .empfohlen(&["review.reviewRating.bestRating", "review.reviewRating.worstRating", "aggregateRating.bestRating", "aggregateRating.worstRating"]),
         fehlt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Recipe","name":"Cake","aggregateRating":{"@type":"AggregateRating","ratingValue":4.5}}"##,
             &["aggregateRating.ratingCount | aggregateRating.reviewCount"], RS),
         fehlt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Product","name":"Gadget","review":[{"@type":"Review","author":{"@type":"Person","name":"A"},"reviewRating":{"ratingValue":5}},{"@type":"Review","reviewRating":{"ratingValue":4}}]}"##,
