@@ -1,0 +1,59 @@
+---
+title: "a11y-browser"
+description: "The DOM collector for a11y-wasm: reads a live page and hands it to the rules."
+order: 23
+---
+
+`@casoon/a11y-browser` is the browser side of [`a11y-wasm`](a11y-wasm.md): it reads a live DOM
+into the arena the rule engine expects, runs the rules and returns the report. It is a pure
+TypeScript package with no Rust crate and no WASM of its own. The page is read, not changed: the
+inspected subtree is not mutated, and a rule that did not run is reported as not run, never as
+passed.
+
+## Status
+
+npm package `@casoon/a11y-browser`, **not yet published**. Released like the other npm packages
+(tag prefix `a11y-browser-npm-v` in `release-npm.yml`); the first version is published by hand and
+the npm Trusted Publisher registered afterwards ([Releases](../releasing.md)). The code was moved
+here from the LiveAudit repository so that LiveAudit, astro-webvitals and other tools share one
+collector; comments in the sources still refer to LiveAudit decisions.
+
+## Structure
+
+```mermaid
+flowchart LR
+  dom["live DOM"] --> col["collect: arena + shadow roots"]
+  dom --> probes["probes, rendering, media"]
+  col --> scan["scan"]
+  probes --> scan
+  scan --> wasm["@casoon/a11y-wasm: rules"]
+  wasm --> rep["Report per document"]
+  scan -. "same-origin iframe" .-> scan
+  live["live: debounced subtree re-scan"] --> scan
+  vis["visual-entry (optional)"] --> vw["@casoon/visual-wasm"]
+```
+
+## Public surface
+
+One entry per module (`@casoon/a11y-browser/<entry>`), ESM with `.d.ts`:
+
+- `scan`: `scan(root?, options?)` returns a `ScanResult` with one `DocumentScan` per document
+  (`report`, `idToElement`, `elementToId`, `untested`); `elementOf` maps a finding back to its element.
+- `collect`: the collector alone. `live`: `watch(start, root, onUpdate, options?)` re-scans only the
+  changed subtree. `media`: measurement of autoplaying media. `taborder`: the effective tab order.
+  `weight`: page weight, timings and layout shift. `report`: the report types.
+- `visual`, `visual-entry`: visual checks on top of `@casoon/visual-wasm`.
+
+`@casoon/a11y-wasm` is a dependency and must be initialised by the host before `scan`.
+`@casoon/visual-wasm` is an optional peer dependency: only `visual-entry` imports it at runtime.
+
+## Building
+
+`packages/a11y-browser/build.mjs` runs `tsc` (ESM `.js` and `.d.ts` into `dist/`;
+`rewriteRelativeImportExtensions` turns the `.ts` imports of the sources into `.js`), so consumers
+need no TypeScript stripping. `npm test` runs the jsdom tests against the sources
+(`node --test --experimental-strip-types`); `npm run typecheck` checks the types.
+
+## Dependencies
+
+Runtime: `@casoon/a11y-wasm`. Optional: `@casoon/visual-wasm`. Upward: LiveAudit, astro-webvitals.

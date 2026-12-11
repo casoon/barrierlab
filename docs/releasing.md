@@ -76,7 +76,9 @@ Nur für Pakete unter `packages/`. Veröffentlicht werden `@casoon/a11y-wasm`,
 `@casoon/visual-wasm` (Tag-Präfix `visual-wasm-npm-v`, Größenbudget 103 KiB gzip in
 `packages/visual-wasm/build.mjs`) und `@casoon/structured-data-wasm` (Tag-Präfix
 `structured-data-wasm-npm-v`, Größenbudget 76 KiB gzip in
-`packages/structured-data-wasm/build.mjs`), sonst derselbe Ablauf, über
+`packages/structured-data-wasm/build.mjs`) und `@casoon/a11y-browser` (Tag-Präfix
+`a11y-browser-npm-v`; reines TypeScript ohne WASM, `build.mjs` ruft `tsc` auf, der
+Workflow installiert dafür per pnpm und lässt vorher die Tests laufen), sonst derselbe Ablauf, über
 **npm Trusted Publishing** (GitHub OIDC, Provenance, kein Token) aus
 `.github/workflows/release-npm.yml`:
 
@@ -87,7 +89,7 @@ Nur für Pakete unter `packages/`. Veröffentlicht werden `@casoon/a11y-wasm`,
    `a11y-wasm-vX.Y.Z` für das Crate mit dem Workflow-Token setzt und ein solcher
    Tag keinen Workflow startet.
 3. Der Job `build` baut das WASM-Artefakt, packt das Tarball und prüft, dass
-   LICENSE, README und `pkg/` darin liegen. Der Job `publish-npm` wartet auf die
+   LICENSE, README und `pkg/` (bei `a11y-browser`: `dist/`) darin liegen. Der Job `publish-npm` wartet auf die
    Freigabe in der GitHub-Umgebung `npm` und veröffentlicht genau dieses Tarball.
 
 Auf npmjs.com trägt **jedes Paket** einmalig einen Trusted Publisher ein
