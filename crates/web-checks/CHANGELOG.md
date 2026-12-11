@@ -15,6 +15,7 @@ Alle nennenswerten Änderungen an `web-checks` stehen hier. Das Format folgt
 
 ### Added
 
+- **structured_data:** `review_snippet` prüft zusätzlich `itemReviewed.@type` (ein unterstützter Typ oder Untertyp; ein `itemReviewed` ohne `@type` zählt wie im Employer-Profil als Verstoß; Pfad `itemReviewed.@type = supported type`) bei eigenständigem `Review` und `AggregateRating` sowie die Länge des Autorennamens (unter 100 Zeichen; Pfad `author.name < 100 characters`, bei eingebetteten Rezensionen `review[i].author.name < 100 characters`) in `missing_required`.
 - **structured_data:** Neues Profil `SchemaFeature::ImageMetadata` für `ImageObject` (Google Image metadata): Pflicht `contentUrl` (`url` als Rückfall) und eines von `creator`, `creditText`, `copyrightNotice`, `license`; empfohlen diese vier, `contentUrl` und `acquireLicensePage`.
 - **structured_data:** Neues Profil `SchemaFeature::PaywalledContent` (Google Subscription and paywalled content): `assess_node` liefert für jedes Werk (`CreativeWork` und Untertypen) mit `isAccessibleForFree` `false` bzw. `"False"` eine zweite Bewertung neben dem Profil des Typs; empfohlen je `hasPart`-Eintrag `@type` `WebPageElement`, `isAccessibleForFree` false und `cssSelector`.
 

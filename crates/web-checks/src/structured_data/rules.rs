@@ -455,34 +455,45 @@ fn assess_profile(
         }
         "Course" => vec![assess_course(node_index, content)],
         "EmployerAggregateRating" => vec![assess_employer_rating(node_index, content)],
-        "Review" => vec![assessment(
-            node_index,
-            schema_type,
-            SchemaFeature::ReviewSnippet,
-            SchemaFeatureAvailability::General,
-            &["author", "itemReviewed.name", "reviewRating.ratingValue"],
-            &[
-                "datePublished",
-                "reviewRating.bestRating",
-                "reviewRating.worstRating",
-            ],
-            content,
-            REVIEW_SNIPPET_SOURCE,
-        )],
-        "AggregateRating" => vec![assessment(
-            node_index,
-            schema_type,
-            SchemaFeature::ReviewSnippet,
-            SchemaFeatureAvailability::General,
-            &[
-                "itemReviewed.name",
-                "ratingValue",
-                "ratingCount | reviewCount",
-            ],
-            &["bestRating", "worstRating"],
-            content,
-            REVIEW_SNIPPET_SOURCE,
-        )],
+        "Review" => {
+            let mut result = assessment(
+                node_index,
+                schema_type,
+                SchemaFeature::ReviewSnippet,
+                SchemaFeatureAvailability::General,
+                &["author", "itemReviewed.name", "reviewRating.ratingValue"],
+                &[
+                    "datePublished",
+                    "reviewRating.bestRating",
+                    "reviewRating.worstRating",
+                ],
+                content,
+                REVIEW_SNIPPET_SOURCE,
+            );
+            check_reviewed_type(&mut result, content);
+            check_author_name_length(&mut result, content, "");
+            finalize_required_status(&mut result);
+            vec![result]
+        }
+        "AggregateRating" => {
+            let mut result = assessment(
+                node_index,
+                schema_type,
+                SchemaFeature::ReviewSnippet,
+                SchemaFeatureAvailability::General,
+                &[
+                    "itemReviewed.name",
+                    "ratingValue",
+                    "ratingCount | reviewCount",
+                ],
+                &["bestRating", "worstRating"],
+                content,
+                REVIEW_SNIPPET_SOURCE,
+            );
+            check_reviewed_type(&mut result, content);
+            finalize_required_status(&mut result);
+            vec![result]
+        }
         "WebPage" => vec![assessment(
             node_index,
             schema_type,
@@ -1135,6 +1146,45 @@ const REVIEW_SNIPPET_ITEM_TYPES: &[&str] = &[
     "SoftwareApplication",
 ];
 
+/// Google, Review snippet: ein eigenständiger `Review` oder `AggregateRating`
+/// braucht ein `itemReviewed` eines unterstützten Typs (oder Untertyps). Wie
+/// beim Employer-Profil zählt auch ein `itemReviewed` ohne `@type` als
+/// Verstoß; fehlt `itemReviewed` ganz, meldet das schon `itemReviewed.name`.
+fn check_reviewed_type(result: &mut SchemaRuleAssessment, content: &Value) {
+    let reviewed = values_at(content, "itemReviewed");
+    if !reviewed.is_empty()
+        && !reviewed.iter().any(|node| {
+            super::parse::extract_types(node).iter().any(|t| {
+                REVIEW_SNIPPET_ITEM_TYPES
+                    .iter()
+                    .any(|supported| super::vocab::is_subtype_of(t, supported))
+            })
+        })
+    {
+        result
+            .missing_required
+            .push("itemReviewed.@type = supported type".to_string());
+    }
+}
+
+/// Google, Review snippet: der Autorenname eines `Review` muss kürzer als 100
+/// Zeichen sein, sonst ist die Seite für das autorenbasierte Snippet nicht
+/// zulässig. `prefix` ist `""` oder `"review[i]."`.
+fn check_author_name_length(result: &mut SchemaRuleAssessment, review: &Value, prefix: &str) {
+    let too_long = values_at(review, "author").into_iter().any(|author| {
+        let name = match author {
+            Value::String(name) => Some(name.as_str()),
+            _ => author.get("name").and_then(Value::as_str),
+        };
+        name.is_some_and(|name| name.chars().count() >= 100)
+    });
+    if too_long {
+        result
+            .missing_required
+            .push(format!("{prefix}author.name < 100 characters"));
+    }
+}
+
 /// Google, Review snippet: `Review` braucht `author` und
 /// `reviewRating.ratingValue`, `AggregateRating` `ratingValue` und
 /// `ratingCount` oder `reviewCount`; `itemReviewed` entfällt, wenn die Angabe
@@ -1176,6 +1226,7 @@ fn assess_review_snippet_host(
                 result.missing_required.push(format!("{prefix}.{property}"));
             }
         }
+        check_author_name_length(&mut result, review, &format!("{prefix}."));
         for property in [
             "datePublished",
             "reviewRating.bestRating",
