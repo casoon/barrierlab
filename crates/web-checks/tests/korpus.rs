@@ -432,7 +432,11 @@ fn faelle() -> Vec<Fall> {
         na(F::ProfilePage, r#"{"@context":"https://schema.org","@type":"Person","name":"Ada"}"#, PP),
         // --- item_list ---
         fehlt(F::ItemList, r#"{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","position":1}]}"#,
-            &["itemListElement[0].url"], IL).manuell(&[M::ItemListCanonicalUrls]),
+            &["itemListElement[0].url | itemListElement[0].item.url"], IL).manuell(&[M::ItemListCanonicalUrls]),
+        fehlt(F::ItemList, r#"{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","item":{"@type":"Course","name":"A"}}]}"#,
+            &["itemListElement[0].position", "itemListElement[0].url | itemListElement[0].item.url"], IL).manuell(&[M::ItemListCanonicalUrls]),
+        erfuellt(F::ItemList, r#"{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","position":1,"item":{"@type":"SoftwareSourceCode","name":"A","url":"https://example.com/a"}}]}"#,
+            "Google carousel on one page: the URL is item.url").manuell(&[M::ItemListCanonicalUrls]),
         fehlt(F::ItemList, r#"{"@context":"https://schema.org","@type":"ItemList","name":"Top"}"#, &["itemListElement"], IL),
         erfuellt(F::ItemList, r#"{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","position":1,"url":"https://example.com/a"}]}"#, IL),
         Fall { status: Some(S::RecommendationsOnly), ..fall(F::ItemList, Art::Negativ,

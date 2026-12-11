@@ -232,6 +232,7 @@ Confirmed as intended (casoon/barrierlab#280): `has_self_reference` ignores `x-d
 | `render_blocking::is_blocking_script`, `is_blocking_stylesheet_media` | does a head script or stylesheet hold back rendering, from its attributes |
 | `structured_data::has_schema_org_context`, `extract_types`, `normalize_schema_type` | the building blocks of normalization |
 | `structured_data::assess_node`, `SchemaRuleAssessment`, `ProductRuleContext` | assessment per node and type: missing required and recommended paths, feature, availability, source |
+| `structured_data::resolve_references` | the nodes of the blocks with `{"@id": …}` references replaced by the node of the same page they point to (other blocks and `@graph` count; own values win; cycles end); pass the result to `assess_node` so a `mainEntity` that points to a person elsewhere on the page has that person's name |
 | `structured_data::inventory_fields` | fields per type for an inventory |
 | `structured_data::duplicate_types` | `@type` in more than one block |
 | `structured_data::RULESET_VERSION` | version of the rule table |

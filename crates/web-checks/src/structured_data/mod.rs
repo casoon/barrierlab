@@ -30,7 +30,7 @@ mod vocab;
 
 pub use parse::{
     Block, DuplicateType, Node, StructuralIssue, duplicate_types, extract_types,
-    has_schema_org_context, normalize_schema_type, parse_block, parse_blocks,
+    has_schema_org_context, normalize_schema_type, parse_block, parse_blocks, resolve_references,
 };
 pub use profile::{
     Expectation, MissingExpectation, SiteProfile, assess_site_profile, collect_types,
