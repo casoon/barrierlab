@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an `web-checks` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-11
+
 ### Breaking
 
 - **structured_data:** `SchemaFeatureAvailability` hat die neue Variante `Retired` und `SchemaFeature` die neuen Varianten `ImageMetadata`, `PaywalledContent`, `DiscussionForum`, `QaPage`, `CourseList`, `EmployerAggregateRating` und `ReviewSnippet` (`SchemaFeature::ALL` hat 28 Einträge); `ManualReview` hat die neue Variante `ReviewNotSelfServing`. Die Enums sind nicht `#[non_exhaustive]`, ein erschöpfendes `match` muss sie behandeln. `FAQPage` meldet jetzt `Retired` statt `Limited`.
