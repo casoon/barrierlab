@@ -139,7 +139,53 @@ for manual review (`ManualReview` instead of English sentences) and the structur
 status texts stay with the host.
 
 Comparison with visible content (needs the rendered page), consistency across
-all pages of a build, Microdata and RDFa stay out.
+all pages of a build, Microdata and RDFa stay out. The one build-wide question is the
+site profile below.
+
+#### Site profiles
+
+For a declared kind of website (`SiteProfile`: `company`, `local_business`, `blog`, `shop`,
+`software`, `agency`, `docs`, `event`, `association`, `person`, `none`) the package lists the
+schema.org types that are standard for it. `assess_site_profile(profile, found_types, ignore)`
+returns the expectations no found type satisfies, in the fixed order of the list. The lists are
+data in `web-checks`; hosts pass in only the profile, the types and the ignore list.
+
+- **Build-wide only.** The question is "does type X occur on any page?", never which page should
+  carry it. No page kinds, URL patterns or heuristics: the same input gives the same output.
+- **Hints only.** The result is data; a host reports it as a hint, never as a failure. `none`
+  yields nothing.
+- **Alternatives and subtypes.** An expectation is a group of alternatives (`Service | Product`),
+  satisfied if any of them occurs. A subtype satisfies it (`is_subtype_of`): a
+  `ProfessionalService` satisfies `LocalBusiness` and `Organization`. Because every `LocalBusiness`
+  is an `Organization`, "Organization or LocalBusiness" is just `Organization`. Supertypes that
+  almost every page or list satisfies (`CreativeWork`, `WebPage`, `ItemList`, which `BreadcrumbList`
+  is) are not usable as expectations and appear in no list.
+- **Opt-out per type.** `ignore` names types; an expectation whose alternatives contain one of
+  them is dropped.
+- **What counts as "occurs".** `collect_types(blocks)` reads the types of every node `parse_blocks`
+  finds (root, root lists, `@graph`) and of every typed object nested in them at any depth (the
+  `Person` under `author`, the `Offer` under `offers`). A reference by `@id` alone does not count;
+  nothing is read under a foreign `@context`. A nested `publisher` of type `Organization` therefore
+  satisfies `Organization`.
+
+Expectations (each with a short reason in the data):
+
+| Profile | Expected (any alternative) |
+|---|---|
+| `company` | Organization; WebSite; Service or Product; ContactPage; AboutPage; BreadcrumbList; Person |
+| `local_business` | LocalBusiness; WebSite; ContactPage; BreadcrumbList |
+| `blog` | WebSite; Article (BlogPosting, NewsArticle count); Person; BreadcrumbList |
+| `shop` | Organization; WebSite; Product; BreadcrumbList |
+| `software` | SoftwareApplication or SoftwareSourceCode; Organization or Person; WebSite |
+| `agency` | Organization; WebSite; Service; ContactPage; CollectionPage; Person; BreadcrumbList |
+| `docs` | WebSite; Article (TechArticle counts); BreadcrumbList |
+| `event` | Event; Organization or Person; WebSite |
+| `association` | Organization; WebSite; ContactPage; AboutPage; BreadcrumbList |
+| `person` | Person; ProfilePage; WebSite; BreadcrumbList |
+
+Corpus: `tests/fixtures/site_profile_observations.json` holds the types of every JSON-LD block
+of the built web-casoon sites (casoon.de, 181 pages; insights.casoon.de, 1194 pages). casoon.de as
+`company` lacks only `AboutPage`; as `local_business` and insights as `blog` nothing.
 
 Confirmed as intended (casoon/barrierlab#280): `parse_block` is the validity check for JSON-LD, including `@graph` containers without a top-level `@type`; only text that is not JSON is invalid.
 
@@ -191,6 +237,7 @@ Confirmed as intended (casoon/barrierlab#280): `has_self_reference` ignores `x-d
 | `structured_data::RULESET_VERSION` | version of the rule table |
 | `structured_data::is_known_type`, `parent_types`, `is_subtype_of`, `SCHEMA_ORG_VERSION` | bundled schema.org vocabulary: type exists, direct parents, ancestry |
 | `structured_data::validate_vocabulary` → `VocabIssue`, `suggest_type`, `suggest_property` | unknown type or property, wrong domain, wrong range, with a suggestion |
+| `structured_data::SiteProfile`, `Expectation`, `MissingExpectation`, `assess_site_profile`, `collect_types` | site profiles: which expected types occur nowhere in the whole build (see below) |
 | `structured_data::extract_entity_summary` → `EntitySummary` | `id`, `name`, `url`, `address`, `geo` of a node for checks across pages |
 | `hreflang::Alternate` | a `link rel=alternate hreflang` with an `href` resolved by the host |
 | `hreflang::is_valid_code`, `invalid_codes`, `is_x_default`, `has_x_default` | language code and `x-default` |

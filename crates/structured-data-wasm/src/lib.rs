@@ -1,7 +1,8 @@
 //! Die WASM-Grenze der strukturierten Daten von `web-checks`.
 //!
 //! Dieses Crate enthält **keine eigene Prüfung**. Es ruft `parse_blocks`,
-//! `assess_node`, `validate_vocabulary` und `duplicate_types` aus
+//! `assess_node`, `validate_vocabulary`, `duplicate_types`, `collect_types` und
+//! `assess_site_profile` aus
 //! `web_checks::structured_data` auf und gibt deren Ergebnis als einfache
 //! Objekte an JavaScript zurück. Befundkennungen, Schweregrade und Texte bildet
 //! der Host. Eine Regel gehört nach `web-checks`.
@@ -11,8 +12,10 @@
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 use web_checks::structured_data::{
-    DuplicateType, ProductRuleContext, RULESET_VERSION, SCHEMA_ORG_VERSION, SchemaRuleAssessment,
-    StructuralIssue, VocabIssue, assess_node, duplicate_types, parse_blocks, validate_vocabulary,
+    DuplicateType, Expectation, MissingExpectation, ProductRuleContext, RULESET_VERSION,
+    SCHEMA_ORG_VERSION, SchemaRuleAssessment, SiteProfile, StructuralIssue, VocabIssue,
+    assess_node, assess_site_profile, collect_types, duplicate_types, parse_blocks,
+    validate_vocabulary,
 };
 
 #[wasm_bindgen(typescript_custom_section)]
@@ -145,6 +148,71 @@ pub fn schema_org_version() -> String {
     SCHEMA_ORG_VERSION.to_string()
 }
 
+/// Ein Seitenprofil mit seinen Erwartungen.
+#[derive(Debug, Serialize)]
+pub struct ProfileInfo {
+    pub profile: SiteProfile,
+    pub expectations: Vec<Expectation>,
+}
+
+/// Das Profil zu einem Namen; ein unbekannter Name ist ein Fehlertext.
+pub fn parse_profile(name: &str) -> Result<SiteProfile, String> {
+    SiteProfile::from_name(name).ok_or_else(|| {
+        format!(
+            "unknown site profile {name:?} (company, local_business, blog, shop, software, agency, docs, event, association, person, none)"
+        )
+    })
+}
+
+/// Welche Erwartungen des Profils die Typen des ganzen Builds nicht erfüllen.
+pub fn missing_for_profile(
+    profile: SiteProfile,
+    found_types: &[String],
+    ignore: &[String],
+) -> Vec<MissingExpectation> {
+    let ignore: Vec<&str> = ignore.iter().map(String::as_str).collect();
+    assess_site_profile(profile, found_types.iter().map(String::as_str), &ignore)
+}
+
+/// Die Typen, die in den JSON-LD-Blöcken **einer Seite** vorkommen, sortiert
+/// und ohne Wiederholung; ein Host vereinigt sie über alle Seiten.
+#[wasm_bindgen(js_name = collectTypes, skip_typescript)]
+pub fn collect_types_js(scripts: Vec<String>) -> Vec<String> {
+    collect_types(&parse_blocks(&scripts))
+}
+
+/// Welche üblichen Typen des Profils im ganzen Build fehlen.
+///
+/// `profile` ist `"company"`, `"local_business"`, `"blog"`, `"shop"`,
+/// `"software"`, `"agency"`, `"docs"`, `"event"`, `"association"`, `"person"`
+/// oder `"none"`; `found_types` die Typen aller Seiten, `ignore` die bewusst
+/// fehlenden. Wirft einen `Error` bei einem unbekannten Profil.
+#[wasm_bindgen(js_name = assessSiteProfile, skip_typescript)]
+pub fn assess_site_profile_js(
+    profile: String,
+    found_types: Vec<String>,
+    ignore: Option<Vec<String>>,
+) -> Result<JsValue, JsValue> {
+    let profile = parse_profile(&profile).map_err(|m| JsError::new(&m))?;
+    missing_for_profile(profile, &found_types, &ignore.unwrap_or_default())
+        .serialize(&serde_wasm_bindgen::Serializer::json_compatible())
+        .map_err(JsValue::from)
+}
+
+/// Alle Profile mit ihren Erwartungen, in fester Reihenfolge.
+#[wasm_bindgen(js_name = siteProfiles, skip_typescript)]
+pub fn site_profiles() -> Result<JsValue, JsValue> {
+    SiteProfile::ALL
+        .iter()
+        .map(|&profile| ProfileInfo {
+            profile,
+            expectations: profile.expectations().to_vec(),
+        })
+        .collect::<Vec<_>>()
+        .serialize(&serde_wasm_bindgen::Serializer::json_compatible())
+        .map_err(JsValue::from)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -269,5 +337,71 @@ mod tests {
         )
         .unwrap();
         assert!(json_felder(&a).is_subset(&ts_felder("SchemaRuleAssessment")));
+    }
+
+    #[test]
+    fn site_profile_boundary_serialises_plain_data() {
+        let found = vec!["ProfessionalService".to_string(), "WebSite".to_string()];
+        let missing = missing_for_profile(SiteProfile::LocalBusiness, &found, &[]);
+        let v = serde_json::to_value(&missing).unwrap();
+        assert_eq!(
+            v,
+            serde_json::json!([
+                {"alternatives": ["ContactPage"], "reason": missing[0].reason},
+                {"alternatives": ["BreadcrumbList"], "reason": missing[1].reason},
+            ])
+        );
+        let ignored =
+            missing_for_profile(SiteProfile::LocalBusiness, &found, &["ContactPage".into()]);
+        assert_eq!(ignored.len(), 1);
+        assert_eq!(
+            parse_profile("local_business").unwrap(),
+            SiteProfile::LocalBusiness
+        );
+        assert!(
+            parse_profile("localBusiness")
+                .unwrap_err()
+                .contains("company")
+        );
+        let info = serde_json::to_value(ProfileInfo {
+            profile: SiteProfile::None,
+            expectations: vec![],
+        })
+        .unwrap();
+        assert_eq!(
+            info,
+            serde_json::json!({"profile": "none", "expectations": []})
+        );
+        assert_eq!(
+            collect_types_js(vec![
+                r#"{"@context":"https://schema.org","@type":"Event","organizer":{"@type":"Person"}}"#.into()
+            ]),
+            ["Event", "Person"]
+        );
+    }
+
+    /// Die Typen der Profile driften nicht: Feldnamen der Interfaces.
+    #[test]
+    fn typescript_interfaces_cover_the_profile_serialisation() {
+        let missing =
+            serde_json::to_value(missing_for_profile(SiteProfile::Company, &[], &[])).unwrap();
+        assert_eq!(json_felder(&missing[0]), ts_felder("Expectation"));
+        let info = serde_json::to_value(ProfileInfo {
+            profile: SiteProfile::Company,
+            expectations: SiteProfile::Company.expectations().to_vec(),
+        })
+        .unwrap();
+        assert_eq!(json_felder(&info), ts_felder("SiteProfileInfo"));
+        assert_eq!(
+            json_felder(&info["expectations"][0]),
+            ts_felder("Expectation")
+        );
+        for p in SiteProfile::ALL {
+            assert!(
+                TYPES_TS.contains(&format!("\"{}\"", p.name())),
+                "{}",
+                p.name()
+            );
+        }
     }
 }

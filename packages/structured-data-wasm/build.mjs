@@ -24,10 +24,14 @@ import { fileURLToPath } from "node:url";
  * Größenbudget in KiB gzip: gemessen 64,2 KiB bei der ersten Messung, dazu
  * rund 3 % Spielraum (CI misst etwas anders). Auf 69 angehoben, weil die
  * Profile Diskussionsforum, Q&A, Kursliste, Arbeitgeberbewertung und
- * Rezensions-Snippet das Artefakt von 65,0 auf 67,5 KiB wachsen lassen. Eine
+ * Rezensions-Snippet das Artefakt von 65,0 auf 67,5 KiB wachsen lassen. Auf 76
+ * angehoben, weil die Seitenprofile (Erwartungslisten, `assessSiteProfile`,
+ * `siteProfiles`, `collectTypes`) es auf 73,5 KiB wachsen lassen; Versuche mit
+ * Vec statt BTreeSet und einem gemeinsamen Typ für Erwartung und Fehlbefund
+ * brachten zusammen 4 KiB, mehr war ohne Funktionsverlust nicht drin. Eine
  * Anhebung ist eine Entscheidung, kein Nebeneffekt.
  */
-const BUDGET_KIB = 69;
+const BUDGET_KIB = 76;
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = dirname(dirname(here));

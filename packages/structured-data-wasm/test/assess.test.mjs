@@ -4,9 +4,12 @@ import { readFileSync } from "node:fs";
 import { before, test } from "node:test";
 import {
   assess,
+  assessSiteProfile,
+  collectTypes,
   initSync,
   rulesetVersion,
   schemaOrgVersion,
+  siteProfiles,
 } from "../pkg/structured_data_wasm.js";
 
 before(() => {
@@ -61,4 +64,41 @@ test("product context is honoured and an unknown value throws", () => {
   assert.ok(status().includes("not_evaluated"));
   assert.ok(status("merchant_product_detail").includes("missing_required_properties"));
   assert.throws(() => assess([product], "bogus"), /unknown product context/);
+});
+
+test("collectTypes lists the types of one page, nested ones included", () => {
+  const types = collectTypes([
+    "{nope",
+    ld({ "@graph": [{ "@type": "Event", organizer: { "@type": "Person" } }, { "@type": "WebSite" }] }),
+  ]);
+  assert.deepEqual(types, ["Event", "Person", "WebSite"]);
+  assert.deepEqual(collectTypes([]), []);
+});
+
+test("assessSiteProfile reports what the whole build lacks", () => {
+  const found = ["ProfessionalService", "WebSite", "Service", "ContactPage", "BreadcrumbList", "Person"];
+  const missing = assessSiteProfile("company", found);
+  assert.equal(Object.getPrototypeOf(missing[0]), Object.prototype);
+  assert.deepEqual(missing.map((m) => m.alternatives), [["AboutPage"]]);
+  assert.ok(missing[0].reason.length > 0);
+  assert.deepEqual(assessSiteProfile("company", found, ["AboutPage"]), []);
+  assert.deepEqual(assessSiteProfile("none", []), []);
+  assert.equal(assessSiteProfile("company", []).length, 7);
+});
+
+test("assessSiteProfile throws on an unknown profile", () => {
+  assert.throws(() => assessSiteProfile("localBusiness", []), /unknown site profile/);
+});
+
+test("siteProfiles lists every profile with its expectations, none last", () => {
+  const profiles = siteProfiles();
+  assert.deepEqual(
+    profiles.map((p) => p.profile),
+    ["company", "local_business", "blog", "shop", "software", "agency", "docs", "event", "association", "person", "none"],
+  );
+  assert.deepEqual(profiles.at(-1).expectations, []);
+  assert.deepEqual(profiles[0].expectations[2].alternatives, ["Service", "Product"]);
+  for (const p of profiles) {
+    assert.deepEqual(assessSiteProfile(p.profile, []), p.expectations);
+  }
 });
