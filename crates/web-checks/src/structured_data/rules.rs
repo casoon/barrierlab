@@ -950,12 +950,17 @@ fn assess_item_list(node_index: usize, content: &Value) -> SchemaRuleAssessment 
         CAROUSEL_SOURCE,
     );
     for (index, item) in values_at(content, "itemListElement").iter().enumerate() {
-        for property in ["position", "url"] {
-            if !is_present_at(item, property) {
-                result
-                    .missing_required
-                    .push(format!("itemListElement[{index}].{property}"));
-            }
+        if !is_present_at(item, "position") {
+            result
+                .missing_required
+                .push(format!("itemListElement[{index}].position"));
+        }
+        // Google, Carousel: auf der Übersichtsseite trägt der Eintrag `url`, bei allen
+        // Einträgen auf einer Seite steht die URL im eingebetteten `item` (`item.url`).
+        if !any_present(item, &["url", "item.url"]) {
+            result.missing_required.push(format!(
+                "itemListElement[{index}].url | itemListElement[{index}].item.url"
+            ));
         }
     }
     result

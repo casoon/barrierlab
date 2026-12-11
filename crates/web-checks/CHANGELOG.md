@@ -5,7 +5,13 @@ Alle nennenswerten Änderungen an `web-checks` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Added
+
+- **structured_data:** `resolve_references(blocks)` löst `{"@id": …}`-Verweise auf Knoten derselben Seite (auch anderer Blöcke und `@graph`) in deren Angaben auf, damit ein `mainEntity`, das auf eine Person im selben `@graph` zeigt, deren Namen hat. Die Blöcke bleiben unverändert; Hosts, die `assess_node` selbst aufrufen, übergeben den aufgelösten Inhalt.
+
 ### Changed
+
+- **structured_data:** `item_list` verlangt je Eintrag `position` und `url` oder `item.url`: Google nennt bei allen Einträgen auf einer Seite die URL im eingebetteten `item`.
 
 - **structured_data:** `review_snippet` empfiehlt `bestRating` und `worstRating` nicht mehr, wenn `ratingValue` eine Zahl von 1 bis 5 ist; Google nimmt dann die 5-Punkte-Skala an. Prozent, Brüche und Werte außerhalb von 1–5 behalten die Empfehlung.
 

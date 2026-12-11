@@ -15,7 +15,7 @@ use web_checks::structured_data::{
     DuplicateType, Expectation, MissingExpectation, ProductRuleContext, RULESET_VERSION,
     SCHEMA_ORG_VERSION, SchemaRuleAssessment, SiteProfile, StructuralIssue, VocabIssue,
     assess_node, assess_site_profile, collect_types, duplicate_types, parse_blocks,
-    validate_vocabulary,
+    resolve_references, validate_vocabulary,
 };
 
 #[wasm_bindgen(typescript_custom_section)]
@@ -63,6 +63,9 @@ pub struct PageAssessment {
 /// Liest jeden Script-Text und bewertet jeden Knoten für jeden seiner Typen.
 pub fn assess_page<S: AsRef<str>>(scripts: &[S], context: ProductRuleContext) -> PageAssessment {
     let parsed = parse_blocks(scripts);
+    // References to other nodes of the page (`{"@id": …}`) are read as the node they point to, so
+    // a `mainEntity` that refers to a Person elsewhere on the page has that person's name.
+    let resolved = resolve_references(&parsed);
     let blocks = parsed
         .iter()
         .enumerate()
@@ -85,7 +88,9 @@ pub fn assess_page<S: AsRef<str>>(scripts: &[S], context: ProductRuleContext) ->
                     assessments: node
                         .types
                         .iter()
-                        .flat_map(|t| assess_node(node_index, t, &node.content, context))
+                        .flat_map(|t| {
+                            assess_node(node_index, t, &resolved[index][node_index], context)
+                        })
                         .collect(),
                     vocab_issues: node
                         .types
@@ -239,6 +244,28 @@ mod tests {
 
     fn page(scripts: &[&str]) -> serde_json::Value {
         serde_json::to_value(assess_page(scripts, ProductRuleContext::Indeterminate)).unwrap()
+    }
+
+    #[test]
+    fn a_reference_to_a_node_of_the_page_counts_as_that_node() {
+        let graph = |main_entity: &str| {
+            page(&[&format!(
+                r#"{{"@context":"https://schema.org","@graph":[{{"@type":"ProfilePage","name":"P","mainEntity":{main_entity}}},{{"@type":"Person","@id":"https://x.example/#person","name":"Ada"}}]}}"#
+            )])
+        };
+        let missing = |p: &serde_json::Value| {
+            p["blocks"][0]["nodes"][0]["assessments"][0]["missing_required"].clone()
+        };
+        // Pointing at the person: their name and type count.
+        assert!(missing(&graph(r##"{"@id":"https://x.example/#person"}"##)).is_null());
+        // Pointing at nothing on the page: still missing.
+        assert_eq!(
+            missing(&graph(r##"{"@id":"https://x.example/#nobody"}"##)),
+            serde_json::json!([
+                "mainEntity.name",
+                "mainEntity.@type = Person | Organization"
+            ])
+        );
     }
 
     #[test]

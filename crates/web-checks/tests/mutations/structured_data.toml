@@ -282,9 +282,41 @@ file = "src/structured_data/rules.rs"
 kind = "drop-requirement"
 test = "korpus"
 find = '''
-        for property in ["position", "url"] {'''
+        if !any_present(item, &["url", "item.url"]) {'''
 replace = '''
-        for property in ["position"] {'''
+        if false {'''
+expect = "killed"
+
+[[mutation]]
+id = "item_list"
+file = "src/structured_data/rules.rs"
+kind = "drop-requirement"
+test = "korpus"
+find = '''
+        if !any_present(item, &["url", "item.url"]) {'''
+replace = '''
+        if !any_present(item, &["url"]) {'''
+expect = "killed"
+
+[[mutation]]
+id = "item_list"
+file = "src/structured_data/rules.rs"
+kind = "drop-requirement"
+test = "korpus"
+find = '''
+        if !is_present_at(item, "position") {
+            result
+                .missing_required
+                .push(format!("itemListElement[{index}].position"));
+        }
+        // Google, Carousel: auf der'''
+replace = '''
+        if false {
+            result
+                .missing_required
+                .push(format!("itemListElement[{index}].position"));
+        }
+        // Google, Carousel: auf der'''
 expect = "killed"
 
 [[mutation]]

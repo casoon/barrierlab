@@ -24,7 +24,8 @@ and auditmysite.
 ```mermaid
 flowchart LR
   js["string[] (ld+json texts)"] --> pb["parse_blocks"]
-  pb --> an["assess_node per node and type"]
+  pb --> rr["resolve_references"]
+  rr --> an["assess_node per node and type"]
   pb --> vv["validate_vocabulary"]
   pb --> dt["duplicate_types"]
   an & vv & dt --> out["PageAssessment as JS object"]

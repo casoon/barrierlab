@@ -249,6 +249,107 @@ pub struct DuplicateType {
     pub blocks: Vec<usize>,
 }
 
+/// Die Knoten der Blöcke mit aufgelösten Verweisen, in derselben Gliederung
+/// (Block, Knoten) wie [`Block::nodes`].
+///
+/// Ein verschachteltes Objekt mit `@id`, zu dem ein Knoten derselben Seite
+/// (irgendein Block, auch ein Eintrag von `@graph`) gehört, bekommt dessen
+/// Angaben: `"mainEntity": {"@id": "#person"}` sieht dann den Namen der
+/// Person. Was am Verweis selbst steht, hat Vorrang. Die erste Definition
+/// einer `@id` gilt. Verweise ohne Knoten bleiben, wie sie sind; ein Knoten
+/// wird nie in sich selbst aufgelöst, und die Tiefe ist begrenzt, damit
+/// Kreise enden. Die Knoten der Blöcke selbst bleiben unverändert.
+pub fn resolve_references(blocks: &[Block]) -> Vec<Vec<Value>> {
+    let mut index: std::collections::HashMap<&str, &Value> = std::collections::HashMap::new();
+    for node in blocks.iter().flat_map(|block| &block.nodes) {
+        if let Some(id) = node.content.get("@id").and_then(Value::as_str) {
+            index.entry(id).or_insert(&node.content);
+        }
+    }
+    blocks
+        .iter()
+        .map(|block| {
+            block
+                .nodes
+                .iter()
+                .map(|node| {
+                    let mut seen: Vec<&str> = node
+                        .content
+                        .get("@id")
+                        .and_then(Value::as_str)
+                        .into_iter()
+                        .collect();
+                    resolve_children(&node.content, &index, &mut seen)
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// Maximale Verschachtelung aufgelöster Verweise.
+const MAX_REFERENCE_DEPTH: usize = 4;
+
+/// Der Knoten selbst bleibt, seine Werte werden aufgelöst.
+fn resolve_children<'a>(
+    node: &'a Value,
+    index: &std::collections::HashMap<&'a str, &'a Value>,
+    seen: &mut Vec<&'a str>,
+) -> Value {
+    match node {
+        Value::Object(object) => Value::Object(
+            object
+                .iter()
+                .map(|(key, value)| {
+                    let resolved = if key == "@context" || key == "@id" {
+                        value.clone()
+                    } else {
+                        resolve_value(value, index, seen)
+                    };
+                    (key.clone(), resolved)
+                })
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
+fn resolve_value<'a>(
+    value: &'a Value,
+    index: &std::collections::HashMap<&'a str, &'a Value>,
+    seen: &mut Vec<&'a str>,
+) -> Value {
+    match value {
+        Value::Array(items) => Value::Array(
+            items
+                .iter()
+                .map(|item| resolve_value(item, index, seen))
+                .collect(),
+        ),
+        Value::Object(object) => {
+            let target = object
+                .get("@id")
+                .and_then(Value::as_str)
+                .filter(|id| seen.len() < MAX_REFERENCE_DEPTH && !seen.contains(id))
+                .and_then(|id| index.get(id).map(|target| (id, *target)));
+            match target {
+                Some((id, target)) => {
+                    seen.push(id);
+                    let mut merged = resolve_children(target, index, seen);
+                    if let (Value::Object(merged), Value::Object(own)) =
+                        (&mut merged, resolve_children(value, index, seen))
+                    {
+                        merged.extend(own);
+                    }
+                    seen.pop();
+                    merged
+                }
+                None => resolve_children(value, index, seen),
+            }
+        }
+        other => other.clone(),
+    }
+}
+
 /// `@type`-Werte, die in mehr als einem Block vorkommen, in der Reihenfolge
 /// ihres ersten Auftretens. Gezählt werden alle Typen aller Knoten, auch
 /// innerhalb von `@graph`; mehrfach im selben Block zählt einmal — gemeint ist
@@ -470,5 +571,65 @@ mod tests {
         ]})
         .to_string()]);
         assert!(duplicate_types(&blocks).is_empty());
+    }
+
+    fn resolved(scripts: &[serde_json::Value]) -> Vec<Vec<Value>> {
+        let texts: Vec<String> = scripts.iter().map(|s| s.to_string()).collect();
+        resolve_references(&parse_blocks(&texts))
+    }
+
+    #[test]
+    fn a_reference_takes_the_node_of_the_same_graph() {
+        let out = resolved(&[json!({"@context": "https://schema.org", "@graph": [
+            {"@type": "ProfilePage", "@id": "#page", "mainEntity": {"@id": "#person"}},
+            {"@type": "Person", "@id": "#person", "name": "Ada"}
+        ]})]);
+        assert_eq!(out[0][0]["mainEntity"]["name"], "Ada");
+        assert_eq!(out[0][0]["mainEntity"]["@type"], "Person");
+        assert_eq!(out[0][0]["@id"], "#page");
+    }
+
+    #[test]
+    fn a_reference_takes_a_node_from_another_block_and_the_own_values_win() {
+        let out = resolved(&[
+            json!({"@context": "https://schema.org", "@type": "Article", "publisher": {"@id": "#org", "name": "Local"}}),
+            json!({"@context": "https://schema.org", "@type": "Organization", "@id": "#org", "name": "Global", "url": "https://example.com"}),
+        ]);
+        assert_eq!(out[0][0]["publisher"]["name"], "Local");
+        assert_eq!(out[0][0]["publisher"]["url"], "https://example.com");
+    }
+
+    #[test]
+    fn references_in_lists_resolve_and_unknown_ones_stay() {
+        let out = resolved(&[json!({"@context": "https://schema.org", "@graph": [
+            {"@type": "Article", "author": [{"@id": "#a"}, {"@id": "#unknown"}]},
+            {"@type": "Person", "@id": "#a", "name": "Ada"}
+        ]})]);
+        assert_eq!(out[0][0]["author"][0]["name"], "Ada");
+        assert_eq!(out[0][0]["author"][1], json!({"@id": "#unknown"}));
+    }
+
+    #[test]
+    fn cycles_and_self_references_end() {
+        let out = resolved(&[json!({"@context": "https://schema.org", "@graph": [
+            {"@type": "Person", "@id": "#a", "name": "A", "knows": {"@id": "#b"}, "self": {"@id": "#a"}},
+            {"@type": "Person", "@id": "#b", "name": "B", "knows": {"@id": "#a"}}
+        ]})]);
+        assert_eq!(out[0][0]["knows"]["name"], "B");
+        assert_eq!(out[0][0]["self"], json!({"@id": "#a"}));
+        assert_eq!(out[0][0]["knows"]["knows"], json!({"@id": "#a"}));
+    }
+
+    #[test]
+    fn the_blocks_themselves_stay_unchanged() {
+        let texts = [json!({"@context": "https://schema.org", "@graph": [
+            {"@type": "ProfilePage", "mainEntity": {"@id": "#p"}},
+            {"@type": "Person", "@id": "#p", "name": "Ada"}
+        ]})
+        .to_string()];
+        let blocks = parse_blocks(&texts);
+        let before = blocks.clone();
+        let _ = resolve_references(&blocks);
+        assert_eq!(blocks, before);
     }
 }

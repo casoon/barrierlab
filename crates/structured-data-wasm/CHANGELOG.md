@@ -7,6 +7,8 @@ Alle nennenswerten Änderungen an `structured-data-wasm` stehen hier. Das Format
 
 ### Changed
 
+- **api:** `assess` löst `@id`-Verweise auf Knoten derselben Seite vor der Bewertung auf (kein Fehlalarm mehr bei `mainEntity: { "@id": … }` auf eine Person im `@graph`); die Vokabularprüfung liest weiter die Knoten, wie sie im Block stehen.
+
 - **types:** `SchemaFeatureAvailability` kennt `"retired"` (FAQ), `SchemaFeature` kennt `"image_metadata"`, `"paywalled_content"`, `"discussion_forum"`, `"qa_page"`, `"course_list"`, `"employer_aggregate_rating"` und `"review_snippet"`, `ManualReview` kennt `"review_not_self_serving"` (aus `web-checks`).
 
 ### Added
