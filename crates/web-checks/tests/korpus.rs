@@ -286,6 +286,11 @@ fn faelle() -> Vec<Fall> {
     const IM: &str = "Google: Image metadata — required contentUrl (url as fallback) and one of creator, creditText, copyrightNotice, license; recommended acquireLicensePage (modelled on the Google documentation example)";
     const PW: &str = "Google: Subscription and paywalled content — isAccessibleForFree false; recommended hasPart WebPageElement with isAccessibleForFree false and cssSelector (modelled on the Google documentation examples)";
     const CP: &str = "schema.org/CollectionPage — no Google feature, recommendations only (casoon insights CategorySchema)";
+    const DF: &str = "Google: Discussion forum — required author with name, datePublished, one of text, image, video; recommended author.url, comment, commentCount, dateModified, headline, interactionStatistic, isPartOf, url (modelled on the Google documentation examples)";
+    const QA: &str = "Google: Q&A page — QAPage.mainEntity Question with name, answerCount, acceptedAnswer or suggestedAnswer; Answer.text (modelled on the Google documentation examples)";
+    const CS: &str = "Google: Course list — Course name, description, recommended provider; ItemList carousel with at least three courses (modelled on the Google documentation examples)";
+    const ER: &str = "Google: Employer aggregate rating — itemReviewed (Organization), ratingValue, ratingCount | reviewCount; recommended bestRating, worstRating (modelled on the Google documentation example)";
+    const RS: &str = "Google: Review snippet — Review author, reviewRating.ratingValue; AggregateRating ratingValue, ratingCount | reviewCount; itemReviewed.name or the parent name (modelled on the Google documentation examples)";
     vec![
         // --- product_snippet ---
         fehlt(F::ProductSnippet, r#"{"@context":"https://schema.org","@type":"Product","name":"Gadget"}"#,
@@ -520,6 +525,89 @@ fn faelle() -> Vec<Fall> {
         na(F::PaywalledContent, r##"{"@context":"https://schema.org","@type":"NewsArticle","headline":"Free"}"##, PW),
         na(F::PaywalledContent, r##"{"@context":"https://schema.org","@type":"Organization","isAccessibleForFree":false}"##,
             "only CreativeWork and its subtypes carry the paywall markup"),
+        // --- discussion_forum ---
+        // Beispiele nach der Google-Dokumentation (Discussion forum).
+        erfuellt(F::DiscussionForum, r##"{"@context":"https://schema.org","@type":"DiscussionForumPosting","@id":"https://example.com/post/1","headline":"I went to the concert","text":"Last night I went to the concert.","author":{"@type":"Person","name":"Anon","url":"https://example.com/user/1"},"datePublished":"2026-03-01T08:00:00Z","dateModified":"2026-03-01T09:00:00Z","url":"https://example.com/post/1","isPartOf":{"@type":"WebPage","url":"https://example.com/forum"},"commentCount":1,"comment":[{"@type":"Comment","author":{"@type":"Person","name":"Bob"},"datePublished":"2026-03-01T10:00:00Z","text":"Me too"}],"interactionStatistic":[{"@type":"InteractionCounter","interactionType":"https://schema.org/LikeAction","userInteractionCount":5}]}"##, DF)
+            .nicht_empfohlen(&["author.url", "comment", "commentCount", "dateModified", "headline", "interactionStatistic", "isPartOf", "url"]),
+        erfuellt(F::DiscussionForum, r##"{"@context":"https://schema.org","@type":"SocialMediaPosting","author":{"@type":"Person","name":"Anon"},"datePublished":"2026-03-01","image":"https://example.com/p.jpg"}"##,
+            "Google: SocialMediaPosting has the same requirements; one of text, image, video is enough").empfohlen(&["headline", "url", "comment"]),
+        fehlt(F::DiscussionForum, r##"{"@context":"https://schema.org","@type":"DiscussionForumPosting","headline":"Title","author":{"@type":"Person"},"datePublished":"2026-03-01"}"##,
+            &["author.name", "text | image | video"], DF),
+        fehlt(F::DiscussionForum, r##"{"@context":"https://schema.org","@type":"DiscussionForumPosting","text":"Hello"}"##,
+            &["author", "author.name", "datePublished"], DF),
+        na(F::DiscussionForum, r##"{"@context":"https://schema.org","@type":"Article","headline":"Post","text":"Hello","author":{"@type":"Person","name":"Anon"},"datePublished":"2026-03-01"}"##, DF),
+        na(F::DiscussionForum, r##"{"@context":"https://schema.org","@type":"Comment","text":"Hello"}"##,
+            "a Comment node is not assessed on its own; it is nested in the post"),
+        // --- qa_page ---
+        // Beispiel nach der Google-Dokumentation (Q&A page).
+        erfuellt(F::QaPage, r##"{"@context":"https://schema.org","@type":"QAPage","mainEntity":{"@type":"Question","name":"How many ounces are there in a pound?","text":"I have taken up a new interest in baking.","answerCount":3,"upvoteCount":26,"datePublished":"2026-07-14T21:11Z","author":{"@type":"Person","name":"New Baking User"},"acceptedAnswer":{"@type":"Answer","text":"1 pound = 16 ounces.","upvoteCount":1337,"datePublished":"2026-07-14T21:11Z","url":"https://example.com/question1#acceptedAnswer","author":{"@type":"Person","name":"SomeUser"}},"suggestedAnswer":[{"@type":"Answer","text":"Mixing methods.","upvoteCount":42,"datePublished":"2026-07-15T21:11Z","url":"https://example.com/question1#suggestedAnswer1","author":{"@type":"Person","name":"A"}}]}}"##, QA)
+            .nicht_empfohlen(&["mainEntity.author", "mainEntity.datePublished", "mainEntity.text", "mainEntity.upvoteCount", "mainEntity.acceptedAnswer.url"]),
+        erfuellt(F::QaPage, r##"{"@context":"https://schema.org","@type":"QAPage","mainEntity":{"@type":"Question","name":"Q?","answerCount":1,"suggestedAnswer":{"@type":"Answer","text":"A."}}}"##, QA)
+            .empfohlen(&["mainEntity.author", "mainEntity.upvoteCount", "mainEntity.suggestedAnswer.url"]),
+        fehlt(F::QaPage, r##"{"@context":"https://schema.org","@type":"QAPage","name":"Page"}"##, &["mainEntity"], QA),
+        fehlt(F::QaPage, r##"{"@context":"https://schema.org","@type":"QAPage","mainEntity":{"@type":"Question","text":"Long form"}}"##,
+            &["mainEntity.name", "mainEntity.answerCount", "mainEntity.acceptedAnswer | mainEntity.suggestedAnswer"], QA),
+        fehlt(F::QaPage, r##"{"@context":"https://schema.org","@type":"QAPage","mainEntity":{"@type":"Question","name":"Q?","answerCount":0}}"##,
+            &["mainEntity.acceptedAnswer | mainEntity.suggestedAnswer"],
+            "Google: answerCount 0 is a value, but an eligible page still needs one answer"),
+        fehlt(F::QaPage, r##"{"@context":"https://schema.org","@type":"QAPage","mainEntity":{"@type":"Question","name":"Q?","answerCount":2,"acceptedAnswer":{"@type":"Answer","upvoteCount":1},"suggestedAnswer":[{"@type":"Answer","text":"B"},{"@type":"Answer","url":"https://example.com/q#a2"}]}}"##,
+            &["mainEntity.acceptedAnswer.text", "mainEntity.suggestedAnswer[1].text"], QA),
+        na(F::QaPage, r##"{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"A?","acceptedAnswer":{"@type":"Answer","text":"Yes"}}]}"##, QA),
+        // --- course_list ---
+        // Beispiele nach der Google-Dokumentation (Course list).
+        erfuellt(F::CourseList, r##"{"@context":"https://schema.org","@type":"Course","name":"Introduction to Computer Science and Programming","description":"This is an introductory CS course laying out the basics.","provider":{"@type":"Organization","name":"University of Technology - Eureka","sameAs":"http://www.example.com"}}"##, CS)
+            .nicht_empfohlen(&["provider"]),
+        fehlt(F::CourseList, r##"{"@context":"https://schema.org","@type":"Course","name":"Intro","provider":{"@type":"Organization","name":"Uni"}}"##, &["description"], CS),
+        fehlt(F::CourseList, r##"{"@context":"https://schema.org","@type":"Course","description":"Basics"}"##, &["name"], CS).empfohlen(&["provider"]),
+        erfuellt(F::CourseList, r##"{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","position":1,"url":"https://example.com/courses#intro","item":{"@type":"Course","name":"Intro","description":"Basics","provider":{"@type":"Organization","name":"Uni"}}},{"@type":"ListItem","position":2,"url":"https://example.com/courses#algo","item":{"@type":"Course","name":"Algorithms","description":"Sorting","provider":{"@type":"Organization","name":"Uni"}}},{"@type":"ListItem","position":3,"url":"https://example.com/courses#db","item":{"@type":"Course","name":"Databases","description":"SQL","provider":{"@type":"Organization","name":"Uni"}}}]}"##, CS)
+            .nicht_empfohlen(&["itemListElement[0].item.provider"]),
+        fehlt(F::CourseList, r##"{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","position":1,"url":"https://example.com/courses#intro","item":{"@type":"Course","name":"Intro","description":"Basics"}},{"@type":"ListItem","position":2,"url":"https://example.com/courses#algo","item":{"@type":"Course","name":"Algorithms"}}]}"##,
+            &["itemListElement (at least 3 courses)", "itemListElement[1].item.description"], CS).empfohlen(&["itemListElement[0].item.provider"]),
+        na(F::CourseList, r##"{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","position":1,"url":"https://example.com/a"}]}"##,
+            "an ItemList without Course entries is no course list"),
+        na(F::CourseList, r##"{"@context":"https://schema.org","@type":"CourseInstance","name":"Winter term"}"##, CS),
+        // --- employer_aggregate_rating ---
+        // Beispiel nach der Google-Dokumentation (Employer aggregate rating).
+        erfuellt(F::EmployerAggregateRating, r##"{"@context":"https://schema.org","@type":"EmployerAggregateRating","itemReviewed":{"@type":"Organization","name":"Example Employer, Inc.","sameAs":"https://www.example.com"},"ratingValue":"88","bestRating":"100","worstRating":"1","ratingCount":"20"}"##, ER)
+            .nicht_empfohlen(&["bestRating", "worstRating"]),
+        erfuellt(F::EmployerAggregateRating, r##"{"@context":"https://schema.org","@type":"EmployerAggregateRating","itemReviewed":{"@type":"Organization","name":"Employer"},"ratingValue":4.2,"reviewCount":15}"##, ER)
+            .empfohlen(&["bestRating", "worstRating"]),
+        fehlt(F::EmployerAggregateRating, r##"{"@context":"https://schema.org","@type":"EmployerAggregateRating","ratingValue":"4","ratingCount":"20"}"##, &["itemReviewed"], ER),
+        fehlt(F::EmployerAggregateRating, r##"{"@context":"https://schema.org","@type":"EmployerAggregateRating","itemReviewed":{"@type":"Person","name":"Ada"},"ratingValue":"4"}"##,
+            &["ratingCount | reviewCount", "itemReviewed.@type = Organization"], ER),
+        na(F::EmployerAggregateRating, r##"{"@context":"https://schema.org","@type":"AggregateRating","itemReviewed":{"@type":"Organization","name":"Employer"},"ratingValue":"4","ratingCount":"20"}"##,
+            "a plain AggregateRating is assessed as review_snippet"),
+        na(F::EmployerAggregateRating, r##"{"@context":"https://schema.org","@type":"Organization","name":"Employer"}"##, ER),
+        // --- review_snippet ---
+        // Beispiele nach der Google-Dokumentation (Review snippet).
+        erfuellt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Review","itemReviewed":{"@type":"Book","name":"A Tale"},"author":{"@type":"Person","name":"Bob"},"reviewRating":{"@type":"Rating","ratingValue":4,"bestRating":5,"worstRating":1},"datePublished":"2026-01-01"}"##, RS)
+            .nicht_empfohlen(&["datePublished", "reviewRating.bestRating", "reviewRating.worstRating"]),
+        erfuellt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Review","itemReviewed":{"@type":"Movie","name":"Film"},"author":"Bob","reviewRating":{"@type":"Rating","ratingValue":"3"}}"##, RS)
+            .empfohlen(&["datePublished", "reviewRating.bestRating", "reviewRating.worstRating"]),
+        fehlt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Review","author":{"@type":"Person","name":"Bob"},"itemReviewed":{"@type":"Book"}}"##,
+            &["itemReviewed.name", "reviewRating.ratingValue"], RS),
+        erfuellt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"AggregateRating","itemReviewed":{"@type":"Book","name":"A Tale"},"ratingValue":4.4,"ratingCount":89,"bestRating":5}"##, RS)
+            .empfohlen(&["worstRating"]),
+        fehlt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"AggregateRating","ratingValue":4.4}"##,
+            &["itemReviewed.name", "ratingCount | reviewCount"], RS),
+        // review/aggregateRating an unterstützten Typen
+        erfuellt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Product","name":"Gadget","review":{"@type":"Review","author":{"@type":"Person","name":"Bob"},"reviewRating":{"@type":"Rating","ratingValue":5,"bestRating":5},"datePublished":"2026-01-01"},"aggregateRating":{"@type":"AggregateRating","ratingValue":4.4,"reviewCount":89,"bestRating":5,"worstRating":1}}"##, RS)
+            .nicht_empfohlen(&["review.datePublished", "review.reviewRating.bestRating", "aggregateRating.bestRating"]).empfohlen(&["review.reviewRating.worstRating"]),
+        fehlt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Recipe","name":"Cake","aggregateRating":{"@type":"AggregateRating","ratingValue":4.5}}"##,
+            &["aggregateRating.ratingCount | aggregateRating.reviewCount"], RS),
+        fehlt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Product","name":"Gadget","review":[{"@type":"Review","author":{"@type":"Person","name":"A"},"reviewRating":{"ratingValue":5}},{"@type":"Review","reviewRating":{"ratingValue":4}}]}"##,
+            &["review[1].author"], RS),
+        fehlt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"SoftwareApplication","name":"App","review":{"@type":"Review","author":{"@type":"Person","name":"A"}}}"##,
+            &["review.reviewRating.ratingValue"], RS),
+        fehlt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Course","aggregateRating":{"@type":"AggregateRating","ratingValue":4,"ratingCount":3}}"##,
+            &["name"], "Google: itemReviewed.name or the parent name; a nested rating needs the name of the item"),
+        erfuellt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Hotel","name":"Hotel","aggregateRating":{"@type":"AggregateRating","ratingValue":4,"ratingCount":30}}"##,
+            "Google: LocalBusiness subtypes are supported item types").manuell(&[ManualReview::ReviewNotSelfServing]),
+        na(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Product","name":"Gadget","offers":{"@type":"Offer","price":"9"}}"##, RS),
+        na(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Article","headline":"H","review":{"@type":"Review","author":"A"}}"##,
+            "Article is not a supported review snippet item type"),
+        na(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Organization","name":"Employer","aggregateRating":{"@type":"EmployerAggregateRating","itemReviewed":{"@type":"Organization","name":"Employer"},"ratingValue":4,"ratingCount":3}}"##,
+            "an EmployerAggregateRating is assessed as employer_aggregate_rating, not here"),
         // --- collection_page ---
         // Modelliert nach CategorySchema.astro; dort steht `image`, nicht `primaryImageOfPage`.
         nur_empfehlung(F::CollectionPage, r##"{"@context":"https://schema.org","@type":"CollectionPage","@id":"https://insights.casoon.de/kategorie/web/","name":"Web","description":"Notizen","url":"https://insights.casoon.de/kategorie/web/","image":{"@type":"ImageObject","url":"https://insights.casoon.de/og-notizen.webp"},"inLanguage":"de","isPartOf":{"@id":"https://insights.casoon.de/#website"},"mainEntity":{"@type":"ItemList","numberOfItems":1,"itemListElement":[{"@type":"ListItem","position":1,"url":"https://insights.casoon.de/artikel/a/"}]}}"##,
