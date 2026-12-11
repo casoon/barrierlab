@@ -1,6 +1,6 @@
 [package]
 name = "structured-data-wasm"
-version = "0.1.0"
+version = "0.2.0"
 # Bis zur ersten Veröffentlichung nicht für crates.io vorgesehen: Der Maintainer
 # setzt `publish` beim ersten Release auf true (oder entfernt die Zeile) und trägt
 # den Trusted Publisher auf crates.io ein (docs/releasing.md).

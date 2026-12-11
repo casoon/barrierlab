@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an `web-checks` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-11
+
 ### Added
 
 - **structured_data:** `resolve_references(blocks)` löst `{"@id": …}`-Verweise auf Knoten derselben Seite (auch anderer Blöcke und `@graph`) in deren Angaben auf, damit ein `mainEntity`, das auf eine Person im selben `@graph` zeigt, deren Namen hat. Die Blöcke bleiben unverändert; Hosts, die `assess_node` selbst aufrufen, übergeben den aufgelösten Inhalt.

@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an `structured-data-wasm` stehen hier. Das Format
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
 ### Changed
 
 - **api:** `assess` löst `@id`-Verweise auf Knoten derselben Seite vor der Bewertung auf (kein Fehlalarm mehr bei `mainEntity: { "@id": … }` auf eine Person im `@graph`); die Vokabularprüfung liest weiter die Knoten, wie sie im Block stehen.
