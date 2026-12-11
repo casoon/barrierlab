@@ -195,3 +195,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # @casoon/a11y-browser: tsc-Bau (dist/), Typpruefung und jsdom-Tests.
+      - run: pnpm --filter @casoon/a11y-browser build
+      - run: pnpm --filter @casoon/a11y-browser typecheck
+      - run: pnpm --filter @casoon/a11y-browser test

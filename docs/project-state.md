@@ -16,7 +16,7 @@ Repositories und binden die Pakete aus den Registries ein
 
 ## Was im Repository liegt
 
-27 Crates unter `crates/`, dazu die npm-Pakete `packages/a11y-wasm`, `packages/html-conform-wasm`, `packages/visual-wasm` und `packages/structured-data-wasm`:
+27 Crates unter `crates/`, dazu die npm-Pakete `packages/a11y-wasm`, `packages/html-conform-wasm`, `packages/visual-wasm`, `packages/structured-data-wasm` und `packages/a11y-browser` (reines TypeScript, kein Crate):
 
 | Schicht | Pakete |
 |---|---|
@@ -36,7 +36,7 @@ Schichten und Regeln: [Architektur](architecture.md). Je Paket eine Seite unter
 .
 ├── crates/          # die 27 Crates
 ├── corpus/          # Konformanz-Korpus (HTML + erwartete Befunde)
-├── packages/        # a11y-wasm, html-conform-wasm, visual-wasm, structured-data-wasm (npm)
+├── packages/        # a11y-wasm, html-conform-wasm, visual-wasm, structured-data-wasm, a11y-browser (npm)
 ├── examples/a11y/   # Beispielgenerator der a11y-Crates (eigener Workspace)
 ├── docs/            # diese Doku
 ├── site/            # Projektseite (Pages)

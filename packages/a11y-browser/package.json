@@ -1,0 +1,56 @@
+{
+  "name": "@casoon/a11y-browser",
+  "version": "0.1.0",
+  "description": "DOM collector for the barrierlab a11y rule engine (@casoon/a11y-wasm): reads a live page without changing it and hands it to the rules.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/casoon/barrierlab.git",
+    "directory": "packages/a11y-browser"
+  },
+  "homepage": "https://casoon.github.io/barrierlab",
+  "sideEffects": false,
+  "exports": {
+    "./collect": { "types": "./dist/collect.d.ts", "default": "./dist/collect.js" },
+    "./live": { "types": "./dist/live.d.ts", "default": "./dist/live.js" },
+    "./media": { "types": "./dist/media.d.ts", "default": "./dist/media.js" },
+    "./report": { "types": "./dist/report.d.ts", "default": "./dist/report.js" },
+    "./scan": { "types": "./dist/scan.d.ts", "default": "./dist/scan.js" },
+    "./taborder": { "types": "./dist/taborder.d.ts", "default": "./dist/taborder.js" },
+    "./visual": { "types": "./dist/visual.d.ts", "default": "./dist/visual.js" },
+    "./visual-entry": { "types": "./dist/visual-entry.d.ts", "default": "./dist/visual-entry.js" },
+    "./weight": { "types": "./dist/weight.d.ts", "default": "./dist/weight.js" },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test --experimental-strip-types test/*.test.ts",
+    "prepublishOnly": "node build.mjs"
+  },
+  "dependencies": {
+    "@casoon/a11y-wasm": "^0.18.0"
+  },
+  "peerDependencies": {
+    "@casoon/visual-wasm": "^0.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@casoon/visual-wasm": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@casoon/visual-wasm": "^0.1.0",
+    "jsdom": "^30.1.3",
+    "typescript": "^6.0.3"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}
