@@ -590,6 +590,26 @@ fn faelle() -> Vec<Fall> {
             .empfohlen(&["worstRating"]),
         fehlt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"AggregateRating","ratingValue":4.4}"##,
             &["itemReviewed.name", "ratingCount | reviewCount"], RS),
+        // itemReviewed muss ein unterstützter Typ sein (Untertypen zählen)
+        fehlt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Review","itemReviewed":{"@type":"Person","name":"Ada"},"author":"Bob","reviewRating":{"ratingValue":4}}"##,
+            &["itemReviewed.@type = supported type"], "Google: itemReviewed must be one of the supported types"),
+        fehlt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"AggregateRating","itemReviewed":{"@type":"Person","name":"Ada"},"ratingValue":4,"ratingCount":3}"##,
+            &["itemReviewed.@type = supported type"], "Google: itemReviewed must be one of the supported types"),
+        fehlt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"AggregateRating","itemReviewed":{"name":"Thing"},"ratingValue":4,"ratingCount":3}"##,
+            &["itemReviewed.@type = supported type"], "an itemReviewed without @type is reported, as in employer_aggregate_rating"),
+        erfuellt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Review","itemReviewed":{"@type":"Restaurant","name":"Diner"},"author":"Bob","reviewRating":{"ratingValue":4}}"##,
+            "Google: a subtype of LocalBusiness is a supported item type"),
+        erfuellt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"AggregateRating","itemReviewed":{"@type":"HowTo","name":"Fix"},"ratingValue":4,"ratingCount":3}"##,
+            "Google: HowTo is a supported item type"),
+        // Autorenname unter 100 Zeichen
+        fehlt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Review","itemReviewed":{"@type":"Book","name":"A Tale"},"author":{"@type":"Person","name":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},"reviewRating":{"ratingValue":4}}"##,
+            &["author.name < 100 characters"], "Google: an author name of 100 characters or more is not eligible"),
+        fehlt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Review","itemReviewed":{"@type":"Book","name":"A Tale"},"author":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","reviewRating":{"ratingValue":4}}"##,
+            &["author.name < 100 characters"], "Google: the author as plain string counts as name"),
+        erfuellt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Review","itemReviewed":{"@type":"Book","name":"A Tale"},"author":{"@type":"Person","name":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},"reviewRating":{"ratingValue":4}}"##,
+            "Google: 99 characters is shorter than 100"),
+        fehlt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Product","name":"Gadget","review":[{"@type":"Review","author":{"@type":"Person","name":"A"},"reviewRating":{"ratingValue":5}},{"@type":"Review","author":{"@type":"Person","name":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},"reviewRating":{"ratingValue":4}}]}"##,
+            &["review[1].author.name < 100 characters"], "Google: applies to nested reviews too"),
         // review/aggregateRating an unterstützten Typen
         erfuellt(F::ReviewSnippet, r##"{"@context":"https://schema.org","@type":"Product","name":"Gadget","review":{"@type":"Review","author":{"@type":"Person","name":"Bob"},"reviewRating":{"@type":"Rating","ratingValue":5,"bestRating":5},"datePublished":"2026-01-01"},"aggregateRating":{"@type":"AggregateRating","ratingValue":4.4,"reviewCount":89,"bestRating":5,"worstRating":1}}"##, RS)
             .nicht_empfohlen(&["review.datePublished", "review.reviewRating.bestRating", "aggregateRating.bestRating"]).empfohlen(&["review.reviewRating.worstRating"]),

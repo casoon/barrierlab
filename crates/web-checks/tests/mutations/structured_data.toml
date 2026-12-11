@@ -605,16 +605,16 @@ file = "src/structured_data/rules.rs"
 kind = "drop-recommendation"
 test = "korpus"
 find = '''
-                "reviewRating.bestRating",
-                "reviewRating.worstRating",
-            ],
-            content,
-            REVIEW_SNIPPET_SOURCE,'''
+                    "reviewRating.bestRating",
+                    "reviewRating.worstRating",
+                ],
+                content,
+                REVIEW_SNIPPET_SOURCE,'''
 replace = '''
-                "reviewRating.bestRating",
-            ],
-            content,
-            REVIEW_SNIPPET_SOURCE,'''
+                    "reviewRating.bestRating",
+                ],
+                content,
+                REVIEW_SNIPPET_SOURCE,'''
 expect = "killed"
 
 [[mutation]]
@@ -680,4 +680,37 @@ replace = '''
         &[],
         content,
         REVIEW_SNIPPET_SOURCE,'''
+expect = "killed"
+
+[[mutation]]
+id = "review_snippet"
+file = "src/structured_data/rules.rs"
+kind = "drop-condition"
+test = "korpus"
+find = '''
+                    .any(|supported| super::vocab::is_subtype_of(t, supported))'''
+replace = '''
+                    .any(|_| true)'''
+expect = "killed"
+
+[[mutation]]
+id = "review_snippet"
+file = "src/structured_data/rules.rs"
+kind = "boundary"
+test = "korpus"
+find = '''
+        name.is_some_and(|name| name.chars().count() >= 100)'''
+replace = '''
+        name.is_some_and(|name| name.chars().count() > 100)'''
+expect = "killed"
+
+[[mutation]]
+id = "review_snippet"
+file = "src/structured_data/rules.rs"
+kind = "drop-condition"
+test = "korpus"
+find = '''
+        check_author_name_length(&mut result, review, &format!("{prefix}."));'''
+replace = '''
+        let _ = &prefix;'''
 expect = "killed"
