@@ -179,6 +179,17 @@ fn corpus_reduced_motion_override() {
 }
 
 #[test]
+fn display_none_under_reduced_motion_switches_the_animation_off() {
+    let css = format!(
+        "{CARD} @media (prefers-reduced-motion: reduce) {{
+            .card {{ transition: none; }}
+            .slide-in {{ display: none; }}
+        }}"
+    );
+    assert!(verdicts(&check(CARD_BODY, &css), "motion/reduced-motion-ignored").is_empty());
+}
+
+#[test]
 fn only_motion_that_can_run_on_the_page_auditmysite_712() {
     // bundesregierung.de: Keyframes eines Lade-Kreisels, den die Seite nie
     // einbindet.

@@ -179,6 +179,18 @@ impl Rendering for Host<'_> {
         visible && !std::iter::once(node).chain(ancestors(node)).any(none)
     }
 
+    /// The common "screen reader only" patterns, on the node or an ancestor
+    /// (a clip hides the descendants too): `clip-path: inset(50%)` (or more),
+    /// `clip: rect(0 0 0 0)` on a positioned box, a box of at most 1 px in
+    /// both directions with `overflow: hidden`. Missing stylesheets: not
+    /// measured.
+    fn visually_hidden<'n>(&'n self, node: Self::N<'n>) -> Option<bool> {
+        if self.incomplete || node.kind() != NodeKind::Element {
+            return None;
+        }
+        Some(self.cascade.visually_hidden(node))
+    }
+
     /// Was die Kaskade über die Anordnung sagt: `order`, umgekehrte
     /// Flex-Richtung, `cursor: pointer` und endlose Animationen — nur an
     /// dargestellten Elementen, wie ein Browser sie nur an Elementen mit

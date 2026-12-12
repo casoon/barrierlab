@@ -131,7 +131,15 @@ const VERERBT: &[&str] = &[
     "direction",
     "text-shadow",
     "-webkit-text-fill-color",
+    "fill",
 ];
+
+/// Ob eine Deklaration `prop` setzt. `-webkit-background-clip` ist ein Alias
+/// von `background-clip` (CSS Backgrounds 3 §2.6, Compat 1 §3.2): beide sind
+/// dieselbe Eigenschaft, die Kaskadenfolge entscheidet.
+fn ist_eigenschaft(decl: &str, prop: &str) -> bool {
+    decl == prop || (prop == "background-clip" && decl == "-webkit-background-clip")
+}
 
 fn vererbt(prop: &str) -> bool {
     prop.starts_with("--") || VERERBT.contains(&prop)
@@ -553,6 +561,76 @@ impl Cascade {
         }
     }
 
+    /// Ob der Text von `n` sicher optisch verborgen ist, obwohl `display` und
+    /// `visibility` ihn darstellen: die üblichen „nur für Screenreader"-Muster
+    /// an `n` oder einem Vorfahren (ein Beschnitt gilt für die Nachkommen):
+    /// `clip-path: inset(50%)` oder mehr, `clip: rect(0 0 0 0)` an einem
+    /// positionierten Kasten, ein Kasten von höchstens 1 px in beide
+    /// Richtungen mit `overflow: hidden`. Ein Wert, den die Kaskade nicht
+    /// bestimmen kann, zählt nicht als verborgen.
+    pub fn visually_hidden<'a, N: Node<'a>>(&self, n: N) -> bool {
+        std::iter::once(n)
+            .chain(a11y_dom::ancestors(n))
+            .filter(|a| a.kind() == NodeKind::Element)
+            .any(|a| self.selbst_verborgen(a))
+    }
+
+    fn selbst_verborgen<'a, N: Node<'a>>(&self, n: N) -> bool {
+        let v = |p: &str| match self.specified(n, p) {
+            Specified::Set(x) => Some(x.trim().to_ascii_lowercase()),
+            _ => None,
+        };
+        let px = |p: &str| {
+            v(p).and_then(|x| {
+                x.strip_suffix("px")
+                    .unwrap_or(&x)
+                    .trim()
+                    .parse::<f32>()
+                    .ok()
+            })
+        };
+        // `inset(50%)` lässt nichts übrig: gegenüberliegende Seiten ergeben 100 %.
+        let pct = |t: &str| t.strip_suffix('%').and_then(|z| z.parse::<f32>().ok());
+        let inset_leer = v("clip-path").is_some_and(|c| {
+            c.strip_prefix("inset(")
+                .and_then(|r| r.strip_suffix(')'))
+                .is_some_and(|a| {
+                    let a = a.split(" round ").next().unwrap_or(a);
+                    let s: Vec<_> = a.split_whitespace().collect();
+                    let at = |i: usize| pct(s[i % s.len()]);
+                    match s.len() {
+                        1 => at(0).is_some_and(|x| x >= 50.0),
+                        2 => at(0).is_some_and(|x| x >= 50.0) || at(1).is_some_and(|x| x >= 50.0),
+                        3 | 4 => {
+                            at(0).zip(at(2)).is_some_and(|(o, u)| o + u >= 100.0)
+                                || at(1).zip(at(3)).is_some_and(|(r, l)| r + l >= 100.0)
+                        }
+                        _ => false,
+                    }
+                })
+        });
+        let positioniert = matches!(v("position").as_deref(), Some("absolute" | "fixed"));
+        let clip_leer = positioniert
+            && v("clip").is_some_and(|c| {
+                c.strip_prefix("rect(")
+                    .and_then(|r| r.strip_suffix(')'))
+                    .is_some_and(|a| {
+                        let z: Vec<f32> = a
+                            .split([',', ' '])
+                            .filter(|t| !t.is_empty())
+                            .map(|t| t.trim_end_matches("px").parse().unwrap_or(f32::NAN))
+                            .collect();
+                        z.len() == 4 && z.iter().all(|x| *x == 0.0)
+                    })
+            });
+        let abgeschnitten = ["overflow", "overflow-x", "overflow-y"]
+            .iter()
+            .any(|p| matches!(v(p).as_deref(), Some("hidden" | "clip")));
+        let winzig =
+            px("width").is_some_and(|w| w <= 1.0) && px("height").is_some_and(|h| h <= 1.0);
+        inset_leer || clip_leer || (winzig && abgeschnitten)
+    }
+
     /// Der Regelsatz, auf dem diese Kaskade steht.
     pub fn rules(&self) -> &Arc<RuleSet> {
         &self.rs
@@ -644,7 +722,7 @@ impl Cascade {
         let treffer = self.matched(n);
         for (idx, m) in treffer.iter() {
             let r = &self.rs.rules[*idx];
-            for d in r.decls.iter().filter(|d| d.prop == prop) {
+            for d in r.decls.iter().filter(|d| ist_eigenschaft(&d.prop, prop)) {
                 let mut w = weight(d.important, true, r.layer, false, r.spec, d.order);
                 if r.layer_unsure {
                     // Normal: knapp unter „ohne Ebene"; wichtig: ganz oben.
@@ -662,7 +740,7 @@ impl Cascade {
         let inline = self.inline(n);
         let inline_best = inline
             .iter()
-            .filter(|d| d.prop == prop)
+            .filter(|d| ist_eigenschaft(&d.prop, prop))
             .map(|d| {
                 (
                     weight(
