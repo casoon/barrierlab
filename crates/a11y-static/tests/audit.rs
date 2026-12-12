@@ -722,3 +722,44 @@ fn without_a_covering_backdrop_contrast_is_measured_as_before() {
     let r = backdrop_band("<a class=\"absolute inset-0\" href=\"/vor-ort\">Mehr</a>");
     assert!(failed(&r, "contrast/text-insufficient"), "{:?}", r.findings);
 }
+
+fn count(r: &Report, id: &str, outcome: Outcome) -> usize {
+    r.findings
+        .iter()
+        .filter(|f| f.rule_id == id && f.outcome == outcome)
+        .count()
+}
+
+/// casoon/barrierlab#342: Verlaufstext mit `background-clip: text` ist kein
+/// Fehlbefund gegen sich selbst.
+#[test]
+fn gradient_text_is_not_measured_against_itself() {
+    let html = doc(
+        "<style>body{background:#fafafa;color:#0c0d14}\
+         .g{color:#028baa;background:linear-gradient(45deg,#024e63 0%,#028baa 100%);\
+         -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}\
+         h2{font-size:48px}</style>",
+        "<main><h1>Gradient text</h1><h2>Plain <span class=\"g\">gradient text</span></h2></main>",
+    );
+    let r = audit(&html, &[], Environment::default());
+    assert_eq!(count(&r, "contrast/text-insufficient", Outcome::Fail), 0);
+}
+
+/// casoon/barrierlab#343: Ein unsichtbar über das Label gelegter Radiobutton
+/// wird nicht als selbst gezeichnetes Bedienelement gemessen.
+#[test]
+fn invisible_radio_over_label_is_not_measured() {
+    let html = doc(
+        "<style>body{background:#fafafa;color:#0c0d14}\
+         fieldset{display:inline-flex;border:1px solid #6b7280;padding:3px;margin:0}\
+         label{position:relative}\
+         input{appearance:none;position:absolute;inset:0;margin:0;opacity:0}\
+         span{display:block;padding:.4rem .95rem}</style>",
+        "<main><h1>Switch</h1><fieldset><legend>Payment</legend>\
+         <label><input type=\"radio\" name=\"p\" value=\"once\" checked><span>Once</span></label>\
+         <label><input type=\"radio\" name=\"p\" value=\"monthly\"><span>Monthly</span></label>\
+         </fieldset></main>",
+    );
+    let r = audit(&html, &[], Environment::default());
+    assert_eq!(count(&r, "contrast/control-insufficient", Outcome::Fail), 0);
+}

@@ -376,6 +376,22 @@ fn without_border_own_surface_counts() {
     );
 }
 
+/// casoon/barrierlab#343: Ein Bedienelement mit `opacity: 0` malt nichts, sein
+/// Stellvertreter (das Label) trägt den Kontrast.
+#[test]
+fn transparent_control_is_not_measured() {
+    let r = check(
+        &checkbox_arena(&[
+            ("data-appearance", "none"),
+            ("data-border", "cccccc"),
+            ("data-pairs", "000000/ffffff"),
+            ("data-opacity", "0"),
+        ]),
+        false,
+    );
+    assert!(verdicts(&r, "contrast/control-insufficient").is_empty());
+}
+
 /// Ein natives Kästchen zeichnet der Browser; sein Kontrast steht in keinem
 /// berechneten Stil.
 #[test]

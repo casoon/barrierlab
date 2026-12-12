@@ -213,6 +213,17 @@ impl Cascade {
         })
     }
 
+    /// Ob der Hintergrund des Elements auf den Text beschnitten ist
+    /// (`background-clip: text`, auch mit Präfix).
+    fn clips_to_text<'a, N: Node<'a>>(&self, a: N) -> bool {
+        ["background-clip", "-webkit-background-clip"]
+            .iter()
+            .any(|p| match self.specified(a, p) {
+                Specified::Set(v) => tokens(&v).iter().any(|t| t.eq_ignore_ascii_case("text")),
+                _ => false,
+            })
+    }
+
     /// `opacity` am Element, 0 bis 1 (CSS Color 4 §15.1: Zahl oder Prozent,
     /// auf 0 bis 1 begrenzt). `None`, wenn unbestimmt oder nicht lesbar.
     fn opazitaet<'a, N: Node<'a>>(&self, a: N) -> Option<f64> {
@@ -581,6 +592,13 @@ impl Cascade {
             .iter()
             .map(|a| self.opazitaet(*a))
             .collect::<Option<_>>()?;
+        // `background-clip: text`: Der Hintergrund ist die Füllung des Texts,
+        // nicht das, was dahinter liegt. Gegen sich selbst zu messen wäre
+        // falsch; die Füllung gegen den Vorfahren zu messen, ist nicht
+        // gelesen. Also nötig, aber nicht bestimmbar.
+        if kette.iter().any(|a| self.clips_to_text(*a)) {
+            return Some(ColorPairs::default());
+        }
         // Schichten von innen nach außen, bis zur ersten deckenden Farbe,
         // hinter der keine Deckkraft mehr mischt; was dahinter liegt, liest
         // die Kaskade gar nicht erst.

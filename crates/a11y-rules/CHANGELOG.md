@@ -10,6 +10,10 @@ abweichen, steht je Schritt in
 
 ## [Unreleased]
 
+### Fixed
+
+- **Kontrast:** `contrast/control-insufficient` überspringt Bedienelemente mit `opacity: 0` am Element oder einem Vorfahren. Sie malen nichts; sichtbar ist ihr Stellvertreter, etwa das Label bei Segment-Schaltern aus Radiobuttons (casoon/barrierlab#343).
+
 ## [0.31.8] - 2026-12-10
 
 ### Fixed
