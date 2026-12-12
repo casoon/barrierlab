@@ -521,6 +521,21 @@ fn farbpaare_unter_deckkraft() {
     assert_eq!(p.pairs, vec![(rgb(255, 255, 255), rgb(128, 128, 128))]);
 }
 
+/// casoon/barrierlab#342: `background-clip: text` macht den Verlauf zur
+/// Füllung des Texts; gegen sich selbst gemessen wäre er ein Fehlbefund.
+#[test]
+fn farbpaare_bei_hintergrund_auf_text_nicht_bestimmbar() {
+    let d = seite(r#"<div id="a"><span id="b">t</span></div>"#);
+    for clip in ["background-clip: text", "-webkit-background-clip: text"] {
+        let c = kaskade(&format!(
+            "#a {{ background: #fafafa }} #b {{ color: #028baa; \
+             background: linear-gradient(45deg, #024e63, #028baa); {clip} }}"
+        ));
+        let p = c.color_pairs(finde(&d, "b")).expect("Paare");
+        assert!(p.pairs.is_empty(), "{clip}");
+    }
+}
+
 /// Je Stufe und Mitte ein Paar; halbdurchsichtiger Text liegt auf jeder
 /// Stelle anders.
 #[test]

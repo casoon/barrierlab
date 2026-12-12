@@ -5,6 +5,10 @@ Alle nennenswerten Änderungen an `style-cascade` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Fixed
+
+- **Kontrast:** Ein Element mit `background-clip: text` (auch `-webkit-`) oder ein Vorfahr davon liefert für `color_pairs` leere Paare („nicht bestimmbar“). Sein Hintergrund ist die Textfüllung, nicht der Grund dahinter; gegen sich selbst gemessen fielen Verlaufsüberschriften mit 1,51:1 durch (casoon/barrierlab#342).
+
 ## [0.4.4] - 2026-12-10
 
 ### Fixed

@@ -819,6 +819,15 @@ fn control_contrast<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding
         if !is_rendered(&style) || style.appearance.as_deref() != Some("none") {
             continue;
         }
+        // `opacity: 0` (auch von einem Vorfahren): Das Bedienelement malt
+        // nichts, sichtbar ist sein Stellvertreter, etwa das Label daneben.
+        if doc
+            .color_pairs(n)
+            .and_then(|p| p.opacity)
+            .is_some_and(|o| o <= 0.0)
+        {
+            continue;
+        }
         let frame = style.border_top_width_px.is_some_and(|w| w > 0.0)
             && !matches!(style.border_top_style.as_deref(), Some("none" | "hidden"));
         let limit = if frame {
