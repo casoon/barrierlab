@@ -532,7 +532,7 @@ fn farbpaare_verlaufstext_gegen_grund_des_vorfahren() {
     for clip in [
         "background-clip: text",
         "-webkit-background-clip: text",
-        "background-clip: border-box, text",
+        "background-clip: text, border-box",
     ] {
         let c = kaskade(&format!(
             "#a {{ background: #fafafa }} #b {{ color: #028baa; \
@@ -553,6 +553,87 @@ fn farbpaare_verlaufstext_gegen_grund_des_vorfahren() {
     let p = c.color_pairs(finde(&d, "b")).expect("Paare");
     assert_eq!(p.pairs.len(), 3);
     assert!(p.pairs.iter().all(|(_, b)| *b == grund));
+}
+
+/// Mehrere Ebenen: Die Zuschnitt-Liste wiederholt sich auf die Zahl der
+/// Bildebenen. Alle auf den Text: Füllung; teils Kasten, teils Text: nicht
+/// bestimmbar; nur Kasten: gewöhnlicher Hintergrund.
+#[test]
+fn farbpaare_verlaufstext_mit_mehreren_ebenen() {
+    let d = seite(r#"<div id="a"><span id="b">t</span></div>"#);
+    let basis = "#a { background: #fff } #b { -webkit-text-fill-color: transparent; \
+         background-image: linear-gradient(#000, #111), linear-gradient(#222, #333);";
+    // Liste kürzer als die Ebenen: wiederholt, also beide auf den Text.
+    let c = kaskade(&format!("{basis} background-clip: text }}"));
+    let p = c.color_pairs(finde(&d, "b")).expect("Paare");
+    assert!(!p.pairs.is_empty());
+    assert!(p.pairs.iter().all(|(_, b)| *b == rgb(255, 255, 255)));
+    assert!(p.pairs.contains(&(rgb(0, 0, 0), rgb(255, 255, 255))));
+    assert!(p.pairs.contains(&(rgb(51, 51, 51), rgb(255, 255, 255))));
+    // Eine Ebene auf den Kasten: ihr Verlauf liegt hinter dem Text.
+    let c = kaskade(&format!("{basis} background-clip: text, border-box }}"));
+    assert!(
+        c.color_pairs(finde(&d, "b"))
+            .expect("Paare")
+            .pairs
+            .is_empty()
+    );
+    // Nur Kasten: der Verlauf ist der Hintergrund wie bisher (zwei Ebenen).
+    let c = kaskade(&format!("{basis} background-clip: border-box }}"));
+    let p = c.color_pairs(finde(&d, "b")).expect("Paare");
+    assert!(!p.pairs.is_empty());
+    // Abweichende Schreibweisen: Reihenfolge nicht gelesen.
+    let c = kaskade(&format!(
+        "{basis} background-clip: text; -webkit-background-clip: border-box }}"
+    ));
+    assert!(
+        c.color_pairs(finde(&d, "b"))
+            .expect("Paare")
+            .pairs
+            .is_empty()
+    );
+    // Durchsichtige Stufe: was durchscheint, ist nicht gelesen.
+    let c = kaskade(
+        "#a { background: #fff } #b { -webkit-text-fill-color: transparent; \
+         background: linear-gradient(rgba(0,0,0,0), #000) text }",
+    );
+    assert!(
+        c.color_pairs(finde(&d, "b"))
+            .expect("Paare")
+            .pairs
+            .is_empty()
+    );
+}
+
+/// Verlaufstext über einem Verlauf-Grund: jede Stufe des Texts gegen jede
+/// Stufe und Mitte des Grunds, weil die Lage nicht bekannt ist.
+#[test]
+fn farbpaare_verlaufstext_ueber_verlauf() {
+    let d = seite(r#"<div id="a"><span id="b">t</span></div>"#);
+    let c = kaskade(
+        "#a { background: linear-gradient(#fff, #eee) } \
+         #b { -webkit-text-fill-color: transparent; \
+         background: linear-gradient(#000, #111) text }",
+    );
+    let p = c.color_pairs(finde(&d, "b")).expect("Paare");
+    // 3 Füllungen (2 Stufen, 1 Mitte) × 3 Grundstellen.
+    assert_eq!(p.pairs.len(), 9);
+    assert!(p.pairs.contains(&(rgb(0, 0, 0), rgb(255, 255, 255))));
+    assert!(p.pairs.contains(&(rgb(17, 17, 17), rgb(238, 238, 238))));
+    // Zwei Verläufe im Grund (Vorfahren): nicht bestimmbar.
+    let d2 = seite(r#"<div id="o"><div id="a"><span id="b">t</span></div></div>"#);
+    let c = kaskade(
+        "#o { background: linear-gradient(#fff, #eee) } \
+         #a { background: linear-gradient(#ddd, #ccc) } \
+         #b { -webkit-text-fill-color: transparent; \
+         background: linear-gradient(#000, #111) text }",
+    );
+    assert!(
+        c.color_pairs(finde(&d2, "b"))
+            .expect("Paare")
+            .pairs
+            .is_empty()
+    );
 }
 
 /// Die Füllung erbt (`-webkit-text-fill-color`); deckende Füllung ist die
