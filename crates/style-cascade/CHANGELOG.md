@@ -5,6 +5,12 @@ Alle nennenswerten Änderungen an `style-cascade` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.4.5] - 2026-12-12
+
+### Added
+
+- **Kontrast:** `Cascade::visually_hidden` erkennt beschnittenen Screenreader-Text einschließlich seiner Nachkommen (#179 in astro-post-audit).
+
 ### Fixed
 
 - **Kontrast:** Bei `background-clip: text` (auch `-webkit-`, auch als `text` in der Kurzschreibweise `background`) ist der Hintergrund die Füllung des Texts, nicht der Grund dahinter. `color_pairs` misst am Element des Texts bei durchsichtiger Füllung (`-webkit-text-fill-color: transparent`) je Stufe und Mitte des Verlaufs gegen den Grund der Vorfahren, bei deckender Füllung die Textfarbe; liegt der Text auf der Füllung eines Vorfahren, ist er nicht bestimmbar. Bisher galt der eigene Verlauf als Grund und Verlaufsüberschriften fielen mit 1,51:1 durch (casoon/barrierlab#342).
