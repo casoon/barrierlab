@@ -23,8 +23,22 @@ fn at(id: NodeId) -> Location {
     Location::node(id.to_string())
 }
 
+/// Ob ein Zeichen im Private Use Area liegt. Symbolschriften (Font Awesome,
+/// Glyphicons, Icomoon) legen ihre Glyphen dorthin und setzen sie per
+/// `content: "\f002"` auf `::before`.
+fn private_use(c: char) -> bool {
+    matches!(c, '\u{E000}'..='\u{F8FF}' | '\u{F0000}'..='\u{FFFFD}' | '\u{100000}'..='\u{10FFFD}')
+}
+
+/// Ob der Host dem Knoten einen Namen gibt, den jemand lesen oder sprechen
+/// kann. Ein Name, der nur aus Leerraum und Private-Use-Zeichen besteht, ist
+/// keiner: Chromium rechnet den `::before`-Inhalt eines Icon-Fonts in den Namen
+/// ein (`<a href="#"><i class="fa fa-search"></i></a>` heißt dort U+F002),
+/// vorgelesen wird aber nichts Verständliches. Beleg: ostseecamp-ferienpark.de,
+/// Suchsymbol der Kopfzeile (axe: `link-name`).
 pub(crate) fn named<'n, D: Semantics>(doc: &'n D, n: D::N<'n>) -> bool {
-    doc.accessible_name(n).is_some_and(|s| !s.trim().is_empty())
+    doc.accessible_name(n)
+        .is_some_and(|s| s.chars().any(|c| !c.is_whitespace() && !private_use(c)))
 }
 
 fn link_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {

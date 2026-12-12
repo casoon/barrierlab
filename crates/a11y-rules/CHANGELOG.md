@@ -13,6 +13,8 @@ abweichen, steht je Schritt in
 ### Fixed
 
 - **Kontrast:** `contrast/control-insufficient` überspringt Bedienelemente mit `opacity: 0` am Element oder einem Vorfahren. Sie malen nichts; sichtbar ist ihr Stellvertreter, etwa das Label bei Segment-Schaltern aus Radiobuttons (casoon/barrierlab#343).
+- **Namen:** `links/name-missing`, `buttons/name-missing` und die übrigen Namensregeln zählen einen Namen aus nur Leerraum und Private-Use-Zeichen nicht als Namen. Chromium rechnet den `::before`-Glyph eines Icon-Fonts ein (`<a href="#"><i class="fa fa-search"></i></a>` heißt U+F002); lesbar ist das nicht (ostseecamp-ferienpark.de).
+- **`label-in-name/mismatch`:** Text, den der Host als optisch verborgen meldet (`Rendering::visually_hidden`, `.visually-hidden`/`.sr-only`), ist keine sichtbare Beschriftung. gov.uk: `<button aria-label="Show search menu"><span class="govuk-visually-hidden">Search GOV.UK</span><svg/></button>` zeigt nur ein Symbol. Ohne diese Messung zählt der Text weiter.
 
 ## [0.31.8] - 2026-12-10
 

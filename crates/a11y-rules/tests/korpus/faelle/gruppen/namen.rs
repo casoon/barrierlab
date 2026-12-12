@@ -47,11 +47,29 @@ fn links_name() -> Vec<Fall> {
             "accname 1.2 / DOM: IDREFs lösen nur im eigenen Baum auf; über die Shadow-Grenze kein Name",
         )
         .variant("Shadow DOM: Verweis über die Grenze"),
+        fail(
+            ID,
+            "<a href=\"#\"><i class=\"fa fa-search\">\u{f002}</i></a>",
+            "F89; axe link-name; ostseecamp-ferienpark.de: Chrome rechnet den ::before-Glyph (Private Use Area) in den Namen, lesbar ist er nicht",
+        )
+        .variant("Icon-Font-Glyph als Name"),
         negative(
             ID,
             r#"<a href="/start">Home</a>"#,
             "accname 1.2 Schritt 2F: Name aus dem Inhalt (G91)",
         ),
+        negative(
+            ID,
+            "<a href=\"#\" aria-label=\"Search\"><i class=\"fa fa-search\">\u{f002}</i></a>",
+            "ARIA8: aria-label benennt den Link, der Glyph bleibt Dekoration",
+        )
+        .variant("Icon-Font-Glyph mit aria-label"),
+        negative(
+            ID,
+            "<a href=\"#\"><i class=\"fa fa-search\">\u{f002}</i> Search</a>",
+            "G91: Text neben dem Glyph stiftet den Namen",
+        )
+        .variant("Icon-Font-Glyph mit Text"),
         negative(
             ID,
             r#"<a href="/start"><img src="home.png" alt="Home"></a>"#,
@@ -858,6 +876,25 @@ fn label_in_name() -> Vec<Fall> {
             "ACT 2ee8b8: das Symbol fällt weg, der übrige sichtbare Text steht im Namen",
         )
         .variant("Symbol plus Text"),
+        negative(
+            ID,
+            r#"<button aria-label="Show search menu"><span class="govuk-visually-hidden" style="--visually-hidden:1">Search GOV.UK</span><svg aria-hidden="true"></svg></button>"#,
+            "WCAG 2.5.3: optisch verborgener Text ist keine sichtbare Beschriftung; gov.uk, axe meldet nichts",
+        )
+        .variant("visuell verborgener Text"),
+        fail(
+            ID,
+            r#"<button aria-label="Show search menu"><span class="govuk-visually-hidden" style="--visually-hidden:1">Search GOV.UK</span><svg aria-hidden="true"></svg></button>"#,
+            "Ohne Messung des Hosts ist der verborgene Text nicht zu erkennen: er zählt",
+        )
+        .variant("verborgener Text ohne Messung")
+        .mode(Mode::Semantics),
+        fail(
+            ID,
+            r#"<button aria-label="Submit order"><span style="--visually-hidden:1">Search</span>Cancel</button>"#,
+            "WCAG 2.5.3, F96: der sichtbare Text „Cancel\" fehlt im Namen, auch neben verborgenem Text",
+        )
+        .variant("sichtbarer Text neben verborgenem"),
         na(
             ID,
             r#"<p aria-label="Other">Text</p>"#,
