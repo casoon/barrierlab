@@ -12,6 +12,14 @@ use crate::color::{parse_color, teile_oberste_ebene};
 use crate::pairs::{PaintLayer, compose_color_pairs, gradient_stops, shadow_tokens};
 use crate::value::{font_size_min_px, font_size_px, font_weight, laenge, tokens};
 
+/// Wie `background-clip` die Ebenen eines Elements zuschneidet.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Clip {
+    No,
+    All,
+    Mixed,
+}
+
 /// Das verwendete Farbschema aus dem Wert von `color-scheme`.
 fn used_scheme_is_dark(value: &str, prefers_dark: bool) -> bool {
     let v = value.to_ascii_lowercase();
@@ -213,21 +221,49 @@ impl Cascade {
         })
     }
 
-    /// Ob der Hintergrund des Elements auf den Text beschnitten ist
-    /// (`background-clip: text`, auch mit Präfix); `None`, wenn eine Angabe
-    /// nicht bestimmbar ist.
-    fn clips_to_text<'a, N: Node<'a>>(&self, a: N) -> Option<bool> {
-        let mut text = false;
+    /// Wie `background-clip` die Hintergrundebenen des Elements zuschneidet
+    /// (CSS Backgrounds 3 §2.6: die Liste wiederholt sich auf die Zahl der
+    /// Bildebenen). `None`, wenn eine Angabe nicht bestimmbar ist. Beide
+    /// Schreibweisen (`-webkit-` und ohne) zählen; weichen sie ab, ist die
+    /// Reihenfolge der Deklarationen nicht gelesen, also `Mixed`.
+    fn clip_mode<'a, N: Node<'a>>(&self, a: N) -> Option<Clip> {
+        let ebenen = match self.specified(a, "background-image") {
+            Specified::Unknown => return None,
+            Specified::Set(v) => teile_oberste_ebene(&v, ',').len().max(1),
+            Specified::Unset => 1,
+        };
+        let mut modes = Vec::new();
         for p in ["background-clip", "-webkit-background-clip"] {
             match self.specified(a, p) {
                 Specified::Unknown => return None,
-                Specified::Set(v) => {
-                    text |= tokens(&v).iter().any(|t| t.eq_ignore_ascii_case("text"));
-                }
                 Specified::Unset => {}
+                Specified::Set(v) => {
+                    let teile = teile_oberste_ebene(&v, ',');
+                    let text = |k: usize| {
+                        tokens(teile[k % teile.len()])
+                            .iter()
+                            .any(|t| t.eq_ignore_ascii_case("text"))
+                    };
+                    let n_text = (0..ebenen).filter(|k| text(*k)).count();
+                    modes.push(match n_text {
+                        0 => Clip::No,
+                        k if k == ebenen => Clip::All,
+                        _ => Clip::Mixed,
+                    });
+                }
             }
         }
-        Some(text)
+        Some(match modes.as_slice() {
+            [] => Clip::No,
+            [m] => *m,
+            [x, y] if x == y => *x,
+            _ => Clip::Mixed,
+        })
+    }
+
+    /// Ob irgendeine Ebene des Elements auf den Text beschnitten ist.
+    fn clips_any_to_text<'a, N: Node<'a>>(&self, a: N) -> Option<bool> {
+        Some(self.clip_mode(a)? != Clip::No)
     }
 
     /// `opacity` am Element, 0 bis 1 (CSS Color 4 §15.1: Zahl oder Prozent,
@@ -603,9 +639,15 @@ impl Cascade {
         // Füllung der Vordergrund, gemessen gegen den Grund der Vorfahren.
         // An einem Vorfahren liegt der Text auf dessen Füllung: nötig, aber
         // nicht bestimmbar.
-        let geklippt = self.clips_to_text(n)?;
+        let modus = self.clip_mode(n)?;
+        if modus == Clip::Mixed {
+            // Ebenen teils auf den Text, teils auf den Kasten: beides liegt
+            // hinter den Glyphen.
+            return Some(ColorPairs::default());
+        }
+        let geklippt = modus == Clip::All;
         for a in kette.iter().skip(1) {
-            if self.clips_to_text(*a)? {
+            if self.clips_any_to_text(*a)? {
                 return Some(ColorPairs::default());
             }
         }
@@ -715,22 +757,25 @@ impl Cascade {
         if farbe.a != 0 {
             return None;
         }
-        let unten = background_color.filter(|c| c.a > 0);
+        let unten = background_color;
         match gradient {
             Some(stufen) => {
-                let farben: Vec<Color> = stufen
-                    .iter()
-                    .map(|s| unten.map_or(*s, |u| s.composite_over(u)))
-                    .collect();
+                // Ein Verlauf füllt die ganze Fläche; die Farbe darunter
+                // scheint nur durch durchsichtige Stufen durch, die nicht
+                // gelesen sind.
+                if stufen.iter().any(|c| c.a != 255) {
+                    return None;
+                }
+                let farben = stufen;
                 let mitte = |a: u8, b: u8| ((u16::from(a) + u16::from(b)) / 2) as u8;
                 let mut proben = farben.clone();
                 proben.extend(farben.windows(2).map(|w| Color {
                     r: mitte(w[0].r, w[1].r),
                     g: mitte(w[0].g, w[1].g),
                     b: mitte(w[0].b, w[1].b),
-                    a: mitte(w[0].a, w[1].a),
+                    a: 255,
                 }));
-                (!proben.is_empty() && proben.iter().all(|c| c.a == 255)).then_some(proben)
+                Some(proben)
             }
             None => unten.filter(|c| c.a == 255).map(|c| vec![c]),
         }
