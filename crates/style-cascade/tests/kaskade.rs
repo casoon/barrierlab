@@ -521,19 +521,73 @@ fn farbpaare_unter_deckkraft() {
     assert_eq!(p.pairs, vec![(rgb(255, 255, 255), rgb(128, 128, 128))]);
 }
 
-/// casoon/barrierlab#342: `background-clip: text` macht den Verlauf zur
-/// Füllung des Texts; gegen sich selbst gemessen wäre er ein Fehlbefund.
+/// casoon/barrierlab#342: Bei `background-clip: text` mit durchsichtiger
+/// Füllung ist der Verlauf der Vordergrund; gemessen wird er gegen den Grund
+/// der Vorfahren, je Stufe und Mitte ein Paar.
 #[test]
-fn farbpaare_bei_hintergrund_auf_text_nicht_bestimmbar() {
+fn farbpaare_verlaufstext_gegen_grund_des_vorfahren() {
     let d = seite(r#"<div id="a"><span id="b">t</span></div>"#);
-    for clip in ["background-clip: text", "-webkit-background-clip: text"] {
+    let grund = rgb(250, 250, 250);
+    let stufen = [rgb(2, 78, 99), rgb(2, 139, 170)];
+    for clip in [
+        "background-clip: text",
+        "-webkit-background-clip: text",
+        "background-clip: border-box, text",
+    ] {
         let c = kaskade(&format!(
             "#a {{ background: #fafafa }} #b {{ color: #028baa; \
-             background: linear-gradient(45deg, #024e63, #028baa); {clip} }}"
+             -webkit-text-fill-color: transparent; \
+             background-image: linear-gradient(45deg, #024e63, #028baa); {clip} }}"
         ));
         let p = c.color_pairs(finde(&d, "b")).expect("Paare");
-        assert!(p.pairs.is_empty(), "{clip}");
+        assert_eq!(p.pairs.len(), 3, "{clip}");
+        assert!(p.pairs.iter().all(|(_, b)| *b == grund), "{clip}");
+        assert_eq!(p.pairs[0].0, stufen[0], "{clip}");
+        assert_eq!(p.pairs[1].0, stufen[1], "{clip}");
     }
+    // Die Kurzschreibweise mit `text` schneidet ebenso zu.
+    let c = kaskade(
+        "#a { background: #fafafa } #b { -webkit-text-fill-color: transparent; \
+         background: linear-gradient(45deg, #024e63, #028baa) text }",
+    );
+    let p = c.color_pairs(finde(&d, "b")).expect("Paare");
+    assert_eq!(p.pairs.len(), 3);
+    assert!(p.pairs.iter().all(|(_, b)| *b == grund));
+}
+
+/// Die Füllung erbt (`-webkit-text-fill-color`); deckende Füllung ist die
+/// Textfarbe, der Verlauf darunter ist verdeckt.
+#[test]
+fn farbpaare_hintergrund_auf_text_mit_deckender_fuellung() {
+    let d = seite(r#"<div id="a"><span id="b">t</span></div>"#);
+    let c = kaskade(
+        "#a { background: #fff } #b { color: #000; \
+         background: linear-gradient(red, blue) text }",
+    );
+    let p = c.color_pairs(finde(&d, "b")).expect("Paare");
+    assert_eq!(p.pairs, vec![(rgb(0, 0, 0), rgb(255, 255, 255))]);
+    // Vom Vorfahren geerbte durchsichtige Füllung.
+    let c = kaskade(
+        "#a { background: #fff; -webkit-text-fill-color: transparent } \
+         #b { background: linear-gradient(#000, #000) text }",
+    );
+    let p = c.color_pairs(finde(&d, "b")).expect("Paare");
+    assert!(
+        p.pairs
+            .iter()
+            .all(|(t, b)| *t == rgb(0, 0, 0) && *b == rgb(255, 255, 255))
+    );
+}
+
+/// Liegt der Text auf der Füllung eines Vorfahren, ist er nicht bestimmbar.
+#[test]
+fn farbpaare_text_auf_text_beschnittenem_vorfahren_nicht_bestimmbar() {
+    let d = seite(r#"<div id="a"><span id="b">t</span></div>"#);
+    let c = kaskade(
+        "#a { background: linear-gradient(red, blue); background-clip: text } #b { color: #000 }",
+    );
+    let p = c.color_pairs(finde(&d, "b")).expect("Paare");
+    assert!(p.pairs.is_empty());
 }
 
 /// Je Stufe und Mitte ein Paar; halbdurchsichtiger Text liegt auf jeder

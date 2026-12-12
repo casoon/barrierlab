@@ -730,19 +730,47 @@ fn count(r: &Report, id: &str, outcome: Outcome) -> usize {
         .count()
 }
 
-/// casoon/barrierlab#342: Verlaufstext mit `background-clip: text` ist kein
-/// Fehlbefund gegen sich selbst.
+/// casoon/barrierlab#342: Verlaufstext mit `background-clip: text` wird nicht
+/// gegen sich selbst gemessen, sondern Stufe für Stufe gegen den Grund.
 #[test]
-fn gradient_text_is_not_measured_against_itself() {
-    let html = doc(
-        "<style>body{background:#fafafa;color:#0c0d14}\
-         .g{color:#028baa;background:linear-gradient(45deg,#024e63 0%,#028baa 100%);\
-         -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}\
-         h2{font-size:48px}</style>",
-        "<main><h1>Gradient text</h1><h2>Plain <span class=\"g\">gradient text</span></h2></main>",
+fn gradient_text_is_measured_against_the_backdrop() {
+    let page = |stops: &str| {
+        doc(
+            &format!(
+                "<style>body{{background:#fafafa;color:#0c0d14}}\
+                 .g{{color:#028baa;background:linear-gradient(45deg,{stops});\
+                 -webkit-background-clip:text;background-clip:text;\
+                 -webkit-text-fill-color:transparent}}h2{{font-size:48px}}</style>"
+            ),
+            "<main><h1>Gradient text</h1><h2>Plain <span class=\"g\">gradient text</span></h2></main>",
+        )
+    };
+    // 9,0:1 und 4,1:1 gegen #fafafa: bestanden für großen Text.
+    let r = audit(
+        &page("#024e63 0%,#028baa 100%"),
+        &[],
+        Environment::default(),
     );
-    let r = audit(&html, &[], Environment::default());
     assert_eq!(count(&r, "contrast/text-insufficient", Outcome::Fail), 0);
+    assert_eq!(
+        count(&r, "contrast/text-undetermined", Outcome::Untested),
+        0
+    );
+    // Reichen die Stufen von bestanden bis durchgefallen, ist es ein Hinweis.
+    let r = audit(
+        &page("#024e63 0%,#d0d0d0 100%"),
+        &[],
+        Environment::default(),
+    );
+    assert_eq!(count(&r, "contrast/text-insufficient", Outcome::Fail), 0);
+    assert!(contrast(&r, Outcome::Review));
+    // Fällt jede Stufe durch, ist es ein Fehler: die Prüfung läuft wirklich.
+    let r = audit(
+        &page("#e0e0e0 0%,#d0d0d0 100%"),
+        &[],
+        Environment::default(),
+    );
+    assert_eq!(count(&r, "contrast/text-insufficient", Outcome::Fail), 1);
 }
 
 /// casoon/barrierlab#343: Ein unsichtbar über das Label gelegter Radiobutton

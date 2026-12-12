@@ -130,6 +130,7 @@ const VERERBT: &[&str] = &[
     "cursor",
     "direction",
     "text-shadow",
+    "-webkit-text-fill-color",
 ];
 
 fn vererbt(prop: &str) -> bool {
