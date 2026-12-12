@@ -214,14 +214,20 @@ impl Cascade {
     }
 
     /// Ob der Hintergrund des Elements auf den Text beschnitten ist
-    /// (`background-clip: text`, auch mit Präfix).
-    fn clips_to_text<'a, N: Node<'a>>(&self, a: N) -> bool {
-        ["background-clip", "-webkit-background-clip"]
-            .iter()
-            .any(|p| match self.specified(a, p) {
-                Specified::Set(v) => tokens(&v).iter().any(|t| t.eq_ignore_ascii_case("text")),
-                _ => false,
-            })
+    /// (`background-clip: text`, auch mit Präfix); `None`, wenn eine Angabe
+    /// nicht bestimmbar ist.
+    fn clips_to_text<'a, N: Node<'a>>(&self, a: N) -> Option<bool> {
+        let mut text = false;
+        for p in ["background-clip", "-webkit-background-clip"] {
+            match self.specified(a, p) {
+                Specified::Unknown => return None,
+                Specified::Set(v) => {
+                    text |= tokens(&v).iter().any(|t| t.eq_ignore_ascii_case("text"));
+                }
+                Specified::Unset => {}
+            }
+        }
+        Some(text)
     }
 
     /// `opacity` am Element, 0 bis 1 (CSS Color 4 §15.1: Zahl oder Prozent,
@@ -593,12 +599,17 @@ impl Cascade {
             .map(|a| self.opazitaet(*a))
             .collect::<Option<_>>()?;
         // `background-clip: text`: Der Hintergrund ist die Füllung des Texts,
-        // nicht das, was dahinter liegt. Gegen sich selbst zu messen wäre
-        // falsch; die Füllung gegen den Vorfahren zu messen, ist nicht
-        // gelesen. Also nötig, aber nicht bestimmbar.
-        if kette.iter().any(|a| self.clips_to_text(*a)) {
-            return Some(ColorPairs::default());
+        // nicht das, was dahinter liegt. Am Element des Texts selbst ist die
+        // Füllung der Vordergrund, gemessen gegen den Grund der Vorfahren.
+        // An einem Vorfahren liegt der Text auf dessen Füllung: nötig, aber
+        // nicht bestimmbar.
+        let geklippt = self.clips_to_text(n)?;
+        for a in kette.iter().skip(1) {
+            if self.clips_to_text(*a)? {
+                return Some(ColorPairs::default());
+            }
         }
+        let mut fuellung: Option<Vec<Color>> = None;
         // Schichten von innen nach außen, bis zur ersten deckenden Farbe,
         // hinter der keine Deckkraft mehr mischt; was dahinter liegt, liest
         // die Kaskade gar nicht erst.
@@ -619,6 +630,18 @@ impl Cascade {
                 }
                 Specified::Set(v) => Some(self.parse_at(*a, &v)?),
             };
+            if i == 0 && geklippt {
+                fuellung = match self.text_fuellung(n, background_color, gradient) {
+                    Some(f) => Some(f),
+                    None => return Some(ColorPairs::default()),
+                };
+                schichten.push(PaintLayer {
+                    background_color: None,
+                    gradient: None,
+                    opacity: opaz[0],
+                });
+                continue;
+            }
             let deckend = gradient.is_none() && background_color.is_some_and(|c| c.a == 255);
             schichten.push(PaintLayer {
                 background_color,
@@ -629,12 +652,88 @@ impl Cascade {
                 break;
             }
         }
-        compose_color_pairs(
-            self.color(n),
-            &schichten,
-            self.canvas(n),
-            self.schattenfarben(n),
-        )
+        let Some(fuellung) = fuellung else {
+            return compose_color_pairs(
+                self.color(n),
+                &schichten,
+                self.canvas(n),
+                self.schattenfarben(n),
+            );
+        };
+        let (canvas, halo) = (self.canvas(n), self.schattenfarben(n));
+        let mut alle = ColorPairs::default();
+        for (k, f) in fuellung.into_iter().enumerate() {
+            let p = match compose_color_pairs(Some(f), &schichten, canvas, halo.clone()) {
+                Some(p) => p,
+                // Nichts im Spiel außer der Füllung: Grund aus den Schichten.
+                None => {
+                    let mut grund = canvas?;
+                    for l in schichten.iter().rev() {
+                        if let Some(c) = l.background_color {
+                            grund = c.composite_over(grund);
+                        }
+                    }
+                    ColorPairs {
+                        pairs: vec![(f.composite_over(grund), grund)],
+                        halo: halo.clone().unwrap_or_default(),
+                        opacity: None,
+                    }
+                }
+            };
+            if p.pairs.is_empty() {
+                return Some(ColorPairs::default());
+            }
+            if k == 0 {
+                alle.halo = p.halo;
+                alle.opacity = p.opacity;
+            }
+            alle.pairs.extend(p.pairs);
+        }
+        Some(alle)
+    }
+
+    /// Die Farben, mit denen der Text eines Elements mit
+    /// `background-clip: text` gefüllt ist: bei durchsichtiger Füllung
+    /// (`-webkit-text-fill-color: transparent`) die Stufen und Mitten des
+    /// eigenen Verlaufs, sonst die Textfarbe. `None`, wenn das nicht
+    /// bestimmbar ist.
+    fn text_fuellung<'a, N: Node<'a>>(
+        &self,
+        n: N,
+        background_color: Option<Color>,
+        gradient: Option<Vec<Color>>,
+    ) -> Option<Vec<Color>> {
+        let farbe = match self.specified(n, "-webkit-text-fill-color") {
+            Specified::Unknown => return None,
+            Specified::Unset => self.color(n)?,
+            Specified::Set(v) if v.trim().eq_ignore_ascii_case("currentcolor") => self.color(n)?,
+            Specified::Set(v) => self.parse_at(n, &v)?,
+        };
+        if farbe.a == 255 {
+            return Some(vec![farbe]);
+        }
+        if farbe.a != 0 {
+            return None;
+        }
+        let unten = background_color.filter(|c| c.a > 0);
+        match gradient {
+            Some(stufen) => {
+                let farben: Vec<Color> = stufen
+                    .iter()
+                    .map(|s| unten.map_or(*s, |u| s.composite_over(u)))
+                    .collect();
+                let mitte = |a: u8, b: u8| ((u16::from(a) + u16::from(b)) / 2) as u8;
+                let mut proben = farben.clone();
+                proben.extend(farben.windows(2).map(|w| Color {
+                    r: mitte(w[0].r, w[1].r),
+                    g: mitte(w[0].g, w[1].g),
+                    b: mitte(w[0].b, w[1].b),
+                    a: mitte(w[0].a, w[1].a),
+                }));
+                (!proben.is_empty() && proben.iter().all(|c| c.a == 255)).then_some(proben)
+            }
+            None => unten.filter(|c| c.a == 255).map(|c| vec![c]),
+        }
     }
 
     /// Die berechneten Werte, die Regeln des Darstellungs-Tiers lesen.

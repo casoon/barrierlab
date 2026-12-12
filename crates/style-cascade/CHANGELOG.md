@@ -7,7 +7,8 @@ Alle nennenswerten Änderungen an `style-cascade` stehen hier. Das Format folgt
 
 ### Fixed
 
-- **Kontrast:** Ein Element mit `background-clip: text` (auch `-webkit-`) oder ein Vorfahr davon liefert für `color_pairs` leere Paare („nicht bestimmbar“). Sein Hintergrund ist die Textfüllung, nicht der Grund dahinter; gegen sich selbst gemessen fielen Verlaufsüberschriften mit 1,51:1 durch (casoon/barrierlab#342).
+- **Kontrast:** Bei `background-clip: text` (auch `-webkit-`, auch als `text` in der Kurzschreibweise `background`) ist der Hintergrund die Füllung des Texts, nicht der Grund dahinter. `color_pairs` misst am Element des Texts bei durchsichtiger Füllung (`-webkit-text-fill-color: transparent`) je Stufe und Mitte des Verlaufs gegen den Grund der Vorfahren, bei deckender Füllung die Textfarbe; liegt der Text auf der Füllung eines Vorfahren, ist er nicht bestimmbar. Bisher galt der eigene Verlauf als Grund und Verlaufsüberschriften fielen mit 1,51:1 durch (casoon/barrierlab#342).
+- **Kaskade:** `-webkit-text-fill-color` erbt; die Kurzschreibweise `background` setzt `background-clip` mit.
 
 ## [0.4.4] - 2026-12-10
 

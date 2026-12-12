@@ -164,7 +164,7 @@ pub(crate) fn expand(name: &str, value: &str) -> Vec<(String, Expanded)> {
         "background" => {
             if hat_var {
                 return alle(
-                    &["background-color", "background-image"],
+                    &["background-color", "background-image", "background-clip"],
                     &Expanded::Unknown,
                 );
             }
@@ -183,7 +183,21 @@ pub(crate) fn expand(name: &str, value: &str) -> Vec<(String, Expanded)> {
                 .last()
                 .and_then(|s| tokens(s).into_iter().find(|t| ist_farbe(t)))
                 .unwrap_or("transparent");
+            // `text` ist als einziges Kästchenwort nur der Zuschnitt
+            // (CSS Backgrounds 3 §2.9; Compositing mit `background-clip`).
+            let zuschnitt = schichten
+                .iter()
+                .map(|s| {
+                    if tokens(s).iter().any(|t| t.eq_ignore_ascii_case("text")) {
+                        "text"
+                    } else {
+                        "border-box"
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
             vec![
+                ("background-clip".into(), set(zuschnitt)),
                 ("background-color".into(), set(farbe)),
                 (
                     "background-image".into(),
@@ -430,7 +444,11 @@ mod tests {
         let p = expand("background", "linear-gradient(red, blue)");
         assert_eq!(get(&p, "background-color"), "transparent");
         assert_ne!(get(&p, "background-image"), "none");
+        assert_eq!(get(&p, "background-clip"), "border-box");
+        let p = expand("background", "linear-gradient(red, blue) text");
+        assert_eq!(get(&p, "background-clip"), "text");
         let p = expand("background", "var(--bg)");
+        assert_eq!(get(&p, "background-clip"), "<pending>");
         assert_eq!(get(&p, "background-color"), "<pending>");
         assert_eq!(get(&p, "background-image"), "<pending>");
     }
