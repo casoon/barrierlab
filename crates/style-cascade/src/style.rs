@@ -167,6 +167,29 @@ impl Cascade {
         }
     }
 
+    /// Die Farbe, mit der der Text von `n` gemalt wird. Gewöhnlicher Text:
+    /// `color`. SVG-Text (`text`, `tspan`, `textPath` in einem `svg`): `fill`
+    /// (Anfangswert schwarz, `currentColor` ist `color`, `none` malt nichts,
+    /// ein Verweis `url(…)` ist nicht bestimmbar).
+    pub fn text_color<'a, N: Node<'a>>(&self, n: N) -> Option<Color> {
+        let svg_text = matches!(
+            n.local_name().to_ascii_lowercase().as_str(),
+            "text" | "tspan" | "textpath"
+        ) && ancestors(n).any(|a| a.local_name().eq_ignore_ascii_case("svg"));
+        if !svg_text {
+            return self.color(n);
+        }
+        match self.specified(n, "fill") {
+            Specified::Unknown => None,
+            Specified::Unset => self.parse_at(n, "black"),
+            Specified::Set(v) => match v.trim().to_ascii_lowercase().as_str() {
+                "currentcolor" => self.color(n),
+                "none" => self.parse_at(n, "transparent"),
+                _ => self.parse_at(n, &v),
+            },
+        }
+    }
+
     /// Das verwendete Farbschema am Element, `Some(true)` für dunkel (CSS
     /// Color Adjustment 1 §2.1 und §2.2): `color-scheme` erbt; `normal`
     /// (der Anfangswert) ist hell; steht die bevorzugte Seite der Umgebung in
@@ -223,47 +246,32 @@ impl Cascade {
 
     /// Wie `background-clip` die Hintergrundebenen des Elements zuschneidet
     /// (CSS Backgrounds 3 §2.6: die Liste wiederholt sich auf die Zahl der
-    /// Bildebenen). `None`, wenn eine Angabe nicht bestimmbar ist. Beide
-    /// Schreibweisen (`-webkit-` und ohne) zählen; weichen sie ab, ist die
-    /// Reihenfolge der Deklarationen nicht gelesen, also `Mixed`.
+    /// Bildebenen). `None`, wenn eine Angabe nicht bestimmbar ist. `-webkit-background-clip`
+    /// ist derselbe Eigenschaftsname (siehe `ist_eigenschaft`).
     fn clip_mode<'a, N: Node<'a>>(&self, a: N) -> Option<Clip> {
         let ebenen = match self.specified(a, "background-image") {
             Specified::Unknown => return None,
             Specified::Set(v) => teile_oberste_ebene(&v, ',').len().max(1),
             Specified::Unset => 1,
         };
-        let mut modes = Vec::new();
-        for p in ["background-clip", "-webkit-background-clip"] {
-            match self.specified(a, p) {
-                Specified::Unknown => return None,
-                Specified::Unset => {}
-                Specified::Set(v) => {
-                    let teile = teile_oberste_ebene(&v, ',');
-                    let text = |k: usize| {
-                        tokens(teile[k % teile.len()])
-                            .iter()
-                            .any(|t| t.eq_ignore_ascii_case("text"))
-                    };
-                    let n_text = (0..ebenen).filter(|k| text(*k)).count();
-                    modes.push(match n_text {
-                        0 => Clip::No,
-                        k if k == ebenen => Clip::All,
-                        _ => Clip::Mixed,
-                    });
+        let mode = match self.specified(a, "background-clip") {
+            Specified::Unknown => return None,
+            Specified::Unset => Clip::No,
+            Specified::Set(v) => {
+                let teile = teile_oberste_ebene(&v, ',');
+                let text = |k: usize| {
+                    tokens(teile[k % teile.len()])
+                        .iter()
+                        .any(|t| t.eq_ignore_ascii_case("text"))
+                };
+                match (0..ebenen).filter(|k| text(*k)).count() {
+                    0 => Clip::No,
+                    k if k == ebenen => Clip::All,
+                    _ => Clip::Mixed,
                 }
             }
-        }
-        Some(match modes.as_slice() {
-            [] => Clip::No,
-            [m] => *m,
-            [x, y] if x == y => *x,
-            _ => Clip::Mixed,
-        })
-    }
-
-    /// Ob irgendeine Ebene des Elements auf den Text beschnitten ist.
-    fn clips_any_to_text<'a, N: Node<'a>>(&self, a: N) -> Option<bool> {
-        Some(self.clip_mode(a)? != Clip::No)
+        };
+        Some(mode)
     }
 
     /// `opacity` am Element, 0 bis 1 (CSS Color 4 §15.1: Zahl oder Prozent,
@@ -645,12 +653,33 @@ impl Cascade {
             // hinter den Glyphen.
             return Some(ColorPairs::default());
         }
-        let geklippt = modus == Clip::All;
-        for a in kette.iter().skip(1) {
-            if self.clips_any_to_text(*a)? {
-                return Some(ColorPairs::default());
+        // Der Text liegt auf der Füllung genau eines Vorfahren, wenn dessen
+        // Ebenen auf den Text beschnitten sind und dazwischen nichts
+        // dazwischenmalt oder den Text aus dem Fluss nimmt.
+        let mut quelle: Option<usize> = None;
+        for (i, a) in kette.iter().enumerate().skip(1) {
+            match self.clip_mode(*a)? {
+                Clip::No => {}
+                Clip::Mixed => return Some(ColorPairs::default()),
+                Clip::All => {
+                    if modus != Clip::No || quelle.is_some() {
+                        return Some(ColorPairs::default());
+                    }
+                    quelle = Some(i);
+                }
             }
         }
+        if let Some(k) = quelle {
+            for a in &kette[..k] {
+                if self.ungleich(*a, "float", &["none"])
+                    || self.ungleich(*a, "transform", &["none"])
+                    || self.ungleich(*a, "overflow", &["visible"])
+                {
+                    return Some(ColorPairs::default());
+                }
+            }
+        }
+        let geklippt = modus == Clip::All;
         let mut fuellung: Option<Vec<Color>> = None;
         // Schichten von innen nach außen, bis zur ersten deckenden Farbe,
         // hinter der keine Deckkraft mehr mischt; was dahinter liegt, liest
@@ -672,6 +701,22 @@ impl Cascade {
                 }
                 Specified::Set(v) => Some(self.parse_at(*a, &v)?),
             };
+            if quelle.is_some_and(|k| i < k) && (gradient.is_some() || background_color.is_some()) {
+                // Ein Zwischenelement malt eine eigene Fläche über die Füllung.
+                return Some(ColorPairs::default());
+            }
+            if quelle == Some(i) {
+                fuellung = match self.text_fuellung(n, background_color, gradient) {
+                    Some(f) => Some(f),
+                    None => return Some(ColorPairs::default()),
+                };
+                schichten.push(PaintLayer {
+                    background_color: None,
+                    gradient: None,
+                    opacity: opaz[i],
+                });
+                continue;
+            }
             if i == 0 && geklippt {
                 fuellung = match self.text_fuellung(n, background_color, gradient) {
                     Some(f) => Some(f),
@@ -696,7 +741,7 @@ impl Cascade {
         }
         let Some(fuellung) = fuellung else {
             return compose_color_pairs(
-                self.color(n),
+                self.text_color(n),
                 &schichten,
                 self.canvas(n),
                 self.schattenfarben(n),
@@ -798,7 +843,7 @@ impl Cascade {
         let farbe = if unsicher {
             None
         } else {
-            self.color(n).and_then(|c| match (c.a, bg) {
+            self.text_color(n).and_then(|c| match (c.a, bg) {
                 (255, _) => Some(c),
                 (_, Some(b)) => Some(c.composite_over(b)),
                 _ => None,

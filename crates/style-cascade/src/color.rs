@@ -433,6 +433,120 @@ fn color_funktion(inner: &str) -> Option<Color> {
     }
 }
 
+/// Ein Prozentwert als Anteil: `25%` oder ein `calc()`, das sich zu einem
+/// Prozentwert rechnen lässt (`calc(0 * 100%)`, nach `var()`-Ersetzung).
+fn prozent(s: &str) -> Option<f32> {
+    let s = s.trim();
+    if let Some(z) = s.strip_suffix('%') {
+        return z.parse::<f32>().ok().map(|z| z / 100.0);
+    }
+    let innen = s
+        .get(..5)
+        .filter(|k| k.eq_ignore_ascii_case("calc("))
+        .and(s.strip_suffix(')'))
+        .map(|r| &r[5..])?;
+    let mut rechner = Rechner {
+        z: innen.as_bytes(),
+        i: 0,
+    };
+    let (wert, ist_prozent) = rechner.summe()?;
+    rechner.leer();
+    (rechner.i == rechner.z.len() && ist_prozent && wert.is_finite()).then_some(wert / 100.0)
+}
+
+/// Rekursiver Abstieg über `+ - * /` und Klammern; Werte sind Zahlen oder
+/// Prozente (`(wert, ist_prozent)`, Prozente in Einheiten von 1 %).
+struct Rechner<'a> {
+    z: &'a [u8],
+    i: usize,
+}
+
+impl Rechner<'_> {
+    fn leer(&mut self) {
+        while self.z.get(self.i).is_some_and(u8::is_ascii_whitespace) {
+            self.i += 1;
+        }
+    }
+
+    fn summe(&mut self) -> Option<(f32, bool)> {
+        let (mut a, pa) = self.produkt()?;
+        loop {
+            self.leer();
+            let op = match self.z.get(self.i) {
+                Some(&o @ (b'+' | b'-')) => o,
+                _ => return Some((a, pa)),
+            };
+            self.i += 1;
+            let (b, pb) = self.produkt()?;
+            if pa != pb {
+                return None;
+            }
+            a = if op == b'+' { a + b } else { a - b };
+        }
+    }
+
+    fn produkt(&mut self) -> Option<(f32, bool)> {
+        let (mut a, mut pa) = self.faktor()?;
+        loop {
+            self.leer();
+            let op = match self.z.get(self.i) {
+                Some(&o @ (b'*' | b'/')) => o,
+                _ => return Some((a, pa)),
+            };
+            self.i += 1;
+            let (b, pb) = self.faktor()?;
+            if op == b'*' {
+                if pa && pb {
+                    return None;
+                }
+                a *= b;
+                pa |= pb;
+            } else {
+                if pb || b == 0.0 {
+                    return None;
+                }
+                a /= b;
+            }
+        }
+    }
+
+    fn faktor(&mut self) -> Option<(f32, bool)> {
+        self.leer();
+        if self.z.get(self.i) == Some(&b'(') {
+            self.i += 1;
+            let w = self.summe()?;
+            self.leer();
+            if self.z.get(self.i) != Some(&b')') {
+                return None;
+            }
+            self.i += 1;
+            return Some(w);
+        }
+        let start = self.i;
+        while self
+            .z
+            .get(self.i)
+            .is_some_and(|c| c.is_ascii_digit() || matches!(c, b'.' | b'-' | b'+' | b'e'))
+        {
+            // Ein Vorzeichen nur am Anfang oder nach `e`.
+            if matches!(self.z[self.i], b'+' | b'-') && self.i > start && self.z[self.i - 1] != b'e'
+            {
+                break;
+            }
+            self.i += 1;
+        }
+        let zahl: f32 = std::str::from_utf8(&self.z[start..self.i])
+            .ok()?
+            .parse()
+            .ok()?;
+        if self.z.get(self.i) == Some(&b'%') {
+            self.i += 1;
+            return Some((zahl, true));
+        }
+        Some((zahl, false))
+    }
+}
+
 /// `color-mix(in srgb|oklab, farbe [p%], farbe [p%])`.
 fn color_mix(inner: &str, dark: bool) -> Option<Color> {
     let teile = teile_oberste_ebene(inner, ',');
@@ -449,14 +563,8 @@ fn color_mix(inner: &str, dark: bool) -> Option<Color> {
         let t = crate::value::tokens(s);
         let (farbe, p) = match t.as_slice() {
             [f] => (*f, None),
-            [f, p] if p.ends_with('%') => (
-                *f,
-                Some(p.trim_end_matches('%').parse::<f32>().ok()? / 100.0),
-            ),
-            [p, f] if p.ends_with('%') => (
-                *f,
-                Some(p.trim_end_matches('%').parse::<f32>().ok()? / 100.0),
-            ),
+            [f, p] if prozent(p).is_some() => (*f, prozent(p)),
+            [p, f] if prozent(p).is_some() => (*f, prozent(p)),
             _ => return None,
         };
         Some((parse_color(farbe, dark)?, p))
@@ -781,6 +889,44 @@ mod tests {
         );
         let halb = parse_color("color-mix(in oklab, white 50%, transparent)", false).unwrap();
         assert_eq!((halb.r, halb.g, halb.b, halb.a), (255, 255, 255, 128));
+    }
+
+    #[test]
+    fn farbmischung_mit_calc_prozent() {
+        // `calc(var(--on-dark, 0) * 100%)` nach der `var()`-Ersetzung.
+        nah(
+            parse_color("color-mix(in srgb, white calc(0 * 100%), black)", false),
+            0,
+            0,
+            0,
+        );
+        nah(
+            parse_color("color-mix(in srgb, white calc(1 * 100%), black)", false),
+            255,
+            255,
+            255,
+        );
+        nah(
+            parse_color("color-mix(in srgb, white calc(25% + 25%), black)", false),
+            128,
+            128,
+            128,
+        );
+        nah(
+            parse_color("color-mix(in srgb, calc(100% / 4) white, black)", false),
+            64,
+            64,
+            64,
+        );
+        // Eine Zahl ist kein Prozentwert; Prozent mal Prozent ebenso nicht.
+        assert_eq!(
+            parse_color("color-mix(in srgb, white calc(1 + 1), black)", false),
+            None
+        );
+        assert_eq!(
+            parse_color("color-mix(in srgb, white calc(50% * 50%), black)", false),
+            None
+        );
     }
 
     #[test]

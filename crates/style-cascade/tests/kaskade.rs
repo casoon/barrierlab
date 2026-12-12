@@ -582,16 +582,20 @@ fn farbpaare_verlaufstext_mit_mehreren_ebenen() {
     let c = kaskade(&format!("{basis} background-clip: border-box }}"));
     let p = c.color_pairs(finde(&d, "b")).expect("Paare");
     assert!(!p.pairs.is_empty());
-    // Abweichende Schreibweisen: Reihenfolge nicht gelesen.
+    // `-webkit-background-clip` ist derselbe Name: die spätere Angabe gilt.
     let c = kaskade(&format!(
         "{basis} background-clip: text; -webkit-background-clip: border-box }}"
     ));
+    let p = c.color_pairs(finde(&d, "b")).expect("Paare");
     assert!(
-        c.color_pairs(finde(&d, "b"))
-            .expect("Paare")
-            .pairs
-            .is_empty()
+        p.pairs.iter().any(|(_, b)| *b != rgb(255, 255, 255)),
+        "Kasten"
     );
+    let c = kaskade(&format!(
+        "{basis} -webkit-background-clip: border-box; background-clip: text }}"
+    ));
+    let p = c.color_pairs(finde(&d, "b")).expect("Paare");
+    assert!(p.pairs.contains(&(rgb(0, 0, 0), rgb(255, 255, 255))));
     // Durchsichtige Stufe: was durchscheint, ist nicht gelesen.
     let c = kaskade(
         "#a { background: #fff } #b { -webkit-text-fill-color: transparent; \
@@ -660,15 +664,34 @@ fn farbpaare_hintergrund_auf_text_mit_deckender_fuellung() {
     );
 }
 
-/// Liegt der Text auf der Füllung eines Vorfahren, ist er nicht bestimmbar.
+/// casoon/barrierlab#348: Text in einem Nachfahren liegt auf der Füllung des
+/// Vorfahren mit `background-clip: text`, wenn er sie erbt und nichts
+/// dazwischenmalt.
 #[test]
-fn farbpaare_text_auf_text_beschnittenem_vorfahren_nicht_bestimmbar() {
-    let d = seite(r#"<div id="a"><span id="b">t</span></div>"#);
-    let c = kaskade(
-        "#a { background: linear-gradient(red, blue); background-clip: text } #b { color: #000 }",
-    );
-    let p = c.color_pairs(finde(&d, "b")).expect("Paare");
-    assert!(p.pairs.is_empty());
+fn farbpaare_text_auf_fuellung_des_vorfahren() {
+    let d = seite(r#"<div id="o"><h2 id="a">x <em id="b">t</em></h2></div>"#);
+    let css = "#o { background: #fafafa } #a { -webkit-text-fill-color: transparent; \
+               background: linear-gradient(#024e63, #028baa) text }";
+    let p = kaskade(css).color_pairs(finde(&d, "b")).expect("Paare");
+    assert_eq!(p.pairs.len(), 3);
+    assert!(p.pairs.iter().all(|(_, b)| *b == rgb(250, 250, 250)));
+    assert_eq!(p.pairs[0].0, rgb(2, 78, 99));
+    // Eigene Fläche dazwischen, Float, zwei Füllungen: nicht bestimmbar.
+    for extra in [
+        "#b { background: #fff }",
+        "#b { float: left }",
+        "#b { background: linear-gradient(red, blue) text }",
+    ] {
+        let p = kaskade(&format!("{css} {extra}"))
+            .color_pairs(finde(&d, "b"))
+            .expect("Paare");
+        assert!(p.pairs.is_empty(), "{extra}");
+    }
+    // Deckende Füllung am Text: die Textfarbe zählt.
+    let p = kaskade(&format!("{css} #b {{ -webkit-text-fill-color: #000 }}"))
+        .color_pairs(finde(&d, "b"))
+        .expect("Paare");
+    assert_eq!(p.pairs, vec![(rgb(0, 0, 0), rgb(250, 250, 250))]);
 }
 
 /// Je Stufe und Mitte ein Paar; halbdurchsichtiger Text liegt auf jeder

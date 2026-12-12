@@ -773,6 +773,31 @@ fn gradient_text_is_measured_against_the_backdrop() {
     assert_eq!(count(&r, "contrast/text-insufficient", Outcome::Fail), 1);
 }
 
+/// casoon/barrierlab#348: Text in einem Nachfahren liegt auf der Füllung des
+/// Vorfahren mit `background-clip: text`.
+#[test]
+fn text_on_an_ancestors_clipped_fill_is_measured() {
+    let page = |stops: &str| {
+        doc(
+            &format!(
+                "<style>body{{background:#fafafa}}h2{{font-size:48px;\
+                 -webkit-text-fill-color:transparent;\
+                 background:linear-gradient(45deg,{stops});\
+                 -webkit-background-clip:text}}</style>"
+            ),
+            "<main><h1>t</h1><h2>Plain <em>gradient</em> text</h2></main>",
+        )
+    };
+    let r = audit(&page("#024e63,#028baa"), &[], Environment::default());
+    assert_eq!(count(&r, "contrast/text-insufficient", Outcome::Fail), 0);
+    assert_eq!(
+        count(&r, "contrast/text-undetermined", Outcome::Untested),
+        0
+    );
+    let r = audit(&page("#e0e0e0,#d0d0d0"), &[], Environment::default());
+    assert!(count(&r, "contrast/text-insufficient", Outcome::Fail) >= 1);
+}
+
 /// casoon/barrierlab#343: Ein unsichtbar über das Label gelegter Radiobutton
 /// wird nicht als selbst gezeichnetes Bedienelement gemessen.
 #[test]
@@ -790,4 +815,100 @@ fn invisible_radio_over_label_is_not_measured() {
     );
     let r = audit(&html, &[], Environment::default());
     assert_eq!(count(&r, "contrast/control-insufficient", Outcome::Fail), 0);
+}
+
+const SR_ONLY: &str = ".sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;\
+overflow:hidden;clip-path:inset(50%);white-space:nowrap;border-width:0}";
+
+fn untested_contrast(css: &str, body: &str) -> bool {
+    let html = doc(
+        &format!("<style>body{{background:#fff;color:#000}}{css}</style>"),
+        body,
+    );
+    contrast(
+        &audit(&html, &[], Environment::default()),
+        Outcome::Untested,
+    )
+}
+
+#[test]
+fn visually_hidden_text_is_not_contrast_tested() {
+    // Text colour from an unresolvable value: undetermined when visible.
+    let bad = ".x{color:color-mix(in hsl, red, blue)}";
+    let body = "<p class=\"x\">Seen</p>";
+    assert!(untested_contrast(bad, body));
+    let hidden = "<p><span class=\"sr-only x\">Only for screen readers</span></p>";
+    assert!(!untested_contrast(&format!("{SR_ONLY}{bad}"), hidden));
+    // Text inside the clipped box is hidden with it.
+    let nested = "<p class=\"sr-only\"><b class=\"x\">inner</b></p>";
+    assert!(!untested_contrast(&format!("{SR_ONLY}{bad}"), nested));
+    // Other known patterns.
+    for css in [
+        ".h{position:absolute;clip:rect(0 0 0 0)}",
+        ".h{width:1px;height:1px;overflow:hidden}",
+        ".h{clip-path:inset(100%)}",
+    ] {
+        let body = "<p class=\"h x\">hidden</p>";
+        assert!(!untested_contrast(&format!("{css}{bad}"), body), "{css}");
+    }
+    // A 1 px box without overflow:hidden still shows its text.
+    assert!(untested_contrast(
+        &format!(".h{{width:1px;height:1px}}{bad}"),
+        "<p class=\"h x\">t</p>"
+    ));
+}
+
+#[test]
+fn color_mix_with_calc_percentage_is_decided() {
+    let css = ".l{--l:#000;--d:#fff;color:color-mix(in srgb, var(--d) calc(var(--on-dark,0) * 100%), var(--l))}";
+    let body = "<p class=\"l\">Logo</p>";
+    assert!(!untested_contrast(css, body));
+    let html = doc(
+        &format!("<style>body{{background:#fff}}{css}</style>"),
+        body,
+    );
+    // on-dark 0 → black on white: passes. on-dark 1 → white on white: not visible.
+    let r = audit(&html, &[], Environment::default());
+    assert!(!failed(&r, "contrast/text-insufficient"));
+    let low = css.replace("--l:#000", "--l:#bbb");
+    let html = doc(
+        &format!("<style>body{{background:#fff}}{low}</style>"),
+        body,
+    );
+    assert!(failed(
+        &audit(&html, &[], Environment::default()),
+        "contrast/text-insufficient"
+    ));
+}
+
+#[test]
+fn svg_text_is_measured_by_fill_not_color() {
+    // Dark ground, inherited `color` dark, but the text is painted white.
+    let css = "body{background:#0b1020;color:#152019}.l{fill:#fff}";
+    let page = |text: &str| {
+        doc(
+            &format!("<style>{css}</style>"),
+            &format!("<svg viewBox=\"0 0 100 20\" role=\"img\" aria-label=\"x\">{text}</svg>"),
+        )
+    };
+    let white = audit(
+        &page("<text class=\"l\" x=\"0\" y=\"10\">Label</text>"),
+        &[],
+        Environment::default(),
+    );
+    assert!(!failed(&white, "contrast/text-insufficient"));
+    // `fill: currentColor` takes `color`: dark on dark fails.
+    let current = audit(
+        &page("<text style=\"fill:currentColor\" x=\"0\" y=\"10\">Label</text>"),
+        &[],
+        Environment::default(),
+    );
+    assert!(failed(&current, "contrast/text-insufficient"));
+    // No fill: the initial value is black.
+    let black = audit(
+        &page("<text x=\"0\" y=\"10\">Label</text>"),
+        &[],
+        Environment::default(),
+    );
+    assert!(failed(&black, "contrast/text-insufficient"));
 }

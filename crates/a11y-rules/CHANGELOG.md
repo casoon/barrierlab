@@ -12,6 +12,8 @@ abweichen, steht je Schritt in
 
 ### Fixed
 
+- **Navigation:** Deutsch, französisch und spanisch beschriftete Brotkrumen-Navigationen werden auch ohne Liste erkannt (casoon/astro-post-audit#180).
+
 - **Kontrast:** `contrast/control-insufficient` überspringt Bedienelemente mit `opacity: 0` am Element oder einem Vorfahren. Sie malen nichts; sichtbar ist ihr Stellvertreter, etwa das Label bei Segment-Schaltern aus Radiobuttons (casoon/barrierlab#343).
 
 ## [0.31.8] - 2026-12-10

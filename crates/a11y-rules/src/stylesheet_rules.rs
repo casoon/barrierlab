@@ -510,16 +510,20 @@ pub(crate) fn reduced_motion_ignored<D: Document>(
         .filter(|r| position(&r.context.media) == Position::Reduced)
         .map(|r| {
             let d = r.declarations;
-            let animation_off = animation_names(d).is_empty()
-                && (value(d, "animation-name")
-                    .is_some_and(|v| v.trim().eq_ignore_ascii_case("none"))
-                    || value(d, "animation")
-                        .is_some_and(|v| v.trim().eq_ignore_ascii_case("none")))
+            // Ein nicht dargestelltes Element bewegt nichts.
+            let gone = value(d, "display").is_some_and(|v| v.trim().eq_ignore_ascii_case("none"));
+            let animation_off = gone
+                || animation_names(d).is_empty()
+                    && (value(d, "animation-name")
+                        .is_some_and(|v| v.trim().eq_ignore_ascii_case("none"))
+                        || value(d, "animation")
+                            .is_some_and(|v| v.trim().eq_ignore_ascii_case("none")))
                 || animation_duration(d).is_some_and(|ms| ms <= NEUTRALISED_UNTIL_MS)
                 || value(d, "animation-play-state")
                     .is_some_and(|v| v.trim().eq_ignore_ascii_case("paused"));
-            let transition_off = value(d, "transition-property")
-                .is_some_and(|v| v.trim().eq_ignore_ascii_case("none"))
+            let transition_off = gone
+                || value(d, "transition-property")
+                    .is_some_and(|v| v.trim().eq_ignore_ascii_case("none"))
                 || value(d, "transition").is_some_and(|v| v.trim().eq_ignore_ascii_case("none"))
                 || value(d, "transition-duration").is_some_and(|v| {
                     list(v)
