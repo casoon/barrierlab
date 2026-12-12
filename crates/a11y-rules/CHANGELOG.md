@@ -10,6 +10,8 @@ abweichen, steht je Schritt in
 
 ## [Unreleased]
 
+## [0.31.9] - 2026-12-12
+
 ### Fixed
 
 - **Navigation:** Deutsch, französisch und spanisch beschriftete Brotkrumen-Navigationen werden auch ohne Liste erkannt (casoon/astro-post-audit#180).

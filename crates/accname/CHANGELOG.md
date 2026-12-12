@@ -7,6 +7,12 @@ Repository `casoon/a11y-core`.
 
 ## [Unreleased]
 
+## [0.31.9] - 2026-12-12
+
+### Changed
+
+- **Gleichschritt:** Gemeinsame Patchversion der vier a11y-Crates.
+
 ## [0.31.8] - 2026-12-10
 
 ### Changed
