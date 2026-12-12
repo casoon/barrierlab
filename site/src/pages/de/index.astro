@@ -6,9 +6,9 @@ import {
   CodeBlock,
   Compare,
   Faq,
-  Features,
   Hero,
   Install,
+  PackageCatalog,
   Section,
   Split,
   StatBand,
@@ -19,6 +19,7 @@ import {
 import Base from '@casoon/pages-theme/layouts/Base.astro';
 import { url } from '@casoon/pages-theme/url';
 import Diagram from '../../components/Diagram.astro';
+import { catalogGroups } from '../../catalog';
 import { heroScene, notRunScene } from '../../home';
 
 const alternates = [
@@ -53,10 +54,11 @@ const alternates = [
     items={[
       { value: '182', label: 'Regel-IDs für Barrierefreiheit, WCAG 2.2 zugeordnet' },
       { value: '25', label: 'Rust-Crates auf crates.io' },
-      { value: '3', label: 'WebAssembly-Pakete auf npm' },
+      { value: '5', label: 'Pakete auf npm, vier davon WebAssembly' },
       { value: '4.976', label: 'von 4.977 Testdateien des Nu Html Checkers wie vnu entschieden' },
     ]}
   />
+
 
   <AudienceList
     heading="Für wen"
@@ -204,32 +206,15 @@ const { outcome } = scan.diffAgainst(
     />
   </Split>
 
-  <Features
-    heading="Außerdem dabei"
-    layout="grid"
-    items={[
-      {
-        icon: 'web',
-        title: 'web-checks',
-        body: 'robots.txt, Meta-Längen, Open Graph und Twitter Cards, strukturierte Daten, hreflang.',
-      },
-      {
-        icon: 'sr',
-        title: 'a11y-perception',
-        body: 'Was eine Seite ansagt: Snapshot, Lesereihenfolge und der Unterschied zwischen zwei Snapshots.',
-      },
-      {
-        icon: '%',
-        title: 'audit-score',
-        body: 'Score und Abdeckung, die nie verrechnet werden, mit vollständiger Aufschlüsselung und CI-Schwelle.',
-      },
-      {
-        icon: '</>',
-        title: 'Parser für sich',
-        body: 'html5-parser, CSS, CSP, Media Queries, XPath 1.0, RELAX NG und Schematron – auch ohne den Prüfcode nutzbar.',
-      },
-    ]}
-  />
+  <Section
+    id="packages"
+    title="Jedes Paket und wofür es da ist"
+    lead="25 Crates auf crates.io und 5 Pakete auf npm, nach Zweck gruppiert. Jedes steht für sich: Sie nehmen das Paket, das Sie brauchen, nicht den ganzen Satz."
+    width="wide"
+    links={[{ label: 'Pakete in der Dokumentation (englisch)', href: url('docs/packages/') }]}
+  >
+    <PackageCatalog groups={catalogGroups('de')} />
+  </Section>
 
   <Section
     title="Gemessen, nicht behauptet"
