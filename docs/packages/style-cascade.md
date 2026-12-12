@@ -150,6 +150,16 @@ What cannot be determined without layout stays undetermined, never guessed:
   chain: a sibling of the element or of an ancestor up to that surface with
   `position: absolute|fixed`, all four insets at most 0 (`inset: 0`), its own background or
   image content, painted below the text by CSS 2.1 Appendix E.
+- **Text clipped to its background** (`background-clip: text`, casoon/barrierlab#342). On the
+  text element itself the fill is the foreground: with a transparent fill each stop and midpoint
+  of its gradient is measured against the ancestors' backdrop, with an opaque fill the text
+  colour. The clip list applies per image layer. Undetermined, never guessed:
+  text on a clipped ancestor's fill (#348); layers clipped partly to the text, partly to the box;
+  transparent stops in the clipped gradient; two gradients in the backdrop chain (#349);
+  `-webkit-background-clip` and `background-clip` disagreeing, because the prefixed name is not
+  an alias yet (#350). Gradient text over a gradient backdrop pairs every fill sample with every
+  backdrop sample, since their positions are unknown (#349): all fail is a fail, all pass a pass,
+  anything between a review.
 - **No layout.** Overlap, sizes and what an absolutely positioned box really sits on are not
   known.
 - **Approximations.** `@supports` conditions count as true unless negated; layers (named, dotted, nested and anonymous, Cascade 5 §6.4) rank by first
