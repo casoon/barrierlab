@@ -103,7 +103,7 @@ fn weight(
     }
 }
 
-enum Declared {
+pub(crate) enum Declared {
     Value(String),
     /// Kurzschreibweise mit `var()`, erst am Element zerlegbar.
     Pending {
@@ -716,7 +716,7 @@ impl Cascade {
         d
     }
 
-    fn declared<'a, N: Node<'a>>(&self, n: N, prop: &str) -> Declared {
+    pub(crate) fn declared<'a, N: Node<'a>>(&self, n: N, prop: &str) -> Declared {
         let mut best: Option<(Weight, &Expanded)> = None;
         let mut unsicher: Option<Weight> = None;
         let treffer = self.matched(n);
