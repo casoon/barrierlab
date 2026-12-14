@@ -590,13 +590,41 @@ fn illustration(value: f64, threshold: f64, locale: Locale, m: &Measurement, n: 
     .at(at(n))
 }
 
+/// Ob am Text oder einem Vorfahren beim Messen noch eine endliche Animation
+/// lief: Farben und Deckkraft sind dann nicht die endgültigen (auditmysite#706).
+fn animating<'d, D: Rendering>(doc: &'d D, n: D::N<'d>) -> bool {
+    doc.layout(n).and_then(|l| l.animating) == Some(true)
+}
+
 /// 1.4.3 (AA): 4,5:1, bei großem Text 3:1.
+///
+/// Ein Text, der beim Messen noch animiert, bleibt ungemessen und wird als
+/// Prüfhinweis gemeldet: Ein Bild mitten in einer Blende ist nicht der
+/// Zustand, den der Nutzer danach sieht.
 fn text_contrast<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
     let labels = disabled_labels(doc);
     for n in elements(doc) {
         let Some(measurement) = measure(doc, n, &labels) else {
             continue;
         };
+        if animating(doc, n) {
+            out.push(
+                Finding::untested(
+                    "contrast/text-undetermined",
+                    pick!(
+                        locale,
+                        "The text was still animating when measured; its contrast was not \
+                         judged. Check it by hand once the animation is over.",
+                        "Der Text war beim Messen noch in Bewegung; sein Kontrast wurde nicht \
+                         beurteilt. Nach dem Ende der Animation von Hand prüfen.",
+                    ),
+                )
+                .with_severity(Severity::Medium)
+                .with_wcag(["1.4.3"])
+                .at(at(n.id())),
+            );
+            continue;
+        }
         if let Measurement::Undetermined(reason) = measurement {
             // Rule 3: Nicht prüfbar ist nicht bestanden.
             out.push(
@@ -690,13 +718,16 @@ fn text_contrast<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) 
 
 /// 1.4.6 (AAA): 7:1, bei großem Text 4,5:1. Gemeldet wird nur, was AA
 /// besteht — was schon 1.4.3 verfehlt oder dort offen ist, steht dort und
-/// nicht doppelt.
+/// nicht doppelt. Ein noch animierender Text ist unter 1.4.3 offen.
 fn text_contrast_enhanced<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
     let labels = disabled_labels(doc);
     for n in elements(doc) {
         let Some(measurement) = measure(doc, n, &labels) else {
             continue;
         };
+        if animating(doc, n) {
+            continue;
+        }
         let Some((verdict, aaa, large)) = verdicts(&measurement, 7.0, 4.5) else {
             continue;
         };

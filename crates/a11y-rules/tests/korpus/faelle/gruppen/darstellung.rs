@@ -149,6 +149,10 @@ fn contrast() -> Vec<Fall> {
         untested(tu, r#"<p style="--obscured:1;color:#777777;background-color:#888888">Covered by a banner</p>"#,
             "WCAG 2.2 1.4.3: a fixed overlay covering the text makes its rendered contrast unmeasurable — not passed")
             .variant("überdeckt"),
+        untested(tu, r#"<p style="--animating:1;color:#999999;background-color:#ffffff">Pulsing notice</p>"#,
+            "docs/conventions.md: colours measured mid-animation are not the final ones — not judged (auditmysite#706)")
+            .variant("noch in Bewegung")
+            .count(1),
         review(tu, r#"<p style="color:#000000;--bg-unknown:1;--backdrop:0.1,0.1,0.1,0.1,0.1,1,1,1,1,1">Over a gradient</p>"#,
             "Understanding 1.4.3 (gradients/images): the ratio varies over the box; median meets 4.5:1, darker parts reach 3:1 — a human decides")
             .variant("abgetasteter Hintergrund, teils zu dunkel"),
@@ -164,6 +168,9 @@ fn contrast() -> Vec<Fall> {
         fail(te, r#"<p style="color:#313131;background-color:#bebebe">Opening hours</p>"#, U146)
             .variant("Grenze: 6,99905:1, normaler Text")
             .count(1),
+        negative(te, r#"<p style="--animating:1;color:#777777;background-color:#ffffff">Pulsing notice</p>"#,
+            "1.4.6 reports only what passes 1.4.3; a text still animating is open there (auditmysite#706)")
+            .variant("noch in Bewegung"),
         negative(te, r#"<p style="color:#2a2a2a;background-color:#b5b5b5">Opening hours</p>"#, U146)
             .variant("Grenze: 7,00005:1, normaler Text"),
         fail(te, r#"<p style="font-size:24px;color:#6d6d6d;background-color:#efefef">Opening hours</p>"#, U146)

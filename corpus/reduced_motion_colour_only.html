@@ -11,7 +11,9 @@
         .fade:hover { opacity: 0.8; }
         button { transition: all 0.2s; }
         button:focus { outline: 3px solid #003070; box-shadow: 0 0 0 2px #fff; }
-        .pulse { animation: pulse 2s ease-in-out 3; }
+        /* 30 runs (60 s): still animating whenever a host measures, so its
+           contrast is reported as not judged, never as one arbitrary frame */
+        .pulse { animation: pulse 2s ease-in-out 30; }
         @keyframes pulse { from { opacity: 1; } to { opacity: 0.6; } }
     </style>
 </head>

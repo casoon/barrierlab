@@ -10,6 +10,12 @@ abweichen, steht je Schritt in
 
 ## [Unreleased]
 
+## [0.31.10] - 2026-12-14
+
+### Fixed
+
+- **Kontrast:** Ein Text, an dem oder an dessen Vorfahren beim Messen noch eine endliche Animation läuft (`Layout::animating`), wird nicht mehr nach einem beliebigen Bild der Animation beurteilt: `contrast/text-undetermined` meldet ihn als nicht beurteilt, `contrast/text-insufficient` und `contrast/text-enhanced` melden nichts. Ein Hinweis mit `opacity`-Puls fiel in auditmysite je nach Zeitpunkt der Messung durch oder bestand (auditmysite#706).
+
 ## [0.31.9] - 2026-12-12
 
 ### Fixed
