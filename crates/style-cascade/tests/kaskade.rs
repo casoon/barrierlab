@@ -210,8 +210,23 @@ fn unbekannte_bedingung_macht_unbestimmt() {
 #[test]
 fn unbekannter_selektor_macht_unbestimmt() {
     let d = seite(r#"<p id="b">t</p>"#);
-    let c = kaskade("p { color: #010101 } p:has(b) { color: #020202 }");
+    let c = kaskade("p { color: #010101 } p:lang(de) { color: #020202 }");
     assert_eq!(farbe(&c, &d, "b"), None);
+}
+
+#[test]
+fn has_entscheidet_den_hintergrund_des_geschwisters() {
+    // Home-Footer von geographia.eu: `.banner:has(.stage)~:not(main)`.
+    let css =
+        "footer { background: #ffffff } .banner:has(.stage) ~ :not(main) { background: #000000 }";
+    let mit = seite(r#"<div class="banner"><i class="stage"></i></div><footer id="b">t</footer>"#);
+    let ohne = seite(r#"<div class="banner"><i></i></div><footer id="b">t</footer>"#);
+    let c = kaskade(css);
+    assert_eq!(c.effective_background(finde(&mit, "b")), Some(rgb(0, 0, 0)));
+    assert_eq!(
+        c.effective_background(finde(&ohne, "b")),
+        Some(rgb(255, 255, 255))
+    );
 }
 
 #[test]
@@ -1312,7 +1327,7 @@ fn fokus_auf_anderes_element_oder_unbekanntes_ist_unbestimmt() {
     );
     assert_eq!(
         fokus(
-            "input { outline: none } input:has(+ b):focus { color: red }",
+            "input { outline: none } input:lang(de):focus { color: red }",
             html,
             "a"
         ),
