@@ -568,8 +568,9 @@ fn name_from_the_author<'n, D: Semantics>(doc: &'n D, n: D::N<'n>) -> bool {
 
 /// Der sichtbare Text eines Elements: aller dargestellte Text darunter, auch
 /// unter `aria-hidden` — verborgen vor der Assistenztechnik ist nicht
-/// unsichtbar. Visuell versteckter Text (`.sr-only`) ist ohne Stile nicht zu
-/// erkennen und zählt mit.
+/// unsichtbar. Visuell versteckter Text (`.sr-only`) fällt weg, wenn der Host
+/// ihn meldet (`Rendering::visually_hidden`, siehe `visibility.rs`); ohne
+/// Stile ist er nicht zu erkennen und zählt mit.
 fn visible_text<'a, N: Node<'a>>(n: N) -> String {
     descendants(n)
         .filter(|k| k.kind() == NodeKind::Text)

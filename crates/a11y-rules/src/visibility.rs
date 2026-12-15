@@ -67,8 +67,12 @@ pub(crate) const MODAL_NEEDS_BOX: &[&str] = &["keyboard/hidden-focusable"];
 /// Diese Regeln haben `Scope::Markup`; die Menge enthält nur die Medien.
 pub(crate) const DECIDED_BY_MEASUREMENT: &[&str] = &["media/audio-autoplay"];
 
-/// Regeln, für die Text in einer Ligatur-Symbolschrift kein sichtbarer Text
-/// ist. `<button aria-label="Find">search</button>` in `Material Icons` zeigt
+/// Regeln, für die Text in einer Ligatur-Symbolschrift und optisch
+/// verborgener Text (`Rendering::visually_hidden`, `.visually-hidden`) kein
+/// sichtbarer Text ist. gov.uk: `<button aria-label="Show search menu"><span
+/// class="govuk-visually-hidden">Search GOV.UK</span><svg/></button>` zeigt nur
+/// ein Symbol; 2.5.3 hat keine sichtbare Beschriftung zu vergleichen.
+/// Die Ligatur-Symbolschrift: `<button aria-label="Find">search</button>` in `Material Icons` zeigt
 /// eine Lupe, kein „search" (ACT 2ee8b8, „characters expressing non-text
 /// content"). Für andere Regeln bleibt der Text, was er ist: Er steht im
 /// Accessibility-Tree und wird vorgelesen.
@@ -120,6 +124,7 @@ impl Hidden {
                 doc.computed_style(n)
                     .and_then(|s| s.font_family)
                     .is_some_and(|f| ligature_icon_font(&f))
+                    || doc.visually_hidden(n) == Some(true)
             },
             |n| doc.media_playback(n).is_some(),
             |n| {
