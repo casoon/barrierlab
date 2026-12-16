@@ -52,7 +52,7 @@
       {
         "id": "npm",
         "label": "npm",
-        "sublabel": "3 WebAssembly packages",
+        "sublabel": "5 packages",
         "kind": "io"
       },
       {
