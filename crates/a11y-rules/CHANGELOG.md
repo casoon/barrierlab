@@ -10,6 +10,10 @@ abweichen, steht je Schritt in
 
 ## [Unreleased]
 
+### Fixed
+
+- **Names:** a name made only of icon-font glyphs falls back to a non-empty `title` attribute (accname 1.2 step 2I, axe `link-name`) instead of leaving the link unnamed; `<a title="Follow us on LinkedIn"><i class="wxp-icon--linkedin"></i></a>` (basf.com) is named again. A glyph-only link without `title`, or with a `title` of only whitespace or glyphs, stays unnamed.
+
 ## [0.31.11] - 2026-12-15
 
 ### Fixed

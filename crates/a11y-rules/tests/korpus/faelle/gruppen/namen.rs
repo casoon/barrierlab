@@ -66,6 +66,24 @@ fn links_name() -> Vec<Fall> {
         .variant("Icon-Font-Glyph mit aria-label"),
         negative(
             ID,
+            "<a href=\"#\" title=\"Follow us on LinkedIn\"><i class=\"wxp-icon--linkedin\">\u{f002}</i></a>",
+            "accname 1.2 Schritt 2I: title als Name, wenn der Inhalt keinen liefert; H33, axe link-name; basf.com",
+        )
+        .variant("Icon-Font-Glyph mit title"),
+        fail(
+            ID,
+            "<a href=\"#\" title=\"  \"><i class=\"fa fa-search\">\u{f002}</i></a>",
+            "accname 1.2 Schritt 2I: ein title aus Leerraum ist kein Name",
+        )
+        .variant("Icon-Font-Glyph mit leerem title"),
+        fail(
+            ID,
+            "<a href=\"#\" title=\"\u{f002}\"><i class=\"fa fa-search\">\u{f002}</i></a>",
+            "F89: ein title aus nur Private-Use-Zeichen ist kein lesbarer Name",
+        )
+        .variant("Icon-Font-Glyph mit Glyph-title"),
+        negative(
+            ID,
             "<a href=\"#\"><i class=\"fa fa-search\">\u{f002}</i> Search</a>",
             "G91: Text neben dem Glyph stiftet den Namen",
         )

@@ -36,9 +36,21 @@ fn private_use(c: char) -> bool {
 /// ein (`<a href="#"><i class="fa fa-search"></i></a>` heißt dort U+F002),
 /// vorgelesen wird aber nichts Verständliches. Beleg: ostseecamp-ferienpark.de,
 /// Suchsymbol der Kopfzeile (axe: `link-name`).
+///
+/// Fällt der Name so weg, geht die Berechnung weiter: accname 1.2 Schritt 2I
+/// nimmt das `title`-Attribut als Name, wenn der Inhalt keinen hergibt (axe
+/// `link-name` nimmt es ebenfalls). Chromium führt `title` dann nur als
+/// Beschreibung, der Name bleibt der Glyph (`<a title="Follow us on
+/// LinkedIn"><i class="wxp-icon--linkedin"></i></a>`, basf.com). Ein `title`
+/// aus nur Leerraum oder Private-Use-Zeichen zählt nicht.
 pub(crate) fn named<'n, D: Semantics>(doc: &'n D, n: D::N<'n>) -> bool {
-    doc.accessible_name(n)
-        .is_some_and(|s| s.chars().any(|c| !c.is_whitespace() && !private_use(c)))
+    let readable = |s: &str| s.chars().any(|c| !c.is_whitespace() && !private_use(c));
+    match doc.accessible_name(n) {
+        Some(s) if readable(&s) => true,
+        Some(s) if s.trim().is_empty() => false,
+        Some(_) => n.attr("title").is_some_and(readable),
+        None => false,
+    }
 }
 
 fn link_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
