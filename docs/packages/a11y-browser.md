@@ -14,7 +14,7 @@ passed.
 
 npm package `@casoon/a11y-browser`, published since 0.1.0. Released like the other npm packages
 (tag prefix `a11y-browser-npm-v` in `release-npm.yml`, npm Trusted Publishing,
-[Releases](../releasing.md)); 0.1.0 was published by hand and carries no provenance. The code was moved
+[Releases](https://github.com/casoon/barrierlab/blob/main/docs/releasing.md)); 0.1.0 was published by hand and carries no provenance. The code was moved
 here from the LiveAudit repository so that LiveAudit, astro-webvitals and other tools share one
 collector; comments in the sources still refer to LiveAudit decisions.
 
