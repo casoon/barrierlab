@@ -912,3 +912,78 @@ fn svg_text_is_measured_by_fill_not_color() {
     );
     assert!(failed(&black, "contrast/text-insufficient"));
 }
+
+#[test]
+fn svg_text_fill_attribute_on_a_dark_panel_inside_a_white_figure() {
+    // Astro/Svelte write `fill` as a presentation attribute; the dark ground
+    // is a class on a wrapper between the figure and the svg.
+    let css = "body{background:#fff;color:#111}figure{background:#fff}.bg-space{background-color:var(--c)}\
+               .on-dark{--c:#080b12;color:#e8eefc}";
+    let page = |svg: &str| {
+        doc(
+            &format!("<style>{css}</style>"),
+            &format!(
+                "<figure><div class=\"on-dark bg-space\"><svg viewBox=\"0 0 100 20\" role=\"img\" aria-label=\"x\">{svg}</svg></div></figure>"
+            ),
+        )
+    };
+    let light = audit(
+        &page(
+            "<g fill=\"#e8eefc\"><text x=\"0\" y=\"10\">Earth</text></g><text fill=\"#fff\" x=\"0\" y=\"10\">Mars</text>",
+        ),
+        &[],
+        Environment::default(),
+    );
+    assert!(
+        !contrast(&light, Outcome::Fail) && !contrast(&light, Outcome::Untested),
+        "{:?}",
+        light.findings
+    );
+    // The same text without any fill is black on the dark panel.
+    let black = audit(
+        &page("<text x=\"0\" y=\"10\">Earth</text>"),
+        &[],
+        Environment::default(),
+    );
+    assert!(failed(&black, "contrast/text-insufficient"));
+    // A CSS `fill` beats the attribute.
+    let css_wins = audit(
+        &page(
+            "<style>.t{fill:#000}</style><text class=\"t\" fill=\"#fff\" x=\"0\" y=\"10\">Earth</text>",
+        ),
+        &[],
+        Environment::default(),
+    );
+    assert!(failed(&css_wins, "contrast/text-insufficient"));
+}
+
+#[test]
+fn svg_text_after_a_filled_shape_is_untested_not_guessed() {
+    // The label may sit on the bar, which the cascade cannot place: the HTML
+    // ground (white) is not its background.
+    let css = "body{background:#fff;color:#111}";
+    let page = |svg: &str| {
+        doc(
+            &format!("<style>{css}</style>"),
+            &format!("<svg viewBox=\"0 0 100 20\" role=\"img\" aria-label=\"x\">{svg}</svg>"),
+        )
+    };
+    let over = audit(
+        &page(
+            "<rect width=\"50\" height=\"20\" fill=\"#123\"/><text fill=\"#fff\" x=\"1\" y=\"10\">Bar</text>",
+        ),
+        &[],
+        Environment::default(),
+    );
+    assert!(!failed(&over, "contrast/text-insufficient"));
+    assert!(contrast(&over, Outcome::Untested), "{:?}", over.findings);
+    // A rect without fill, or one after the text, does not matter.
+    let clear = audit(
+        &page(
+            "<rect width=\"50\" height=\"20\" fill=\"none\"/><text fill=\"#000\" x=\"1\" y=\"10\">Bar</text><rect width=\"5\" height=\"5\" fill=\"#123\"/>",
+        ),
+        &[],
+        Environment::default(),
+    );
+    assert!(!contrast(&clear, Outcome::Untested) && !failed(&clear, "contrast/text-insufficient"));
+}
