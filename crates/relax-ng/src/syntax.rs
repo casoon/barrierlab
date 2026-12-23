@@ -43,40 +43,23 @@ impl std::error::Error for ParseError {}
 /// restrictions; pass the result to [`crate::simplify`] for that (or use
 /// [`crate::Schema::compile`], which does both steps).
 pub fn parse(source: &SchemaSource) -> Result<SchemaDocument, ParseError> {
-    parse_with_inherited_ns(source, None, None)
+    parse_with_inherited_ns(source, None)
 }
 
-/// Like [`parse`], but for `externalRef`/`include`-referenced content
-/// specifically — two independent, syntax-specific inheritance rules:
-///
-/// - `inherited_ns`: §4.6/§4.7 have the referencing element's own (already
-///   §4.9-resolved) `ns` transfer to the referenced content's root as a
-///   fallback — used only if that root doesn't set its own `ns` — exactly
-///   as if the reference were replaced in-place by the referenced content.
-///   `datatypeLibrary` deliberately does *not* transfer this way (per
-///   spec), so this only ever affects `ns`. XML-syntax-only in practice —
-///   [`CompactParser`] never reads `Context::ns`.
-/// - `inherited_default_namespace`: compact syntax's own `default
-///   namespace = "..."` declaration is a compact-syntax-only convenience
-///   (§ the compact-syntax spec's `default namespace` production; it has
-///   no direct XML-syntax equivalent — XML syntax uses `ns=`/`xmlns`
-///   attributes per element instead), so it needs its own, separate
-///   inheritance path across `include`/`externalRef` rather than reusing
-///   `inherited_ns`: a compact-syntax file that `include`s another
-///   compact-syntax file without repeating `default namespace` (the
-///   normal, idiomatic way to structure a multi-file compact-syntax
-///   schema — see the vendored `html-conform` HTML5 schema, where only
-///   the entry module declares it) must still resolve that included
-///   file's own unprefixed element names against the includer's declared
-///   default namespace, not silently against no namespace at all.
+/// Like [`parse`], but for a file an `include`/`externalRef` names: §4.6/§4.7
+/// have the namespace in force at the reference transfer to the referenced
+/// content, exactly as if that content stood in its place. It applies to
+/// names the file gives no namespace of their own, whichever syntax either
+/// file is in: it starts out as the `ns` of the XML syntax and as the
+/// `default namespace` of the compact syntax. (`datatypeLibrary` deliberately
+/// does *not* transfer this way, per spec.)
 pub(crate) fn parse_with_inherited_ns(
     source: &SchemaSource,
     inherited_ns: Option<String>,
-    inherited_default_namespace: Option<String>,
 ) -> Result<SchemaDocument, ParseError> {
     match source.syntax() {
         SchemaSyntax::Xml => parse_xml(source, inherited_ns),
-        SchemaSyntax::Compact => CompactParser::new(source, inherited_default_namespace).parse(),
+        SchemaSyntax::Compact => CompactParser::new(source, inherited_ns).parse(),
     }
 }
 
@@ -500,7 +483,7 @@ fn xml_pattern(node: Node<'_, '_>, context: Context) -> Result<Pattern, ParseErr
             require_no_children(node, &["href"])?;
             Ok(Pattern::ExternalRef {
                 href: required_attribute(node, "href")?,
-                inherit_namespace: token_attribute(node, "ns"),
+                inherit_namespace: context.ns.clone(),
                 context,
             })
         }
@@ -802,7 +785,7 @@ fn xml_grammar_item(node: Node<'_, '_>, context: Context) -> Result<GrammarItem,
             reject_unknown_attributes(node, &["href"])?;
             Ok(GrammarItem::Include {
                 href: required_attribute(node, "href")?,
-                inherit_namespace: token_attribute(node, "ns"),
+                inherit_namespace: context.ns.clone(),
                 body: xml_grammar_item_seq(rng_children(node), &context)?,
                 context,
             })
@@ -833,15 +816,12 @@ struct CompactParser {
 }
 
 impl CompactParser {
-    /// `inherited_default_namespace`: seeds this file's starting `default
-    /// namespace` — the compact-syntax `include`/`externalRef` inheritance
-    /// fallback (see [`parse_with_inherited_ns`]'s doc comment). A `default
-    /// namespace = "..."` declaration later in *this* file's own text still
-    /// overrides it, same as any other declaration shadowing an inherited
-    /// default.
-    fn new(source: &SchemaSource, inherited_default_namespace: Option<String>) -> Self {
+    /// `inherited_ns` seeds this file's `default namespace` (see
+    /// [`parse_with_inherited_ns`]); a declaration in the file itself
+    /// overrides it.
+    fn new(source: &SchemaSource, inherited_ns: Option<String>) -> Self {
         let mut context = initial_context(source, None, None);
-        context.default_namespace = inherited_default_namespace;
+        context.default_namespace = inherited_ns;
         context
             .namespaces
             .insert("xml".into(), "http://www.w3.org/XML/1998/namespace".into());
@@ -1314,14 +1294,17 @@ impl CompactParser {
     }
     /// `word` followed by a string literal `href` and an optional `inherit
     /// = prefix` — the pairing both `external`'s and `include`'s syntax
-    /// share.
+    /// share. Without the clause the referenced file inherits this file's
+    /// `default namespace`.
     fn href_and_inherit_namespace(
         &mut self,
         word: &str,
     ) -> Result<(String, Option<String>), ParseError> {
         self.word(word)?;
         let href = self.string()?;
-        let inherit_namespace = self.inherit_namespace()?;
+        let inherit_namespace = self
+            .inherit_namespace()?
+            .or_else(|| self.context.default_namespace.clone());
         Ok((href, inherit_namespace))
     }
     fn datatype_parts(&self, name: String) -> (String, Option<String>) {

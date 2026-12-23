@@ -599,9 +599,9 @@ fn flatten_items(
             }
             GrammarItem::Include {
                 href,
+                inherit_namespace,
                 body,
                 context,
-                ..
             } => {
                 let key = format!("{}::{href}", context.base_uri);
                 if !loading.insert(key.clone()) {
@@ -611,17 +611,8 @@ fn flatten_items(
                     .resolve(href, &context.base_uri)
                     .map_err(|error| SchemaError::new(error.to_string()))
                     .and_then(|source| {
-                        // §4.6/§4.7: this element's own `ns` transfers to
-                        // the referenced content as a fallback; likewise
-                        // (compact-syntax-specific, see
-                        // `parse_with_inherited_ns`'s doc comment) this
-                        // element's own compact-syntax `default namespace`.
-                        parse_with_inherited_ns(
-                            &source,
-                            context.ns.clone(),
-                            context.default_namespace.clone(),
-                        )
-                        .map_err(|error| SchemaError::new(error.to_string()))
+                        parse_with_inherited_ns(&source, inherit_namespace.clone())
+                            .map_err(|error| SchemaError::new(error.to_string()))
                     })
                     .and_then(|included| {
                         let Root::Grammar(grammar) = included.root else {
@@ -848,7 +839,11 @@ fn simplify_pattern(
             check_builtin_datatype_constraints(datatype, datatype_library, false)?;
             pattern.clone()
         }
-        Pattern::ExternalRef { href, context, .. } => {
+        Pattern::ExternalRef {
+            href,
+            inherit_namespace,
+            context,
+        } => {
             let key = format!("{}::{href}", context.base_uri);
             if !loading.insert(key.clone()) {
                 return Err(SchemaError::new("externalRef cycle"));
@@ -864,17 +859,8 @@ fn simplify_pattern(
                 .resolve(href, &context.base_uri)
                 .map_err(|error| SchemaError::new(error.to_string()))
                 .and_then(|source| {
-                    // §4.6: this element's own `ns` transfers to the
-                    // referenced content as a fallback; likewise
-                    // (compact-syntax-specific, see
-                    // `parse_with_inherited_ns`'s doc comment) this
-                    // element's own compact-syntax `default namespace`.
-                    parse_with_inherited_ns(
-                        &source,
-                        context.ns.clone(),
-                        context.default_namespace.clone(),
-                    )
-                    .map_err(|error| SchemaError::new(error.to_string()))
+                    parse_with_inherited_ns(&source, inherit_namespace.clone())
+                        .map_err(|error| SchemaError::new(error.to_string()))
                 })
                 .and_then(|resolved| match resolved.root {
                     Root::Pattern(value) => simplify_pattern(
@@ -1842,15 +1828,126 @@ mod tests {
         assert_eq!(compiled.definition_count(), 1);
     }
 
+    /// An element without attributes, all names in one namespace.
+    struct Tree {
+        namespace: &'static str,
+        local: &'static str,
+        child: Option<&'static str>,
+    }
+
+    impl crate::Element for Tree {
+        type Location = ();
+        fn name(&self) -> crate::ExpandedName {
+            crate::ExpandedName::new(Some(self.namespace), self.local)
+        }
+        fn attributes(&self) -> impl Iterator<Item = (crate::ExpandedName, String)> {
+            std::iter::empty()
+        }
+        fn children(&self) -> impl Iterator<Item = crate::Content<Self>> {
+            self.child.into_iter().map(|local| {
+                crate::Content::Element(Tree {
+                    namespace: self.namespace,
+                    local,
+                    child: None,
+                })
+            })
+        }
+    }
+
+    /// A referenced file inherits the namespace the reference names
+    /// (`inherit = prefix`, `ns`), else the one in force there, across both
+    /// syntaxes and further references. `inherit` was parsed and then
+    /// dropped, so every unprefixed name in the referenced file (MathML 3's
+    /// `mathml3-strict-content.rnc`, included with `inherit = m`) landed in
+    /// no namespace. jing agrees on every case whose files share one syntax;
+    /// it cannot read the others.
+    #[test]
+    fn a_referenced_file_inherits_the_namespace_of_the_reference() {
+        const RNG: &str = "xmlns=\"http://relaxng.org/ns/structure/1.0\"";
+        let compact_file = |text: &str| SchemaSource::new(text, "memory:/", SchemaSyntax::Compact);
+        let xml_file = |text: &str| SchemaSource::new(text, "memory:/", SchemaSyntax::Xml);
+        let resolver = Resolver(BTreeMap::from([
+            (
+                "define.rnc".into(),
+                compact_file("child = element child { empty }"),
+            ),
+            (
+                "pattern.rnc".into(),
+                compact_file("element child { empty }"),
+            ),
+            (
+                "own.rnc".into(),
+                compact_file("default namespace = \"urn:own\"\nchild = element child { empty }"),
+            ),
+            ("through.rnc".into(), compact_file("include \"define.rng\"")),
+            (
+                "define.rng".into(),
+                xml_file(&format!(
+                    "<grammar {RNG}><define name=\"child\"><element name=\"child\"><empty/></element></define></grammar>"
+                )),
+            ),
+            (
+                "through.rng".into(),
+                xml_file(&format!(
+                    "<grammar {RNG}><include href=\"define.rnc\"/></grammar>"
+                )),
+            ),
+        ]));
+        let include = |header: &str, reference: &str| {
+            compact(&format!(
+                "{header}\nnamespace m = \"urn:m\"\ninclude {reference}\nstart = element m:root {{ child }}"
+            ))
+        };
+        let include_xml = |href: &str| {
+            xml(&format!(
+                "<grammar {RNG} ns=\"urn:other\"><include ns=\"urn:m\" href=\"{href}\"/><start ns=\"urn:m\">\
+                 <element name=\"root\"><ref name=\"child\"/></element></start></grammar>"
+            ))
+        };
+        let default = "default namespace = \"urn:m\"";
+        let other = "default namespace = \"urn:other\"";
+        let external = |reference: &str| {
+            compact(&format!(
+                "namespace m = \"urn:m\"\nstart = element m:root {{ external {reference} }}"
+            ))
+        };
+        for (index, (schema, inherits)) in [
+            (include("", "\"define.rnc\" inherit = m"), true),
+            (include("", "\"define.rng\" inherit = m"), true),
+            (include(other, "\"define.rnc\" inherit = m"), true),
+            (include(default, "\"define.rnc\""), true),
+            (include(default, "\"define.rng\""), true),
+            (include("", "\"through.rnc\" inherit = m"), true),
+            (include("", "\"through.rng\" inherit = m"), true),
+            (external("\"pattern.rnc\" inherit = m"), true),
+            (include_xml("define.rnc"), true),
+            (include_xml("define.rng"), true),
+            (include("", "\"define.rnc\""), false),
+            (include(other, "\"define.rnc\""), false),
+            (include("", "\"own.rnc\" inherit = m"), false),
+            (external("\"pattern.rnc\""), false),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let compiled = simplify(&schema, &resolver).expect("schema simplifies");
+            let document = Tree {
+                namespace: "urn:m",
+                local: "root",
+                child: Some("child"),
+            };
+            let errors = crate::validate(&compiled, &crate::DatatypeRegistry::new(), &document)
+                .expect("no datatypes used");
+            assert_eq!(errors.is_empty(), inherits, "case {index}: {errors:?}");
+        }
+    }
+
     /// Regression test: found via `html-conform`'s Phase 05d integration —
     /// every real document was rejected with "unexpected element html"
     /// against the vendored, multi-file HTML5 schema, even though its root
     /// element's own `name()`/expanded-name matched exactly. Root cause:
     /// `include`d compact-syntax files never inherited the includer's
-    /// `default namespace` declaration at all — `CompactParser::new`
-    /// silently dropped the value `parse_with_inherited_ns` was already
-    /// passing it (via a completely different field, `Context::ns`, which
-    /// `CompactParser` never even reads). An included file with no
+    /// `default namespace` declaration at all. An included file with no
     /// `default namespace` of its own therefore always resolved its
     /// unprefixed element names to *no* namespace, regardless of what the
     /// includer declared — silently, no `SchemaError`/`ParseError`, only a
@@ -1873,25 +1970,13 @@ mod tests {
             compact("default namespace = \"urn:example\"\ninclude \"root.rnc\"\nstart = root.elem");
         let compiled = simplify(&schema, &resolver).expect("schema simplifies");
 
-        struct NamespacedRoot;
-        impl crate::Element for NamespacedRoot {
-            type Location = ();
-            fn name(&self) -> crate::ExpandedName {
-                crate::ExpandedName {
-                    namespace: Some("urn:example".to_string()),
-                    local: "root".to_string(),
-                }
-            }
-            fn attributes(&self) -> impl Iterator<Item = (crate::ExpandedName, String)> {
-                std::iter::empty()
-            }
-            fn children(&self) -> impl Iterator<Item = crate::Content<Self>> {
-                std::iter::empty()
-            }
-        }
-
+        let document = Tree {
+            namespace: "urn:example",
+            local: "root",
+            child: None,
+        };
         let registry = crate::DatatypeRegistry::new();
-        let errors = crate::validate(&compiled, &registry, &NamespacedRoot)
+        let errors = crate::validate(&compiled, &registry, &document)
             .expect("builtin-only registry needs no datatype support here");
         assert!(
             errors.is_empty(),
