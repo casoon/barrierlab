@@ -889,7 +889,7 @@ impl CompactParser {
             // explicit `PREFIX:name` in the same file (MathML's
             // `mathml3-common.rnc`: `default namespace m = "..."`, then
             // `m:something` elsewhere) fails to resolve.
-            let prefix = if matches!(self.peek(), Token::Word(_)) {
+            let prefix = if self.peek_identifier() {
                 Some(self.identifier()?)
             } else {
                 None
@@ -948,6 +948,7 @@ impl CompactParser {
                 });
                 continue;
             }
+            let is_start = self.peek_word("start");
             let name = self.identifier()?;
             let combine = if self.peek_symbol('|') {
                 self.symbol('|')?;
@@ -962,7 +963,7 @@ impl CompactParser {
                 None
             };
             let body = vec![self.pattern()?];
-            if name == "start" {
+            if is_start {
                 items.push(GrammarItem::Start { combine, body });
             } else {
                 items.push(GrammarItem::Define {
@@ -1120,6 +1121,9 @@ impl CompactParser {
                 namespace: None,
                 context: Arc::new(self.context.clone()),
             });
+        }
+        if matches!(self.peek(), Token::Quoted(_)) {
+            return Ok(Pattern::Ref(self.identifier()?));
         }
         let name = self.identifier()?;
         if matches!(self.peek(), Token::String(_)) {
@@ -1408,10 +1412,13 @@ impl CompactParser {
             None => Err(ParseError::new(format!("expected {description}"))),
         }
     }
+    fn peek_identifier(&self) -> bool {
+        matches!(self.peek(), Token::Word(_) | Token::Quoted(_))
+    }
     fn identifier(&mut self) -> Result<String, ParseError> {
         self.expect_token(
             |token| match token {
-                Token::Word(value) => Some(value.clone()),
+                Token::Word(value) | Token::Quoted(value) => Some(value.clone()),
                 _ => None,
             },
             "identifier",
@@ -1434,7 +1441,7 @@ impl CompactParser {
         }
     }
     fn looks_like_definition(&self) -> bool {
-        matches!(self.peek(), Token::Word(_))
+        self.peek_identifier()
             && matches!(
                 self.tokens.get(self.position + 1),
                 Some(Token::Symbol('=')) | Some(Token::Symbol('|')) | Some(Token::Symbol('&'))
@@ -1445,6 +1452,9 @@ impl CompactParser {
 #[derive(Clone, Debug)]
 enum Token {
     Word(String),
+    /// `\name` (`quotedIdentifier` in the compact syntax), without its
+    /// backslash: always an identifier, never a keyword.
+    Quoted(String),
     String(String),
     Symbol(char),
     End,
@@ -1521,7 +1531,13 @@ fn lex(input: &str) -> Result<Vec<Token>, String> {
                 {
                     value.push(chars.next().unwrap());
                 }
-                tokens.push(Token::Word(value));
+                tokens.push(match value.strip_prefix('\\') {
+                    Some(name) if is_valid_ncname(name) => Token::Quoted(name.to_owned()),
+                    Some(name) => {
+                        return Err(format!("expected a name after `\\`, found `{name}`"));
+                    }
+                    None => Token::Word(value),
+                });
             }
         }
     }
@@ -1627,6 +1643,50 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    /// `\name` is the name `name`, not a name with a backslash, and never a
+    /// keyword. Before, the backslash stayed in the name: `element \list`
+    /// (MathML 3's `mathml3-content.rnc`) matched no document, and a
+    /// `\start` definition was a pattern nobody could reference as `start`.
+    #[test]
+    fn compact_parser_reads_quoted_identifiers() {
+        let parsed = |text: &str| parse(&source(text, SchemaSyntax::Compact));
+        for (quoted, plain) in [
+            (
+                "start = a\na = element \\list { attribute \\text { text } }",
+                "start = a\na = element list { attribute text { text } }",
+            ),
+            (
+                "start = \\a\n\\a = element b { empty }",
+                "start = a\na = element b { empty }",
+            ),
+            (
+                "start = \\a\na = element b { empty }\n\\a |= element c { empty }",
+                "start = a\na = element b { empty }\na |= element c { empty }",
+            ),
+        ] {
+            assert_eq!(parsed(quoted).unwrap(), parsed(plain).unwrap(), "{quoted}");
+        }
+        let Root::Grammar(grammar) = parsed("start = \\start\n\\start = \\empty\n\\empty = empty")
+            .unwrap()
+            .root
+        else {
+            panic!("expected a grammar")
+        };
+        assert!(matches!(
+            &grammar.items[..],
+            [
+                GrammarItem::Start { .. },
+                GrammarItem::Define { name: start, .. },
+                GrammarItem::Define { name: empty, .. },
+            ] if start == "start" && empty == "empty"
+        ));
+        for invalid in ["\\ a", "\\", "\\m:a", "\\1"] {
+            let text =
+                format!("namespace m = \"urn:m\"\nstart = {invalid}\na = element a {{ empty }}");
+            assert!(parsed(&text).is_err(), "{invalid}");
+        }
     }
 
     #[test]

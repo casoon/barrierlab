@@ -14,6 +14,9 @@ in the git history only.
   there ended up in the including file's `default namespace`, or in none.
 - **Composition:** the inherited namespace also crosses from one syntax to the other: a `default
   namespace` reaches a referenced file in the XML syntax, and `ns` one in the compact syntax.
+- **Compact syntax:** a quoted identifier (`\list`, `\start`) is the name without its backslash and
+  never a keyword. The backslash used to stay in the name, so `element \list { … }` matched no
+  document.
 
 ## [0.2.8] - 2026-12-26
 
