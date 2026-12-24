@@ -239,9 +239,11 @@ const { outcome } = scan.diffAgainst(
       ]}
     />
     <p class="note">
-      Measured 12 and 13 November 2026. The rule set finds what an established engine finds,
-      without a browser — and no automated tool on the bench found more than 10 of the 22. Bench
-      and tool come from the same maintainer.
+      Measured 12 and 13 November 2026 with axe-core 4.13.0 and barrierlab-cli 0.1.0. The 22
+      are the barriers in the bench’s web pages, chosen by its authors, who also maintain
+      BarrierLab; they are not a sample of the web. No tool in that run reported more than 10.
+      The bench has published later runs since: barrierlab-cli 10 (23 November), auditmysite
+      2.3.0 11 (17 December).
     </p>
   </Section>
 
@@ -252,7 +254,7 @@ const { outcome } = scan.diffAgainst(
   >
     <div class="bench">
       <table>
-        <caption>Results of 14 November 2026</caption>
+        <caption>Results of 14 November 2026; the ACT row names its own dates</caption>
         <thead>
           <tr>
             <th scope="col">Suite</th>
@@ -284,7 +286,12 @@ const { outcome } = scan.diffAgainst(
           <tr>
             <th scope="row">ACT Rules test cases</th>
             <td>W3C ACT Rules CG</td>
-            <td>580 of 611 right and none wrong in a browser; 563 right and 3 wrong from page source</td>
+            <td>
+              In Chrome: 580 of 611 right, 31 undecided, 0 wrong (auditmysite 2.0.2, a11y-rules
+              0.30.10, 17 November 2026). From page source: 563 right, 45 undecided, 3 wrong
+              (a11y-static 0.6.1, a11y-rules 0.31.2, 26 November 2026). The 611 are the cases of
+              the 43 ACT rules BarrierLab maps, of 1,134 in all. Own runs.
+            </td>
           </tr>
         </tbody>
       </table>
