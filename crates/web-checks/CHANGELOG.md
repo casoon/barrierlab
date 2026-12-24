@@ -5,6 +5,11 @@ Alle nennenswerten Änderungen an `web-checks` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Fixed
+
+- **robots:** Ein mit `$` verankertes Muster trifft auch dann, wenn erst eine spätere Fundstelle das Pfadende erreicht (`/*.php$` sperrt `/a.php.php`).
+- **robots:** Bei „die längere Regel gewinnt“ zählt die ganze Regel einschließlich `*` und `$`, wie in RFC 9309 und Googles robotstxt-Parser. `Disallow: /a*b` schlägt damit `Allow: /ab`.
+
 ## [0.13.0] - 2026-12-11
 
 ### Added

@@ -497,43 +497,42 @@ pub fn path_is_disallowed(disallows: &[String], allows: &[String], path: &str) -
     }
 }
 
-/// Passt das Muster auf den Pfad? Dann seine Trennschärfe: die Zahl der
-/// festen Zeichen. `*` und `$` werden unterstützt; ein leeres Muster
-/// (`Disallow:`) passt auf nichts und erlaubt damit alles.
+/// Passt das Muster auf den Pfad? Dann seine Spezifität: die Länge der
+/// ganzen Regel in Bytes, `*` und `$` eingerechnet. RFC 9309 2.2.2 nimmt den
+/// Treffer mit den meisten Oktetten; Googles Referenzparser zählt ebenso
+/// (`pattern.length()` in `LongestMatchRobotsMatchStrategy`, `robots.cc`,
+/// <https://github.com/google/robotstxt>).
+///
+/// `*` steht für beliebig viele Zeichen, ein `$` am Ende verankert am
+/// Pfadende; ein leeres Muster (`Disallow:`) passt auf nichts und erlaubt
+/// damit alles.
 fn rule_match_len(pattern: &str, path: &str) -> Option<usize> {
     if pattern.is_empty() {
         return None;
     }
-    let verankert = pattern.ends_with('$');
-    let pat = if verankert {
-        &pattern[..pattern.len() - 1]
-    } else {
-        pattern
+    let (pat, verankert) = match pattern.strip_suffix('$') {
+        Some(ohne_anker) => (ohne_anker, true),
+        None => (pattern, false),
     };
 
-    let mut pos = 0usize;
-    for (i, teil) in pat.split('*').enumerate() {
-        if teil.is_empty() {
-            continue;
-        }
-        if i == 0 {
-            if !path[pos..].starts_with(teil) {
-                return None;
+    let mut teile = pat.split('*');
+    let mut rest = path.strip_prefix(teile.next()?)?;
+    let passt = match teile.next_back() {
+        None => !verankert || rest.is_empty(),
+        Some(letzter) => {
+            // Früheste Fundstelle je Teil lässt den längsten Rest übrig.
+            for teil in teile {
+                rest = &rest[rest.find(teil)? + teil.len()..];
             }
-            pos += teil.len();
-        } else {
-            let idx = path[pos..].find(teil)?;
-            pos += idx + teil.len();
+            if verankert {
+                rest.ends_with(letzter)
+            } else {
+                rest.contains(letzter)
+            }
         }
-    }
+    };
 
-    // Mit `$` muss der Pfad ganz aufgebraucht sein — außer das Muster endet
-    // auf `*`, dann darf ein Rest folgen.
-    if verankert && !pat.ends_with('*') && pos != path.len() {
-        return None;
-    }
-
-    Some(pat.chars().filter(|&c| c != '*').count())
+    passt.then_some(pattern.len())
 }
 
 #[cfg(test)]
@@ -695,6 +694,38 @@ mod tests {
         let a: Vec<String> = Vec::new();
         assert!(path_is_disallowed(&d, &a, "/kram/datei.pdf"));
         assert!(!path_is_disallowed(&d, &a, "/kram/datei.pdf.html"));
+    }
+
+    /// RFC 9309 2.2.3: `$` meint das Ende des Pfads, nicht das Ende der
+    /// frühesten Fundstelle.
+    #[test]
+    fn endanker_gilt_auch_fuer_spaetere_fundstellen() {
+        let a: Vec<String> = Vec::new();
+        let d = vec!["/*.php$".to_string()];
+        assert!(path_is_disallowed(&d, &a, "/a.php.php"));
+        assert!(!path_is_disallowed(&d, &a, "/a.php.html"));
+
+        let d = vec!["/*ab*ab$".to_string()];
+        assert!(path_is_disallowed(&d, &a, "/abxabab"));
+        // Die Teile dürfen sich nicht überlappen.
+        assert!(!path_is_disallowed(&d, &a, "/ab"));
+
+        let d = vec!["/a$".to_string()];
+        assert!(path_is_disallowed(&d, &a, "/a"));
+        assert!(!path_is_disallowed(&d, &a, "/a/a"));
+    }
+
+    /// RFC 9309 2.2.2 und Googles `robots.cc`: die Länge der ganzen Regel
+    /// entscheidet, `*` und `$` zählen mit.
+    #[test]
+    fn spezifitaet_zaehlt_platzhalter_und_anker_mit() {
+        let regel = |r: &str| vec![r.to_string()];
+        // Länger als die Erlaubnis nur durch `*` bzw. `$`: gesperrt.
+        assert!(path_is_disallowed(&regel("/a*b"), &regel("/ab"), "/ab"));
+        assert!(path_is_disallowed(&regel("/a$"), &regel("/a"), "/a"));
+        assert!(!path_is_disallowed(&regel("/a"), &regel("/*a"), "/a"));
+        // Gleich lang: `Allow` gewinnt.
+        assert!(!path_is_disallowed(&regel("/a*"), &regel("/ab"), "/ab"));
     }
 
     #[test]
