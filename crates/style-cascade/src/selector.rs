@@ -465,7 +465,10 @@ impl Leser {
         }
         Some(match (name.as_str(), argument) {
             ("not", Some(a)) => liste(&a).map_or(Einfach::Unbekannt, Einfach::Nicht),
-            ("has", Some(a)) => relative(&a).map_or(Einfach::Unbekannt, Einfach::Hat),
+            // `:has()` in `:has()` ist ungültig (Selectors 4 §4.5).
+            ("has", Some(a)) if !a.to_ascii_lowercase().contains(":has(") => {
+                relative(&a).map_or(Einfach::Unbekannt, Einfach::Hat)
+            }
             ("where", Some(a)) => liste(&a).map_or(Einfach::Unbekannt, Einfach::Wo),
             ("is" | "matches" | "-webkit-any" | "-moz-any", Some(a)) => {
                 liste(&a).map_or(Einfach::Unbekannt, Einfach::Eines)
@@ -986,8 +989,9 @@ fn hat<'a, N: Node<'a>>(n: N, l: &[(Kombinator, Komplex)], m: Mode) -> Match {
                     .filter(|d| d.id() != n.id() && d.kind() == NodeKind::Element)
             };
             let kandidaten: Vec<N> = match k {
-                Kombinator::Kind => elementkinder(n).collect(),
-                Kombinator::Nachfahre => nachfahren().collect(),
+                Kombinator::Kind if kx.davor.is_empty() => elementkinder(n).collect(),
+                // Mit Kette (`> a b`) kann das Subjekt tiefer als ein Kind liegen.
+                Kombinator::Kind | Kombinator::Nachfahre => nachfahren().collect(),
                 Kombinator::Nachbar | Kombinator::Geschwister => {
                     let folgende: Vec<N> = n
                         .parent()
