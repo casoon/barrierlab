@@ -249,9 +249,11 @@ const { outcome } = scan.diffAgainst(
       ]}
     />
     <p class="note">
-      Gemessen am 12. und 13. November 2026. Das Regelwerk findet, was eine etablierte Engine
-      findet, ohne Browser – und kein automatisches Werkzeug auf dem Prüfstand fand mehr als 10
-      der 22. Prüfstand und Werkzeug stammen vom selben Maintainer.
+      Gemessen am 12. und 13. November 2026 mit axe-core 4.13.0 und barrierlab-cli 0.1.0. Die 22
+      sind die Barrieren in den Webseiten des Prüfstands, ausgewählt von dessen Autoren, die
+      auch BarrierLab pflegen; sie sind keine Stichprobe des Webs. Kein Werkzeug meldete in
+      diesem Lauf mehr als 10. Der Prüfstand hat seither spätere Läufe veröffentlicht:
+      barrierlab-cli 10 (23. November), auditmysite 2.3.0 11 (17. Dezember).
     </p>
   </Section>
 
@@ -262,7 +264,7 @@ const { outcome } = scan.diffAgainst(
   >
     <div class="bench">
       <table>
-        <caption>Ergebnisse vom 14. November 2026</caption>
+        <caption>Ergebnisse vom 14. November 2026; die ACT-Zeile nennt eigene Daten</caption>
         <thead>
           <tr>
             <th scope="col">Suite</th>
@@ -294,7 +296,13 @@ const { outcome } = scan.diffAgainst(
           <tr>
             <th scope="row">Testfälle der ACT Rules</th>
             <td>W3C ACT Rules CG</td>
-            <td>im Browser 580 von 611 richtig, keiner falsch; aus dem Quelltext 563 richtig, 3 falsch</td>
+            <td>
+              In Chrome: 580 von 611 richtig, 31 unentschieden, 0 falsch (auditmysite 2.0.2,
+              a11y-rules 0.30.10, 17. November 2026). Aus dem Quelltext: 563 richtig, 45
+              unentschieden, 3 falsch (a11y-static 0.6.1, a11y-rules 0.31.2, 26. November 2026).
+              Die 611 sind die Fälle der 43 ACT-Regeln, die BarrierLab zuordnet, von insgesamt
+              1.134. Eigene Läufe.
+            </td>
           </tr>
         </tbody>
       </table>
