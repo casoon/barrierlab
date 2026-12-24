@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an `web-checks` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-24
+
 ### Fixed
 
 - **robots:** Ein mit `$` verankertes Muster trifft auch dann, wenn erst eine spätere Fundstelle das Pfadende erreicht (`/*.php$` sperrt `/a.php.php`).
