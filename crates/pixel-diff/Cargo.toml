@@ -21,5 +21,10 @@ serde = ["dep:serde"]
 png = { version = "0.18", optional = true }
 serde = { workspace = true, optional = true }
 
+[[example]]
+name = "compare"
+required-features = ["png"]
+test = true
+
 [dev-dependencies]
 serde_json = { workspace = true }
