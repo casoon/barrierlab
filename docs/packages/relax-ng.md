@@ -53,6 +53,8 @@ them with the start tag anyway, and so there is no state "tag open, attributes i
   the tree path's criterion `child count > 1`, only without looking ahead to the end of the
   element. An element whose only child is a whitespace run is offered that run, and also matches
   a pattern for no content.
+- Whitespace is ASCII whitespace, here as in datatypes and in schemas: XML's four characters and the
+  form feed, which no XML document can contain. A no-break space is text like any other.
 - Text that does not match is `UnexpectedText`, except for whitespace when nothing in the pattern
   asks for text (`wants_text`), identical to the tree path.
 
