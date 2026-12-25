@@ -841,6 +841,25 @@ fn gradient_text_is_measured_against_the_backdrop() {
     assert_eq!(count(&r, "contrast/text-insufficient", Outcome::Fail), 1);
 }
 
+/// casoon/barrierlab#349: Zwischen zwei Stufen kann ein Verlauf dunkler sein
+/// als an beiden. Schwarz auf `red` → `cyan` erreicht an den Stufen und in
+/// der Mitte 5,2:1, dazwischen 4:1: ein Hinweis, kein bestandener Text.
+#[test]
+fn a_gradient_is_measured_at_its_darkest_point() {
+    let page = |gradient: &str| {
+        doc(
+            &format!("<style>.g{{color:#000;background:linear-gradient({gradient})}}</style>"),
+            "<main><h1>Title</h1><p class=\"g\">Text over a gradient</p></main>",
+        )
+    };
+    let r = audit(&page("red, cyan"), &[], Environment::default());
+    assert_eq!(count(&r, "contrast/text-insufficient", Outcome::Fail), 0);
+    assert!(contrast(&r, Outcome::Review));
+    let r = audit(&page("yellow, cyan"), &[], Environment::default());
+    assert_eq!(count(&r, "contrast/text-insufficient", Outcome::Fail), 0);
+    assert!(!contrast(&r, Outcome::Review));
+}
+
 /// casoon/barrierlab#348: Text in einem Nachfahren liegt auf der Füllung des
 /// Vorfahren mit `background-clip: text`.
 #[test]
