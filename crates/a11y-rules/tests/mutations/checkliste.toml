@@ -831,9 +831,9 @@ expect = "killed"
 id = "focus/outline-removed"
 file = "src/stylesheet_rules.rs"
 kind = "drop-condition"
-find = '''!removes_frame(r.declarations)
-            && r.selectors'''
-replace = '''true && r.selectors'''
+find = '''!removes_frame(r.rule.declarations)
+            && r.rule.selectors'''
+replace = '''true && r.rule.selectors'''
 test = "korpus"
 expect = "killed"
 
@@ -890,7 +890,7 @@ find = '''
     let examples = evidences
         .iter()
         .take(3)
-        .cloned()
+        .map(|(e, _)| e.as_str())
 '''
 replace = '''
     if !evidences.is_empty() {
@@ -900,7 +900,7 @@ replace = '''
     let examples = evidences
         .iter()
         .take(3)
-        .cloned()
+        .map(|(e, _)| e.as_str())
 '''
 test = "korpus"
 expect = "killed"
@@ -910,10 +910,10 @@ id = "orientation/content-hidden"
 file = "src/stylesheet_rules.rs"
 kind = "drop-condition"
 find = '''
-        if !hidden {
+        let Some(hiding) = is("display", "none").or_else(|| is("visibility", "hidden")) else {
 '''
 replace = '''
-        if false {
+        let Some(hiding) = d.first() else {
 '''
 test = "korpus"
 expect = "killed"
@@ -1028,10 +1028,10 @@ id = "text/justified"
 file = "src/stylesheet_rules.rs"
 kind = "invert"
 find = '''
-                .is_some_and(|v| v.trim().eq_ignore_ascii_case("justify"))
+        .filter(|(v, _)| v.trim().eq_ignore_ascii_case("justify"))
 '''
 replace = '''
-                .is_some()
+        .filter(|_| true)
 '''
 test = "korpus"
 expect = "killed"
@@ -1041,10 +1041,10 @@ id = "text/line-height-tight"
 file = "src/stylesheet_rules.rs"
 kind = "threshold"
 find = '''
-        .filter(|v| line_factor(v).is_some_and(|z| z > 0.0 && z < 1.5))
+        .filter(|(v, _)| line_factor(v).is_some_and(|z| z > 0.0 && z < 1.5))
 '''
 replace = '''
-        .filter(|v| line_factor(v).is_some_and(|z| z > 0.0 && z <= 1.5))
+        .filter(|(v, _)| line_factor(v).is_some_and(|z| z > 0.0 && z <= 1.5))
 '''
 test = "korpus"
 expect = "killed"
@@ -1054,11 +1054,11 @@ id = "text/line-height-tight"
 file = "src/stylesheet_rules.rs"
 kind = "threshold"
 find = '''
-        .filter(|v| line_factor(v).is_some_and(|z| z > 0.0 && z < 1.5))
+        .filter(|(v, _)| line_factor(v).is_some_and(|z| z > 0.0 && z < 1.5))
         .collect();
 '''
 replace = '''
-        .filter(|v| line_factor(v).is_some_and(|z| z > 0.0 && z < 1.45))
+        .filter(|(v, _)| line_factor(v).is_some_and(|z| z > 0.0 && z < 1.45))
         .collect();
 '''
 test = "korpus"

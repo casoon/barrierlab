@@ -5,6 +5,10 @@ Alle nennenswerten Änderungen an `css-tokenize` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Added
+
+- **Byte-Bereiche:** `tokenize_with_spans` liefert jedes Token mit seinem Bereich in der Eingabe, wie sie hereinkam, also vor der Vorverarbeitung von CRLF, CR, Form Feed und NUL.
+
 ## [0.1.0] - 2026-11-06
 
 ### Added

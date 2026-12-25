@@ -35,6 +35,7 @@ flowchart LR
 |---|---|
 | `tokenize` | text → `Vec<Token>`, always ending with a single `Token::Eof` |
 | `Tokenizer` | the same as an iterator, for callers that do not want the whole vector |
+| `tokenize_with_spans` | the tokens one by one, each with its byte range in the input as given, before preprocessing (CRLF, CR, form feed, NUL) |
 | `Token` | `Ident`, `Function`, `AtKeyword`, `Hash`, `String`, `Url`, `Number`, `Percentage`, `Dimension`, `Delim`, `Whitespace`, brackets, `Colon`, `Semicolon`, `Comma`, `Cdo`, `Cdc`, `BadString`, `BadUrl`, `Eof` |
 | `NumericType`, `HashType` | the integer/number and id/unrestricted flags of the specification |
 

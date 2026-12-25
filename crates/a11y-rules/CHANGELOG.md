@@ -13,6 +13,7 @@ abweichen, steht je Schritt in
 ### Added
 
 - **Bewegung:** `motion/long-animation` meldet als Prüfhinweis eine endliche Animation von mehr als fünf Sekunden ohne Bedienelement zum Anhalten (WCAG 2.2.2); ohne gemessene Dauer (`Rendering::finite_animation_s`) ist die Regel nicht gelaufen (casoon/barrierlab#359).
+- **Stelle im Stylesheet:** Befunde der Stylesheet-Regeln nennen die auslösende Deklaration als Beleg `declared_at` (`Quelle:Zeile:Spalte`); Meldung und `Finding::id` bleiben gleich.
 
 ### Changed
 

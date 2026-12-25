@@ -403,3 +403,138 @@ fn guard_through_another_class_of_the_element_astro_post_audit_151() {
         1
     );
 }
+
+// --- Stelle im Stylesheet ---------------------------------------------------
+
+/// Die Belege `declared_at` der Befunde einer Regel.
+fn places(r: &Report, rule: &str) -> Vec<String> {
+    r.findings
+        .iter()
+        .filter(|f| f.rule_id == rule)
+        .flat_map(|f| &f.evidence)
+        .map(|e| {
+            assert_eq!(e.source, "css_property");
+            assert_eq!(e.field.as_deref(), Some("declared_at"));
+            e.value.clone().unwrap()
+        })
+        .collect()
+}
+
+const PLACED_BODY: &str = r##"<a href="#">x</a><div class="m">m</div><div class="n">n</div><p>Text</p><span class="r">r</span>"##;
+
+const PLACED_CSS: &str = "a:focus { color: red; outline: none }
+.m { transition: transform 1s }
+@media (orientation: portrait) { .n { display: none } }
+@media (orientation: landscape) { .r { transform: rotate(90deg) } }
+p { text-align: justify; line-height: 1.2 }";
+
+#[test]
+fn findings_name_the_declaration_that_caused_them() {
+    let r = check(PLACED_BODY, PLACED_CSS);
+    for (rule, expected) in [
+        ("focus/outline-removed", "stylesheet 1:1:23"),
+        ("motion/reduced-motion-ignored", "stylesheet 1:2:6"),
+        ("orientation/content-hidden", "stylesheet 1:3:39"),
+        ("orientation/locked", "stylesheet 1:4:40"),
+        ("text/justified", "stylesheet 1:5:5"),
+        ("text/line-height-tight", "stylesheet 1:5:26"),
+    ] {
+        assert_eq!(places(&r, rule), [expected], "{rule}");
+    }
+}
+
+/// Die Stelle steht nur im Beleg: Meldung, Kennung und `Location` sind die
+/// ohne Stelle, auch wenn sich Zeilen verschieben oder das Blatt benannt ist.
+#[test]
+fn places_change_neither_message_nor_id() {
+    const EXPECTED: &[(&str, &str, &str)] = &[
+        (
+            "focus/outline-removed",
+            "F-13d367a9",
+            "A stylesheet removes the focus outline (a:focus) and no rule replaces it; keyboard \
+             users cannot see where focus is.",
+        ),
+        (
+            "motion/reduced-motion-ignored",
+            "F-89b73fa1",
+            "1 style rules move content and are not switched off under prefers-reduced-motion: \
+             reduce (.m: transition transform).",
+        ),
+        (
+            "orientation/content-hidden",
+            "F-ac691213",
+            "1 style rules hide content depending on the orientation (.n @media (orientation: \
+             portrait)). Check that the content is available in portrait and landscape.",
+        ),
+        (
+            "orientation/locked",
+            "F-a9db4902",
+            "This element is turned by a quarter turn in one orientation relative to the other, \
+             so it stays in place when the device is rotated (1.3.4).",
+        ),
+        (
+            "text/justified",
+            "F-50574dd4",
+            "1 paragraphs are set justified; uneven word spacing makes them harder to read.",
+        ),
+        (
+            "text/line-height-tight",
+            "F-20ea694e",
+            "1 paragraphs have a line height below 1.5 (for example 1.2).",
+        ),
+    ];
+    let mut named = stylesheet_parse::parse_stylesheet(&format!("\n\n{PLACED_CSS}"));
+    named.source = Some("a.css".into());
+    let doc = page(PLACED_BODY);
+    let moved = run_stylesheets(run(&doc), &doc, &[named]);
+    assert_eq!(places(&moved, "focus/outline-removed"), ["a.css:3:23"]);
+    for r in [check(PLACED_BODY, PLACED_CSS), moved] {
+        for (rule, id, message) in EXPECTED {
+            let f = r.findings.iter().find(|f| f.rule_id == *rule).unwrap();
+            assert_eq!(f.id().to_string(), *id, "{rule}");
+            assert_eq!(f.message, *message, "{rule}");
+            assert_eq!(f.location.position, None, "{rule}");
+            assert_eq!(f.location.file, None, "{rule}");
+        }
+    }
+}
+
+#[test]
+fn several_rules_name_each_place_up_to_the_listed_examples() {
+    let doc = page("<a>x</a><b>x</b>");
+    let first = stylesheet_parse::parse_stylesheet("a:focus, b:focus { outline: 0 }");
+    let mut second = stylesheet_parse::parse_stylesheet(
+        "\n  i:focus { outline-width: 0 }\n  u:focus { outline-style: none }",
+    );
+    second.source = Some("b.css".into());
+    let r = run_stylesheets(run(&doc), &doc, &[first, second]);
+    // Drei Beispiele (a, b, i), zwei davon aus derselben Deklaration.
+    assert_eq!(
+        places(&r, "focus/outline-removed"),
+        ["stylesheet 1:1:20", "b.css:2:13"]
+    );
+}
+
+#[test]
+fn the_source_of_a_rule_wins_over_the_sheet_name() {
+    let mut sheet = stylesheet_parse::parse_stylesheet("a:focus { outline: none }");
+    sheet.source = Some("main.css".into());
+    let stylesheet_parse::Rule::Style(rule) = &mut sheet.rules[0] else {
+        unreachable!();
+    };
+    rule.source = Some("imported.css".into());
+    let doc = page("<a>x</a>");
+    let r = run_stylesheets(run(&doc), &doc, &[sheet]);
+    assert_eq!(places(&r, "focus/outline-removed"), ["imported.css:1:11"]);
+}
+
+/// Eine Angabe im `style`-Attribut hat keine Stelle in einem Stylesheet.
+#[test]
+fn style_attribute_has_no_stylesheet_place() {
+    let r = check(
+        r#"<p style="line-height: 1.1">Text</p>"#,
+        "p { color: red }",
+    );
+    assert!(!verdicts(&r, "text/line-height-tight").is_empty());
+    assert_eq!(places(&r, "text/line-height-tight"), Vec::<String>::new());
+}

@@ -1027,7 +1027,7 @@ fn mit_importen(css: &str, geliefert: &[(&str, &str)]) -> Cascade {
             _ => vec![r],
         })
         .collect();
-    Cascade::new(&[Stylesheet { rules }], Environment::default())
+    Cascade::new(&[Stylesheet::new(rules)], Environment::default())
 }
 
 fn p_farbe(c: &Cascade) -> Option<Color> {
@@ -1221,7 +1221,7 @@ fn expand_imports_ersetzt_geliefertes_und_laesst_den_rest_stehen() {
         out.failures,
         vec![("url(kaputt.css)".to_string(), "HTTP 500".to_string())]
     );
-    let sheet = Stylesheet { rules: out.rules };
+    let sheet = Stylesheet::new(out.rules);
     let c = Cascade::new(&[sheet], Environment::default());
     assert_eq!(
         c.unresolved_imports(),
@@ -1237,7 +1237,7 @@ fn expand_imports_inert_faellt_weg_und_macht_nichts_unbestimmt() {
     );
     assert!(out.failures.is_empty());
     let d = seite(r#"<p id="a">t</p>"#);
-    let c = Cascade::new(&[Stylesheet { rules: out.rules }], Environment::default());
+    let c = Cascade::new(&[Stylesheet::new(out.rules)], Environment::default());
     assert!(c.unresolved_imports().is_empty());
     assert_eq!(farbe(&c, &d, "a"), Some(rgb(1, 1, 1)));
     // Ohne die Erklärung des Hosts bleibt es unbestimmt.
@@ -1874,4 +1874,31 @@ fn revert_goes_back_to_the_browser_stylesheet() {
     );
     let d = seite(r#"<input id="i">"#);
     assert_eq!(c.focus_indicator(finde(&d, "i")), FocusIndicator::Shown);
+}
+
+#[test]
+fn imported_rules_name_the_imported_sheet_as_their_source() {
+    let out = expand_imports(
+        "@import url(a.css) layer(base);\np { color: red }",
+        &mut |import, _chain| match import.url.as_str() {
+            "a.css" => Resolution::Css("@import url(b.css) screen;\n\n.a { x: y }".into()),
+            "b.css" => Resolution::Css("@media print { .b { &:hover { x: y } } }".into()),
+            _ => Resolution::Unresolved,
+        },
+    );
+    let sheet = Stylesheet::new(out.rules);
+    let origins: Vec<_> = sheet
+        .style_rules()
+        .iter()
+        .map(|r| (r.selectors.join(", "), r.source, r.position.unwrap().line))
+        .collect();
+    assert_eq!(
+        origins,
+        [
+            (".b".to_string(), Some("b.css"), 1),
+            (".b:hover".to_string(), Some("b.css"), 1),
+            (".a".to_string(), Some("a.css"), 3),
+            ("p".to_string(), None, 2),
+        ]
+    );
 }

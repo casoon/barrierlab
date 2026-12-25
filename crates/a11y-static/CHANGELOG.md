@@ -8,6 +8,7 @@ Alle nennenswerten Änderungen an `a11y-static` stehen hier. Das Format folgt
 ### Added
 
 - **Animationsdauer:** `finite_animation_s` aus der Kaskade (Dauer mal Wiederholungen); `motion/long-animation` läuft damit auch hier (casoon/barrierlab#359).
+- **Stelle im Stylesheet:** Verlinkte Blätter heißen nach ihrem `href`, so nennen die Belege `declared_at` Datei, Zeile und Spalte.
 
 ### Fixed
 

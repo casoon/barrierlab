@@ -8,6 +8,7 @@ Alle nennenswerten Änderungen an `style-cascade` stehen hier. Das Format folgt
 ### Added
 
 - **Selektoren:** `:has()` wird abgeglichen (relative Selektoren mit Nachfahre, `>`, `+`, `~`; Spezifität des spezifischsten Arguments). In Ketten (`:has(> a b)`) hängt das linke Ende mit seinem Kombinator am Bezugselement. `:has()` in `:has()` ist unbestimmt (casoon/barrierlab#368).
+- **Herkunft bei Importen:** `expand_imports` schreibt die URL des `@import` als `StyleRule::source` an die eingesetzten Regeln, deren Positionen in der importierten Datei zählen.
 
 ### Fixed
 

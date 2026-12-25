@@ -41,7 +41,8 @@ flowchart LR
 |---|---|
 | `parse_stylesheet` | text → `Stylesheet`; never fails |
 | `Stylesheet`, `Rule` and the rule types | the tree as it stands in the source |
-| `Declaration` | name (lowercase), value (serialized, without `!important`), `important` |
+| `Declaration` | name (lowercase), value (serialized, without `!important`), `important`, `position` |
+| `Position` | line and column (from 1, column in Unicode scalar values) and byte offset in the source as given |
 | `Stylesheet::style_rules` | every style rule flattened, as `Scoped` with `Context` |
 | `Stylesheet::keyframes` | every `@keyframes` rule with `Context` |
 
@@ -50,6 +51,27 @@ Nesting: `&` at the start of a selector is replaced by the parent selector
 selector without `&` is treated as `& selector`. A type selector after `&` moves
 to the front (`&div` → `div:is(parent)`). Declarations directly in a
 nested `@media` apply to the parent selector.
+
+## Source positions
+
+`StyleRule::position` is the start of the selector list, `Declaration::position` the start of the
+property name; `Scoped` carries the rule's. The units are those of
+`a11y_report::SourcePosition`; LF, CRLF, CR and form feed end a line. Rules and declarations built
+by hand (`StyleRule::new`, `Declaration::new`) have `None`. The `&` rule made of declarations in a
+nested at-rule sits at its first declaration.
+
+`Stylesheet::source` is the name a host gives the sheet; `parse_stylesheet` leaves it empty.
+`StyleRule::source` overrides it for a rule from another file —
+`style_cascade::expand_imports` sets it to the URL of the `@import`.
+
+`==` compares content only: `position` and `source` are ignored.
+
+```rust
+let mut sheet = stylesheet_parse::parse_stylesheet("p {\n  color: red\n}");
+sheet.source = Some("main.css".into());
+let at = sheet.style_rules()[0].declarations[0].position.unwrap();
+assert_eq!((at.line, at.column, at.byte_offset), (2, 3, 6));
+```
 
 ## Dependencies
 

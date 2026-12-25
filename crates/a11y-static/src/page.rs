@@ -202,6 +202,13 @@ impl Page {
     /// Findings with a node get `Location::position` (the `<` of the start
     /// tag) and `Location::end`. The `end` is the end of the **start tag**
     /// (exclusive), not of the whole element; it is empty for text nodes.
+    ///
+    /// Findings of the stylesheet rules that come from a declaration carry it
+    /// as evidence `declared_at` with the value `source:line:column`: the
+    /// `href` of a linked sheet or the URL of an `@import`, both as written.
+    /// A `<style>` block has no name and is `stylesheet n`, counted over the
+    /// stylesheets that could be read, in document order; its lines start at
+    /// the block's content.
     pub fn audit(&self, sheets: &[Sheet], env: Environment, locale: Locale) -> Report {
         let mut parsed = Vec::new();
         let mut missing: Vec<(Option<String>, String)> = Vec::new();
@@ -223,7 +230,9 @@ impl Page {
                             None => {
                                 let out = expand(&s.css, &s.imports);
                                 import_failures.extend(out.failures);
-                                parsed.push(wrap_media(out.rules, media.as_deref()));
+                                let mut sheet = wrap_media(out.rules, media.as_deref());
+                                sheet.source = Some(href);
+                                parsed.push(sheet);
                             }
                             Some(reason) => missing.push((Some(href), reason.clone())),
                         },
