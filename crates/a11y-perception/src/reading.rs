@@ -23,6 +23,14 @@ pub struct ReadingItem {
     pub node_id: String,
 }
 
+/// A landmark in the AXTree, as [`reading_landmarks`](crate::reading_landmarks)
+/// assigns it to reading items.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Landmark {
+    pub role: String,
+    pub node_id: String,
+}
+
 /// Diagnostic entry for ignored AXNodes skipped by the standard reading order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IgnoredReadingNode {

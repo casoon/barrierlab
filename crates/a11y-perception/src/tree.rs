@@ -201,7 +201,8 @@ impl AXTree {
         self.ordered_nodes().into_iter()
     }
 
-    /// The page's visible text, each run counted once.
+    /// The page's visible text, each run counted once. Ignored nodes are left
+    /// out.
     ///
     /// Chrome puts a text run's characters on a `StaticText` node and repeats
     /// them on that node's `InlineTextBox` children, one per line box. The
@@ -220,7 +221,9 @@ impl AXTree {
     /// must not report a finding against a node the author never wrote.
     /// Anything *measuring* text wants this instead.
     pub fn text_nodes(&self) -> impl Iterator<Item = &AXNode> {
-        self.ordered_nodes().into_iter().filter(|n| n.is_text())
+        self.ordered_nodes()
+            .into_iter()
+            .filter(|n| !n.ignored && n.is_text())
     }
 
     /// Total length of the page's visible text. See [`text_nodes`](Self::text_nodes).
@@ -950,6 +953,18 @@ mod tests {
             create_test_node("b", "StaticText", Some("Welt")),
         ]);
         assert_eq!(tree.visible_text_len(), "Grüße".len() + "Welt".len());
+    }
+
+    #[test]
+    fn ignored_text_is_not_visible_text() {
+        let mut hidden = create_test_node("b", "StaticText", Some("verborgen"));
+        hidden.ignored = true;
+        let tree = AXTree::from_nodes(vec![
+            create_test_node("a", "StaticText", Some("Welt")),
+            hidden,
+        ]);
+        assert_eq!(tree.text_nodes().count(), 1);
+        assert_eq!(tree.visible_text_len(), "Welt".len());
     }
 
     #[test]
