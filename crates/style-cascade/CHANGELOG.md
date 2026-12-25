@@ -5,6 +5,12 @@ Alle nennenswerten Änderungen an `style-cascade` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-25
+
+### Breaking
+
+- **Abhängigkeiten:** baut auf `stylesheet-parse` 0.2, `media-query-parse` 0.3 und `a11y-dom` 0.32, deren Typen in der öffentlichen API stehen.
+
 ### Added
 
 - **Selektoren:** `:has()` wird abgeglichen (relative Selektoren mit Nachfahre, `>`, `+`, `~`; Spezifität des spezifischsten Arguments). In Ketten (`:has(> a b)`) hängt das linke Ende mit seinem Kombinator am Bezugselement. `:has()` in `:has()` ist unbestimmt (casoon/barrierlab#368).

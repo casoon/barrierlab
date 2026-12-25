@@ -5,6 +5,12 @@ Alle nennenswerten Änderungen an `visual-wasm` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
+### Breaking
+
+- **Rust:** `run_audit_geometry_js` und `VisualScan::run_audit` haben einen Parameter mehr (`font_sizes`); in JavaScript ist er optional.
+
 ### Added
 
 - **api:** `runAudit` und `runAuditGeometry` nehmen nach `locale` optional `fontSizes` (Schriftgröße je Box, `0` unbekannt); ohne sie konnte `visual/text-overlap` 4 px hohe Textreste nicht aussortieren. In Rust: `run_audit_geometry_with_font_sizes` und `Capture::run_audit_with_font_sizes`.

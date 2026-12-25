@@ -5,6 +5,12 @@ Alle nennenswerten Änderungen an `visual-audit` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
+### Breaking
+
+- **Abhängigkeiten:** die öffentlichen Berichtstypen stammen aus `a11y-report` 0.32.
+
 ### Changed
 
 - **baseline:** Aussparungen, die das ganze Bild bedecken, und eine Toleranz `NaN` sind jetzt ein `PixelError` statt `Match`. Braucht `pixel_diff::ssim_ignoring`.

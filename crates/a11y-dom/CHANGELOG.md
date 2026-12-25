@@ -7,6 +7,8 @@ Repository `casoon/a11y-core`.
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-25
+
 ### Added
 
 - **Dokumentkennung:** `Node::document_identity` (Vorgabe `None`) unterscheidet Dokumente für Zwischenspeicher je `NodeId`; `Arena` und der `html5-parser`-Adapter geben sie an (casoon/barrierlab#375).
@@ -14,6 +16,7 @@ Repository `casoon/a11y-core`.
 
 ### Changed
 
+- **Gleichschritt:** mit `a11y-rules` 0.32.0.
 - **Parsebaum:** Der Inhalt eines `<template>` erscheint beim `html5-parser`-Adapter nicht mehr als Kind des Elements; ID-Auflösung, Selektoren und Regeln sehen das inerte Markup nicht. `<template shadowrootmode="open|closed">` bleibt sichtbar.
 
 ### Fixed

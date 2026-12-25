@@ -1,6 +1,6 @@
 [package]
 name = "xpath-eval"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2024"
 rust-version = "1.88"
 description = "A pure-Rust XPath 1.0 expression evaluator with an opt-in XPath 2.0 subset, generic over the document model"

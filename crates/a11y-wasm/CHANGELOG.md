@@ -4,12 +4,15 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-25
+
 ### Added
 
 - **`withRendering`:** Bit 4 (`display: inline`) und Bit 5 (`contents`) der `flags`; ohne sie galt jedes Element als `block`, und ein Name wie aus `<span>Bar</span>riere` bekam ein Leerzeichen. Ohne die Bits ändert sich nichts.
 
 ### Changed
 
+- **Regeln:** Stand von `a11y-rules` 0.32.0.
 - **Typen:** `report.d.ts` nennt `Finding.basis` sowie `Location.position` und `end`.
 
 ### Fixed

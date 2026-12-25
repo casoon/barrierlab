@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "a11y-report"
-version = "0.31.12"
+version = "0.32.0"
 dependencies = [
  "serde",
 ]
@@ -44,11 +44,11 @@ checksum = "9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801"
 
 [[package]]
 name = "csp-parse"
-version = "0.1.1"
+version = "0.1.2"
 
 [[package]]
 name = "css-tokenize"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "displaydoc"
@@ -98,7 +98,7 @@ dependencies = [
 
 [[package]]
 name = "html-conform"
-version = "0.9.2"
+version = "0.10.0"
 dependencies = [
  "a11y-report",
  "csp-parse",
@@ -124,7 +124,7 @@ dependencies = [
 
 [[package]]
 name = "html5-parser"
-version = "0.5.1"
+version = "0.5.2"
 
 [[package]]
 name = "icu_collections"
@@ -270,7 +270,7 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
 name = "media-query-parse"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "css-tokenize",
 ]
@@ -351,7 +351,7 @@ checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 
 [[package]]
 name = "relax-ng"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "regex",
  "roxmltree",
@@ -369,7 +369,7 @@ dependencies = [
 
 [[package]]
 name = "schematron-engine"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "roxmltree",
  "xpath-eval",
@@ -511,7 +511,7 @@ checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
 
 [[package]]
 name = "xpath-eval"
-version = "0.4.0"
+version = "0.4.1"
 
 [[package]]
 name = "yoke"

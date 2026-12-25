@@ -6,16 +6,18 @@ Git-Historie.
 
 ## [Unreleased]
 
-### Added
+## [0.3.0] - 2026-12-25
 
-- **Fehler:** `ParseError::InvalidAnyValue` für einen `<general-enclosed>`-Block, dessen Inhalt kein
-  `<any-value>` ist.
-
-### Changed
+### Breaking
 
 - **Liste:** `parse_media_query_list` liefert für eine Eingabe ohne Token eine leere Liste statt
   `Err(EmptyMediaQuery)`; eine leere Liste gilt für jedes Gerät (Media Queries 4 §2.1). Wer die
   Einträge mit „irgendeiner gilt“ auswertet, muss die leere Liste als zutreffend behandeln.
+
+### Added
+
+- **Fehler:** `ParseError::InvalidAnyValue` für einen `<general-enclosed>`-Block, dessen Inhalt kein
+  `<any-value>` ist.
 
 ### Fixed
 

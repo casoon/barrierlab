@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an `web-checks` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-25
+
 ### Added
 
 - **sitemap:** Modul `sitemap` hinter dem Feature `sitemap` (ohne Voreinstellung, zieht `quick-xml`): `parse` liest ein Sitemap-XML (URL-Menge oder Index) mit `loc`, `lastmod` und den Zahlen der Bild-, Video- und News-Erweiterungen und unterscheidet in `Error` „keine Sitemap“, fehlerhaftes und abgeschnittenes XML und einen Index ohne Einträge.

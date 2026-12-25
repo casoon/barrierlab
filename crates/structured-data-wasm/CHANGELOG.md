@@ -5,6 +5,12 @@ Alle nennenswerten Änderungen an `structured-data-wasm` stehen hier. Das Format
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-25
+
+### Fixed
+
+- **Prüfung:** Stand von `web-checks` 0.14.0: `publishingPrinciples` auf `Person` ist keine falsche Eigenschaft mehr, und `WebDesignCompany`, kein schema.org-Typ, hat kein Feldinventar mehr.
+
 ### Security
 
 - **Abhängigkeiten:** gebaut mit `serde_json` 1.0.157 (RUSTSEC-2026-0650: Stapelüberlauf beim Parsen präparierter JSON-Werte).

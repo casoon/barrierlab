@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an `pixel-diff` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-25
+
 ### Added
 
 - **ssim:** `ssim_ignoring(a, b, regions)` rechnet die SSIM ohne ausgesparte Pixel und liefert `None`, wenn nichts übrig bleibt.

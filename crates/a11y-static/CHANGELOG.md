@@ -5,6 +5,12 @@ Alle nennenswerten Änderungen an `a11y-static` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-25
+
+### Breaking
+
+- **Abhängigkeiten:** baut auf den a11y-Crates 0.32, `style-cascade` 0.5 und `stylesheet-parse` 0.2; die öffentlichen Berichtstypen stammen aus `a11y-report` 0.32.
+
 ### Added
 
 - **Animationsdauer:** `finite_animation_s` aus der Kaskade (Dauer mal Wiederholungen); `motion/long-animation` läuft damit auch hier (casoon/barrierlab#359).

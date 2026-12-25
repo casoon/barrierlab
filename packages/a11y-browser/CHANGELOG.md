@@ -5,10 +5,13 @@ All notable changes to `@casoon/a11y-browser` are listed here. The format follow
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
 ### Changed
 
+- **Dependencies:** needs `@casoon/a11y-wasm` 0.19 and, for the visual columns, `@casoon/visual-wasm` 0.2.
 - **Rendering columns:** `bounds` are document coordinates, so scrolling no longer drops targets above the window or marks content there as visually hidden.
-- **Rendering columns:** `flags` carry `display: inline` (bit 4) and `contents` (bit 5); they take effect with an `@casoon/a11y-wasm` that reads them.
+- **Rendering columns:** `flags` carry `display: inline` (bit 4) and `contents` (bit 5).
 - **Report types:** match `a11y-report`: `Finding.basis`, `rule_name`, `role`, `name`, `RuleRun.viewport`, `wcag`, `Report.schema`, `inputs` and source positions; `rule_runs` is optional, as it is omitted when empty.
 - **Visual columns:** follow the calibrated collector of `visual-audit`: fixed and clipping containers, boxes outside the window, one box per text line, `fontSizes` for `@casoon/visual-wasm`. `nodeIds` of text lines end in `::text`; findings still point at the element's arena index.
 

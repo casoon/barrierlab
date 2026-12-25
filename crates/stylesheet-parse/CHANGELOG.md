@@ -5,6 +5,12 @@ Alle nennenswerten Änderungen an `stylesheet-parse` stehen hier. Das Format fol
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
+### Breaking
+
+- **Strukturen:** `Stylesheet`, `StyleRule`, `Declaration` und `Scoped` haben neue Felder und sind `#[non_exhaustive]`; wer sie als Literal baut, nimmt die Konstruktoren.
+
 ### Added
 
 - **Quellpositionen:** Stilregeln und Deklarationen tragen `position` (Zeile, Spalte, Byte-Versatz), `Scoped` reicht die der Regel durch; `Stylesheet::source` und `StyleRule::source` benennen die Quelle. `parse_stylesheet` braucht dafür etwa 15 % länger.
@@ -12,7 +18,6 @@ Alle nennenswerten Änderungen an `stylesheet-parse` stehen hier. Das Format fol
 
 ### Changed
 
-- **Strukturen, nicht abwärtskompatibel:** `Stylesheet`, `StyleRule`, `Declaration` und `Scoped` haben neue Felder und sind `#[non_exhaustive]`; wer sie als Literal baut, nimmt die Konstruktoren. Verlangt eine neue Minor-Version.
 - **Gleichheit:** `==` vergleicht den Inhalt; `position` und `source` zählen nicht.
 
 ### Fixed

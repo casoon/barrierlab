@@ -4,21 +4,21 @@ version = 4
 
 [[package]]
 name = "a11y-dom"
-version = "0.31.12"
+version = "0.32.0"
 dependencies = [
  "html5-parser",
 ]
 
 [[package]]
 name = "a11y-report"
-version = "0.31.12"
+version = "0.32.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "a11y-rules"
-version = "0.31.12"
+version = "0.32.0"
 dependencies = [
  "a11y-dom",
  "a11y-report",
@@ -28,7 +28,7 @@ dependencies = [
 
 [[package]]
 name = "a11y-static"
-version = "0.6.2"
+version = "0.7.0"
 dependencies = [
  "a11y-dom",
  "a11y-report",
@@ -41,7 +41,7 @@ dependencies = [
 
 [[package]]
 name = "accname"
-version = "0.31.12"
+version = "0.32.0"
 dependencies = [
  "a11y-dom",
 ]
@@ -57,11 +57,11 @@ dependencies = [
 
 [[package]]
 name = "css-tokenize"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "html5-parser"
-version = "0.5.1"
+version = "0.5.2"
 
 [[package]]
 name = "itoa"
@@ -71,7 +71,7 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "media-query-parse"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "css-tokenize",
 ]
@@ -145,7 +145,7 @@ dependencies = [
 
 [[package]]
 name = "style-cascade"
-version = "0.4.5"
+version = "0.5.0"
 dependencies = [
  "a11y-dom",
  "media-query-parse",
@@ -154,7 +154,7 @@ dependencies = [
 
 [[package]]
 name = "stylesheet-parse"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "css-tokenize",
 ]

@@ -11,11 +11,11 @@ importers:
   packages/a11y-browser:
     dependencies:
       '@casoon/a11y-wasm':
-        specifier: ^0.18.0
+        specifier: ^0.19.0
         version: link:../a11y-wasm
     devDependencies:
       '@casoon/visual-wasm':
-        specifier: ^0.1.0
+        specifier: ^0.2.0
         version: link:../visual-wasm
       jsdom:
         specifier: ^30.1.3

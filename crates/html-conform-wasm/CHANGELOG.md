@@ -5,6 +5,12 @@ All notable changes to this crate are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-25
+
+### Changed
+
+- **Checks:** built on `html-conform` 0.10.0.
+
 ### Fixed
 
 - **Types:** `report.d.ts` lists `Finding.basis` and `Location.end`.

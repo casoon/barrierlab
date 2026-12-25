@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an `a11y-perception` stehen hier. Das Format folg
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-25
+
 ### Added
 
 - **linearize:** `reading_landmarks` und `Landmark`: zu jeder Leseeinheit der nächste Orientierungsbereich darüber (Rolle und Knoten-ID), `form` und `region` nur mit Namen.
