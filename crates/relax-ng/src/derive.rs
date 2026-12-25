@@ -843,24 +843,38 @@ impl<'s> Interner<'s> {
         for (index, &value) in values.iter().enumerate() {
             let derived = self.deriv(value, event);
             if derived != NOT_ALLOWED {
-                let mut branch = values.to_vec();
-                if sequential {
-                    for earlier in branch.iter_mut().take(index) {
-                        *earlier = self.closed(*earlier);
-                    }
-                }
-                branch[index] = derived;
-                alternatives.push(if interleave {
-                    self.interleave(branch)
-                } else {
-                    self.group(branch)
-                });
+                alternatives
+                    .push(self.replace_position(values, index, derived, sequential, interleave));
             }
             if sequential && !self.structurally_nullable(value) {
                 break;
             }
         }
         self.choice(alternatives)
+    }
+
+    /// The container `values` with `derived` in place of the operand at
+    /// `index`; `sequential` and `interleave` as in [`Self::deriv_positions`].
+    fn replace_position(
+        &mut self,
+        values: &[Id],
+        index: usize,
+        derived: Id,
+        sequential: bool,
+        interleave: bool,
+    ) -> Id {
+        let mut operands = values.to_vec();
+        if sequential {
+            for earlier in operands.iter_mut().take(index) {
+                *earlier = self.closed(*earlier);
+            }
+        }
+        operands[index] = derived;
+        if interleave {
+            self.interleave(operands)
+        } else {
+            self.group(operands)
+        }
     }
 
     fn deriv_leaf(&mut self, pattern: &'s Pattern, event: Event<'_>) -> Id {

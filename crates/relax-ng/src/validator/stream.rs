@@ -139,14 +139,8 @@ impl<'s, L: Clone> StreamValidator<'s, L> {
             return Ok(());
         }
         let name_id = self.interner.name_id(&name);
+        self.flush(true);
         let (matched, parent_recovered) = if let Some(parent) = self.stack.last_mut() {
-            flush(
-                &mut self.interner,
-                parent,
-                &self.path,
-                &mut self.errors,
-                true,
-            );
             parent.children += 1;
             let content = self
                 .interner
@@ -279,16 +273,10 @@ impl<'s, L: Clone> StreamValidator<'s, L> {
             self.skipping -= 1;
             return Ok(());
         }
-        let Some(mut frame) = self.stack.pop() else {
+        self.flush(false);
+        let Some(frame) = self.stack.pop() else {
             return Err(StreamError::UnbalancedEnd);
         };
-        flush(
-            &mut self.interner,
-            &mut frame,
-            &self.path,
-            &mut self.errors,
-            false,
-        );
         if !self.interner.nullable(frame.pattern) {
             self.errors.push(ValidationError {
                 kind: ValidationErrorKind::MissingContent,
@@ -309,40 +297,38 @@ impl<'s, L: Clone> StreamValidator<'s, L> {
         }
         Ok(self.errors)
     }
-}
 
-/// Offers the collected text of `frame` to its pattern as one text node.
-/// `followed` is whether a sibling child starts right after it.
-fn flush<L: Clone>(
-    interner: &mut Interner<'_>,
-    frame: &mut Frame<L>,
-    path: &[ExpandedName],
-    errors: &mut Vec<ValidationError<L>>,
-    followed: bool,
-) {
-    let Some(text) = frame.pending.take() else {
-        return;
-    };
-    // §6.2.7 weak match, as in the tree walk: whitespace-only text next to
-    // other children is not offered to the pattern. "Other children" means
-    // an earlier child or one that starts right after this run.
-    let strip_whitespace = followed || frame.children > 0;
-    frame.children += 1;
-    if strip_whitespace && text.trim().is_empty() {
-        return;
-    }
-    let derived = interner.deriv_text(frame.pattern, &text, &frame.context);
-    if derived == NOT_ALLOWED {
-        if !text.trim().is_empty() || interner.wants_text(frame.pattern) {
-            errors.push(ValidationError {
+    /// Offers the collected text of the innermost element to its pattern as
+    /// one text node. `followed` is whether a child starts right after it.
+    fn flush(&mut self, followed: bool) {
+        let Some(frame) = self.stack.last_mut() else {
+            return;
+        };
+        let Some(text) = frame.pending.take() else {
+            return;
+        };
+        // §6.2.7 weak match, as in the tree walk: whitespace-only text next to
+        // other children is not offered to the pattern. "Other children" means
+        // an earlier child or one that starts right after this run.
+        let strip_whitespace = followed || frame.children > 0;
+        frame.children += 1;
+        let blank = text.trim().is_empty();
+        if strip_whitespace && blank {
+            return;
+        }
+        let derived = self
+            .interner
+            .deriv_text(frame.pattern, &text, &frame.context);
+        if derived != NOT_ALLOWED {
+            frame.pattern = derived;
+        } else if !blank || self.interner.wants_text(frame.pattern) {
+            self.errors.push(ValidationError {
                 kind: ValidationErrorKind::UnexpectedText,
-                path: path.to_vec(),
+                path: self.path.clone(),
                 location: frame.location.clone(),
                 recovered: frame.recovered,
             });
         }
-    } else {
-        frame.pattern = derived;
     }
 }
 
