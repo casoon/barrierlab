@@ -5,6 +5,10 @@ Alle nennenswerten Änderungen an `structured-data-wasm` stehen hier. Das Format
 
 ## [Unreleased]
 
+### Security
+
+- **Abhängigkeiten:** gebaut mit `serde_json` 1.0.157 (RUSTSEC-2026-0650: Stapelüberlauf beim Parsen präparierter JSON-Werte).
+
 ## [0.2.0] - 2026-12-11
 
 ### Changed
