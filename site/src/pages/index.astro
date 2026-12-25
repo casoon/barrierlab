@@ -172,7 +172,7 @@ const { outcome } = scan.diffAgainst(
   <Split
     index="05"
     title="One finding format for every check"
-    lead="Accessibility, conformance, visual and web checks all report through `a11y-report`: stable JSON with rule ID, outcome, severity, position, WCAG criteria and a link to the rule's documentation. Merge reports from different tools without translating."
+    lead="Accessibility, conformance, visual and web checks all report through `a11y-report`: stable JSON with rule ID, outcome, severity, position, WCAG criteria and a link to the rule's documentation, with SARIF export for code scanning. Merge reports from different tools without translating."
     links={[{ label: 'The finding model', href: url('docs/a11y/concepts/befunde/') }]}
   >
     <CodeBlock
@@ -202,7 +202,7 @@ const { outcome } = scan.diffAgainst(
       {
         icon: 'web',
         title: 'web-checks',
-        body: 'robots.txt, meta lengths, Open Graph and Twitter Cards, structured data, hreflang.',
+        body: 'robots.txt and AI crawler policy, sitemaps, meta lengths, Open Graph and Twitter Cards, structured data, hreflang.',
       },
       {
         icon: 'sr',
