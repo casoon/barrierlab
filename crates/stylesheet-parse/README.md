@@ -51,7 +51,8 @@ for (keyframes, context) in sheet.keyframes() {
   change what `.c &` matches), a selector without `&` is treated as
   `& selector`, and a selector that is just `&` stands for the parent list
   itself. Declarations directly inside a nested `@media`/group rule apply
-  to the parent selector.
+  to the parent selector. A type selector directly after `&` moves to the
+  front of the compound (`&div` → `div:is(parent)`).
 
 ## Error recovery
 

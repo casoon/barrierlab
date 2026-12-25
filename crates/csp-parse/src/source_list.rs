@@ -208,7 +208,7 @@ fn parse_host_source(token: &str) -> Option<HostSource> {
     let (port, rest) = split_port_part(rest)?;
     let path = match rest {
         "" => None,
-        p if p.starts_with('/') => Some(p.to_string()),
+        p if is_path_part(p) => Some(p.to_string()),
         _ => return None,
     };
     Some(HostSource {
@@ -217,6 +217,29 @@ fn parse_host_source(token: &str) -> Option<HostSource> {
         port,
         path,
     })
+}
+
+/// `path-part` (CSP3 §2.3.1): `path-absolute` of RFC 3986 §3.3, that is `/`,
+/// then segments of `pchar` of which the first is not empty. `;` and `,`
+/// cannot reach here, they end the directive or the policy.
+fn is_path_part(path: &str) -> bool {
+    let Some(rest) = path.strip_prefix('/') else {
+        return false;
+    };
+    if rest.starts_with('/') {
+        return false;
+    }
+    let mut bytes = rest.bytes();
+    while let Some(b) = bytes.next() {
+        let ok = match b {
+            b'%' => (0..2).all(|_| bytes.next().is_some_and(|h| h.is_ascii_hexdigit())),
+            _ => b.is_ascii_alphanumeric() || b"/-._~!$&'()*+,;=:@".contains(&b),
+        };
+        if !ok {
+            return false;
+        }
+    }
+    true
 }
 
 fn split_host_part(s: &str) -> Option<(HostPart, &str)> {
@@ -294,6 +317,29 @@ mod tests {
         match parse_source_list(raw) {
             SourceList::None => panic!("expected Sources, got None"),
             SourceList::Sources(entries) => entries.into_iter().map(|e| e.expression).collect(),
+        }
+    }
+
+    #[test]
+    fn path_part_follows_rfc_3986_path_absolute() {
+        for ok in [
+            "example.com/",
+            "example.com/a/b.js",
+            "example.com/a//b/",
+            "example.com/%2Fx:@!$&'()*+=~._-",
+        ] {
+            assert!(sources(ok)[0].is_some(), "{ok}");
+        }
+        for bad in [
+            "example.com/?q",
+            "example.com/a#f",
+            "example.com/<script>",
+            "example.com//a",
+            "example.com/a%2",
+            "example.com/a%zz",
+            "example.com/ü",
+        ] {
+            assert_eq!(sources(bad), [None], "{bad}");
         }
     }
 

@@ -103,14 +103,10 @@ fn verdict(name: &str, args: &[String]) -> Result<(), String> {
             } else {
                 expected.split(", ").map(|e| e != "not all").collect()
             };
-            let got: Vec<bool> = if args[0].trim().is_empty() {
-                Vec::new()
-            } else {
-                parse_media_query_list(&args[0])
-                    .iter()
-                    .map(Result::is_ok)
-                    .collect()
-            };
+            let got: Vec<bool> = parse_media_query_list(&args[0])
+                .iter()
+                .map(Result::is_ok)
+                .collect();
             if got == want {
                 Ok(())
             } else {

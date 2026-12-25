@@ -378,7 +378,7 @@ impl<'t> Parser<'t> {
 }
 
 /// `<bad-string-token>`, `<bad-url-token>` oder ein schließendes Token ohne
-/// öffnendes auf oberster Ebene.
+/// passendes öffnendes, in jeder Tiefe (`<any-value>`, CSS Syntax 3 §8.2).
 pub(crate) fn contains_bad_tokens(toks: &[Token]) -> bool {
     let mut stack: Vec<Closer> = Vec::new();
     for t in toks {
@@ -387,12 +387,10 @@ pub(crate) fn contains_bad_tokens(toks: &[Token]) -> bool {
         }
         if let Some(c) = opens(t) {
             stack.push(c);
-        } else if let Some(c) = closes(t) {
-            if stack.last() == Some(&c) {
-                stack.pop();
-            } else if stack.is_empty() {
-                return true;
-            }
+        } else if let Some(c) = closes(t)
+            && stack.pop() != Some(c)
+        {
+            return true;
         }
     }
     false

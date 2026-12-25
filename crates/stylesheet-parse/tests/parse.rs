@@ -24,6 +24,46 @@ fn only_style(css: &str) -> StyleRule {
     style(&sheet.rules[0]).clone()
 }
 
+#[test]
+fn type_selector_after_ampersand_is_not_concatenated() {
+    let resolved = |css: &str| -> Vec<Vec<String>> {
+        parse_stylesheet(css)
+            .style_rules()
+            .into_iter()
+            .map(|r| r.selectors)
+            .collect()
+    };
+    let inner = |css: &str| resolved(css).pop().unwrap();
+    assert_eq!(inner(".foo { &div { color: red } }"), ["div:is(.foo)"]);
+    assert_eq!(
+        inner(".foo { .x &div:hover { color: red } }"),
+        [".x div:is(.foo):hover"]
+    );
+    assert_eq!(inner(".a, .b { &*.c { color: red } }"), ["*:is(.a, .b).c"]);
+    assert_eq!(
+        inner(".btn { &--primary { color: red } }"),
+        ["--primary:is(.btn)"]
+    );
+    assert_eq!(inner(".foo { &.x { color: red } }"), [".foo.x"]);
+    assert_eq!(inner(".foo { & div { color: red } }"), [".foo div"]);
+    // No valid selector: a number or function glued to `&`, or a type
+    // selector after a class of the same compound.
+    for css in [
+        ".btn { &-1 { color: red } }",
+        ".btn { &- { color: red } }",
+        ".btn { &f(x) { color: red } }",
+        ".btn { .x&div { color: red } }",
+    ] {
+        assert_eq!(resolved(css), [vec![".btn".to_string()]], "{css}");
+    }
+}
+
+#[test]
+fn unmatched_closer_drops_the_declaration_at_any_depth() {
+    let r = only_style("a { color: rgb(1 ] 2); --x: f([)]); top: (1 } 2); left: 0 }");
+    assert_eq!(r.declarations, [decl("left", "0")]);
+}
+
 // --- Stilregeln und Deklarationen -------------------------------------------
 
 #[test]

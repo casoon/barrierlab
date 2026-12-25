@@ -339,8 +339,42 @@ fn selector_list(toks: &[Token], prelude: Range<usize>, lowercase: bool) -> Opti
 /// wächst exponentiell; was darüber liegt, fällt samt Nachkommen weg.
 const MAX_SELECTOR_LEN: usize = 64 * 1024;
 
+/// Ob nach `t` ein neuer zusammengesetzter Selektor beginnt.
+fn ends_compound(t: &Token) -> bool {
+    matches!(
+        t,
+        Token::Whitespace
+            | Token::Comma
+            | Token::OpenParen
+            | Token::Function(_)
+            | Token::Delim('>' | '+' | '~')
+    )
+}
+
+/// Länge des Typselektors, der direkt auf `&` folgt (`div`, `*`, `svg|a`),
+/// 0, wenn keiner folgt. `None`, wenn dort etwas steht, das kein Selektor
+/// sein kann (`&-1`, `&f(`).
+fn type_selector_len(rest: &[Token]) -> Option<usize> {
+    match rest.first() {
+        Some(Token::Ident(_) | Token::Delim('*' | '|')) => Some(
+            rest.iter()
+                .take_while(|t| matches!(t, Token::Ident(_) | Token::Delim('*' | '|')))
+                .count(),
+        ),
+        Some(
+            Token::Function(_)
+            | Token::Number { .. }
+            | Token::Percentage { .. }
+            | Token::Dimension { .. }
+            | Token::Delim('-'),
+        ) => None,
+        _ => Some(0),
+    }
+}
+
 /// Löst einen verschachtelten Selektor gegen die Selektoren der
 /// Elternregel auf (CSS Nesting §4). Ohne `&` gilt er als `& <selektor>`.
+/// Ein Typselektor hinter `&` (`&div`) wandert davor: `div:is(<eltern>)`.
 /// `&` am Anfang wird bei genau einem Elternselektor durch diesen ersetzt,
 /// sonst durch `:is(<eltern>)` — eine Textersetzung mitten im Selektor
 /// änderte, was er trifft (`.c &` mit `.a .b`).
@@ -357,19 +391,41 @@ fn resolve(selector: &str, parents: &[String]) -> Option<String> {
     let has_amp = toks.iter().any(|t| matches!(t, Token::Delim('&')));
     let resolved = if has_amp {
         let mut w = Writer::new();
-        let mut first = true;
-        for t in &toks {
-            if matches!(t, Token::Delim('&')) {
-                let text = if first { leading() } else { is_form() };
-                if text.len() > MAX_SELECTOR_LEN {
-                    return None;
-                }
-                w.raw(&text);
+        let mut i = 0;
+        while i < toks.len() {
+            if !matches!(toks[i], Token::Delim('&')) {
+                w.token(&toks[i]);
+                i += 1;
             } else {
-                w.token(t);
-            }
-            if !matches!(t, Token::Whitespace) {
-                first = false;
+                let run = toks[i..]
+                    .iter()
+                    .take_while(|t| matches!(t, Token::Delim('&')))
+                    .count();
+                let starts_compound = i == 0 || ends_compound(&toks[i - 1]);
+                let at_start = toks[..i].iter().all(|t| matches!(t, Token::Whitespace));
+                let type_len = type_selector_len(&toks[i + run..])?;
+                if type_len > 0 {
+                    // `&div`: der Typselektor gehört an den Anfang des
+                    // zusammengesetzten Selektors.
+                    if !starts_compound {
+                        return None;
+                    }
+                    for t in &toks[i + run..i + run + type_len] {
+                        w.token(t);
+                    }
+                }
+                for n in 0..run {
+                    let text = if at_start && n == 0 && type_len == 0 {
+                        leading()
+                    } else {
+                        is_form()
+                    };
+                    if text.len() > MAX_SELECTOR_LEN {
+                        return None;
+                    }
+                    w.raw(&text);
+                }
+                i += run + type_len;
             }
             if w.len() > MAX_SELECTOR_LEN {
                 return None;

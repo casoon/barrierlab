@@ -2,6 +2,7 @@
 name = "csp-parse"
 version = "0.1.1"
 edition = "2024"
+rust-version = "1.88"
 description = "A parser for the Content Security Policy (CSP) directive grammar"
 license = "MIT"
 repository.workspace = true
