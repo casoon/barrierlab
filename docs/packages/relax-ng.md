@@ -26,10 +26,10 @@ let findings = v.finish()?; // Vec<ValidationError<L>>, empty = valid
 
 | Event | Derivative step |
 |---|---|
-| `start_element(name, attributes, bindings, location)` | `startTagOpen` (derivative of the parent pattern by the name; determines the content of the child), then `attDeriv` per attribute (unordered); `startTagClose` is implicit: the child content starts with the remaining pattern |
+| `start_element(name, attributes, bindings, location)` | `startTagOpen` (every way the parent pattern allows a child of that name: its content and what may follow it), then `attDeriv` per attribute (unordered); `startTagClose` is implicit: the child content starts with the remaining pattern |
 | `text(&str)` | collected in the frame of the open element |
 | next `start_element` / `end_element` | the collected text is derived as **one** text node (`textDeriv`) |
-| `end_element` | derive remaining text, then the nullable check (`endTag`); otherwise `MissingContent` |
+| `end_element` | derive remaining text, then the nullable check (`endTag`); otherwise `MissingContent`. The parent moves on to what may follow the child |
 | `finish` | checks that exactly one root element was complete |
 
 Attributes arrive bundled with `start_element`, not as separate events: a pull parser delivers
@@ -50,8 +50,11 @@ them with the start tag anyway, and so there is no state "tag open, attributes i
 
 ### State
 
-One frame per open element: remaining pattern (interned, `Id`), datatype context (namespace
-bindings), location, buffered text, child counter. In addition the path of element names, the
+One frame per open element: remaining patterns (interned, `Id`), datatype context (namespace
+bindings), location, buffered text, child counter. There is more than one remaining pattern only
+where the schema allows several elements of the same name with different followers: which of them
+a child is shows only in its attributes and content, so what may follow it is decided at its end
+tag. Their number is bounded by the schema, not by the nesting depth. In addition the path of element names, the
 list of findings and a counter for skipped subtrees. Memory grows with nesting depth, findings,
 the length of the longest undivided text run and the pattern interner of the schema, not with the
 size of the document. (The interner grows with the number of distinct patterns that occur; the

@@ -10,7 +10,7 @@ use std::fmt;
 use super::{ExpandedName, ValidationError, ValidationErrorKind, check_datatypes_supported};
 use crate::CompiledSchema;
 use crate::datatypes::{DatatypeContext, DatatypeError, DatatypeRegistry};
-use crate::derive::{Id, Interner, NOT_ALLOWED};
+use crate::derive::{Id, Interner, NOT_ALLOWED, Start};
 use crate::grammar::Pattern;
 
 /// A misuse of [`StreamValidator`]: the event sequence is not a single
@@ -42,10 +42,11 @@ impl fmt::Display for StreamError {
 
 impl std::error::Error for StreamError {}
 
-/// One open element: its remaining pattern and the text collected since
-/// the last child boundary.
+/// One open element: where its states and links start, and the text
+/// collected since the last child boundary.
 struct Frame<L> {
-    pattern: Id,
+    first_state: usize,
+    first_link: usize,
     context: DatatypeContext,
     location: Option<L>,
     /// Text since the last child boundary, not yet offered to the pattern:
@@ -58,6 +59,51 @@ struct Frame<L> {
     recovered: bool,
 }
 
+/// If the open element turns out to have the content of state `content`,
+/// `after` is what may follow it in state `parent` of its parent.
+struct Link {
+    content: usize,
+    parent: usize,
+    after: Id,
+}
+
+/// The states of the start pattern and of every open element, one after the
+/// other. A state is one pattern the remaining content may match, or
+/// `NOT_ALLOWED` once it cannot. An element has more than one only if the
+/// schema allows several of its name there, with different followers.
+struct States {
+    ids: Vec<Id>,
+    /// Scratch space of [`Self::advance`].
+    derived: Vec<Id>,
+}
+
+impl States {
+    /// The position of state `id` of the innermost element, whose states
+    /// begin at `first`; added if it is new.
+    fn position_or_push(&mut self, first: usize, id: Id) -> usize {
+        match self.ids[first..].iter().position(|&known| known == id) {
+            Some(offset) => first + offset,
+            None => {
+                self.ids.push(id);
+                self.ids.len() - 1
+            }
+        }
+    }
+
+    /// Replaces every state from `first` on by its `step`. If that rules out
+    /// all of them they stay as they are, and the result is `false`.
+    fn advance(&mut self, first: usize, step: impl FnMut(Id) -> Id) -> bool {
+        self.derived.clear();
+        self.derived
+            .extend(self.ids[first..].iter().copied().map(step));
+        let possible = self.derived.iter().any(|&id| id != NOT_ALLOWED);
+        if possible {
+            self.ids[first..].copy_from_slice(&self.derived);
+        }
+        possible
+    }
+}
+
 /// A push validator: validates one document from `start_element` /
 /// `text` / `end_element` events, without a document tree. The findings
 /// are the same [`ValidationError`]s, in the same order, as
@@ -68,10 +114,13 @@ struct Frame<L> {
 /// [`Element::Location`](super::Element::Location) in the tree path).
 pub struct StreamValidator<'s, L> {
     interner: Interner<'s>,
-    start: Id,
     /// The schema's start pattern when error recovery is on (tree path only).
     recovery: Option<&'s Pattern>,
     stack: Vec<Frame<L>>,
+    states: States,
+    /// The links of every open element, in the order of `parent`. An element
+    /// that error recovery opened has none.
+    links: Vec<Link>,
     path: Vec<ExpandedName>,
     errors: Vec<ValidationError<L>>,
     /// Depth inside an unexpected element's subtree, which is skipped.
@@ -112,9 +161,13 @@ impl<'s, L: Clone> StreamValidator<'s, L> {
         let start = interner.intern(&schema.start);
         Ok(Self {
             interner,
-            start,
             recovery: recover.then_some(&schema.start),
             stack: Vec::new(),
+            states: States {
+                ids: vec![start],
+                derived: Vec::new(),
+            },
+            links: Vec::new(),
             path: Vec::new(),
             errors: Vec::new(),
             skipping: 0,
@@ -139,63 +192,59 @@ impl<'s, L: Clone> StreamValidator<'s, L> {
             return Ok(());
         }
         let name_id = self.interner.name_id(&name);
-        let (matched, parent_recovered) = if let Some(parent) = self.stack.last_mut() {
-            flush(
-                &mut self.interner,
-                parent,
-                &self.path,
-                &mut self.errors,
-                true,
-            );
-            parent.children += 1;
-            let content = self
+        self.flush(true);
+        let (first_parent, mut recovered) = match self.stack.last_mut() {
+            Some(parent) => {
+                parent.children += 1;
+                (parent.first_state, parent.recovered)
+            }
+            None if self.seen_root => return Err(StreamError::SecondRoot),
+            None => (0, false),
+        };
+        self.seen_root = true;
+        let (first_state, first_link) = (self.states.ids.len(), self.links.len());
+        for parent in first_parent..first_state {
+            let starts = self
                 .interner
-                .element_contents_by_id(parent.pattern, &name, name_id);
-            if content.is_some() {
-                parent.pattern = self
-                    .interner
-                    .deriv_element_by_id(parent.pattern, &name, name_id);
-            }
-            (content, parent.recovered)
-        } else {
-            if self.seen_root {
-                return Err(StreamError::SecondRoot);
-            }
-            self.seen_root = true;
-            (self.interner.element_contents(self.start, &name), false)
-        };
-        let (content, recovered) = match matched {
-            Some(content) => (content, parent_recovered),
-            None => {
-                // The parent's pattern stays as it is: the element is
-                // skipped, never consumed.
-                self.errors.push(ValidationError {
-                    kind: ValidationErrorKind::UnexpectedElement(name.clone()),
-                    path: self.path.clone(),
-                    location: location.clone(),
-                    recovered: parent_recovered,
+                .starts(self.states.ids[parent], &name, name_id);
+            for &Start { content, after } in starts.iter() {
+                self.links.push(Link {
+                    content: self.states.position_or_push(first_state, content),
+                    parent,
+                    after,
                 });
-                let guess = self
-                    .recovery
-                    .and_then(|start| self.interner.recovery_contents(start, &name));
-                match guess {
-                    Some(content) => (content, true),
-                    None => {
-                        self.skipping = 1;
-                        return Ok(());
-                    }
-                }
             }
-        };
+        }
+        if self.links.len() == first_link {
+            // The parent's states stay as they are: the element is skipped,
+            // never consumed.
+            self.errors.push(ValidationError {
+                kind: ValidationErrorKind::UnexpectedElement(name.clone()),
+                path: self.path.clone(),
+                location: location.clone(),
+                recovered,
+            });
+            let guess = self
+                .recovery
+                .and_then(|start| self.interner.recovery_contents(start, &name));
+            let Some(content) = guess else {
+                self.skipping = 1;
+                return Ok(());
+            };
+            self.states.ids.push(content);
+            recovered = true;
+        }
 
         self.path.push(name);
-        let mut pattern = content;
         let bindings: Vec<(String, String)> = namespace_bindings.into_iter().collect();
         let context_id = self.interner.context_id(&bindings);
         let context = DatatypeContext::from_bindings(bindings);
         for (name, value) in attributes {
             let name_id = self.interner.name_id(&name);
-            if !self.interner.attribute_known_by_id(pattern, &name, name_id) {
+            if !self.states.ids[first_state..]
+                .iter()
+                .any(|&state| self.interner.attribute_known_by_id(state, &name, name_id))
+            {
                 self.errors.push(ValidationError {
                     kind: ValidationErrorKind::UnexpectedAttribute(name),
                     path: self.path.clone(),
@@ -204,22 +253,22 @@ impl<'s, L: Clone> StreamValidator<'s, L> {
                 });
                 continue;
             }
-            let derived = self
-                .interner
-                .deriv_attribute_by_id(pattern, &name, name_id, &value, context_id, &context);
-            if derived == NOT_ALLOWED {
+            let valid = self.states.advance(first_state, |state| {
+                self.interner
+                    .deriv_attribute_by_id(state, &name, name_id, &value, context_id, &context)
+            });
+            if !valid {
                 self.errors.push(ValidationError {
                     kind: ValidationErrorKind::InvalidAttributeValue(name, value),
                     path: self.path.clone(),
                     location: location.clone(),
                     recovered,
                 });
-            } else {
-                pattern = derived;
             }
         }
         self.stack.push(Frame {
-            pattern,
+            first_state,
+            first_link,
             context,
             location,
             pending: None,
@@ -279,17 +328,18 @@ impl<'s, L: Clone> StreamValidator<'s, L> {
             self.skipping -= 1;
             return Ok(());
         }
-        let Some(mut frame) = self.stack.pop() else {
+        self.flush(false);
+        let Some(frame) = self.stack.pop() else {
             return Err(StreamError::UnbalancedEnd);
         };
-        flush(
-            &mut self.interner,
-            &mut frame,
-            &self.path,
-            &mut self.errors,
-            false,
-        );
-        if !self.interner.nullable(frame.pattern) {
+        let complete = self.states.advance(frame.first_state, |state| {
+            if self.interner.nullable(state) {
+                state
+            } else {
+                NOT_ALLOWED
+            }
+        });
+        if !complete {
             self.errors.push(ValidationError {
                 kind: ValidationErrorKind::MissingContent,
                 path: self.path.clone(),
@@ -297,6 +347,26 @@ impl<'s, L: Clone> StreamValidator<'s, L> {
                 recovered: frame.recovered,
             });
         }
+        let links = &self.links[frame.first_link..];
+        if !links.is_empty() {
+            let first_parent = self.stack.last().map_or(0, |parent| parent.first_state);
+            let (outer, states) = self.states.ids.split_at_mut(frame.first_state);
+            outer[first_parent..].fill(NOT_ALLOWED);
+            for links in links.chunk_by(|a, b| a.parent == b.parent) {
+                // The parent moves on past what the element has turned out
+                // to be; past all it could have been if its content is wrong.
+                let after = links
+                    .iter()
+                    .filter(|link| {
+                        !complete || states[link.content - frame.first_state] != NOT_ALLOWED
+                    })
+                    .map(|link| link.after)
+                    .collect();
+                outer[links[0].parent] = self.interner.choice(after);
+            }
+        }
+        self.states.ids.truncate(frame.first_state);
+        self.links.truncate(frame.first_link);
         self.path.pop();
         Ok(())
     }
@@ -309,40 +379,50 @@ impl<'s, L: Clone> StreamValidator<'s, L> {
         }
         Ok(self.errors)
     }
-}
 
-/// Offers the collected text of `frame` to its pattern as one text node.
-/// `followed` is whether a sibling child starts right after it.
-fn flush<L: Clone>(
-    interner: &mut Interner<'_>,
-    frame: &mut Frame<L>,
-    path: &[ExpandedName],
-    errors: &mut Vec<ValidationError<L>>,
-    followed: bool,
-) {
-    let Some(text) = frame.pending.take() else {
-        return;
-    };
-    // §6.2.7 weak match, as in the tree walk: whitespace-only text next to
-    // other children is not offered to the pattern. "Other children" means
-    // an earlier child or one that starts right after this run.
-    let strip_whitespace = followed || frame.children > 0;
-    frame.children += 1;
-    if strip_whitespace && text.trim().is_empty() {
-        return;
-    }
-    let derived = interner.deriv_text(frame.pattern, &text, &frame.context);
-    if derived == NOT_ALLOWED {
-        if !text.trim().is_empty() || interner.wants_text(frame.pattern) {
-            errors.push(ValidationError {
+    /// Offers the collected text of the innermost element to its states as
+    /// one text node. `followed` is whether a child starts right after it.
+    fn flush(&mut self, followed: bool) {
+        let Some(frame) = self.stack.last_mut() else {
+            return;
+        };
+        let Some(text) = frame.pending.take() else {
+            return;
+        };
+        // §6.2.7 weak match, as in the tree walk: whitespace-only text next to
+        // other children is not offered to the pattern. "Other children" means
+        // an earlier child or one that starts right after this run.
+        let strip_whitespace = followed || frame.children > 0;
+        frame.children += 1;
+        let blank = text.trim().is_empty();
+        if strip_whitespace && blank {
+            return;
+        }
+        let mut accepted = false;
+        self.states.advance(frame.first_state, |state| {
+            let derived = self.interner.deriv_text(state, &text, &frame.context);
+            accepted |= derived != NOT_ALLOWED;
+            if blank {
+                // §6.2.7 again: whitespace that is all of the content also
+                // counts as no content, so the state without it remains.
+                self.interner.choice(vec![state, derived])
+            } else {
+                derived
+            }
+        });
+        if accepted {
+            return;
+        }
+        let remaining = self.states.ids[frame.first_state..].to_vec();
+        let remaining = self.interner.choice(remaining);
+        if !blank || self.interner.wants_text(remaining) {
+            self.errors.push(ValidationError {
                 kind: ValidationErrorKind::UnexpectedText,
-                path: path.to_vec(),
+                path: self.path.clone(),
                 location: frame.location.clone(),
                 recovered: frame.recovered,
             });
         }
-    } else {
-        frame.pattern = derived;
     }
 }
 
@@ -434,6 +514,27 @@ mod tests {
         validator.end_element().unwrap();
         // The leading blank must not have consumed `text` and so
         // forbidden the following `b`.
+        assert!(validator.finish().unwrap().is_empty());
+    }
+
+    /// Three ways to read each of the nested elements are not 3^depth states.
+    #[test]
+    fn ambiguity_does_not_multiply_with_depth() {
+        let compiled = schema(
+            "start = x
+             x = element x { x?, b? } | element x { x?, c? } | element x { x, x }
+             b = element b { empty }
+             c = element c { empty }",
+        );
+        let registry = DatatypeRegistry::new();
+        let mut validator = StreamValidator::<()>::new(&compiled, &registry).unwrap();
+        for _ in 0..200 {
+            validator.start_element(name("x"), [], [], None).unwrap();
+        }
+        assert!(validator.states.ids.len() <= 1 + 3 * 200);
+        for _ in 0..200 {
+            validator.end_element().unwrap();
+        }
         assert!(validator.finish().unwrap().is_empty());
     }
 
