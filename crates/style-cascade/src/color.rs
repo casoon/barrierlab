@@ -386,7 +386,9 @@ fn hwb(inner: &str) -> Option<Color> {
     };
     let t: Vec<&str> = farbe.split_whitespace().collect();
     let [h, w, b] = t.as_slice() else { return None };
-    let (w, b) = (zahl_oder_prozent(w, 1.0)?, zahl_oder_prozent(b, 1.0)?);
+    // CSS Color 4 §8: eine Zahl steht wie ein Prozentwert, 0 bis 100.
+    let anteil = |s: &str| zahl_oder_prozent(s, 100.0).map(|v| v / 100.0);
+    let (w, b) = (anteil(w)?, anteil(b)?);
     let (w, b) = if w + b >= 1.0 {
         (w / (w + b), b / (w + b))
     } else {

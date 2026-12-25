@@ -314,6 +314,10 @@ impl<'a, N: Node<'a>> Node<'a> for VisibilityNode<'a, N> {
         self.inner.tree_scope()
     }
 
+    fn document_identity(self) -> Option<u64> {
+        self.inner.document_identity()
+    }
+
     fn document_order(self, other: Self) -> std::cmp::Ordering {
         self.inner.document_order(other.inner)
     }
@@ -428,6 +432,11 @@ impl<D: Rendering> Rendering for Visibility<'_, D> {
         doc.box_transform(node.inner)
     }
 
+    fn finite_animation_s<'n>(&'n self, node: Self::N<'n>) -> Option<f64> {
+        let doc: &'n D = self.doc;
+        doc.finite_animation_s(node.inner)
+    }
+
     fn paste_probe<'n>(&'n self, node: Self::N<'n>) -> Option<a11y_dom::PasteProbe> {
         let doc: &'n D = self.doc;
         doc.paste_probe(node.inner)
@@ -527,6 +536,10 @@ mod tests {
             Some(a11y_dom::BoxTransform::default())
         }
 
+        fn finite_animation_s<'n>(&'n self, _: Self::N<'n>) -> Option<f64> {
+            Some(6.0)
+        }
+
         fn text_spacing_clip<'n>(&'n self, _: Self::N<'n>) -> Option<a11y_dom::SpacingClip> {
             Some(a11y_dom::SpacingClip {
                 before: false,
@@ -568,6 +581,7 @@ mod tests {
         assert!(visibility.sampled_backdrop(n).is_some());
         assert_eq!(visibility.frame_reachable(n), Some(false));
         assert!(visibility.box_transform(n).is_some());
+        assert_eq!(visibility.finite_animation_s(n), Some(6.0));
         assert_eq!(visibility.focus_cover(n).map(|c| c.covered), Some(3));
         assert_eq!(visibility.text_spacing_clip(n).map(|c| c.after), Some(true));
         assert_eq!(

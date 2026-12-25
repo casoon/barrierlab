@@ -12,6 +12,7 @@
 //!   `--x`/`--y`/`--w`/`--h` (Kasten, Vorgabe 0/0/100/30),
 //!   `--obscured`, `--hides-focus`, `--focus-visible`, `--animating`,
 //!   `--infinite-animation`, `--flex-reversed`, `--visually-hidden` (je `1`/`0`),
+//!   `--animation-seconds` (längste endliche Animation, Vorgabe 0),
 //!   `--scroll-overflow` (px), `--backdrop` (Leuchtdichten, kommagetrennt),
 //!   `--bg-unknown: 1` (effektiver Hintergrund nicht auflösbar), `--pairs`
 //!   (genau bekannte Farbpaare `Text/Grund`, kommagetrennt; ohne lesbares Paar
@@ -92,7 +93,13 @@ fn adopt(doc: &html5_parser::Document, id: html5_parser::NodeId, b: ArenaBuilder
     match &doc.node(id).kind {
         H::Element {
             name, attributes, ..
-        } if name == "template" && attributes.iter().any(|a| a.name == "shadowrootmode") => {
+        } if name == "template"
+            && attributes.iter().any(|a| {
+                a.name == "shadowrootmode"
+                    && (a.value.eq_ignore_ascii_case("open")
+                        || a.value.eq_ignore_ascii_case("closed"))
+            }) =>
+        {
             let mut b = b.shadow_root();
             for k in doc.children(id) {
                 // Der Inhalt eines `template` hängt unter einem Fragment.
@@ -116,8 +123,18 @@ fn adopt(doc: &html5_parser::Document, id: html5_parser::NodeId, b: ArenaBuilder
             for a in attributes {
                 b = b.attr(&a.name, &a.value);
             }
-            for k in doc.children(id) {
-                b = adopt(doc, k, b);
+            // Der Inhalt eines `template` ist inert, wie im `html5`-Adapter von
+            // `a11y-dom`, außer bei einer deklarativen Shadow Root.
+            let inert = name == "template"
+                && !attributes.iter().any(|a| {
+                    a.name == "shadowrootmode"
+                        && (a.value.eq_ignore_ascii_case("open")
+                            || a.value.eq_ignore_ascii_case("closed"))
+                });
+            if !inert {
+                for k in doc.children(id) {
+                    b = adopt(doc, k, b);
+                }
             }
             b.close()
         }
@@ -536,6 +553,14 @@ impl Rendering for Host<'_> {
                 inherited(node, "pointer-events").is_some_and(|v| v == "none"),
             ),
             animating: field("animation", switch(node, "--animating")),
+        })
+    }
+
+    fn finite_animation_s<'n>(&'n self, node: Self::N<'n>) -> Option<f64> {
+        (self.measures("layout") && self.measures("animation")).then(|| {
+            own(node, "--animation-seconds")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0.0)
         })
     }
 

@@ -26,8 +26,17 @@ fn kopiere_baum(
             for a in attributes {
                 b = b.attr(&a.name, &a.value);
             }
+            // Template-Inhalt ist inert, außer bei einer deklarativen Shadow
+            // Root (wie der Adapter in `a11y-dom`).
+            let schatten = attributes.iter().any(|a| {
+                a.name == "shadowrootmode"
+                    && (a.value.eq_ignore_ascii_case("open")
+                        || a.value.eq_ignore_ascii_case("closed"))
+            });
             for k in d.children(id) {
-                b = kopiere_baum(d, k, b);
+                if schatten || !matches!(d.node(k).kind, H::DocumentFragment) {
+                    b = kopiere_baum(d, k, b);
+                }
             }
             b.close()
         }
@@ -65,6 +74,69 @@ fn farbe(c: &Cascade, d: &Arena, id: &str) -> Option<Color> {
 
 const fn rgb(r: u8, g: u8, b: u8) -> Color {
     Color { r, g, b, a: 255 }
+}
+
+#[test]
+fn zweites_dokument_bekommt_eigene_werte() {
+    let c = kaskade(
+        ".x { color: #010101; font-size: clamp(20px, 5vw, 30px); font-weight: bold;
+              background-color: #020202 }",
+    );
+    let eins = seite(r#"<p id="a" class="x">t</p>"#);
+    let zwei = seite(r#"<p id="a" style="font-size: 10px">t</p>"#);
+    // Abwechselnd: keines darf die Werte des anderen bekommen.
+    for _ in 0..2 {
+        let a = finde(&eins, "a");
+        assert_eq!(c.color(a), Some(rgb(1, 1, 1)));
+        assert_eq!(c.font_size_px(a), None);
+        assert_eq!(c.font_size_min_px(a), Some(20.0));
+        assert_eq!(c.font_weight(a), Some(700));
+        assert_eq!(c.effective_background(a), Some(rgb(2, 2, 2)));
+        let b = finde(&zwei, "a");
+        assert_eq!(c.color(b), Some(rgb(0, 0, 0)));
+        assert_eq!(c.font_size_px(b), Some(10.0));
+        assert_eq!(c.font_size_min_px(b), Some(10.0));
+        assert_eq!(c.font_weight(b), Some(400));
+        assert_eq!(c.effective_background(b), Some(rgb(255, 255, 255)));
+    }
+}
+
+#[test]
+fn initial_bei_groesse_und_gewicht_ist_der_anfangswert_nicht_der_elternwert() {
+    let d = seite(r#"<div><p id="a">t</p><p id="b">t</p><p id="c">t</p></div>"#);
+    let c = kaskade(
+        "div { font-size: 30px; font-weight: 700 }
+         #a { font-size: initial; font-weight: initial }
+         #b { font: initial }
+         #c { --g: initial; font-size: var(--x, initial); font-weight: var(--x, initial) }",
+    );
+    for id in ["a", "b", "c"] {
+        assert_eq!(c.font_size_px(finde(&d, id)), Some(16.0), "{id}");
+        assert_eq!(c.font_weight(finde(&d, id)), Some(400), "{id}");
+    }
+}
+
+#[test]
+fn rechenfunktion_in_border_und_outline_ist_die_breite() {
+    let d = seite(r#"<p id="a">t</p>"#);
+    let c =
+        kaskade("#a { border: calc(1px + 1px) solid red; outline: MAX(2px, 0.1em) dotted blue }");
+    let wert = |p| c.specified(finde(&d, "a"), p);
+    let set = |v: &str| Specified::Set(v.to_string());
+    assert_eq!(wert("border-top-width"), set("calc(1px + 1px)"));
+    assert_eq!(wert("border-top-color"), set("red"));
+    assert_eq!(wert("outline-width"), set("MAX(2px, 0.1em)"));
+    assert_eq!(wert("outline-color"), set("blue"));
+}
+
+#[test]
+fn inhalt_eines_templates_gehoert_nicht_zur_seite() {
+    let d = seite(
+        r#"<template><p id="a">t</p></template>
+           <div><template shadowrootmode="open"><p id="b">t</p></template></div>"#,
+    );
+    assert!(elements(&d).all(|n| n.attr("id") != Some("a")));
+    assert!(elements(&d).any(|n| n.attr("id") == Some("b")));
 }
 
 #[test]
@@ -210,8 +282,112 @@ fn unbekannte_bedingung_macht_unbestimmt() {
 #[test]
 fn unbekannter_selektor_macht_unbestimmt() {
     let d = seite(r#"<p id="b">t</p>"#);
-    let c = kaskade("p { color: #010101 } p:has(b) { color: #020202 }");
+    let c = kaskade("p { color: #010101 } p:lang(de) { color: #020202 }");
     assert_eq!(farbe(&c, &d, "b"), None);
+}
+
+#[test]
+fn has_entscheidet_den_hintergrund_des_geschwisters() {
+    // Home-Footer von geographia.eu: `.banner:has(.stage)~:not(main)`.
+    let css =
+        "footer { background: #ffffff } .banner:has(.stage) ~ :not(main) { background: #000000 }";
+    let mit = seite(r#"<div class="banner"><i class="stage"></i></div><footer id="b">t</footer>"#);
+    let ohne = seite(r#"<div class="banner"><i></i></div><footer id="b">t</footer>"#);
+    // Je Dokument eine Kaskade: die Zwischenspeicher sind nach Knoten geordnet.
+    let hinter = |d: &Arena| kaskade(css).effective_background(finde(d, "b"));
+    assert_eq!(hinter(&mit), Some(rgb(0, 0, 0)));
+    assert_eq!(hinter(&ohne), Some(rgb(255, 255, 255)));
+}
+
+#[test]
+fn has_vergleichsfaelle_wie_chrome() {
+    // Je Fall: Selektor, Inhalt von `body`, was Chrome an `#b` berechnet
+    // (`true`: die Regel gilt). `None`: die Kaskade darf es offen lassen.
+    let faelle = [
+        (
+            ".a:has(.s) #b",
+            r#"<div class="a"><i><i class="s"></i></i><p id="b">t</p></div>"#,
+            Some(true),
+        ),
+        (
+            ".a:has(.s) #b",
+            r#"<div class="a"><p id="b">t</p></div><i class="s"></i>"#,
+            Some(false),
+        ),
+        (
+            ".a:has(> .s) #b",
+            r#"<div class="a"><i class="s"></i><p id="b">t</p></div>"#,
+            Some(true),
+        ),
+        (
+            ".a:has(> .s) #b",
+            r#"<div class="a"><i><i class="s"></i></i><p id="b">t</p></div>"#,
+            Some(false),
+        ),
+        (
+            ".a:has(+ .s) + #b",
+            r#"<div class="a"></div><p id="b" class="s">t</p>"#,
+            Some(true),
+        ),
+        (
+            ".a:has(+ .s) ~ #b",
+            r#"<div class="a"></div><i></i><i class="s"></i><p id="b">t</p>"#,
+            Some(false),
+        ),
+        (
+            ".a:has(~ .s) ~ #b",
+            r#"<div class="a"></div><i></i><i class="s"></i><p id="b">t</p>"#,
+            Some(true),
+        ),
+        (
+            ".a:has(~ .s) + #b",
+            r#"<i class="s"></i><div class="a"></div><p id="b">t</p>"#,
+            Some(false),
+        ),
+        // Kombinatoren im Argument: das linke Ende der Kette hängt am Bezugselement.
+        (
+            ".a:has(.m .s) + #b",
+            r#"<div class="a"><i class="m"><i class="s"></i></i></div><p id="b">t</p>"#,
+            Some(true),
+        ),
+        (
+            ".a:has(.m .s) + #b",
+            r#"<div class="a"><i class="m"></i></div><p id="b">t</p>"#,
+            Some(false),
+        ),
+        (
+            ".a:has(> .m .s) + #b",
+            r#"<div class="a"><i class="m"><i class="s"></i></i></div><p id="b">t</p>"#,
+            Some(true),
+        ),
+        (
+            ".a:has(> .m > .s) + #b",
+            r#"<div class="a"><i class="m"><i class="s"></i></i></div><p id="b">t</p>"#,
+            Some(true),
+        ),
+        (
+            ".a:has(+ .m .s) + #b",
+            r#"<div class="a"></div><p id="b" class="m"><i class="s"></i></p>"#,
+            Some(true),
+        ),
+        // `:has()` in `:has()` ist ungültig (Selectors 4 §4.5), Chrome verwirft die Regel.
+        (
+            ".a:has(:has(.s)) + #b",
+            r#"<div class="a"><i><i class="s"></i></i></div><p id="b">t</p>"#,
+            None,
+        ),
+    ];
+    for (selektor, inhalt, gilt) in faelle {
+        let c = kaskade(&format!(
+            "#b {{ color: #010101 }} {selektor} {{ color: #020202 }}"
+        ));
+        let erwartet = gilt.map(|g| if g { rgb(2, 2, 2) } else { rgb(1, 1, 1) });
+        assert_eq!(
+            farbe(&c, &seite(inhalt), "b"),
+            erwartet,
+            "{selektor} in {inhalt}"
+        );
+    }
 }
 
 #[test]
@@ -1244,6 +1420,22 @@ fn fokus_global_sichtbar_aber_im_bereich_entfernt_pruefstand() {
 }
 
 #[test]
+fn fokus_am_vorfahren_mit_focus_within_ist_unbestimmt() {
+    // casoon-landing-pitches: der Rahmen des Felds ist weg, das Blatt darum
+    // bekommt beim Fokus einen Ring.
+    let html = r#"<div class="blatt"><p><input id="a"></p></div><input id="b">"#;
+    let css =
+        |blatt: &str| format!("input:focus {{ outline: 0 }} .blatt:focus-within {{ {blatt} }}");
+    let ring = css("box-shadow: 0 0 0 3px blue");
+    assert_eq!(fokus(&ring, html, "a"), FocusIndicator::Unknown);
+    assert_eq!(fokus(&ring, html, "b"), FocusIndicator::Removed);
+    let rahmen = css("outline: 2px solid blue");
+    assert_eq!(fokus(&rahmen, html, "a"), FocusIndicator::Unknown);
+    let nichts = css("z-index: 2");
+    assert_eq!(fokus(&nichts, html, "a"), FocusIndicator::Removed);
+}
+
+#[test]
 fn fokus_ersatz_durch_schatten_oder_farbe_zaehlt() {
     let html = r#"<a id="a" href="/">x</a>"#;
     assert_eq!(
@@ -1312,7 +1504,7 @@ fn fokus_auf_anderes_element_oder_unbekanntes_ist_unbestimmt() {
     );
     assert_eq!(
         fokus(
-            "input { outline: none } input:has(+ b):focus { color: red }",
+            "input { outline: none } input:lang(de):focus { color: red }",
             html,
             "a"
         ),
@@ -1412,4 +1604,274 @@ fn pseudo_element_regel_aendert_das_ursprungselement_nicht() {
             "{css}"
         );
     }
+}
+
+/// The colour of `#b` with `selector` setting it to 2 over a base of 1.
+fn has_applies(selector: &str, inner: &str) -> Option<Color> {
+    let c = kaskade(&format!(
+        "#b {{ color: #010101 }} {selector} {{ color: #020202 }}"
+    ));
+    farbe(&c, &seite(inner), "b")
+}
+
+#[test]
+fn has_binds_the_leftmost_compound_to_the_anchor() {
+    let direct = r#"<main><article><a id="b">t</a></article></main>"#;
+    let wrapped = r#"<main><div><article><a id="b">t</a></article></div></main>"#;
+    let yes = Some(rgb(2, 2, 2));
+    let no = Some(rgb(1, 1, 1));
+    assert_eq!(has_applies("main:has(> article a) #b", direct), yes);
+    assert_eq!(has_applies("main:has(> article a) #b", wrapped), no);
+    assert_eq!(has_applies("main:has(article a) #b", wrapped), yes);
+    assert_eq!(has_applies("main:not(:has(> article a)) #b", direct), no);
+    assert_eq!(has_applies("main:not(:has(> article a)) #b", wrapped), yes);
+    // The compound left of the subject must not be found outside the anchor.
+    let outside =
+        r#"<div class="m"><section class="x"><i class="s"></i></section></div><p id="b">t</p>"#;
+    assert_eq!(has_applies("section:has(.m .s) ~ #b", outside), no);
+    let sib = r#"<i class="x"></i><h2></h2><div><p class="s"></p></div><p id="b">t</p>"#;
+    assert_eq!(has_applies(".x:has(+ h2 + div .s) ~ #b", sib), yes);
+    assert_eq!(has_applies(".x:has(+ div .s) ~ #b", sib), no);
+    assert_eq!(has_applies(".x:has(~ div > .s) ~ #b", sib), yes);
+    assert_eq!(has_applies(".x:has(~ h2 > .s) ~ #b", sib), no);
+    assert_eq!(has_applies(".x:has(~ h2 ~ p) ~ #b", sib), yes);
+}
+
+#[test]
+fn focus_styled_through_has_or_is_is_not_reported_as_removed() {
+    let d = seite(r#"<div class="field"><input id="i"></div>"#);
+    for selector in [
+        ".field:has(input:focus)",
+        ".field:has(:focus-visible)",
+        ":is(.field:focus-within) input",
+        ".field:is(:has(input:focus))",
+        ":where(input:focus + .x, .field) input",
+        ":not(.a:focus) > input",
+    ] {
+        let c = kaskade(&format!(
+            "{selector} {{ outline: 2px solid blue }} input:focus {{ outline: none }}"
+        ));
+        assert_eq!(
+            c.focus_indicator(finde(&d, "i")),
+            FocusIndicator::Unknown,
+            "{selector}"
+        );
+    }
+    // Focus on the subject itself stays decidable.
+    let c = kaskade("input:not(:focus) { color: red } input:is(:focus) { outline: none }");
+    assert_ne!(c.focus_indicator(finde(&d, "i")), FocusIndicator::Unknown);
+}
+
+fn svg_over(before: &str, css: &str) -> bool {
+    let d = seite(&format!(r#"<svg>{before}<text id="b">t</text></svg>"#));
+    kaskade(css).svg_text_ueber_formen(finde(&d, "b"))
+}
+
+#[test]
+fn svg_shapes_that_do_not_paint_in_place_leave_the_text_measurable() {
+    for tag in [
+        "defs",
+        "clipPath",
+        "mask",
+        "pattern",
+        "symbol",
+        "marker",
+        "linearGradient",
+        "radialGradient",
+        "filter",
+    ] {
+        assert!(!svg_over(&format!("<{tag}><rect/></{tag}>"), ""), "{tag}");
+    }
+    assert!(!svg_over(r#"<rect display="none"/>"#, ""));
+    assert!(!svg_over("<g class=h><rect/></g>", ".h { display: none }"));
+    assert!(!svg_over(r#"<rect style="display:none"/>"#, ""));
+    // CSS beats the presentation attribute.
+    assert!(svg_over(
+        r#"<rect display="none"/>"#,
+        "rect { display: inline }"
+    ));
+    assert!(svg_over("<rect/>", ""));
+}
+
+#[test]
+fn svg_images_use_and_foreign_content_paint_whatever_fill_says() {
+    let d =
+        seite(r#"<svg fill="none"><image href="a.png"/><text id="b" fill="black">t</text></svg>"#);
+    let c = kaskade("");
+    let style = c.computed_style(finde(&d, "b"));
+    assert_eq!((style.color, style.background_color), (None, None));
+    assert!(svg_over(r##"<use fill="none" href="#x"/>"##, ""));
+    assert!(svg_over("<foreignObject><div></div></foreignObject>", ""));
+    // A nested `svg` does not hide the shapes of the outer one.
+    let d = seite(r#"<svg><rect/><svg><text id="b">t</text></svg></svg>"#);
+    assert!(kaskade("").svg_text_ueber_formen(finde(&d, "b")));
+}
+
+#[test]
+fn html_text_in_a_foreign_object_lies_over_earlier_shapes() {
+    let d = seite(
+        r#"<svg><rect/><foreignObject><p id="b">t</p><p id="o" style="background:#fff">t</p></foreignObject></svg>"#,
+    );
+    let c = kaskade("");
+    assert_eq!(c.effective_background(finde(&d, "b")), None);
+    assert_eq!(
+        c.effective_background(finde(&d, "o")),
+        Some(rgb(255, 255, 255))
+    );
+}
+
+fn text_color(svg: &str, css: &str) -> Option<Color> {
+    let d = seite(svg);
+    kaskade(css).text_color(finde(&d, "b"))
+}
+
+#[test]
+fn fill_keywords_follow_presentation_attributes_of_ancestors() {
+    let black = Some(rgb(0, 0, 0));
+    let white = Some(rgb(255, 255, 255));
+    let t =
+        |style: &str| format!(r#"<svg fill="white"><text id="b" style="{style}">t</text></svg>"#);
+    for keyword in ["inherit", "unset", "revert"] {
+        assert_eq!(
+            text_color(&t(&format!("fill: {keyword}")), ""),
+            white,
+            "{keyword}"
+        );
+    }
+    assert_eq!(text_color(&t("fill: initial"), ""), black);
+    assert_eq!(
+        text_color(&t(""), "svg { fill: red } text { fill: inherit }"),
+        Some(rgb(255, 0, 0))
+    );
+    assert_eq!(text_color(&t("fill: var(--x)"), ""), white);
+}
+
+#[test]
+fn fill_opacity_and_the_color_attribute_reach_the_text_colour() {
+    let faint = Some(Color {
+        r: 0,
+        g: 0,
+        b: 0,
+        a: 26,
+    });
+    assert_eq!(
+        text_color(
+            r##"<svg><text id="b" fill="#000" fill-opacity="0.1">t</text></svg>"##,
+            ""
+        ),
+        faint
+    );
+    assert_eq!(
+        text_color(
+            r#"<svg><g fill-opacity="10%"><text id="b">t</text></g></svg>"#,
+            ""
+        ),
+        faint
+    );
+    assert_eq!(
+        text_color(
+            r#"<svg><text id="b" fill-opacity="1">t</text></svg>"#,
+            "text { fill-opacity: 0.1 }"
+        ),
+        faint
+    );
+    assert_eq!(
+        text_color(
+            r#"<svg color="white"><text id="b" fill="currentColor">t</text></svg>"#,
+            ""
+        ),
+        Some(rgb(255, 255, 255))
+    );
+    assert_eq!(
+        text_color(
+            r#"<svg color="white"><text id="b" fill="currentColor">t</text></svg>"#,
+            "svg { color: red }"
+        ),
+        Some(rgb(255, 0, 0))
+    );
+}
+
+#[test]
+fn deep_documents_inherit_without_a_depth_limit_or_stack_overflow() {
+    let mut b = Arena::builder().open("html");
+    for _ in 0..5000 {
+        b = b.open("div");
+    }
+    b = b.open("p").attr("id", "b").close();
+    for _ in 0..5001 {
+        b = b.close();
+    }
+    let d = b.build();
+    let c = kaskade(
+        ":root { --x: #010203; color: var(--x); font-size: 20px; font-weight: 700; background: #fff } \
+         div { color: currentcolor }",
+    );
+    let style = c.computed_style(finde(&d, "b"));
+    assert_eq!(style.color, Some(rgb(1, 2, 3)));
+    assert_eq!(style.font_size_px, Some(20.0));
+    assert_eq!(style.font_weight, Some(700));
+    assert_eq!(style.background_color, Some(rgb(255, 255, 255)));
+    assert_eq!(
+        c.specified(finde(&d, "b"), "--x"),
+        Specified::Set("#010203".into())
+    );
+    let d = seite(r#"<p id="b">t</p>"#);
+    let c = kaskade(":root { --a: var(--b); --b: var(--a) } p { color: var(--a) }");
+    assert_eq!(farbe(&c, &d, "b"), None);
+}
+
+#[test]
+fn an_unreadable_selector_does_not_lose_to_a_weaker_rule() {
+    let d = seite(r#"<div id="main" data-x="a)b"><p id="b">t</p></div>"#);
+    // Brackets and strings inside the argument are read.
+    let c = kaskade(r#"#main:is([data-x="a)b"]) p { color: #020202 } p { color: #010101 }"#);
+    assert_eq!(farbe(&c, &d, "b"), Some(rgb(2, 2, 2)));
+    let c = kaskade("#main:is(>) p { color: #020202 } p { color: #010101 }");
+    assert_eq!(farbe(&c, &d, "b"), None);
+    let c = kaskade("#main:is(>) p { color: #020202 } p { color: #010101 !important }");
+    assert_eq!(farbe(&c, &d, "b"), Some(rgb(1, 1, 1)));
+    let c = kaskade("@layer l { #main:is(>) p { color: #020202 } } p { color: #010101 }");
+    assert_eq!(farbe(&c, &d, "b"), Some(rgb(1, 1, 1)));
+    let c = kaskade("p:where(>) { color: #020202 } p { color: #010101 }");
+    assert_eq!(farbe(&c, &d, "b"), Some(rgb(1, 1, 1)));
+}
+
+#[test]
+fn css_wide_keywords_from_var_act_as_keywords() {
+    let d = seite(r#"<div id="a"><p id="b">t</p></div>"#);
+    let base = "#a { color: #010203; top: 1px; visibility: hidden } ";
+    for css in [
+        "p { color: #fff } #b { color: var(--x, inherit) }",
+        "#b { --y: var(--x, unset); color: var(--y) }",
+    ] {
+        let c = kaskade(&format!("{base}{css}"));
+        assert_eq!(farbe(&c, &d, "b"), Some(rgb(1, 2, 3)), "{css}");
+    }
+    let c = kaskade(&format!("{base}p {{ inset: var(--x, inherit) }}"));
+    assert_eq!(
+        c.specified(finde(&d, "b"), "top"),
+        Specified::Set("1px".into())
+    );
+    let c = kaskade(&format!("{base}#b {{ visibility: var(--x, initial) }}"));
+    assert_eq!(c.specified(finde(&d, "b"), "visibility"), Specified::Unset);
+}
+
+#[test]
+fn revert_goes_back_to_the_browser_stylesheet() {
+    let d = seite(r##"<div id="a"><p id="b">t</p><a id="l" href="#">t</a></div>"##);
+    let css = "#a { color: #010203 } p, a { color: #fff; font-size: 30px } \
+               #b, #l { color: revert; font-size: revert }";
+    let c = kaskade(css);
+    assert_eq!(farbe(&c, &d, "b"), Some(rgb(1, 2, 3)));
+    assert_eq!(farbe(&c, &d, "l"), Some(rgb(0, 0, 238)));
+    assert_eq!(c.font_size_px(finde(&d, "b")), Some(16.0));
+    let c = kaskade("#a { color: #010203 } #b { color: var(--x, revert) }");
+    assert_eq!(farbe(&c, &d, "b"), Some(rgb(1, 2, 3)));
+    let c = kaskade("p { color: #fff } #b { color: revert-layer }");
+    assert_eq!(farbe(&c, &d, "b"), None);
+    let c = kaskade(
+        "input:focus { outline-style: none } input:focus-visible { outline-style: revert }",
+    );
+    let d = seite(r#"<input id="i">"#);
+    assert_eq!(c.focus_indicator(finde(&d, "i")), FocusIndicator::Shown);
 }

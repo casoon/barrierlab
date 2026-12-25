@@ -31,3 +31,11 @@ glue     = "packages/html-conform-wasm/pkg/html_conform_wasm.js"
 
 [module.budget]
 brotli         = "620000 B"
+
+[[module]]
+name     = "structured-data-wasm"
+artifact = "packages/structured-data-wasm/pkg/structured_data_wasm_bg.wasm"
+glue     = "packages/structured-data-wasm/pkg/structured_data_wasm.js"
+
+[module.budget]
+brotli         = "70000 B"

@@ -102,51 +102,8 @@
   </pattern>
 
   <!--
-    Extends rules/roles.sch's "unnecessary explicit role" family with
-    pairs confirmed in html-aria/misc: dialog/dialog, figure/figure,
-    s/deletion, button/button, a[href]/link, tbody/rowgroup, li/listitem.
-  -->
-  <pattern id="unnecessary-role-extra">
-    <rule context="h:dialog[@role = 'dialog']">
-      <report id="unnecessary-role-extra.dialog" role="warning" test="true()">
-        The "dialog" role is unnecessary for element "dialog".
-      </report>
-    </rule>
-    <rule context="h:figure[@role = 'figure']">
-      <report id="unnecessary-role-extra.figure" role="warning" test="true()">
-        The "figure" role is unnecessary for element "figure".
-      </report>
-    </rule>
-    <rule context="h:s[@role = 'deletion']">
-      <report id="unnecessary-role-extra.deletion" role="warning" test="true()">
-        The "deletion" role is unnecessary for element "s".
-      </report>
-    </rule>
-    <rule context="h:button[@role = 'button']">
-      <report id="unnecessary-role-extra.button" role="warning" test="true()">
-        The "button" role is unnecessary for element "button".
-      </report>
-    </rule>
-    <rule context="h:a[@href and @role = 'link']">
-      <report id="unnecessary-role-extra.link" role="warning" test="true()">
-        The "link" role is unnecessary for element "a" with attribute "href".
-      </report>
-    </rule>
-    <rule context="h:tbody[@role = 'rowgroup']">
-      <report id="unnecessary-role-extra.rowgroup" role="warning" test="true()">
-        The "rowgroup" role is unnecessary for element "tbody".
-      </report>
-    </rule>
-    <rule context="h:li[@role = 'listitem']">
-      <report id="unnecessary-role-extra.listitem" role="warning" test="true()">
-        The "listitem" role is unnecessary for element "li".
-      </report>
-    </rule>
-  </pattern>
-
-  <!--
-    select[role=listbox]: unnecessary (warning) when @multiple or
-    @size>1 already imply it; not allowed (error) otherwise —
+    select[role=listbox]: not allowed unless @multiple or @size>1 imply it
+    (rules/roles.sch warns about the redundant role there) —
     confirmed by both select-without-multiple-bad-role-novalid.html and
     unnecessary-listbox-role-on-select-haswarn.html.
   -->
@@ -156,10 +113,6 @@
         test="@multiple or number(@size) &gt; 1">
         The "listbox" role is not allowed for element "select" without a "multiple" attribute and without a "size" attribute whose value is greater than 1.
       </assert>
-      <report id="select-listbox-role.redundant" role="warning"
-        test="@multiple or number(@size) &gt; 1">
-        The "listbox" role is unnecessary for element "select" with a "multiple" attribute or with a "size" attribute whose value is greater than 1.
-      </report>
     </rule>
   </pattern>
 
@@ -167,7 +120,7 @@
   <pattern id="multiple-main-with-role">
     <rule context="h:html">
       <assert id="multiple-main-with-role.at-most-one-visible" role="error"
-        test="count((descendant::h:main | descendant::*[@role = 'main'])[not(@hidden)]) &lt;= 1">
+        test="count((descendant::h:main | descendant::*[@role = 'main'])[not(@hidden) and not(ancestor::h:template)]) &lt;= 1">
         A document should not include more than one visible element with "role=main".
       </assert>
     </rule>
@@ -213,22 +166,6 @@
       <assert id="aria-hidden-restrictions.not-true-with-hidden-until-found" role="error" test="not(@aria-hidden = 'true')">
         Attribute "aria-hidden" with value "true" must not be specified on elements with "hidden" attribute value "until-found".
       </assert>
-    </rule>
-  </pattern>
-
-  <pattern id="aria-valuemax-on-max">
-    <rule context="*[@max]">
-      <assert id="aria-valuemax-on-max.forbidden" role="error" test="not(@aria-valuemax)">
-        The "aria-valuemax" attribute must not be used on an element which has a "max" attribute.
-      </assert>
-    </rule>
-  </pattern>
-
-  <pattern id="aria-valuemin-on-meter">
-    <rule context="h:meter">
-      <report id="aria-valuemin-on-meter.forbidden" role="warning" test="@aria-valuemin">
-        The "aria-valuemin" attribute should not be used on a "meter" element.
-      </report>
     </rule>
   </pattern>
 

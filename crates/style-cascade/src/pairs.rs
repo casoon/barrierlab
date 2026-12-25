@@ -53,7 +53,7 @@ pub fn gradient_stops(value: &str, dark: bool) -> Option<Vec<Color>> {
             let t = tokens(teil);
             let erstes = t.first()?;
             // Richtung, Form, Ort, Farbraum und Farbhinweise sind keine Stufen.
-            let keine_stufe = erstes.starts_with("to")
+            let keine_stufe = *erstes == "to"
                 || *erstes == "circle"
                 || *erstes == "ellipse"
                 || *erstes == "closest-side"

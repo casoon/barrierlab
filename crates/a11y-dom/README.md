@@ -1,7 +1,7 @@
 # a11y-dom
 
 Document model abstraction for accessibility rules. Part of
-[a11y-core](https://github.com/casoon/a11y-core).
+[barrierlab](https://github.com/casoon/barrierlab).
 
 Rules are written once and run over different substrates: static HTML from a
 build, a Chrome driven over CDP, the DOM of a live page. This crate defines what

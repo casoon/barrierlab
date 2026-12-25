@@ -1,0 +1,12 @@
+{
+  "case": "motion_long_four_seconds",
+  "expectations": [
+    {
+      "rule_id": "motion/long-animation",
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
+    }
+  ]
+}

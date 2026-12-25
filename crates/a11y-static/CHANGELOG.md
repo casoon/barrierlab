@@ -5,6 +5,15 @@ Alle nennenswerten Änderungen an `a11y-static` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Added
+
+- **Animationsdauer:** `finite_animation_s` aus der Kaskade (Dauer mal Wiederholungen); `motion/long-animation` läuft damit auch hier (casoon/barrierlab#359).
+
+### Fixed
+
+- **Fehlende Stylesheets:** Von `appearance` wird nur noch `none` aus den bekannten Blättern behauptet; ohne ein solches sind die `contrast/control-*`-Regeln nicht gelaufen statt ohne Befund.
+- **Fokus:** Welche Elemente die Tabtaste erreicht, folgt `a11y-rules`: keine inaktiven Formularfelder (auch unter `fieldset disabled`), dafür `contenteditable` und `audio`/`video` mit `controls`.
+
 ## [0.6.2] - 2026-12-07
 
 ### Fixed

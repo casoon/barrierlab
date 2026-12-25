@@ -1,3 +1,6 @@
 packages:
   - packages/*
   - site
+# Workspace-Pakete statt Registry, solange die Version in den Bereich passt:
+# a11y-browser testet so gegen die wasm-Pakete dieses Stands.
+linkWorkspacePackages: true

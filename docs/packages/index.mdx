@@ -1,6 +1,6 @@
 ---
 title: "Overview"
-description: "The 25 crates in four layers, their dependencies and what each is for."
+description: "The crates in four layers, their dependencies and what each is for."
 order: 0
 ---
 
@@ -16,7 +16,7 @@ comes from the tool that embeds the packages.
 | L0 | [`css-tokenize`](css-tokenize.md) | CSS Syntax Level 3 tokenizer |
 | L0 | [`csp-parse`](csp-parse.md) | Content Security Policy grammar |
 | L0 | [`media-query-parse`](media-query-parse.md) | CSS Media Queries grammar |
-| L0 | [`xpath-eval`](xpath-eval.md) | XPath 1.0, generic over the document model |
+| L0 | [`xpath-eval`](xpath-eval.md) | XPath 1.0 and a subset of XPath 2.0, generic over the document model |
 | L0 | [`relax-ng`](relax-ng.md) | read and validate RELAX NG schemas |
 | L0 | [`schematron-engine`](schematron-engine.md) | ISO Schematron rules, XPath via `xpath-eval` |
 | L0 | [`pixel-diff`](pixel-diff.md) | perceptual RGBA image diff: YIQ, anti-aliasing, SSIM, ignore masks, change clusters |
@@ -40,5 +40,5 @@ comes from the tool that embeds the packages.
 | L3 | [`structured-data-wasm`](structured-data-wasm.md) | the JSON-LD profiles of `web-checks` as WebAssembly, `@casoon/structured-data-wasm` |
 | L3 | [`a11y-browser`](a11y-browser.md) | the DOM collector for `a11y-wasm` (TypeScript, no crate), `@casoon/a11y-browser` |
 
-All 25 crates are on crates.io. `a11y-corpus` (`publish = false`, no layer) is not one of them: it only embeds the shared conformance corpus for tests. `structured-data-wasm` is `publish = false` until its first release. The four a11y crates `a11y-dom`, `a11y-report`, `accname` and
+25 of the 27 crates are on crates.io. `a11y-corpus` (`publish = false`, no layer) is not one of them: it only embeds the shared conformance corpus for tests. `structured-data-wasm` (`publish = false`) is released on npm only. The four a11y crates `a11y-dom`, `a11y-report`, `accname` and
 `a11y-rules` are versioned together; all others independently.

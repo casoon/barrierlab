@@ -2,6 +2,7 @@
 name = "relax-ng"
 version = "0.2.6"
 edition = "2024"
+rust-version = "1.88"
 description = "A pure-Rust RELAX NG schema parser and validator"
 license = "MIT"
 repository.workspace = true
@@ -14,6 +15,3 @@ serialize = []
 regex = "1"
 roxmltree = "0.21.1"
 unicode-ident = "1"
-
-[dev-dependencies]
-roxmltree = "0.21.1"

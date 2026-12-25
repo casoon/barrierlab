@@ -210,3 +210,60 @@ fn german_texts_come_with_the_de_feature() {
     let en = baseline_report_in(&v, Locale::En);
     assert!(en.findings[0].message.contains("cannot be compared"));
 }
+
+/// Ausgesparte Fenster zählen nicht als „gleich“: eine große Aussparung darf
+/// die SSIM des Rests nicht anheben.
+#[test]
+fn ignored_windows_do_not_raise_the_ssim() {
+    let a = page();
+    let mut b = page();
+    b.fill(10, 10, 80, 20, [140, 60, 30, 255]);
+    let ssim_of = |regions: Vec<IgnoreRegion>| {
+        let policy = BaselinePolicy {
+            max_diff_ratio: 0.0,
+            ignore_regions: regions,
+            ..BaselinePolicy::default()
+        };
+        match compare_baseline(Some(a.view()), b.view(), &policy).unwrap() {
+            BaselineVerdict::Regressed { ssim, .. } => ssim,
+            v => panic!("{v:?}"),
+        }
+    };
+    let lower = IgnoreRegion {
+        name: "unchanged lower half".into(),
+        rect: PixelRect::new(0, 48, a.w, a.h - 48),
+    };
+    assert!(ssim_of(vec![lower]) < ssim_of(Vec::new()));
+}
+
+#[test]
+fn ignoring_everything_is_not_a_match() {
+    let a = page();
+    for min_ssim in [Some(0.99), None] {
+        let policy = BaselinePolicy {
+            min_ssim,
+            ignore_regions: vec![IgnoreRegion {
+                name: "all".into(),
+                rect: PixelRect::new(0, 0, a.w, a.h),
+            }],
+            ..BaselinePolicy::default()
+        };
+        assert!(compare_baseline(Some(a.view()), a.view(), &policy).is_err());
+    }
+}
+
+#[test]
+fn a_nan_tolerance_never_passes() {
+    let a = page();
+    let nan_ratio = BaselinePolicy {
+        max_diff_ratio: f64::NAN,
+        ..BaselinePolicy::default()
+    };
+    let nan_ssim = BaselinePolicy {
+        min_ssim: Some(f64::NAN),
+        ..BaselinePolicy::default()
+    };
+    for policy in [nan_ratio, nan_ssim] {
+        assert!(compare_baseline(Some(a.view()), a.view(), &policy).is_err());
+    }
+}

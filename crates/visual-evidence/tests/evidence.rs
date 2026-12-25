@@ -348,3 +348,17 @@ mod png_tests {
         ));
     }
 }
+
+#[test]
+fn no_badge_for_an_empty_rectangle() {
+    let mut img = solid(40, 40, [255, 255, 255, 255]);
+    let before = img.data.clone();
+    for rect in [PixelRect::new(5, 5, 0, 0), PixelRect::new(5, 5, 0, 8)] {
+        let a = Annotation {
+            badge_index: Some(1),
+            ..ann(rect)
+        };
+        draw_annotations(&mut img, &[a]);
+    }
+    assert_eq!(img.data, before);
+}

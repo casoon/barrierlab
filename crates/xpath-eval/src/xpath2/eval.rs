@@ -533,7 +533,10 @@ impl<'e, 'ctx, 'hook, N: Node<'ctx>> Env<'e, 'ctx, 'hook, N> {
                 i.checked_neg()
                     .ok_or_else(|| VersionedError::dynamic("FOAR0002", "numeric overflow"))?,
             ),
-            Atomic::Decimal(d) => Atomic::Decimal(d.negated()),
+            Atomic::Decimal(d) => Atomic::Decimal(
+                d.negated()
+                    .ok_or_else(|| VersionedError::dynamic("FOAR0002", "numeric overflow"))?,
+            ),
             Atomic::Double(d) => Atomic::Double(-d),
             other => {
                 return Err(VersionedError::dynamic(

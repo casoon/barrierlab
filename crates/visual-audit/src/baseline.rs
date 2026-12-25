@@ -4,7 +4,7 @@
 //! Dieses Modul entscheidet nur, ob eine Abweichung die Toleranz übersteigt.
 
 use a11y_report::{Evidence, Finding, NotRun, Report, RuleRun, Severity};
-use pixel_diff::{DiffOptions, PixelError, PixelRect, RgbaView, diff, ssim};
+use pixel_diff::{DiffOptions, PixelError, PixelRect, RgbaView, diff, ssim_ignoring};
 use serde::{Deserialize, Serialize};
 
 use crate::locale::{Locale, tr};
@@ -78,17 +78,27 @@ pub enum BaselineVerdict {
 
 /// Vergleicht einen Screenshot mit der Baseline.
 ///
-/// Fehler nur für unbrauchbare Bilder (Pufferlänge, Nullgröße) und eine
-/// ungültige Farbschwelle; unterschiedliche Größen sind ein Ergebnis
-/// ([`BaselineVerdict::DimensionChanged`]), kein Fehler.
+/// Fehler nur für unbrauchbare Bilder (Pufferlänge, Nullgröße), eine
+/// ungültige Farbschwelle, eine Toleranz `NaN` und Aussparungen, die das ganze
+/// Bild bedecken (dann wurde nichts verglichen); unterschiedliche Größen sind
+/// ein Ergebnis ([`BaselineVerdict::DimensionChanged`]), kein Fehler.
 ///
-/// Ausgesparte Bereiche gelten auch für die SSIM: Sie werden dafür in beiden
-/// Bildern mit derselben Farbe überdeckt.
+/// Ausgesparte Bereiche gelten auch für die SSIM, siehe
+/// [`pixel_diff::ssim_ignoring`].
 pub fn compare_baseline(
     baseline: Option<RgbaView<'_>>,
     current: RgbaView<'_>,
     policy: &BaselinePolicy,
 ) -> Result<BaselineVerdict, PixelError> {
+    // Gegen `NaN` ist jeder Vergleich falsch; die Toleranz würde alles durchlassen.
+    for tolerance in [Some(policy.max_diff_ratio), policy.min_ssim]
+        .into_iter()
+        .flatten()
+    {
+        if tolerance.is_nan() {
+            return Err(PixelError::InvalidThreshold(tolerance));
+        }
+    }
     let current = RgbaView::new(current.width, current.height, current.data)?;
     let Some(baseline) = baseline else {
         return Ok(BaselineVerdict::MissingBaseline);
@@ -108,17 +118,8 @@ pub fn compare_baseline(
         ..DiffOptions::default()
     };
     let result = diff(baseline, current, &options)?;
-    let similarity = if policy.ignore_regions.is_empty() {
-        ssim(baseline, current)?
-    } else {
-        let (a, b) = (
-            masked(&baseline, &options.ignore_regions),
-            masked(&current, &options.ignore_regions),
-        );
-        ssim(
-            RgbaView::new(baseline.width, baseline.height, &a)?,
-            RgbaView::new(current.width, current.height, &b)?,
-        )?
+    let Some(similarity) = ssim_ignoring(baseline, current, &options.ignore_regions)? else {
+        return Err(PixelError::NothingCompared);
     };
     let too_different = result.diff_ratio > policy.max_diff_ratio
         || policy.min_ssim.is_some_and(|min| similarity < min);
@@ -131,22 +132,6 @@ pub fn compare_baseline(
     } else {
         BaselineVerdict::Match
     })
-}
-
-/// Eine Kopie des Bilds, in der die Bereiche schwarz und deckend sind.
-fn masked(v: &RgbaView<'_>, regions: &[PixelRect]) -> Vec<u8> {
-    let mut data = v.data.to_vec();
-    for r in regions {
-        let x1 = r.x.saturating_add(r.width).min(v.width);
-        let y1 = r.y.saturating_add(r.height).min(v.height);
-        for y in r.y.min(v.height)..y1 {
-            for x in r.x.min(v.width)..x1 {
-                let i = (y as usize * v.width as usize + x as usize) * 4;
-                data[i..i + 4].copy_from_slice(&[0, 0, 0, 255]);
-            }
-        }
-    }
-    data
 }
 
 impl BaselineVerdict {

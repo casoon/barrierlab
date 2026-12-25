@@ -10,7 +10,7 @@ terminal audit or live in the browser.
 [![npm](https://img.shields.io/npm/v/@casoon/a11y-wasm.svg?label=%40casoon%2Fa11y-wasm)](https://www.npmjs.com/package/@casoon/a11y-wasm)
 
 <p align="center">
-  <img src="docs/img/architecture.svg" width="900" alt="Flow chart: parsers and shared models feed a11y-rules and html-conform; those, a11y-perception, web-checks and visual-audit ship as 25 Rust crates on crates.io, a11y-rules, html-conform and the visual audits additionally as WebAssembly on npm; auditmysite, astro-post-audit and Relief use the crates, liveaudit the npm packages.">
+  <img src="docs/img/architecture.svg" width="900" alt="Flow chart: parsers and shared models feed a11y-rules and html-conform; those, a11y-perception, web-checks and visual-audit ship as 25 Rust crates on crates.io, a11y-rules, html-conform, the visual audits and the structured-data profiles additionally as WebAssembly on npm; auditmysite, astro-post-audit and Relief use the crates, liveaudit the npm packages.">
 </p>
 
 **This repository contains libraries only.** The tools that use them live in their own
@@ -18,8 +18,9 @@ repositories and pull the packages from crates.io and npm.
 
 ## What it gives you
 
-- **One finding model.** Every package reports through `a11y-report`: rule ID, outcome,
-  severity, WCAG criteria, location, stable JSON.
+- **One finding model.** Findings use `a11y-report`: rule ID, outcome, severity, WCAG criteria,
+  location, stable JSON. `html-conform` returns its own `CheckReport`, which `to_report()`
+  converts; `web-checks` and `a11y-perception` return data for the host to judge, not findings.
 - **Pure libraries, no browser.** A package takes data and computes. It never opens a page,
   fetches a URL or speaks CDP.
 - **Visual audits in the same model.** Screenshot diffs and layout geometry report through
@@ -36,6 +37,9 @@ repositories and pull the packages from crates.io and npm.
 | **L1** models | `a11y-dom` · `a11y-report` · `stylesheet-parse` · `html-conform` · `xml-adapters` · `visual-evidence` |
 | **L2** computation | `accname` · `style-cascade` · `a11y-rules` · `a11y-static` · `a11y-perception` · `web-checks` · `visual-audit` · `audit-score` |
 | **L3** delivery | `a11y-wasm` (crate and npm `@casoon/a11y-wasm`) · `html-conform-wasm` (crate and npm `@casoon/html-conform-wasm`) · `visual-wasm` (crate and npm `@casoon/visual-wasm`) |
+
+`structured-data-wasm` (`@casoon/structured-data-wasm`) is released on npm only, not on crates.io.
+`@casoon/a11y-browser` is the TypeScript DOM collector for `a11y-wasm`.
 
 ## A first look
 
@@ -75,7 +79,8 @@ rule reference and releases.
 
 ## Status
 
-Actively developed. All 25 crates are on crates.io, the three WebAssembly packages on npm.
+Actively developed. 25 of the 27 crates are on crates.io; five packages are on npm: four WebAssembly packages and
+`@casoon/a11y-browser`.
 The rules of the visual audit suite are calibrated against 24 real pages. Issues are welcome
 and collected.
 

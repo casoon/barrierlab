@@ -2,6 +2,7 @@
 name = "media-query-parse"
 version = "0.2.0"
 edition = "2024"
+rust-version.workspace = true
 description = "A parser for the CSS Media Queries grammar"
 license = "MIT"
 repository.workspace = true

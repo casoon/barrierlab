@@ -7,6 +7,15 @@ in the git history only.
 
 ## [Unreleased]
 
+### Added
+
+- **Document:** `Document::identity` returns a number no other document of the process has, for data cached per `NodeId`.
+
+### Fixed
+
+- **Tokenizer:** the end of the input after a `?` inside a processing instruction is reported as
+  `EofInProcessingInstruction`.
+
 ## [0.5.1] - 2026-11-10
 
 ### Added

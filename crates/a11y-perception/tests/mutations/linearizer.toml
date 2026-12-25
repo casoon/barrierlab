@@ -155,9 +155,9 @@ expect = "killed"
 id = "linearizer/state-bool-true-is-bare-name"
 file = "src/linearizer.rs"
 kind = "constant"
-find = '''Some(property.name.clone())
+find = '''Some(state_name(&property.name).to_string())
                 } else {'''
-replace = '''Some(format!("{}=true", property.name))
+replace = '''Some(format!("{}=true", state_name(&property.name)))
                 } else {'''
 killed_by = "lib:linearizer::tests"
 expect = "killed"
@@ -166,7 +166,7 @@ expect = "killed"
 id = "linearizer/state-bool-false-is-listed"
 file = "src/linearizer.rs"
 kind = "drop-branch"
-find = "Some(format!(\"{}=false\", property.name))"
+find = "Some(format!(\"{}=false\", state_name(&property.name)))"
 replace = "None"
 killed_by = "lib:linearizer::tests"
 expect = "killed"
@@ -315,7 +315,7 @@ expect = "killed"
 id = "linearizer/state-property-haspopup"
 file = "src/linearizer.rs"
 kind = "drop-branch"
-find = '''| "haspopup"
+find = '''| "hasPopup"
     )'''
 replace = "    )"
 killed_by = "lib:linearizer::tests"

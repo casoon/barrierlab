@@ -236,12 +236,20 @@ fn labels_by_target<'a, D: Rendering>(doc: &'a D) -> HashMap<ScopedId<'a>, Vec<D
     m
 }
 
-/// 2.2.2: eine Animation, die nie endet.
+/// Ab dieser Dauer verlangt 2.2.2 eine Möglichkeit zum Anhalten („more than
+/// five seconds").
+const PAUSE_REQUIRED_S: f64 = 5.0;
+
+/// 2.2.2: eine Animation, die nie endet, oder eine endliche, die länger als
+/// fünf Sekunden läuft.
 ///
 /// Gemeldet wird je Gruppe, nicht je Element: Ein animiertes SVG aus zwanzig
 /// Kreisen ist eine Bewegung. Und gar nicht, wenn die Seite ein Bedienelement
-/// zum Anhalten hat — ob es wirkt, sagt diese Heuristik nicht.
-fn endless_animation<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
+/// zum Anhalten hat — ob es wirkt, sagt diese Heuristik nicht. Auch ein
+/// Pulsieren der Deckkraft zählt: WCAG versteht unter Blinken den Wechsel
+/// zwischen zwei Darstellungen, der Aufmerksamkeit erregen soll; ob es das
+/// tut oder wesentlich ist, entscheidet ein Mensch.
+fn moving_content<'d, D: Rendering>(doc: &'d D, locale: Locale, out: &mut Vec<Finding>) {
     // `<marquee>` läuft endlos, ohne eigene Pause und unabhängig von
     // `prefers-reduced-motion` — dafür braucht es kein Layout
     // (auditmysite `pause_stop_hide`, Korpus `no_focus_targets`).
@@ -250,55 +258,90 @@ fn endless_animation<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Findin
         let field = "animation-iteration-count";
         unmeasured("motion/infinite-animation", field, locale, out);
     }
-    let hit = outermost(elements(doc), |n| {
+    if !elements(doc).any(|n| doc.finite_animation_s(n).is_some()) {
+        unmeasured("motion/long-animation", "animation-duration", locale, out);
+    }
+    let endless = |n: D::N<'d>| {
         n.is_element("marquee")
             || (with_layout && doc.layout(n).and_then(|l| l.infinite_animation) == Some(true))
-    });
-    if hit.is_empty() {
+    };
+    let long = |n: D::N<'d>| {
+        !endless(n)
+            && doc
+                .finite_animation_s(n)
+                .is_some_and(|s| s > PAUSE_REQUIRED_S)
+    };
+    let endless_hits = outermost(elements(doc), endless);
+    let long_hits = outermost(elements(doc), long);
+    if (endless_hits.is_empty() && long_hits.is_empty()) || has_pause_control(doc) {
         return;
     }
+    let reported = motion_groups(endless_hits, endless);
+    for n in &reported {
+        out.push(motion_finding(
+            "motion/infinite-animation",
+            pick!(
+                locale,
+                "An animation repeats endlessly. Check that it can be paused, stopped or \
+                 hidden, or that it ends within five seconds.",
+                "Eine Animation wiederholt sich endlos. Prüfen, ob sie sich anhalten, \
+                 beenden oder ausblenden lässt oder nach fünf Sekunden endet.",
+            ),
+            n.id(),
+        ));
+    }
+    let reported: HashSet<NodeId> = reported.iter().map(|n| n.id()).collect();
+    for n in motion_groups(long_hits, long) {
+        if reported.contains(&n.id()) {
+            continue;
+        }
+        out.push(motion_finding(
+            "motion/long-animation",
+            pick!(
+                locale,
+                "An animation runs for more than five seconds. Check that it can be paused, \
+                 stopped or hidden, unless it is essential.",
+                "Eine Animation läuft länger als fünf Sekunden. Prüfen, ob sie sich anhalten, \
+                 beenden oder ausblenden lässt, sofern sie nicht wesentlich ist.",
+            ),
+            n.id(),
+        ));
+    }
+}
+
+fn has_pause_control<D: Rendering>(doc: &D) -> bool {
     let labels = labels_by_target(doc);
-    let has_pause = elements(doc).any(|n| {
+    elements(doc).any(|n| {
         is_switch(n) && {
             let text = label(n, &labels);
             PAUSE.iter().any(|w| text.contains(w))
         }
-    });
-    if has_pause {
-        return;
-    }
+    })
+}
+
+/// Die zu meldenden Elemente: je Elternelement eines, und das Elternelement
+/// selbst, wenn sich mehrere seiner Kinder bewegen.
+fn motion_groups<'a, N: Node<'a>>(hits: Vec<N>, moving: impl Fn(N) -> bool) -> Vec<N> {
     let mut groups: HashSet<NodeId> = HashSet::new();
-    for n in hit {
+    let mut out = Vec::new();
+    for n in hits {
         let group = n.parent().unwrap_or(n);
         if !groups.insert(group.id()) {
             continue;
         }
-        let n = if n.parent().is_some_and(|p| {
-            p.children()
-                .filter(|k| doc.layout(*k).and_then(|l| l.infinite_animation) == Some(true))
-                .nth(1)
-                .is_some()
-        }) {
-            group
-        } else {
-            n
-        };
-        out.push(
-            Finding::review(
-                "motion/infinite-animation",
-                pick!(
-                    locale,
-                    "An animation repeats endlessly. Check that it can be paused, stopped or \
-                     hidden, or that it ends within five seconds.",
-                    "Eine Animation wiederholt sich endlos. Prüfen, ob sie sich anhalten, \
-                     beenden oder ausblenden lässt oder nach fünf Sekunden endet.",
-                ),
-            )
-            .with_severity(Severity::Medium)
-            .with_wcag(["2.2.2"])
-            .at(at(n.id())),
-        );
+        let several = n
+            .parent()
+            .is_some_and(|p| p.children().filter(|k| moving(*k)).nth(1).is_some());
+        out.push(if several { group } else { n });
     }
+    out
+}
+
+fn motion_finding(id: &str, message: &str, node: NodeId) -> Finding {
+    Finding::review(id, message)
+        .with_severity(Severity::Medium)
+        .with_wcag(["2.2.2"])
+        .at(at(node))
 }
 
 /// 1.4.10: ein `min-width`, das bei 320 CSS-px waagerechtes Scrollen erzwingt.
@@ -654,6 +697,11 @@ fn unmeasured_target(locale: Locale, id: &str, wcag: &str, n: NodeId) -> Finding
     .at(at(n))
 }
 
+/// Ob es Zeigerziele gibt, der Host aber an keinem Element eine Box misst.
+fn targets_unmeasured<D: Rendering>(doc: &D) -> bool {
+    elements(doc).any(is_pointer_target) && !elements(doc).any(|n| doc.bounds(n).is_some())
+}
+
 /// 2.5.8: ein Ziel unter 24 × 24 CSS-px, das auch die Abstandsausnahme nicht
 /// erfüllt — nach dem Normtext: Ein Kreis von 24 px Durchmesser um die Mitte
 /// des Ziels schneidet ein anderes Ziel oder den Kreis eines anderen zu kleinen
@@ -663,6 +711,9 @@ fn unmeasured_target(locale: Locale, id: &str, wcag: &str, n: NodeId) -> Finding
 /// `inert` oder mit `pointer-events: none` engen nicht ein (auditmysite#705).
 /// Ein Ziel, das beim Messen noch wächst, bleibt ungemessen (#706).
 fn target_size<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
+    if targets_unmeasured(doc) {
+        return unmeasured("targets/size", "bounds", locale, out);
+    }
     let labels = labels_by_target(doc);
     let targets: Vec<(D::N<'_>, Rect)> = elements(doc)
         .filter(|n| is_pointer_target(*n))
@@ -719,6 +770,9 @@ fn target_size<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
 /// kennt 2.5.5 nicht —, mit den Ausnahmen „inline" und „Equivalent".
 /// Gemeldet wird nur, was 2.5.8 nicht schon meldet.
 fn target_size_enhanced<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
+    if targets_unmeasured(doc) {
+        return unmeasured("targets/size-enhanced", "bounds", locale, out);
+    }
     let labels = labels_by_target(doc);
     let targets: Vec<(D::N<'_>, Rect)> = elements(doc)
         .filter(|n| is_pointer_target(*n))
@@ -855,17 +909,19 @@ pub(crate) const METAS: [Meta; 8] = [
         ),
     },
     Meta {
-        ids: &["motion/infinite-animation"],
+        ids: &["motion/infinite-animation", "motion/long-animation"],
         tier: Tier::Rendering,
         scope: Scope::Rendered,
         wcag: &["2.2.2"],
         primary_wcag: Some("2.2.2"),
         severity: Severity::Medium,
         help: "Movement that lasts longer than five seconds needs a way to pause, stop or \
-               hide it.",
+               hide it. A pulsing opacity counts as blinking; whether motion is essential is \
+               for a person to judge.",
         help_de: de_text!(
             "Bewegung, die länger als fünf Sekunden läuft, braucht eine Möglichkeit, sie \
-                  anzuhalten, zu beenden oder auszublenden."
+                  anzuhalten, zu beenden oder auszublenden. Pulsierende Deckkraft zählt als \
+                  Blinken; ob Bewegung wesentlich ist, entscheidet ein Mensch."
         ),
     },
     Meta {
@@ -961,7 +1017,7 @@ pub(crate) const METAS: [Meta; 8] = [
 pub(crate) fn functions<D: Rendering>() -> [fn(&D, Locale, &mut Vec<Finding>); 8] {
     [
         order,
-        endless_animation,
+        moving_content,
         reflow,
         only_pointer,
         covered,

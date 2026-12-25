@@ -1,4 +1,6 @@
-use pixel_diff::{DiffOptions, PixelError, PixelRect, RgbaImage, RgbaView, diff, ssim};
+use pixel_diff::{
+    DiffOptions, PixelError, PixelRect, RgbaImage, RgbaView, diff, ssim, ssim_ignoring,
+};
 
 fn solid(w: u32, h: u32, px: [u8; 4]) -> RgbaImage {
     let data = px
@@ -297,4 +299,29 @@ fn serde_roundtrip() {
     let o: DiffOptions = serde_json::from_str(r#"{"threshold":0.2}"#).unwrap();
     assert_eq!(o.threshold, 0.2);
     assert!(!o.include_aa);
+}
+
+#[test]
+fn nan_background_alpha_is_rejected() {
+    let a = solid(2, 2, WHITE);
+    let opts = DiffOptions {
+        background_alpha: f64::NAN,
+        ..DiffOptions::default()
+    };
+    assert!(diff(a.as_view(), a.as_view(), &opts).is_err());
+}
+
+#[test]
+fn ssim_ignoring_leaves_masked_pixels_out_of_the_mean() {
+    let a = solid(32, 32, WHITE);
+    let mut b = a.clone();
+    block(&mut b, PixelRect::new(0, 0, 9, 9), BLACK);
+    let with = |regions: &[PixelRect]| ssim_ignoring(a.as_view(), b.as_view(), regions).unwrap();
+
+    assert_eq!(with(&[]), Some(ssim(a.as_view(), b.as_view()).unwrap()));
+    // The mask cuts through windows; their other pixels are identical.
+    assert_eq!(with(&[PixelRect::new(0, 0, 9, 9)]), Some(1.0));
+    // Ignoring identical pixels must not raise the score.
+    assert!(with(&[PixelRect::new(0, 16, 32, 16)]) < with(&[]));
+    assert_eq!(with(&[PixelRect::new(0, 0, 32, 32)]), None);
 }

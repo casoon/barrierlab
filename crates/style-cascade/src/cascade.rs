@@ -55,6 +55,9 @@ struct PseudoRegel {
 struct Rule {
     selector: Selector,
     spec: Specificity,
+    /// `spec` ist nur eine Untergrenze (unlesbarer Selektor): Die Regel kann
+    /// gegen keine Spezifität sicher verlieren.
+    spec_unsure: bool,
     layer: Option<u32>,
     /// Die Stelle der Ebene in der Reihenfolge ist nicht sicher (siehe
     /// `layers`): für Vergleiche kann sie überall stehen.
@@ -103,7 +106,7 @@ fn weight(
     }
 }
 
-enum Declared {
+pub(crate) enum Declared {
     Value(String),
     /// Kurzschreibweise mit `var()`, erst am Element zerlegbar.
     Pending {
@@ -133,6 +136,13 @@ const VERERBT: &[&str] = &[
     "-webkit-text-fill-color",
     "fill",
 ];
+
+/// Größe und Gewicht werden relativ zum Elternwert berechnet; wer sie erbt,
+/// braucht dessen berechneten Wert, nicht den Text. Der Aufrufer löst
+/// `inherit` auf.
+fn erbt_berechnet(prop: &str) -> bool {
+    prop == "font-size" || prop == "font-weight"
+}
 
 /// Ob eine Deklaration `prop` setzt. `-webkit-background-clip` ist ein Alias
 /// von `background-clip` (CSS Backgrounds 3 §2.6, Compat 1 §3.2): beide sind
@@ -179,11 +189,17 @@ pub struct RuleSet {
     pseudo_bild: bool,
 }
 
-/// Die Kaskade über die Stylesheets einer Seite. Gehört zu **einem**
-/// Dokument: die Zwischenspeicher sind nach Knotenkennung geordnet. Den
-/// Regelsatz darunter ([`RuleSet`]) teilen beliebig viele Kaskaden.
+/// Die Kaskade über die Stylesheets einer Seite. Die Zwischenspeicher sind
+/// nach Knotenkennung geordnet und gelten für das Dokument, das zuletzt
+/// gefragt wurde: Kommt ein Knoten eines anderen
+/// ([`Node::document_identity`]), werden sie verworfen. Nennt der Host keine
+/// Dokumentkennung, gehört die Kaskade zu **einem** Dokument; für das nächste
+/// legt `Cascade::with_rules(Arc::clone(cascade.rules()))` eine neue an. Den
+/// Regelsatz ([`RuleSet`]) teilen beliebig viele Kaskaden.
 pub struct Cascade {
     rs: Arc<RuleSet>,
+    /// Das Dokument, zu dem die Zwischenspeicher gehören.
+    document: Cell<Option<u64>>,
     matched: RefCell<HashMap<NodeId, Matches>>,
     inline: RefCell<HashMap<NodeId, Rc<Vec<Decl>>>>,
     cache: RefCell<HashMap<(NodeId, String), Specified>>,
@@ -243,27 +259,6 @@ const FOKUS_RAHMEN: &[&str] = &[
     "outline-offset",
 ];
 
-/// Ob ein Fokuszustand (`:focus`, `:focus-visible`, `:focus-within`) vor
-/// einem Kombinator der obersten Ebene steht.
-fn fokus_nicht_im_letzten_teil(selector: &str) -> bool {
-    let s = selector.to_ascii_lowercase();
-    let mut tiefe = 0i32;
-    let mut letzter = None;
-    for (i, c) in s.char_indices() {
-        match c {
-            '(' | '[' => tiefe += 1,
-            ')' | ']' => tiefe -= 1,
-            ' ' | '>' | '+' | '~'
-                if tiefe == 0 && !s[i..].trim_start_matches([' ', '>', '+', '~']).is_empty() =>
-            {
-                letzter = Some(i);
-            }
-            _ => {}
-        }
-    }
-    letzter.is_some_and(|i| s[..i].contains(":focus"))
-}
-
 fn rahmen_ist_weg(stil: &Specified, breite: &Specified) -> bool {
     let weg_stil = matches!(stil, Specified::Set(s) if matches!(s.trim().to_ascii_lowercase().as_str(), "none" | "hidden"));
     let weg_breite = matches!(breite, Specified::Set(b) if {
@@ -273,7 +268,8 @@ fn rahmen_ist_weg(stil: &Specified, breite: &Specified) -> bool {
     weg_stil || weg_breite
 }
 
-/// Eine Rekursionstiefe, ab der `var()`-Zyklen und absurde Ketten abbrechen.
+/// Wie tief sich `var()`-Verweise schachteln, bevor ein Zyklus angenommen
+/// wird. Die Vererbung im DOM zählt nicht dazu.
 const MAX_TIEFE: u32 = 64;
 
 impl RuleSet {
@@ -397,10 +393,13 @@ impl RuleSet {
                             pknoten.push(node);
                         }
                     }
-                    if fokus_nicht_im_letzten_teil(sel) {
+                    let selector = Selector::parse(sel);
+                    if selector
+                        .focus_beyond_subject()
+                        .unwrap_or_else(|| sel.to_ascii_lowercase().contains(":focus"))
+                    {
                         self.focus_remote = true;
                     }
-                    let selector = Selector::parse(sel);
                     let idx = self.rules.len();
                     match selector.key() {
                         Some(Key::Id(i)) => self.by_id.entry(i).or_default().push(idx),
@@ -416,6 +415,7 @@ impl RuleSet {
                     };
                     self.rules.push(Rule {
                         spec: selector.specificity(),
+                        spec_unsure: !selector.specificity_is_known(),
                         selector,
                         layer: None,
                         layer_unsure,
@@ -460,6 +460,7 @@ impl Cascade {
     pub fn with_rules(rules: Arc<RuleSet>) -> Self {
         Cascade {
             rs: rules,
+            document: Cell::new(None),
             matched: RefCell::default(),
             inline: RefCell::default(),
             cache: RefCell::default(),
@@ -554,7 +555,17 @@ impl Cascade {
                 _ => {}
             }
         }
-        if unbekannt {
+        // Ein Vorfahre, der mit `:focus-within` sein Aussehen ändert, kann den
+        // Fokus anzeigen; ob das genügt, entscheidet die Kaskade nicht.
+        let umgebung = a11y_dom::ancestors(n)
+            .filter(|a| a.kind() == NodeKind::Element && self.matched(*a) != fokus.matched(*a))
+            .any(|a| {
+                FOKUS_HINWEISE.iter().chain(FOKUS_RAHMEN).any(|p| {
+                    let f = fokus.specified(a, p);
+                    f == Specified::Unknown || f != self.specified(a, p)
+                })
+            });
+        if unbekannt || umgebung {
             FocusIndicator::Unknown
         } else {
             FocusIndicator::Removed
@@ -645,7 +656,23 @@ impl Cascade {
         &self.rs.imports
     }
 
+    /// Vor jedem Zugriff auf einen Zwischenspeicher: Gehört `n` zu einem
+    /// anderen Dokument, gilt keiner der Einträge mehr. Innerhalb einer Anfrage
+    /// kommen alle Knoten aus einem Dokument, es ist also keiner ausgeliehen.
+    pub(crate) fn bind<'a, N: Node<'a>>(&self, n: N) {
+        let document = n.document_identity();
+        if self.document.replace(document) != document {
+            self.matched.borrow_mut().clear();
+            self.inline.borrow_mut().clear();
+            self.cache.borrow_mut().clear();
+            self.sizes.borrow_mut().clear();
+            self.min_sizes.borrow_mut().clear();
+            self.weights.borrow_mut().clear();
+        }
+    }
+
     fn matched<'a, N: Node<'a>>(&self, n: N) -> Matches {
+        self.bind(n);
         if let Some(m) = self.matched.borrow().get(&n.id()) {
             return Rc::clone(m);
         }
@@ -684,6 +711,7 @@ impl Cascade {
     }
 
     fn inline<'a, N: Node<'a>>(&self, n: N) -> Rc<Vec<Decl>> {
+        self.bind(n);
         if let Some(d) = self.inline.borrow().get(&n.id()) {
             return Rc::clone(d);
         }
@@ -716,7 +744,17 @@ impl Cascade {
         d
     }
 
-    fn declared<'a, N: Node<'a>>(&self, n: N, prop: &str) -> Declared {
+    /// Was an `n` gilt: die Angaben der Seite, darunter das Browser-Stylesheet.
+    pub(crate) fn declared<'a, N: Node<'a>>(&self, n: N, prop: &str) -> Declared {
+        match self.authored(n, prop) {
+            Declared::Nothing => ua::declared(n, prop).map_or(Declared::Nothing, Declared::Value),
+            d => d,
+        }
+    }
+
+    /// Die Angabe der Seite an `n` (Regeln, `style`, Darstellungsattribute),
+    /// ohne das Browser-Stylesheet.
+    pub(crate) fn authored<'a, N: Node<'a>>(&self, n: N, prop: &str) -> Declared {
         let mut best: Option<(Weight, &Expanded)> = None;
         let mut unsicher: Option<Weight> = None;
         let treffer = self.matched(n);
@@ -728,7 +766,10 @@ impl Cascade {
                     // Normal: knapp unter „ohne Ebene"; wichtig: ganz oben.
                     w.layer = if d.important { u32::MAX } else { u32::MAX - 1 };
                 }
-                if *m == Match::Yes {
+                if r.spec_unsure {
+                    w.spec = Specificity(u32::MAX, u32::MAX, u32::MAX);
+                }
+                if *m == Match::Yes && !r.spec_unsure {
                     if best.is_none_or(|(b, _)| w > b) {
                         best = Some((w, &d.value));
                     }
@@ -793,10 +834,7 @@ impl Cascade {
             Some(Expanded::Unknown) => Declared::Unknown,
             Some(Expanded::Set(v)) => Declared::Value(v),
             Some(Expanded::Pending { shorthand, raw }) => Declared::Pending { shorthand, raw },
-            None => match ua::declared(n, prop) {
-                Some(v) => Declared::Value(v),
-                None => Declared::Nothing,
-            },
+            None => Declared::Nothing,
         }
     }
 
@@ -806,18 +844,25 @@ impl Cascade {
     /// Schreibung. Kurzschreibweisen gibt es hier nicht: sie sind in ihre
     /// Einzeleigenschaften zerlegt.
     pub fn specified<'a, N: Node<'a>>(&self, n: N, prop: &str) -> Specified {
-        let key = (n.id(), prop.to_string());
+        self.bind(n);
+        let mut key = (n.id(), prop.to_string());
         if let Some(s) = self.cache.borrow().get(&key) {
             return s.clone();
         }
-        if self.depth.get() >= MAX_TIEFE {
-            return Specified::Unknown;
+        // Von oben nach unten: Die Vererbung findet den Elternwert im
+        // Zwischenspeicher, statt je DOM-Ebene zu rekursieren.
+        let offen = uncached(n, |id| {
+            key.0 = id;
+            self.cache.borrow().contains_key(&key)
+        });
+        for e in offen {
+            let s = self.berechne(e, prop);
+            self.cache
+                .borrow_mut()
+                .insert((e.id(), prop.to_string()), s);
         }
-        self.depth.set(self.depth.get() + 1);
-        let s = self.berechne(n, prop);
-        self.depth.set(self.depth.get() - 1);
-        self.cache.borrow_mut().insert(key, s.clone());
-        s
+        key.0 = n.id();
+        self.cache.borrow()[&key].clone()
     }
 
     fn vom_eltern<'a, N: Node<'a>>(&self, n: N, prop: &str) -> Specified {
@@ -828,11 +873,10 @@ impl Cascade {
     }
 
     fn berechne<'a, N: Node<'a>>(&self, n: N, prop: &str) -> Specified {
-        let erbt = vererbt(prop);
         match self.declared(n, prop) {
             Declared::Unknown => Specified::Unknown,
             Declared::Nothing => {
-                if erbt {
+                if vererbt(prop) {
                     self.vom_eltern(n, prop)
                 } else {
                     Specified::Unset
@@ -843,56 +887,65 @@ impl Cascade {
                 raw: roh,
             } => match self.loese_var(n, &roh, 0) {
                 Err(Fehler::Unbekannt) => Specified::Unknown,
-                Err(Fehler::Ungueltig) => {
-                    if erbt {
-                        self.vom_eltern(n, prop)
-                    } else {
-                        Specified::Unset
-                    }
-                }
+                Err(Fehler::Ungueltig) => self.unset(n, prop),
                 Ok(w) => match expand(&kurz, &w).into_iter().find(|(p, _)| p == prop) {
-                    Some((_, Expanded::Set(x))) => Specified::Set(x),
+                    Some((_, Expanded::Set(x))) => self.keyword(n, prop, &x),
                     _ => Specified::Unknown,
                 },
             },
-            Declared::Value(v) => {
-                let t = v.trim();
-                match t.to_ascii_lowercase().as_str() {
-                    // Größe und Gewicht werden relativ zum Elternwert berechnet;
-                    // wer sie erbt, braucht dessen berechneten Wert, nicht den
-                    // Text. Der Aufrufer löst `inherit` auf.
-                    "inherit" | "unset" if prop == "font-size" || prop == "font-weight" => {
-                        Specified::Set("inherit".into())
-                    }
-                    "inherit" => self.vom_eltern(n, prop),
-                    "initial" | "revert" | "revert-layer" => Specified::Unset,
-                    "unset" => {
-                        if erbt {
-                            self.vom_eltern(n, prop)
-                        } else {
-                            Specified::Unset
-                        }
-                    }
-                    _ if t.to_ascii_lowercase().contains("var(") => match self.loese_var(n, t, 0) {
-                        Ok(w) => Specified::Set(w),
-                        Err(Fehler::Unbekannt) => Specified::Unknown,
-                        // „Ungültig zur Berechnungszeit": verhält sich wie `unset`.
-                        Err(Fehler::Ungueltig) => {
-                            if erbt {
-                                self.vom_eltern(n, prop)
-                            } else {
-                                Specified::Unset
-                            }
-                        }
-                    },
-                    _ => Specified::Set(t.to_string()),
+            Declared::Value(v) if v.to_ascii_lowercase().contains("var(") => {
+                match self.loese_var(n, v.trim(), 0) {
+                    Ok(w) => self.keyword(n, prop, &w),
+                    Err(Fehler::Unbekannt) => Specified::Unknown,
+                    // „Ungültig zur Berechnungszeit": verhält sich wie `unset`.
+                    Err(Fehler::Ungueltig) => self.unset(n, prop),
                 }
             }
+            Declared::Value(v) => self.keyword(n, prop, &v),
+        }
+    }
+
+    /// Ein Wert nach dem Einsetzen von `var()`: Ist er genau ein CSS-weites
+    /// Schlüsselwort, wirkt er als dieses (CSS Cascade 5 §7).
+    fn keyword<'a, N: Node<'a>>(&self, n: N, prop: &str, value: &str) -> Specified {
+        let value = value.trim();
+        match value.to_ascii_lowercase().as_str() {
+            "inherit" if erbt_berechnet(prop) => Specified::Set("inherit".into()),
+            "inherit" => self.vom_eltern(n, prop),
+            // `Unset` liest sich bei Größe und Gewicht als Elternwert.
+            "initial" if prop == "font-size" => Specified::Set("medium".into()),
+            "initial" if prop == "font-weight" => Specified::Set("normal".into()),
+            "initial" => Specified::Unset,
+            "unset" => self.unset(n, prop),
+            // Zurück hinter die Autorenangaben (samt Darstellungsattributen),
+            // zum Browser-Stylesheet.
+            "revert" => match ua::declared(n, prop) {
+                Some(v) => Specified::Set(v),
+                None => self.unset(n, prop),
+            },
+            // Was die früheren Ebenen sagen, hält die Kaskade nicht fest.
+            "revert-layer" => Specified::Unknown,
+            _ => Specified::Set(value.to_string()),
+        }
+    }
+
+    fn unset<'a, N: Node<'a>>(&self, n: N, prop: &str) -> Specified {
+        if erbt_berechnet(prop) {
+            Specified::Set("inherit".into())
+        } else if vererbt(prop) {
+            self.vom_eltern(n, prop)
+        } else {
+            Specified::Unset
         }
     }
 
     /// Ersetzt jedes `var(--x, ersatz)` im Wert.
-    fn loese_var<'a, N: Node<'a>>(&self, n: N, wert: &str, tiefe: u32) -> Result<String, Fehler> {
+    pub(crate) fn loese_var<'a, N: Node<'a>>(
+        &self,
+        n: N,
+        wert: &str,
+        tiefe: u32,
+    ) -> Result<String, Fehler> {
         if tiefe > 16 {
             return Err(Fehler::Unbekannt);
         }
@@ -907,7 +960,13 @@ impl Cascade {
                 Some((a, b)) => (a.trim(), Some(b.trim())),
                 None => (inhalt.trim(), None),
             };
-            let w = match self.specified(n, name) {
+            if self.depth.get() >= MAX_TIEFE {
+                return Err(Fehler::Unbekannt);
+            }
+            self.depth.set(self.depth.get() + 1);
+            let verwiesen = self.specified(n, name);
+            self.depth.set(self.depth.get() - 1);
+            let w = match verwiesen {
                 Specified::Set(w) => w,
                 Specified::Unknown => return Err(Fehler::Unbekannt),
                 Specified::Unset => match ersatz {
@@ -926,9 +985,22 @@ impl Cascade {
     }
 }
 
-enum Fehler {
+pub(crate) enum Fehler {
     Unbekannt,
     Ungueltig,
+}
+
+/// `n` und die Vorfahren darüber, für die noch kein Wert vorliegt, die
+/// äußersten zuerst. So füllt der Aufrufer seinen Zwischenspeicher ohne
+/// Rekursion über die DOM-Tiefe.
+pub(crate) fn uncached<'a, N: Node<'a>>(n: N, mut cached: impl FnMut(NodeId) -> bool) -> Vec<N> {
+    let mut out: Vec<N> = std::iter::successors(Some(n), |e| {
+        e.parent().filter(|p| p.kind() == NodeKind::Element)
+    })
+    .take_while(|e| !cached(e.id()))
+    .collect();
+    out.reverse();
+    out
 }
 
 /// Position der schließenden Klammer zu einer Klammer, die schon geöffnet ist.

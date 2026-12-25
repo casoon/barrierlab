@@ -56,10 +56,10 @@ id = "links/ambiguous-name"
 file = "src/semantics.rs"
 kind = "threshold"
 find = '''
-        if targets.len() < 2 {
+        if targets[name.as_str()].len() < 2 {
 '''
 replace = '''
-        if targets.len() < 1 {
+        if targets[name.as_str()].len() < 1 {
 '''
 test = "korpus"
 expect = "killed"

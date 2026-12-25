@@ -5,6 +5,15 @@ Alle nennenswerten Änderungen an `web-checks` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Fixed
+
+- **robots:** Leerzeilen beenden keine Regelgruppe mehr (RFC 9309 2.1); `User-agent`-Zeilen, die nur eine Leerzeile trennt, teilen sich die folgenden Regeln.
+- **robots:** `block_scope` meldet für `Disallow: /$` und für `Disallow: /` mit `Allow: /$` eine Teilsperre statt `Full` bzw. `None`.
+- **robots:** `disallows_all` und `wildcard_disallows_all` sind falsch, wenn ein gleich langes `Allow: /` die Sperre aufhebt, und zählen auch `Disallow: /*`; `wildcard_disallows_all` wertet alle `*`-Gruppen zusammen aus.
+- **structured_data:** `publishingPrinciples` auf `Person` ist kein `InvalidPropertyDomain` mehr; `WebDesignCompany`, kein schema.org-Typ, hat kein Feldinventar mehr.
+- **site_structure:** `Date::parse_w3c` liest keinen Wert mehr, dessen Uhrzeit nicht wohlgeformt ist.
+- **third_party:** Ein IPv6-Literal ohne schließende Klammer ist kein Host.
+
 ## [0.13.1] - 2026-12-24
 
 ### Fixed

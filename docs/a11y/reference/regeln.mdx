@@ -14,7 +14,7 @@ may deviate from it. Each row has an anchor: the ID with `/` replaced by `-`
     from the rule set. Do not edit by hand. */}
 
 {/* generiert:anfang */}
-a11y-rules 0.31.12 declares 182 IDs.
+a11y-rules 0.31.12 declares 183 IDs.
 
 ## Tier 1: Structure
 
@@ -182,7 +182,7 @@ a11y-rules 0.31.12 declares 182 IDs.
 
 ## Tier 3: Rendering
 
-23 IDs, needs `Rendering`, i.e. computed styles and geometry.
+24 IDs, needs `Rendering`, i.e. computed styles and geometry.
 
 | ID | WCAG | Severity | Rule hint |
 |---|---|---|---|
@@ -192,7 +192,8 @@ a11y-rules 0.31.12 declares 182 IDs.
 | `contrast/control-insufficient`<a id="contrast-control-insufficient"></a> | 1.4.11 | medium | A custom-drawn checkbox, radio button, switch or slider (appearance: none) needs a boundary with a contrast ratio of at least 3:1 against its background. |
 | `contrast/control-undetermined`<a id="contrast-control-undetermined"></a> | 1.4.11 | medium | A custom-drawn checkbox, radio button, switch or slider (appearance: none) needs a boundary with a contrast ratio of at least 3:1 against its background. |
 | `order/visual-mismatch`<a id="order-visual-mismatch"></a> | 1.3.2, 2.4.3 | medium | Visual order and tab order should match; CSS reordering (flex-direction: \*-reverse, order) over focusable content is a hint they do not. |
-| `motion/infinite-animation`<a id="motion-infinite-animation"></a> | 2.2.2 | medium | Movement that lasts longer than five seconds needs a way to pause, stop or hide it. |
+| `motion/infinite-animation`<a id="motion-infinite-animation"></a> | 2.2.2 | medium | Movement that lasts longer than five seconds needs a way to pause, stop or hide it. A pulsing opacity counts as blinking; whether motion is essential is for a person to judge. |
+| `motion/long-animation`<a id="motion-long-animation"></a> | 2.2.2 | medium | Movement that lasts longer than five seconds needs a way to pause, stop or hide it. A pulsing opacity counts as blinking; whether motion is essential is for a person to judge. |
 | `reflow/min-width`<a id="reflow-min-width"></a> | 1.4.10 | medium | Content must reflow at 320 CSS pixels wide; a min-width above that forces horizontal scrolling. |
 | `keyboard/pointer-only`<a id="keyboard-pointer-only"></a> | 2.1.1, 4.1.2 | high | Whatever reacts to a click must be a control: a `<button>` or `<a>`, or a role and tabindex with keyboard handling. |
 | `focus/obscured`<a id="focus-obscured"></a> | 2.4.11 | medium | A focused control must not be entirely hidden by fixed or sticky content. Seen: the bits obscured and hides\_focus, and, when the host ran a focus pass, Rendering::focus\_cover (sample points under fixed or sticky elements after the host focused and scrolled the control); the probe replaces the static bit for that control. Sampling approximates "entirely", so the result stays a review. Which scroll a real Tab produces is not settled; the host records how it scrolled. |

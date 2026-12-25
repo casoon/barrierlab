@@ -47,7 +47,7 @@
 
   <pattern id="elements-main-visible">
     <rule context="h:html">
-      <assert id="elements.multiple-main-visible" role="error" test="count(descendant::h:main[not(@hidden)]) &lt;= 1">
+      <assert id="elements.multiple-main-visible" role="error" test="count(descendant::h:main[not(@hidden) and not(ancestor::h:template)]) &lt;= 1">
         A document must not include more than one visible "main" element.
       </assert>
     </rule>
@@ -79,7 +79,7 @@
   </pattern>
 
   <pattern id="elements-script-importmap">
-    <rule context="h:script[@type = 'importmap']">
+    <rule context="h:script[translate(normalize-space(@type), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') = 'importmap']">
       <assert id="elements.script-importmap-async" role="error" test="not(@async)">
         A "script" element with type "importmap" must not have an "async" attribute.
       </assert>
@@ -103,7 +103,7 @@
     guard for either of these two types.
   -->
   <pattern id="elements-script-speculationrules">
-    <rule context="h:script[@type = 'speculationrules']">
+    <rule context="h:script[translate(normalize-space(@type), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') = 'speculationrules']">
       <assert id="elements.script-speculationrules-integrity" role="error" test="not(@integrity)">
         A "script" element with "type=speculationrules" must not have an "integrity" attribute.
       </assert>
@@ -111,7 +111,7 @@
   </pattern>
 
   <pattern id="elements-script-module">
-    <rule context="h:script[@type = 'module']">
+    <rule context="h:script[translate(normalize-space(@type), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') = 'module']">
       <assert id="elements.script-module-defer" role="error" test="not(@defer)">
         A "script" element with type "module" must not have a "defer" attribute.
       </assert>
@@ -123,7 +123,7 @@
 
   <pattern id="elements-script-nomodule">
     <rule context="h:script[@nomodule]">
-      <assert id="elements.script-module-nomodule" role="error" test="not(@type = 'module')">
+      <assert id="elements.script-module-nomodule" role="error" test="not(translate(normalize-space(@type), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') = 'module')">
         A "script" element with a "nomodule" attribute must not have a "type" attribute with the value "module".
       </assert>
     </rule>
@@ -654,7 +654,7 @@
   </pattern>
 
   <pattern id="elements-script-async-defer">
-    <rule context="h:script[not(@src) and (not(@type) or translate(normalize-space(@type), 'JAVASCRIPT', 'javascript') = '' or translate(normalize-space(@type), 'JAVASCRIPT', 'javascript') = 'text/javascript' or translate(normalize-space(@type), 'JAVASCRIPT', 'javascript') = 'application/javascript' or translate(normalize-space(@type), 'JAVASCRIPT', 'javascript') = 'ecmascript')]">
+    <rule context="h:script[not(@src) and (not(@type) or normalize-space(@type) = '' or (not(contains(normalize-space(@type), ' ')) and contains(' application/ecmascript application/javascript application/x-ecmascript application/x-javascript text/ecmascript text/javascript text/javascript1.0 text/javascript1.1 text/javascript1.2 text/javascript1.3 text/javascript1.4 text/javascript1.5 text/jscript text/livescript text/x-ecmascript text/x-javascript ecmascript ', concat(' ', translate(normalize-space(@type), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), ' '))))]">
       <assert id="elements.script-inline-no-async-defer" role="error"
         test="not(@async) and not(@defer)">
         An inline classic "script" element must not have an "async" or "defer" attribute.
@@ -680,7 +680,7 @@
   </pattern>
 
   <pattern id="elements-script-type-text-javascript-unnecessary">
-    <rule context="h:script[translate(normalize-space(@type), 'JAVASCRIPT', 'javascript') = 'text/javascript' or translate(normalize-space(@type), 'JAVASCRIPT', 'javascript') = 'application/javascript' or translate(normalize-space(@type), 'JAVASCRIPT', 'javascript') = 'ecmascript' or translate(normalize-space(@type), 'JAVASCRIPT', 'javascript') = 'text/ecmascript']">
+    <rule context="h:script[translate(normalize-space(@type), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') = 'text/javascript' or translate(normalize-space(@type), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') = 'application/javascript' or translate(normalize-space(@type), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') = 'ecmascript' or translate(normalize-space(@type), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') = 'text/ecmascript']">
       <report id="elements.script-type-text-javascript-unnecessary" role="warning" test="true()">
         The "type" attribute is unnecessary for JavaScript resources.
       </report>
@@ -734,8 +734,8 @@
   <pattern id="elements-script-importmap-attributes">
     <rule context="h:script[translate(normalize-space(@type), 'IMPORTMAP', 'importmap') = 'importmap']">
       <assert id="elements.script-importmap-no-crossorigin" role="error"
-        test="not(@crossorigin) and not(@integrity) and not(@referrerpolicy) and not(@nonce)">
-        A "script" element with "type=importmap" must not have a "crossorigin" attribute.
+        test="not(@crossorigin) and not(@referrerpolicy)">
+        A "script" element with "type=importmap" must not have a "crossorigin" or "referrerpolicy" attribute.
       </assert>
       <assert id="elements.script-importmap-no-blocking" role="error" test="not(@blocking)">
         A "script" element with "type=importmap" must not have a "blocking" attribute.
@@ -781,8 +781,8 @@
   <pattern id="elements-script-speculationrules-attributes">
     <rule context="h:script[translate(normalize-space(@type), 'SPECULATIONRULES', 'speculationrules') = 'speculationrules']">
       <assert id="elements.script-speculationrules-no-disallowed-attrs" role="error"
-        test="not(@src) and not(@async) and not(@defer) and not(@crossorigin) and not(@integrity) and not(@referrerpolicy) and not(@nonce)">
-        A "script" element with "type=speculationrules" must not have any fetching or execution attributes.
+        test="not(@src) and not(@async) and not(@defer) and not(@crossorigin) and not(@referrerpolicy)">
+        A "script" element with "type=speculationrules" must not have a "src", "async", "defer", "crossorigin" or "referrerpolicy" attribute.
       </assert>
       <assert id="elements.script-speculationrules-no-blocking" role="error" test="not(@blocking)">
         A "script" element with "type=speculationrules" must not have a "blocking" attribute.
@@ -897,9 +897,9 @@
   </pattern>
 
   <pattern id="elements-script-datablock-no-fetching-attrs">
-    <rule context="h:script[@type and not(translate(normalize-space(@type), 'MODULE', 'module') = 'module' or translate(normalize-space(@type), 'IMPORTMAP', 'importmap') = 'importmap' or translate(normalize-space(@type), 'SPECULATIONRULES', 'speculationrules') = 'speculationrules' or translate(normalize-space(@type), 'JAVASCRIPT', 'javascript') = '' or translate(normalize-space(@type), 'JAVASCRIPT', 'javascript') = 'text/javascript' or translate(normalize-space(@type), 'JAVASCRIPT', 'javascript') = 'application/javascript' or translate(normalize-space(@type), 'JAVASCRIPT', 'javascript') = 'ecmascript') and (@src or @async or @defer or @crossorigin or @integrity or @referrerpolicy or @nonce or @fetchpriority or @nomodule or @blocking)]">
+    <rule context="h:script[@type and not(translate(normalize-space(@type), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') = 'module' or translate(normalize-space(@type), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') = 'importmap' or translate(normalize-space(@type), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') = 'speculationrules' or normalize-space(@type) = '' or (not(contains(normalize-space(@type), ' ')) and contains(' application/ecmascript application/javascript application/x-ecmascript application/x-javascript text/ecmascript text/javascript text/javascript1.0 text/javascript1.1 text/javascript1.2 text/javascript1.3 text/javascript1.4 text/javascript1.5 text/jscript text/livescript text/x-ecmascript text/x-javascript ecmascript ', concat(' ', translate(normalize-space(@type), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), ' ')))) and (@src or @async or @defer or @crossorigin or @referrerpolicy or @fetchpriority or @nomodule or @blocking)]">
       <assert id="elements.script-datablock-no-async" role="error" test="false()">
-        A "script" element with a non-JavaScript/module type attribute must not have any fetching or execution attributes.
+        A "script" element with a non-JavaScript/module type attribute must not have a "src", "async", "defer", "crossorigin", "referrerpolicy", "fetchpriority", "nomodule" or "blocking" attribute.
       </assert>
     </rule>
   </pattern>
@@ -1078,13 +1078,6 @@
       </assert>
     </rule>
   </pattern>
-  <pattern id="elements-script-type-text-javascript">
-    <rule context="h:script[translate(normalize-space(@type), 'TEXT/JAVASCRIPT', 'text/javascript') = 'text/javascript']">
-      <report id="elements.script-type-text-javascript-warning" role="warning" test="true()">
-        The "type" attribute is unnecessary for JavaScript resources.
-      </report>
-    </rule>
-  </pattern>
   <pattern id="elements-audio-controls-in-button">
     <rule context="h:audio[@controls and ancestor::h:button]">
       <assert id="elements.audio-controls-in-button" role="error" test="false()">
@@ -1101,8 +1094,8 @@
     </rule>
     <rule context="*[@itemref]">
       <assert id="elements.itemref-target-exists" role="error"
-        test="not(contains(concat(' ', normalize-space(@itemref), ' '), ' nonexistent '))">
-        The "itemref" attribute referenced a non-existent element id.
+        test="normalize-space(@itemref) = '' or count(id(@itemref)) = string-length(normalize-space(@itemref)) - string-length(translate(normalize-space(@itemref), ' ', '')) + 1">
+        The "itemref" attribute referenced a non-existent element id, or names an id twice.
       </assert>
     </rule>
   </pattern>

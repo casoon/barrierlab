@@ -56,10 +56,10 @@ and exits with status 1.
 
 `check()` returns `Err` only when the checker itself cannot start: the embedded schema or
 rule set failed to load. A non-conforming document is never an error; its problems are in
-`report.findings`. See [Using html-conform as a dependency](../../guides/dependency/) for
+`report.findings`. See [Using html-conform as a dependency](../guides/dependency.md) for
 the details.
 
 ## Next steps
 
-- [Findings and rule IDs](../../guides/rule-ids/) explains what each finding source reports.
+- [Findings and rule IDs](../guides/rule-ids.md) explains what each finding source reports.
 - The [crate's examples](https://github.com/casoon/barrierlab/tree/main/crates/html-conform/examples/showcase) show the findings for seven sample documents.

@@ -5,6 +5,15 @@ Alle nennenswerten Änderungen an `pixel-diff` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Added
+
+- **ssim:** `ssim_ignoring(a, b, regions)` rechnet die SSIM ohne ausgesparte Pixel und liefert `None`, wenn nichts übrig bleibt.
+- **error:** `PixelError::NothingCompared` und `PixelError::InvalidBackgroundAlpha`.
+
+### Fixed
+
+- **options:** `diff` lehnt `background_alpha: NaN` ab.
+
 ## [0.1.0] - 2026-12-03
 
 ### Added

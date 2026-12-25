@@ -1,7 +1,7 @@
 ---
 title: "a11y-browser"
 description: "The DOM collector for a11y-wasm: reads a live page and hands it to the rules."
-order: 23
+order: 27
 ---
 
 `@casoon/a11y-browser` is the browser side of [`a11y-wasm`](a11y-wasm.md): it reads a live DOM
@@ -57,3 +57,15 @@ need no TypeScript stripping. `npm test` runs the jsdom tests against the source
 ## Dependencies
 
 Runtime: `@casoon/a11y-wasm`. Optional: `@casoon/visual-wasm`. Upward: LiveAudit, astro-webvitals.
+
+## Limits
+
+- A scan sees the page at one moment, at one window size. Cross-origin iframes are listed as
+  `untested`.
+- Geometry is measured only where a rule reads it: tab stops, pointer targets, open modals and
+  images inside targets. All boxes are document coordinates; scroll containers inside the page are
+  not unrolled.
+- The focus measurement (`focus: true`) and the focus probe move the focus and run the page's
+  `focus` and `blur` handlers; they are off by default.
+- The visual check compares what a screenshot of the window shows. Pixel rules say nothing about
+  content outside it.

@@ -5,6 +5,14 @@ Alle nennenswerten Änderungen an `stylesheet-parse` stehen hier. Das Format fol
 
 ## [Unreleased]
 
+### Fixed
+
+- **Verschachtelung:** Ein Typselektor hinter `&` wird nicht mehr an den Elternselektor angehängt
+  (`.foo { &div {} }` ergab `.foodiv`), sondern ergibt `div:is(.foo)`; Zahlen oder Funktionen
+  direkt hinter `&` (`&-1`) verwerfen den Selektor.
+- **Deklarationen:** Ein Wert mit einer schließenden Klammer ohne passende öffnende wird auch
+  innerhalb von Klammern verworfen (`rgb(1 ] 2)`).
+
 ## [0.1.1] - 2026-11-06
 
 ### Changed

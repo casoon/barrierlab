@@ -6,7 +6,7 @@
 
 use media_query_parse::{
     MediaCondition, MediaConditionWithoutOr, MediaFeature, MediaInParens, MediaModifier,
-    MediaQuery, MfComparison, MfRange, MfValue, parse_media_query_list,
+    MediaQuery, MfComparison, MfRange, MfRangeDirection, MfValue, parse_media_query_list,
 };
 
 use crate::selector::Match;
@@ -48,8 +48,13 @@ impl Default for Environment {
 
 /// Gilt die Medienbedingung (eine Liste, durch Kommas getrennt) in `env`?
 pub(crate) fn eval(condition: &str, env: &Environment) -> Match {
+    let abfragen = parse_media_query_list(condition);
+    // Media Queries 4 §2.1: eine leere Liste gilt.
+    if abfragen.is_empty() {
+        return Match::Yes;
+    }
     let mut ergebnis = Match::No;
-    for q in parse_media_query_list(condition) {
+    for q in abfragen {
         let t = match q {
             Ok(q) => query(&q, env),
             Err(_) => Match::Unknown,
@@ -162,6 +167,10 @@ fn festgelegt(wert: Option<bool>, frage: impl Fn(bool) -> bool) -> Match {
     }
 }
 
+fn nur_ja(sicher: bool) -> Match {
+    if sicher { Match::Yes } else { Match::Unknown }
+}
+
 fn merkmal(f: &MediaFeature, env: &Environment) -> Match {
     match f {
         MediaFeature::Boolean(n) => match n.0.to_ascii_lowercase().as_str() {
@@ -198,20 +207,25 @@ fn merkmal(f: &MediaFeature, env: &Environment) -> Match {
                 ("prefers-reduced-motion", "no-preference") => ja(!env.reduced_motion),
                 ("orientation", "landscape") => ja(env.width >= env.height),
                 ("orientation", "portrait") => ja(env.width < env.height),
-                ("hover" | "any-hover", "hover") => festgelegt(env.hover, |b| b),
-                ("hover" | "any-hover", "none") => festgelegt(env.hover, |b| !b),
-                ("pointer" | "any-pointer", "fine") => festgelegt(env.fine_pointer, |b| b),
+                ("hover", "hover") => festgelegt(env.hover, |b| b),
+                ("hover", "none") => festgelegt(env.hover, |b| !b),
+                ("pointer", "fine") => festgelegt(env.fine_pointer, |b| b),
                 // „grob" und „keiner" unterscheidet die Umgebung nicht.
-                ("pointer" | "any-pointer", "coarse" | "none") => match env.fine_pointer {
+                ("pointer", "coarse" | "none") => match env.fine_pointer {
                     Some(true) => Match::No,
                     _ => Match::Unknown,
                 },
+                // Die Umgebung kennt nur das Hauptgerät: Was es kann, kann
+                // `any-*`; was es nicht kann, kann vielleicht ein zweites.
+                ("any-hover", "hover") => nur_ja(env.hover == Some(true)),
+                ("any-pointer", "fine") => nur_ja(env.fine_pointer == Some(true)),
+                ("any-hover", "none") if env.hover == Some(true) => Match::No,
+                ("any-pointer", "none") if env.fine_pointer == Some(true) => Match::No,
                 ("prefers-contrast", "no-preference") => festgelegt(env.contrast_more, |b| !b),
                 ("prefers-contrast", "more") => festgelegt(env.contrast_more, |b| b),
-                ("prefers-contrast", "less" | "custom") => match env.contrast_more {
-                    Some(false) => Match::No,
-                    _ => Match::Unknown,
-                },
+                // Die Werte schließen einander aus: Mit `more` wie ohne gilt
+                // keiner der anderen.
+                ("prefers-contrast", "less" | "custom") => festgelegt(env.contrast_more, |_| false),
                 ("forced-colors", "none") => festgelegt(env.forced_colors, |b| !b),
                 ("forced-colors", "active") => festgelegt(env.forced_colors, |b| b),
                 ("display-mode", "browser") => Match::Yes,
@@ -243,7 +257,7 @@ fn merkmal(f: &MediaFeature, env: &Environment) -> Match {
                 name,
                 upper_inclusive,
                 upper,
-                ..
+                direction,
             } => {
                 let (Some(ist), Some(lo), Some(hi)) = (
                     abmessung(&name.0.to_ascii_lowercase(), env),
@@ -252,19 +266,19 @@ fn merkmal(f: &MediaFeature, env: &Environment) -> Match {
                 ) else {
                     return Match::Unknown;
                 };
-                let (lo_op, hi_op) = (
-                    if *lower_inclusive {
-                        MfComparison::Ge
-                    } else {
-                        MfComparison::Gt
-                    },
-                    if *upper_inclusive {
-                        MfComparison::Le
-                    } else {
-                        MfComparison::Lt
-                    },
-                );
-                vergleich(ist, lo_op, lo).und(vergleich(ist, hi_op, hi))
+                // Die Operatoren, wie sie in der Quelle stehen: `lo op name op hi`.
+                let op = |inklusiv: bool| match (direction, inklusiv) {
+                    (MfRangeDirection::Ascending, false) => Some(MfComparison::Lt),
+                    (MfRangeDirection::Ascending, true) => Some(MfComparison::Le),
+                    (MfRangeDirection::Descending, false) => Some(MfComparison::Gt),
+                    (MfRangeDirection::Descending, true) => Some(MfComparison::Ge),
+                    _ => None,
+                };
+                let (Some(links), Some(rechts)) = (op(*lower_inclusive), op(*upper_inclusive))
+                else {
+                    return Match::Unknown;
+                };
+                vergleich(ist, umgekehrt(links), lo).und(vergleich(ist, rechts, hi))
             }
             _ => Match::Unknown,
         },

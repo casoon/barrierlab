@@ -574,3 +574,98 @@ fn implizite_rollen_nach_html_aam() {
         Some("combobox")
     );
 }
+
+// --- Label-Berechnung, Selbstverweis, Leerraum, Beschreibung -------------------
+
+#[test]
+fn label_content_is_computed_recursively() {
+    let html = r#"<label><img alt="Suche"><input id="t"></label>"#;
+    assert_eq!(n(html).as_deref(), Some("Suche"));
+    let html = r#"<label for="t"><span role="img" aria-label="Ort">x</span></label><input id="t">"#;
+    assert_eq!(n(html).as_deref(), Some("Ort"));
+    let html = r#"<label>a<span aria-hidden="true">b</span> <input id="t"></label>"#;
+    assert_eq!(n(html).as_deref(), Some("a"));
+    let html = r#"<label><input type="checkbox" id="t"> Flash <input value="3"> mal</label>"#;
+    assert_eq!(n(html).as_deref(), Some("Flash 3 mal"));
+    // Ein eigenes Label des eingebetteten Feldes verdrängt dessen Wert nicht.
+    let html = r#"<label for="t">Nach <input id="v" value="3"> Tagen</label><label for="v">Anzahl</label><input type="checkbox" id="t">"#;
+    assert_eq!(n(html).as_deref(), Some("Nach 3 Tagen"));
+}
+
+#[test]
+fn self_reference_in_labelledby_contributes_own_name() {
+    let html = r#"<button id="t" aria-label="Delete" aria-labelledby="t x"></button><span id="x">file</span>"#;
+    assert_eq!(n(html).as_deref(), Some("Delete file"));
+}
+
+#[test]
+fn title_wins_over_placeholder_and_textarea_has_placeholder() {
+    for tag in [r#"<input id="t""#, r#"<textarea id="t""#] {
+        let html = format!(r#"{tag} placeholder="P" title="T">"#);
+        assert_eq!(n(&html).as_deref(), Some("T"), "{tag}");
+        let html = format!(r#"{tag} placeholder="P" title=" ">"#);
+        assert_eq!(n(&html).as_deref(), Some("P"), "{tag}");
+    }
+}
+
+#[test]
+fn no_break_space_is_preserved_but_alone_is_no_name() {
+    let html = "<button id=\"t\"> \u{a0}a\u{a0}\u{a0}b </button>";
+    assert_eq!(n(html).as_deref(), Some("\u{a0}a\u{a0}\u{a0}b"));
+    let html = "<button id=\"t\" aria-label=\" x\u{a0} \"></button>";
+    assert_eq!(n(html).as_deref(), Some("x\u{a0}"));
+    assert_eq!(n("<button id=\"t\">&nbsp;</button>"), None);
+    let html = "<button id=\"t\" aria-label=\"&nbsp;\">Send</button>";
+    assert_eq!(n(html).as_deref(), Some("Send"));
+}
+
+#[test]
+fn title_is_description_unless_it_gave_the_name() {
+    let html = r#"<button id="t" title="T">Send</button>"#;
+    assert_eq!(beschreibung(html).as_deref(), Some("T"));
+    let html = r#"<button id="t" aria-label="  " title="T"></button>"#;
+    assert_eq!(beschreibung(html), None);
+    let html = r#"<input id="t" title="T" placeholder="P">"#;
+    assert_eq!(beschreibung(html), None);
+    let html = r#"<iframe id="t" title="T"></iframe>"#;
+    assert_eq!(beschreibung(html), None);
+    let html = r#"<button id="t" aria-labelledby="t" title="T"></button>"#;
+    assert_eq!(beschreibung(html), None);
+    let html = r#"<button id="t" hidden title="T"></button>"#;
+    assert_eq!(beschreibung(html), None);
+}
+
+#[test]
+fn decorative_image_with_global_aria_or_focus_is_an_image() {
+    let html = r#"<img id="t" alt="" aria-label="Close">"#;
+    assert_eq!(rolle(html), Some("img"));
+    assert_eq!(n(html).as_deref(), Some("Close"));
+    assert_eq!(rolle(r#"<img id="t" alt="" tabindex="0">"#), Some("img"));
+    assert_eq!(rolle(r#"<img id="t" alt="">"#), Some("presentation"));
+}
+
+#[test]
+fn prohibited_root_takes_no_name_from_labelledby_or_title() {
+    let html = r#"<span id="l">L</span><div id="t" aria-labelledby="l">x</div>"#;
+    assert_eq!(n(html), None);
+    let html = r#"<div id="t" title="T">x</div>"#;
+    assert_eq!(n(html), None);
+    assert_eq!(beschreibung(html).as_deref(), Some("T"));
+    // Als Verweisziel und im Inhaltsdurchlauf zählt der Knoten weiterhin.
+    let html = r#"<button id="t" aria-labelledby="d"></button><div id="d" title="T"></div>"#;
+    assert_eq!(n(html).as_deref(), Some("T"));
+    let html = r#"<button id="t"><span title="T"></span></button>"#;
+    assert_eq!(n(html).as_deref(), Some("T"));
+}
+
+#[test]
+fn prohibited_child_gives_no_native_alternative() {
+    let html = r#"<button id="t">a<img role="presentation" alt="b"></button>"#;
+    assert_eq!(n(html).as_deref(), Some("a"));
+}
+
+#[test]
+fn empty_native_alternative_falls_through_to_title() {
+    let html = r#"<input id="t" type="button" value="" title="T">"#;
+    assert_eq!(n(html).as_deref(), Some("T"));
+}

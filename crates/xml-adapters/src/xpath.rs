@@ -88,7 +88,7 @@ impl XmlNode<'_> {
 
 impl PartialEq for XmlNode<'_> {
     fn eq(&self, other: &Self) -> bool {
-        self.1 == other.1
+        std::ptr::eq(self.0, other.0) && self.1 == other.1
     }
 }
 

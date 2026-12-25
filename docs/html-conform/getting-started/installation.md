@@ -19,8 +19,7 @@ html-conform = "0.9"
 
 ## Requirements
 
-- Rust **1.88** or newer, as declared in `Cargo.toml` (`rust-version = "1.88.0"`, edition
-  2024).
+- Rust **1.88** or newer, as declared in `Cargo.toml` (edition 2024).
 - Nothing at runtime. The HTML schema (as a serialized, already compiled pattern) and the Schematron rules are embedded in the crate,
   so there are no files to ship next to your binary, and no Java, subprocess or network
   access is involved.
@@ -35,6 +34,6 @@ cargo install html-conform --features cli
 html-conform dist/
 ```
 
-See [Command line](../../guides/cli/) for options, exit codes and the SARIF and JUnit output.
-To check documents from your own code, call the library as the [Quickstart](../quickstart/)
+See [Command line](../guides/cli.md) for options, exit codes and the SARIF and JUnit output.
+To check documents from your own code, call the library as the [Quickstart](quickstart.md)
 shows.

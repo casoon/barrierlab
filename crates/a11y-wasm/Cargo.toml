@@ -2,7 +2,7 @@
 name = "a11y-wasm"
 version = "0.18.0"
 edition.workspace = true
-rust-version.workspace = true
+rust-version = "1.88"
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true

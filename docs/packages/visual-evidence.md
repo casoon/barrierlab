@@ -10,7 +10,7 @@ evidence, entirely in memory. Builds on `pixel-diff` for `RgbaView`,
 
 ## Status
 
-New, not yet released. Consumer: `visual-audit` and the auditors above it.
+On [crates.io](https://crates.io/crates/visual-evidence). Consumer: `visual-audit` and the auditors above it.
 
 ## What the package does
 
@@ -23,7 +23,8 @@ New, not yet released. Consumer: `visual-audit` and the auditors above it.
 - **Overlays:** `render_overlay` (copy) and `draw_annotations` (in place) draw,
   per `Annotation`, a frame inside the rectangle (`stroke_width`, may fill the
   whole rect), an optional translucent fill of the interior and an optional
-  index badge at the top-left corner. All frames come first, badges last.
+  index badge at the top-left corner; an empty rectangle gets neither frame nor
+  badge. All frames come first, badges last.
   `dim_outside` darkens everything outside given rectangles (spotlight).
 - **Badges:** built-in 5x7 digit bitmaps at scale 2 in an opaque box of the
   stroke colour; digits are black or white depending on the box luminance.

@@ -1,0 +1,12 @@
+{
+  "case": "motion_long_pausable",
+  "expectations": [
+    {
+      "rule_id": "motion/long-animation",
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
+    }
+  ]
+}

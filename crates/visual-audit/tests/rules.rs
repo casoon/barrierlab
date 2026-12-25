@@ -463,3 +463,47 @@ fn viewport_origin_shifts_box_coordinates_into_the_screenshot() {
     s.viewport.y = 1000.0;
     assert_eq!(findings(&run(&s), "visual/broken-image-box").len(), 1);
 }
+
+/// Der Text passt in die innere Kachel, die Kachel selbst wird vom äußeren
+/// Container abgeschnitten: maßgeblich sind alle beschneidenden Vorfahren.
+#[test]
+fn container_clipped_checks_every_clipping_ancestor() {
+    let boxes = vec![
+        VisualBox::new("outer", rect(8.0, 100.0, 200.0, 40.0)).clipping(),
+        VisualBox::new("inner", rect(8.0, 100.0, 200.0, 80.0))
+            .with_parent("outer")
+            .clipping(),
+        text("t", rect(8.0, 120.0, 150.0, 40.0)).with_parent("inner"),
+    ];
+    let report = run(&snapshot(320.0, 600.0, None, boxes));
+    let f = findings(&report, "visual/container-clipped");
+    assert_eq!(f.len(), 1);
+    assert_eq!(evidence(f[0], "container"), "outer");
+}
+
+#[test]
+fn viewport_overflow_reports_a_nested_overflow_once() {
+    let boxes = vec![
+        VisualBox::new("wide", rect(0.0, 0.0, 600.0, 100.0)),
+        VisualBox::new("fits", rect(0.0, 0.0, 300.0, 100.0)).with_parent("wide"),
+        VisualBox::new("leaf", rect(0.0, 0.0, 500.0, 20.0)).with_parent("fits"),
+    ];
+    let report = run(&snapshot(320.0, 600.0, None, boxes));
+    let f = findings(&report, "visual/viewport-overflow");
+    assert_eq!(f.len(), 1);
+    assert_eq!(evidence(f[0], "node"), "wide");
+}
+
+#[test]
+fn viewport_overflow_inside_two_dimensional_content_is_review() {
+    let mut table = VisualBox::new("table", rect(0.0, 0.0, 320.0, 100.0));
+    table.two_dimensional = true;
+    let boxes = vec![
+        table,
+        VisualBox::new("cell", rect(0.0, 0.0, 500.0, 20.0)).with_parent("table"),
+    ];
+    let report = run(&snapshot(320.0, 600.0, None, boxes));
+    let f = findings(&report, "visual/viewport-overflow");
+    assert_eq!(f.len(), 1);
+    assert_eq!(f[0].outcome, Outcome::Review);
+}

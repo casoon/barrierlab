@@ -4,7 +4,7 @@ description: "Was im Repository liegt und wo die offenen Aufgaben stehen."
 order: 5
 ---
 
-**Stand: 2026-12-09**
+**Stand: 2026-12-25**
 
 ## Was ist das
 
@@ -27,7 +27,7 @@ Repositories und binden die Pakete aus den Registries ein
 
 Dazu kommt `a11y-corpus`, eine unveröffentlichte Crate (`publish = false`) ohne
 Schicht: Sie bettet den gemeinsamen Konformanz-Korpus aus `corpus/` ein
-(231 Fälle aus auditmysite) und liefert ihn typisiert an Tests.
+(236 Fälle, 231 davon aus auditmysite) und liefert ihn typisiert an Tests.
 
 Schichten und Regeln: [Architektur](architecture.md). Je Paket eine Seite unter
 `docs/packages/`.

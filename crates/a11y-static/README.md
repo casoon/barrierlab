@@ -45,8 +45,8 @@ Incomplete input is reported, not hidden: a `<link>` without a usable `Sheet`
 `InputKind::StylesheetUnavailable` note, an unresolved `@import` an
 `InputKind::StylesheetUnresolved` note. A host that loads imported sheets hands
 them over with `Sheet::with_imports`; this crate never fetches or resolves URLs. With either note the host claims no
-colours, so the contrast rules report `untested` instead of passing or failing
-on an unstyled page; `display` and `visibility` still apply.
+colours, so the contrast rules report `untested` or are recorded as not run
+instead of passing or failing on an unstyled page; `display` and `visibility` still apply.
 
 ## Features
 
@@ -54,6 +54,7 @@ on an unstyled page; `display` and `visibility` still apply.
 
 ## Status
 
-0.1.0, not yet published. `barrierlab-cli` is to adopt it once it is on crates.io.
+On [crates.io](https://crates.io/crates/a11y-static). Used by `barrierlab-cli` (not yet
+published).
 
 MIT licensed.

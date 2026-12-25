@@ -60,10 +60,12 @@ impl DatatypeLibrary for XsdLibrary {
             .iter()
             .filter(|(name, _)| *name == "pattern" || *name == "enumeration")
             .partition(|(name, _)| *name == "pattern");
-        let patterns_ok = patterns.is_empty()
-            || patterns
+        let patterns_ok = patterns.is_empty() || {
+            let normalized = kind.normalize_whitespace(value);
+            patterns
                 .iter()
-                .any(|(_, pattern)| compiled_pattern(pattern).is_match(value.trim()));
+                .any(|(_, pattern)| compiled_pattern(pattern).is_match(&normalized))
+        };
         let enumerations_ok = enumerations.is_empty()
             || enumerations.iter().any(|(_, literal)| {
                 kind.parse(literal, context)
@@ -228,6 +230,14 @@ impl TypeKind {
         })
     }
 
+    /// `value` after the `whiteSpace` facet of this type.
+    fn normalize_whitespace(self, value: &str) -> String {
+        match self {
+            TypeKind::StringLike(shape) => normalize_whitespace(value, shape),
+            _ => collapse_whitespace(value),
+        }
+    }
+
     fn parse(self, value: &str, context: &DatatypeContext) -> Option<Value> {
         match self {
             TypeKind::StringLike(shape) => {
@@ -242,7 +252,8 @@ impl TypeKind {
                     }
                     items.push(token.to_owned());
                 }
-                Some(Value::List(items))
+                // XSD Part 2 §3.3: the built-in list types have `minLength` 1.
+                (!items.is_empty()).then_some(Value::List(items))
             }
             TypeKind::Boolean => parse_boolean(value).map(Value::Boolean),
             TypeKind::Decimal {
@@ -736,7 +747,8 @@ impl Temporal {
                 let body = body.strip_prefix("--")?;
                 let (month, day) = body.split_once('-')?;
                 temporal.month = Some(parse_component(month, 1, 12)?);
-                temporal.day = Some(parse_component(day, 1, 31)?);
+                let last = days_in_month(temporal.month?, None);
+                temporal.day = Some(parse_component(day, 1, last)?);
             }
             TemporalShape::GDay => {
                 let body = body.strip_prefix("---")?;
@@ -831,7 +843,8 @@ fn parse_date_into(date: &str, temporal: &mut Temporal) -> Option<()> {
     };
     temporal.year = Some(parse_year(&year_str)?);
     temporal.month = Some(parse_component(&month_str, 1, 12)?);
-    temporal.day = Some(parse_component(&day_str, 1, 31)?);
+    let last = days_in_month(temporal.month?, temporal.year);
+    temporal.day = Some(parse_component(&day_str, 1, last)?);
     Some(())
 }
 
@@ -858,7 +871,22 @@ fn parse_year(value: &str) -> Option<i64> {
         return None;
     }
     let magnitude: i64 = digits.parse().ok()?;
+    // XSD 1.0 Part 2 §3.2.7.1: there is no year 0000.
+    if magnitude == 0 {
+        return None;
+    }
     Some(if negative { -magnitude } else { magnitude })
+}
+
+/// XSD Part 2 Appendix E `maximumDayInMonthFor`. Without a year (`gMonthDay`)
+/// February has 29 days.
+fn days_in_month(month: u32, year: Option<i64>) -> u32 {
+    match month {
+        4 | 6 | 9 | 11 => 30,
+        2 if year.is_some_and(|y| y % 4 != 0 || (y % 100 == 0 && y % 400 != 0)) => 28,
+        2 => 29,
+        _ => 31,
+    }
 }
 
 fn parse_component(value: &str, min: u32, max: u32) -> Option<u32> {
@@ -1035,7 +1063,9 @@ fn facet_satisfied(
             .parse()
             .is_ok_and(|max: usize| parsed.text_length().is_some_and(|len| len <= max)),
         "totalDigits" => match parsed {
-            Value::Decimal(decimal) => param.parse() == Ok(decimal.total_digits().max(1)),
+            Value::Decimal(decimal) => param
+                .parse()
+                .is_ok_and(|max: usize| decimal.total_digits() <= max),
             _ => true,
         },
         "fractionDigits" => match parsed {
@@ -1163,6 +1193,56 @@ mod tests {
         assert!(!matches("decimal", &[("totalDigits", "3")], "1.234"));
         assert!(matches("decimal", &[("fractionDigits", "2")], "1.2"));
         assert!(!matches("decimal", &[("fractionDigits", "2")], "1.234"));
+    }
+
+    // XSD Part 2 §4.3.11: `totalDigits` is an upper bound.
+    #[test]
+    fn total_digits_is_a_maximum() {
+        assert!(matches("decimal", &[("totalDigits", "3")], "1.2"));
+        assert!(matches("integer", &[("totalDigits", "3")], "7"));
+        assert!(matches("decimal", &[("totalDigits", "3")], "0"));
+        assert!(!matches("integer", &[("totalDigits", "3")], "1000"));
+    }
+
+    // XSD Part 2 §4.3.6: the lexical space is checked after whitespace
+    // normalisation, which is `preserve` for `string`.
+    #[test]
+    fn pattern_facet_applies_after_the_whitespace_facet_of_the_type() {
+        let pattern = [("pattern", "a b")];
+        assert!(!matches("string", &pattern, " a b "));
+        assert!(matches("string", &[("pattern", " a b ")], " a b "));
+        assert!(matches(
+            "normalizedString",
+            &[("pattern", " a b ")],
+            "\ta b\n"
+        ));
+        assert!(matches("token", &pattern, "  a \n b "));
+        assert!(matches("NMTOKENS", &pattern, "  a   b "));
+    }
+
+    // XSD Part 2 §3.3: NMTOKENS, IDREFS and ENTITIES have `minLength` 1.
+    #[test]
+    fn list_types_need_at_least_one_item() {
+        for type_name in ["NMTOKENS", "IDREFS", "ENTITIES"] {
+            assert!(!matches(type_name, &[], ""), "{type_name}");
+            assert!(!matches(type_name, &[], " \n "), "{type_name}");
+        }
+    }
+
+    // XSD 1.0 Part 2 §3.2.7 and Appendix E: the day must exist in the month,
+    // and there is no year 0000.
+    #[test]
+    fn dates_that_do_not_exist_are_rejected() {
+        assert!(!matches("date", &[], "2026-02-31"));
+        assert!(!matches("date", &[], "2026-02-29"));
+        assert!(matches("date", &[], "2024-02-29"));
+        assert!(matches("date", &[], "2000-02-29"));
+        assert!(!matches("date", &[], "1900-02-29"));
+        assert!(!matches("dateTime", &[], "2026-04-31T00:00:00"));
+        assert!(!matches("gMonthDay", &[], "--02-30"));
+        assert!(matches("gMonthDay", &[], "--02-29"));
+        assert!(!matches("date", &[], "0000-01-01"));
+        assert!(!matches("gYear", &[], "-0000"));
     }
 
     #[test]

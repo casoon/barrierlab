@@ -1,25 +1,25 @@
 # html-conform
 
-**Website and documentation:** [casoon.github.io/html-conform](https://casoon.github.io/html-conform/)
+**Website and documentation:** [casoon.github.io/barrierlab](https://casoon.github.io/barrierlab/docs/html-conform/)
 
-A Rust library for HTML5 specification conformance checking — validated against the [Nu Html Checker (vnu)](https://validator.github.io/validator/)'s differential test corpus (0 false positives, 99.98 % accuracy across 4,655 fixtures), without a JVM, subprocesses, or HTTP network requests. Embeddable directly into any Rust application, CLI, or web service.
+A Rust library for HTML5 specification conformance checking — validated against the [Nu Html Checker (vnu)](https://validator.github.io/validator/)'s differential test corpus (0 false positives, 99.98 % accuracy across 4,977 fixtures), without a JVM, subprocesses, or HTTP network requests. Embeddable directly into any Rust application, CLI, or web service.
 
 ---
 
 ## 🎯 Conformance Profile & Metrics
 
-`html-conform` is validated continuously against the official W3C/vnu differential test suite (**4,655 test fixtures** vendored from [`validator/validator@388cb36`](https://github.com/validator/validator/commit/388cb36)).
+`html-conform` is validated continuously against the official W3C/vnu differential test suite (**4,977 test fixtures** vendored from [`validator/validator@388cb36`](https://github.com/validator/validator/commit/388cb36)).
 
-- **Precision Floor:** **0 False Positives (`BASELINE_FALSE_POSITIVE = 0`)** — zero false alarms across all 4,655 test cases.
-- **Accuracy:** **99.98 % overall accuracy** across the entire corpus (**3,745 True Positives**, **909 True Negatives**).
-- **Residual False Negatives:** **1 / 4,655**, deliberate rather than unimplemented: flagging a mistyped property name inside `<style>` needs a real CSS parser plus the full CSS property registry (vnu delegates this to a vendored W3C CSS Validator; a single corpus fixture is too little evidence for that surface area). It is a documented, deliberate limitation, not a silent gap. (The 2D table cell grid, formerly the largest remaining gap, landed as `src/table_integrity.rs`; tree-construction-error tracking landed via [`html5-parser`](https://crates.io/crates/html5-parser) 0.3.0 and was extended in 0.4.0 to every token the parser ignores and to misnested formatting elements; it still covers a subset of the spec's tree-construction errors, see [What's not covered](#-whats-not-covered).)
+- **Precision Floor:** **0 False Positives (`BASELINE_FALSE_POSITIVE = 0`)** — zero false alarms across all 4,977 test cases.
+- **Accuracy:** **99.98 % overall accuracy** across the entire corpus (**3,794 True Positives**, **1,182 True Negatives**).
+- **Residual False Negatives:** **1 / 4,977**, deliberate rather than unimplemented: flagging a mistyped property name inside `<style>` needs a real CSS parser plus the full CSS property registry (vnu delegates this to a vendored W3C CSS Validator; a single corpus fixture is too little evidence for that surface area). It is a documented, deliberate limitation, not a silent gap. (The 2D table cell grid, formerly the largest remaining gap, landed as `src/table_integrity.rs`; tree-construction errors come from [`html5-parser`](https://crates.io/crates/html5-parser), which does not report every one the specification names, see [What's not covered](#-whats-not-covered).)
 - **One measured deviation from the corpus, by design:** the missing-`lang` warning. vnu's own test runner sets `nu.validator.checker.ignoreMissingLang=true` globally and flips it to `false` only for the single fixture whose filename contains `missing-lang`, so 752 expected-clean fixtures have no `lang` attribute merely because the check was switched off when their expectations were recorded. Real, production vnu warns on all of them, and so does `html-conform` — the differential test corrects for the harness artifact in its comparison (`tests/differential.rs`'s `has_findings_for_comparison`) instead of the checker shipping less than vnu.
 
 ---
 
 ## 🔍 Validation Layers
 
-`html-conform` combines **six independent finding sources** into a single, unified `CheckReport`:
+`html-conform` combines **seven independent finding sources** into a single, unified `CheckReport`:
 
 1. **HTML5 Tree Construction (`parser.html5`)** — Spec-compliant, error-tolerant tree parsing via [`html5-parser`](https://crates.io/crates/html5-parser). Emits tokenizer, DOCTYPE, and tree-construction parse findings with line, column, and byte offset locations. Tokenizer errors are complete; tree-construction errors are a subset (see [What's not covered](#-whats-not-covered)).
 2. **Grammar & Content Model (`schema.html5`)** — Validation against the full vendored W3C RELAX NG schema ([`relax-ng`](https://crates.io/crates/relax-ng)), including SVG 1.1 and MathML 3 subtrees.
@@ -27,6 +27,7 @@ A Rust library for HTML5 specification conformance checking — validated agains
 4. **Schematron Co-Constraints (`rules/*.sch`)** — High-precision assertion rules via [`schematron-engine`](https://crates.io/crates/schematron-engine) and [`xpath-eval`](https://crates.io/crates/xpath-eval) (ARIA 1.2 constraints, structural HTML restrictions, heading hierarchy, link/script attribute combinations).
 5. **Script & CSP Validation (`scripts.import-map`, `scripts.speculation-rules`, `csp.meta-enforcement`)** — Dedicated JSON validation for `<script type="importmap">` / `<script type="speculationrules">` contents, and Content Security Policy (`<meta http-equiv="Content-Security-Policy">`) enforcement against inline scripts/styles via [`csp-parse`](https://crates.io/crates/csp-parse).
 6. **Table Cell Grid (`tables.integrity`)** — Lays every table out over its `colspan`/`rowspan` values to detect overlapping cells, cells spanning past the end of their row group, and columns that no cell ever begins in — a stateful 2D grid walk that the declarative XPath 1.0 rule layer cannot express.
+7. **Text Normalization (`text.normalization`)** — Warns about a text run that is not in Unicode Normalization Form C.
 
 ---
 
@@ -34,10 +35,10 @@ A Rust library for HTML5 specification conformance checking — validated agains
 
 The corpus numbers above only measure what the vendored fixtures exercise. Known gaps that real documents hit:
 
-- **Some tree-construction parse errors.** `html5-parser` 0.4.0 records a parse error wherever it ignores a token (a stray `</div>`, `</li>` or `</h2>`, a second `<body>`, `<td>` outside a table, …) and when the adoption agency algorithm repairs misnested formatting elements (`<b><i>…</b></i>`). It still records nothing for the spec's parse errors on tokens it keeps: an end tag that closes an element while other elements inside it are still open (`<div><span></div>`), content after `</html>`, and the obsolete frameset modes. vnu reports these; the repaired tree carries no trace of them, so `html-conform` cannot detect them afterwards.
+- **A few tree-construction parse errors.** `html5-parser` agrees with the html5lib-tests expectations on whether a case has a parse error in 1,591 of 1,602 cases; the exceptions are listed in [`html5lib_errors_known_failures.txt`](https://github.com/casoon/barrierlab/blob/main/crates/html5-parser/tests/html5lib_errors_known_failures.txt).
 - **CSS inside `<style>`** — see the one residual false negative above.
 
-The [comparison with vnu](https://casoon.github.io/html-conform/docs/guides/vnu-comparison/) lists the full set of differences.
+The [comparison with vnu](https://casoon.github.io/barrierlab/docs/html-conform/guides/vnu-comparison/) lists the full set of differences.
 
 ---
 
@@ -62,20 +63,25 @@ fn main() {
 <body><p>Hello world</p></body>
 </html>"#;
 
-    let report = check(html).expect("checker execution succeeded");
+    let checked = check(html).expect("checker execution succeeded");
+    // The shared finding model of `a11y-report`.
+    let report = checked.to_report();
 
     for finding in &report.findings {
         println!(
-            "[{:?}] {} at line {:?}: {}",
-            finding.severity, finding.rule_id, finding.location, finding.message
+            "[{:?}] {} at {:?}: {}",
+            finding.outcome, finding.rule_id, finding.location.position, finding.message
         );
     }
 
-    if report.has_errors() {
+    if checked.has_errors() {
         eprintln!("Document has conformance errors!");
     }
 }
 ```
+
+Add `a11y-report` to use its types by name. The crate's own `Finding` and `Severity` types are
+deprecated.
 
 ### RDFa Lite preset
 
@@ -152,7 +158,7 @@ let report = check_with_options(html, options).unwrap();
                                ▼
                    ┌───────────────────────┐
                    │ CheckReport           │
-                   │  Vec<Finding>         │
+                   │  -> to_report()       │
                    └───────────────────────┘
 ```
 
@@ -163,8 +169,8 @@ let report = check_with_options(html, options).unwrap();
 `html-conform` enforces quality through structured maintenance loops:
 
 - **Loop A (Schema Sync):** Mechanical updates when W3C RELAX NG schemas or vnu upstream specifications update (`xtask/vendor-corpus.sh`).
-- **Loop B (Assertion Refinement Loop):** Iterative refinement of Schematron rules and datatype checkers against the 4,655-fixture differential test suite, strictly maintaining the **0 False Positive floor**.
-- **Loop C (Real-World Sanity Check):** Supplementary, manual/non-CI signal that fetches real websites and diffs `html-conform`'s findings against a locally-run Nu Html Checker (vnu) jar (`xtask/fetch-real-world.sh` + `xtask/compare-real-world.sh`, see [`xtask/README.md`](xtask/README.md)). Not part of the pinned 4,655-fixture corpus baseline, and not expected to hit 0 false positives — real pages carry their own unrelated markup errors.
+- **Loop B (Assertion Refinement Loop):** Iterative refinement of Schematron rules and datatype checkers against the 4,977-fixture differential test suite, strictly maintaining the **0 False Positive floor**.
+- **Loop C (Real-World Sanity Check):** Supplementary, manual/non-CI signal that fetches real websites and diffs `html-conform`'s findings against a locally-run Nu Html Checker (vnu) jar (`xtask/fetch-real-world.sh` + `xtask/compare-real-world.sh`, see [`xtask/README.md`](xtask/README.md)). Not part of the pinned 4,977-fixture corpus baseline, and not expected to hit 0 false positives — real pages carry their own unrelated markup errors.
 
 ---
 
@@ -185,5 +191,5 @@ let report = check_with_options(html, options).unwrap();
 
 ## 📜 License & Attributions
 
-- **Code:** MIT License — see [`LICENSE`](LICENSE) or [`LICENSES/MIT.txt`](LICENSES/MIT.txt). This is a [REUSE](https://reuse.software/)-compliant project.
+- **Code:** MIT License — see [`LICENSE`](LICENSE). This is a [REUSE](https://reuse.software/)-compliant project.
 - **Third-Party & Vendored Assets:** the RELAX NG schema and test corpus (`schema/`, `tests/corpus/`) are vendored from [`validator/validator`](https://github.com/validator/validator) under the MIT License, not authored by this project — see [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).

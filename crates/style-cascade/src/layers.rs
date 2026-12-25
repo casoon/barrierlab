@@ -17,6 +17,7 @@ use stylesheet_parse::{Rule as CssRule, Stylesheet};
 
 use crate::media::{Environment, eval};
 use crate::selector::Match;
+use crate::value::tokens;
 
 /// Wohin ein `@layer`-Block führt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -168,17 +169,44 @@ impl LayerTree {
 /// der Kaskade.
 pub(crate) fn gruppe(name: &str, prelude: &str) -> Match {
     match name {
-        // Eine Bedingung für Funktionen, die moderne Browser kennen; nur
-        // das Negierte (Ersatz für alte Browser) greift nicht.
-        "supports" => {
-            if prelude.trim_start().to_ascii_lowercase().starts_with("not") {
-                Match::No
-            } else {
-                Match::Yes
-            }
-        }
+        "supports" => supports(prelude, 0),
         "starting-style" => Match::No,
         _ => Match::Unknown,
+    }
+}
+
+/// `<supports-condition>` (CSS Conditional 3 §6). Jede Abfrage gilt als
+/// erfüllt, denn moderne Browser kennen die Funktionen; nur das Negierte
+/// (Ersatz für alte Browser) greift nicht.
+fn supports(condition: &str, depth: u32) -> Match {
+    // Der Stapel bleibt auch bei `((((…` begrenzt.
+    if depth > 32 {
+        return Match::Unknown;
+    }
+    let t = tokens(condition);
+    match t.as_slice() {
+        [not, x] if not.eq_ignore_ascii_case("not") => supports(x, depth + 1).nicht(),
+        [x] => {
+            if x.get(..4).is_some_and(|k| k.eq_ignore_ascii_case("not(")) {
+                supports(&x[3..], depth + 1).nicht()
+            } else {
+                x.strip_prefix('(')
+                    .and_then(|x| x.strip_suffix(')'))
+                    .map_or(Match::Yes, |innen| supports(innen, depth + 1))
+            }
+        }
+        [first, rest @ ..] if first.ends_with(')') && rest.len() % 2 == 0 => {
+            rest.chunks(2)
+                .fold(supports(first, depth + 1), |acc, paar| {
+                    match paar[0].to_ascii_lowercase().as_str() {
+                        "and" => acc.und(supports(paar[1], depth + 1)),
+                        "or" => acc.oder(supports(paar[1], depth + 1)),
+                        _ => Match::Unknown,
+                    }
+                })
+        }
+        // Eine Deklaration (`display: grid`).
+        _ => Match::Yes,
     }
 }
 

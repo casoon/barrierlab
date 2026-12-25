@@ -33,11 +33,14 @@ export const UNBESTIMMT: PackedColor = 0;
 /**
  * Bit 0: `display: none`. Bit 1: `visibility: hidden`. Bit 2: Stil erfasst.
  * Bit 3: optisch verborgen (`.sr-only`-Muster), siehe `istOptischVerborgen`.
+ * Bit 4: `display: inline`. Bit 5: `display: contents`.
  */
 export const FLAG_DISPLAY_NONE = 1;
 export const FLAG_VISIBILITY_HIDDEN = 2;
 export const FLAG_ERFASST = 4;
 export const FLAG_OPTISCH_VERBORGEN = 8;
+export const FLAG_INLINE = 16;
+export const FLAG_CONTENTS = 32;
 
 /**
  * Formatversion der Layout-Spalte für `withLayout` (`@casoon/a11y-wasm` ab 0.18).
@@ -66,22 +69,43 @@ export interface RenderingColumns {
   layoutFlags: Uint16Array;
   order: Int32Array;
   minWidthPx: Float32Array;
-  /** Vier Werte je Knoten (x, y, Breite, Höhe); Breite `NaN` = nicht erhoben. */
+  /**
+   * Vier Werte je Knoten (x, y, Breite, Höhe) in Dokumentkoordinaten; Breite
+   * `NaN` = nicht erhoben.
+   */
   bounds: Float32Array;
 }
 
-/**
- * Ob die Tabtaste dieses Element erreicht — dieselbe Abgrenzung wie
- * `per_tab_erreichbar` in `a11y-rules`. Nur an solchen Elementen wird
- * Geometrie erhoben: `getBoundingClientRect()` je Knoten kostet so viel wie
- * der ganze Collector.
- */
-export function perTabErreichbar(el: Element): boolean {
-  const tabindex = el.getAttribute("tabindex");
-  if (tabindex !== null && tabindex.trim() !== "" && !Number.isNaN(Number(tabindex))) {
-    return Number(tabindex) >= 0;
+const FORMULARFELDER = new Set(["button", "input", "select", "textarea"]);
+
+/** `disabled` am Feld oder an einem `fieldset`, dessen erste `legend` es nicht enthält. */
+function istDeaktiviert(el: Element): boolean {
+  if (!FORMULARFELDER.has(el.localName)) return false;
+  if (el.hasAttribute("disabled")) return true;
+  for (let kind = el, p = el.parentElement; p !== null; kind = p, p = p.parentElement) {
+    if (p.localName !== "fieldset" || !p.hasAttribute("disabled")) continue;
+    if (kind !== [...p.children].find((k) => k.localName === "legend")) return true;
   }
-  if (el.hasAttribute("disabled")) return false;
+  return false;
+}
+
+/** `tabindex` nach den HTML-Regeln für ganze Zahlen; `null`, wenn keine dasteht. */
+export function tabindexWert(el: Element): number | null {
+  const m = /^[\t\n\f\r ]*([+-]?[0-9]+)/.exec(el.getAttribute("tabindex") ?? "");
+  return m === null ? null : Number(m[1]);
+}
+
+function istEditierbar(el: Element): boolean {
+  const wert = el.getAttribute("contenteditable")?.toLowerCase();
+  return wert === "" || wert === "true" || wert === "plaintext-only";
+}
+
+/** Ob die Tabtaste dieses Element erreicht. */
+export function perTabErreichbar(el: Element): boolean {
+  if (istDeaktiviert(el)) return false;
+  const tabindex = tabindexWert(el);
+  if (tabindex !== null) return tabindex >= 0;
+  if (istEditierbar(el)) return true;
   switch (el.localName) {
     case "a":
     case "area":
@@ -94,9 +118,72 @@ export function perTabErreichbar(el: Element): boolean {
     case "summary":
     case "iframe":
       return true;
+    case "audio":
+    case "video":
+      return el.hasAttribute("controls");
     default:
       return false;
   }
+}
+
+/** Die Rollen, die `a11y-rules` als Zeigerziel wertet. */
+const ZEIGER_ROLLEN = new Set([
+  "button",
+  "link",
+  "checkbox",
+  "radio",
+  "switch",
+  "tab",
+  "menuitem",
+  "menuitemcheckbox",
+  "menuitemradio",
+  "option",
+  "slider",
+  "spinbutton",
+  "treeitem",
+]);
+
+/** Ein Ziel für Zeigeraktionen, wie `is_pointer_target` in `a11y-rules`. */
+function istZeigerziel(el: Element): boolean {
+  const name = el.localName;
+  if (name === "iframe" || name === "frame" || name === "object" || name === "embed") return false;
+  if (perTabErreichbar(el)) return true;
+  if ((name === "a" || name === "area") && el.hasAttribute("href")) return true;
+  if ((FORMULARFELDER.has(name) || name === "summary") && !el.hasAttribute("disabled")) {
+    if (name !== "input" || el.getAttribute("type")?.trim().toLowerCase() !== "hidden") return true;
+  }
+  const rollen = el.getAttribute("role")?.split(/\s+/) ?? [];
+  return rollen.some((r) => ZEIGER_ROLLEN.has(r));
+}
+
+/** Ersetzte Elemente, die den Zielbereich eines Ziels darüber vergrößern. */
+const ERSETZT = new Set(["img", "svg", "video", "canvas", "picture", "object", "embed"]);
+
+/**
+ * Ob eine Regel den Kasten dieses Elements liest: Tabfolge, Zeigerziele, offene
+ * Modale und ersetzte Elemente in einem Ziel. Nur an solchen wird gemessen —
+ * `getBoundingClientRect()` je Knoten kostet so viel wie der ganze Collector.
+ */
+function brauchtKasten(el: Element): boolean {
+  if (perTabErreichbar(el) || istZeigerziel(el)) return true;
+  if (el.localName === "dialog" && el.hasAttribute("open")) return true;
+  if (el.getAttribute("aria-modal")?.toLowerCase() === "true") return true;
+  if (!ERSETZT.has(el.localName)) return false;
+  for (let cur = flatParent(el); cur !== null; cur = flatParent(cur)) {
+    if (istZeigerziel(cur)) return true;
+  }
+  return false;
+}
+
+/**
+ * Der Kasten in Dokumentkoordinaten. Ein fixiertes Element ganz über oder links
+ * vom Fenster ist auch durch Scrollen nicht zu erreichen und behält seine
+ * negativen Werte, damit die Regeln es als außerhalb werten.
+ */
+function imDokument(r: DOMRect, fixiert: boolean, win: Window): [number, number, number, number] {
+  const dx = fixiert && r.right <= 0 ? 0 : win.scrollX;
+  const dy = fixiert && r.bottom <= 0 ? 0 : win.scrollY;
+  return [r.x + dx, r.y + dy, r.width, r.height];
 }
 
 /** Elemente, auf denen gerade eine Animation ohne Ende läuft. */
@@ -120,6 +207,8 @@ function endloseAnimationen(doc: Document): Set<Element> {
  * `pointer-events: none` und wird dabei nicht getroffen.
  */
 function istVerdeckt(el: Element, r: DOMRect, win: Window): boolean {
+  // Ohne Fläche gibt es nichts zu verdecken.
+  if (r.width === 0 || r.height === 0) return false;
   const x = r.left + r.width / 2;
   const y = r.top + r.height / 2;
   if (x < 0 || y < 0 || x >= win.innerWidth || y >= win.innerHeight) return false;
@@ -420,6 +509,8 @@ export function collectRendering(
       verborgen.add(el);
       f |= FLAG_OPTISCH_VERBORGEN;
     }
+    if (stil.display === "inline") f |= FLAG_INLINE;
+    if (stil.display === "contents") f |= FLAG_CONTENTS;
     flags[id] = f;
 
     // Unsichtbares kostet keinen Hintergrund-Aufstieg — das ist der billigste
@@ -439,10 +530,10 @@ export function collectRendering(
     if (endlos.has(el)) l |= LAYOUT_ENDLOS;
     order[id] = Number.parseInt(stil.order, 10) || 0;
     minWidthPx[id] = Number.parseFloat(stil.minWidth) || 0;
-    if (perTabErreichbar(el)) {
+    if (brauchtKasten(el)) {
       const r = el.getBoundingClientRect();
-      bounds.set([r.x, r.y, r.width, r.height], id * 4);
-      if (istVerdeckt(el, r, win)) l |= LAYOUT_VERDECKT;
+      bounds.set(imDokument(r, stil.position === "fixed", win), id * 4);
+      if (perTabErreichbar(el) && istVerdeckt(el, r, win)) l |= LAYOUT_VERDECKT;
     }
     if (stil.position === "fixed" || stil.position === "sticky") {
       const r = el.getBoundingClientRect();
@@ -492,7 +583,12 @@ export function istOptischVerborgen(stil: CSSStyleDeclaration, el: Element): boo
     (stil.clip !== "auto" && stil.clip !== "") ||
     (stil.clipPath !== "none" && stil.clipPath !== "");
   if (winzig && abgeschnitten) return true;
-  return r.right < -1000 || r.bottom < -1000 || r.left > 100000 || r.top > 100000;
+  // Außerhalb des Dokuments, nicht nur des Fensters: Nach dem Scrollen steht
+  // Gelesenes weit darüber. Fixiertes wandert nicht mit.
+  const win = stil.position === "fixed" ? null : el.ownerDocument.defaultView;
+  const dx = win?.scrollX ?? 0;
+  const dy = win?.scrollY ?? 0;
+  return r.right + dx < -1000 || r.bottom + dy < -1000 || r.left > 100000 || r.top > 100000;
 }
 
 /**
@@ -537,7 +633,8 @@ export function measureFocus(
   win: Window,
 ): void {
   const doc = win.document;
-  const vorher = doc.activeElement;
+  let vorher = doc.activeElement;
+  while (vorher?.shadowRoot?.activeElement) vorher = vorher.shadowRoot.activeElement;
 
   for (const [id, el] of idToElement) {
     if (id >= columns.layoutFlags.length) continue;
@@ -545,10 +642,13 @@ export function measureFocus(
     if (!perTabErreichbar(el) || !("focus" in el)) continue;
 
     const stil = win.getComputedStyle(el);
+    const wurzel = el.getRootNode() as Document | ShadowRoot;
+    // Sonst verglichen wir den fokussierten Stand mit sich selbst.
+    if (wurzel.activeElement === el) (el as HTMLElement).blur();
+    if (wurzel.activeElement === el) continue;
     const ohne = fokusStil(stil);
     (el as HTMLElement).focus({ preventScroll: true, focusVisible: true } as FocusOptions);
-    const aktiv = (el.getRootNode() as Document | ShadowRoot).activeElement;
-    if (aktiv !== el) continue;
+    if (wurzel.activeElement !== el) continue;
     const mit = fokusStil(stil);
 
     let l = (columns.layoutFlags[id] ?? 0) | LAYOUT_FOKUS_GEMESSEN;

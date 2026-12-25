@@ -2,7 +2,7 @@
 //! Eigenschaften betrifft, die die Kaskade auswertet. Es steht unter jeder
 //! Angabe der Seite.
 
-use a11y_dom::{Node, ancestors};
+use a11y_dom::{Node, ancestors, in_svg};
 
 use crate::color::parse_color;
 use crate::shorthand::Expanded;
@@ -82,6 +82,19 @@ fn alte_farbe(v: &str) -> Expanded {
     Expanded::Unknown
 }
 
+/// Eine Farbe in einem SVG-Präsentationsattribut, in CSS-Syntax.
+fn svg_color(v: &str) -> Expanded {
+    let v = v.trim();
+    let keyword = ["inherit", "initial", "unset", "currentcolor"]
+        .iter()
+        .any(|k| v.eq_ignore_ascii_case(k));
+    if keyword || parse_color(v, false).is_some() {
+        Expanded::Set(v.to_string())
+    } else {
+        Expanded::Unknown
+    }
+}
+
 /// Darstellungsattribute (HTML „Rendering", Presentational hints): wirken
 /// wie eine Angabe des Autors mit Spezifität 0, unter jeder Regel.
 pub(crate) fn hint<'a, N: Node<'a>>(n: N, prop: &str) -> Option<Expanded> {
@@ -104,6 +117,10 @@ pub(crate) fn hint<'a, N: Node<'a>>(n: N, prop: &str) -> Option<Expanded> {
             .attr("background")
             .filter(|b| !b.trim().is_empty())
             .map(|_| Expanded::Set("url(#)".to_string())),
+        // SVG 2 §6.6: `color` ist auch ein Präsentationsattribut.
+        "color" if n.has_attr("color") && (in_svg(n) || t == "foreignobject") => {
+            n.attr("color").map(svg_color)
+        }
         "color" if t == "font" => n.attr("color").map(alte_farbe),
         "color" if t == "body" => n.attr("text").map(alte_farbe),
         "color" if matches!(t, "a" | "area") && n.has_attr("href") => ancestors(n)

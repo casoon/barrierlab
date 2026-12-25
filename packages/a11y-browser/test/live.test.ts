@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
 
 import { mergeSubtrees, minimaleWurzeln } from "../src/live.ts";
+import type { Report } from "../src/report.ts";
 import { scan } from "../src/scan.ts";
 import { initWasm, parse } from "./helpers.ts";
 
@@ -126,5 +127,27 @@ describe("mergeSubtrees", () => {
     const nachher = mergeSubtrees(vorher, [{ wurzel: bereich, ergebnis: scan(bereich) }]);
 
     assert.deepEqual(kennungen(nachher).filter(istDokumentweit), dokumentweit);
+  });
+});
+
+describe("Zusammenfassung nach dem Einfügen", () => {
+  it("zählt Schweregrade nur über Probleme und verträgt fehlende rule_runs", () => {
+    const doc = parse(SEITE);
+    const vorher = scan(doc.documentElement);
+    const bericht = vorher.documents[0]?.report as Report;
+    delete bericht.rule_runs;
+    bericht.findings.push(
+      { rule_id: "a/untested", outcome: "untested", severity: "critical", message: "m" },
+      { rule_id: "a/pass", outcome: "pass", severity: "critical", message: "m" },
+    );
+    const bereich = doc.getElementById("bereich") as Element;
+    const erwartet = bericht.findings.filter(
+      (f) => (f.outcome === "fail" || f.outcome === "review") && f.severity === "critical",
+    ).length;
+
+    const nachher = mergeSubtrees(vorher, [{ wurzel: bereich, ergebnis: scan(bereich) }]);
+    const summary = nachher.documents[0]?.report.summary;
+    assert.equal(summary?.critical, erwartet);
+    assert.equal(summary?.rules_not_run, 0);
   });
 });

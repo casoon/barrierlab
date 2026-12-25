@@ -2,7 +2,7 @@
 
 Accessibility rules, generic over the document model from
 [`a11y-dom`](https://crates.io/crates/a11y-dom). Part of
-[a11y-core](https://github.com/casoon/a11y-core).
+[barrierlab](https://github.com/casoon/barrierlab).
 
 One rule set, several surfaces: build time, CI/crawl and the live page — with
 identical rule IDs and identical JSON.
@@ -26,9 +26,9 @@ let doc = Arena::builder()
 let report = run(&doc);
 assert!(report.findings.iter().any(|f| f.rule_id == "images/alt-missing"));
 
-// Not judged: the tier 2 and tier 3 rules, because this host provides neither
-// semantics nor rendering.
-assert_eq!(report.summary.rules_not_run, 7);
+// Not judged: the tier 2 and tier 3 rules and the stylesheet rules, because this
+// host provides neither semantics nor rendering nor stylesheets.
+assert_eq!(report.summary.rules_not_run, 71);
 ```
 
 With a host that implements `Semantics`, those rules run via `run_with_semantics`;
@@ -67,8 +67,8 @@ and every finding must have a matching note.
 The full list of rule IDs, with tier, WCAG criterion and default severity, is on
 the [rules reference page](https://casoon.github.io/barrierlab/docs/a11y/reference/regeln/);
 `examples/a11y/rules.json` is its machine-readable source. At the time of writing
-there are 152: 95 in tier 1 (structure), 35 in tier 2 (semantics), 17 in tier 3
-(rendering) and 5 for stylesheets.
+there are 183: 112 in tier 1 (structure), 38 in tier 2 (semantics), 24 in tier 3
+(rendering) and 9 for stylesheets.
 
 Not every missing landmark is a violation: `main` must be present, but a page may
 do without navigation. `landmarks/navigation-missing`, `landmarks/banner-missing`,

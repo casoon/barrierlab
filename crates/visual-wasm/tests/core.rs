@@ -3,6 +3,7 @@
 use a11y_report::{NotRun, Outcome, Report};
 use visual_wasm::{
     BaselineResult, Capture, Columns, build_boxes, flag, parse_locale, run_audit_geometry,
+    run_audit_geometry_with_font_sizes,
 };
 
 const VIEWPORT: [f32; 4] = [0.0, 0.0, 100.0, 100.0];
@@ -276,7 +277,7 @@ fn baseline_match_regressed_dimension_and_missing() {
     assert!(same.report.findings.is_empty());
 
     let mut other = white.clone();
-    for px in other.chunks_exact_mut(4).take(120) {
+    for px in other.as_chunks_mut::<4>().0.iter_mut().take(120) {
         px.copy_from_slice(&[0, 0, 0, 255]);
     }
     let r = diff(&c, &other, 20, 20, &[]);
@@ -488,4 +489,38 @@ fn inconsistent_top_node_columns_are_errors_not_panics() {
         bar_over_link(&[i32::MAX, i32::MAX], &[]).is_err(),
         "overflowing counts"
     );
+}
+
+/// Ein 4 px hoher Textrest bei 20 px Schrift überlappt nichts Lesbares.
+#[test]
+fn font_sizes_reach_the_layout_rules() {
+    let n = ids(&["a", "b"]);
+    let p = [-1, -1];
+    let r = [0.0, 0.0, 50.0, 4.0, 0.0, 0.0, 50.0, 4.0];
+    let f = [flag::IS_TEXT; 2];
+    let cols = Columns {
+        node_ids: &n,
+        parent_idx: &p,
+        rects_xywh: &r,
+        flags: &f,
+        ..Columns::default()
+    };
+    let overlaps = |report: Report| {
+        report
+            .findings
+            .iter()
+            .any(|x| x.rule_id == "visual/text-overlap")
+    };
+    assert!(overlaps(run_audit_geometry(VIEWPORT, &cols, None).unwrap()));
+    for sizes in [&[20.0f32, 20.0][..], &[]] {
+        let geometry = run_audit_geometry_with_font_sizes(VIEWPORT, &cols, sizes, None).unwrap();
+        let pixels = capture(100, 100, 1.0, [255; 4])
+            .run_audit_with_font_sizes(VIEWPORT, &cols, sizes, None)
+            .unwrap();
+        assert_eq!(overlaps(geometry), sizes.is_empty());
+        assert_eq!(overlaps(pixels), sizes.is_empty());
+    }
+    for bad in [&[20.0f32][..], &[f32::NAN, 0.0], &[-1.0, 0.0]] {
+        assert!(run_audit_geometry_with_font_sizes(VIEWPORT, &cols, bad, None).is_err());
+    }
 }

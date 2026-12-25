@@ -36,6 +36,14 @@ jobs:
       - run: cargo test -p a11y-wasm --no-default-features
       - run: cargo test --workspace
 
+      # Jeder Mutationskatalog muss noch auf genau eine Stelle passen; der
+      # Mutationslauf selbst laeuft nur von Hand.
+      - name: Mutationskataloge
+        run: |
+          for katalog in crates/*/tests/mutations; do
+            python3 xtask/mutate.py --check "${katalog%/tests/mutations}"
+          done
+
       # Feature-Kombinationen, die `--workspace` (Features vereinigt) nicht einzeln baut.
       - name: Feature-Matrix
         run: |
@@ -56,6 +64,10 @@ jobs:
           check -p html-conform --all-features
           check -p schematron-engine --no-default-features
           check -p schematron-engine --all-features
+
+      # Das zweite vorkompilierte Schema prueft `--workspace` nicht: ohne das Feature
+      # gibt es den Test nicht, und das Schema veraltet unbemerkt.
+      - run: cargo test -p html-conform --features rdfa-lite --lib prebuilt_
 
       # Der Differentialtest gegen vnu ist #[ignore] (im Debug-Build zu langsam);
       # er ist das Gate fuer False Positives/Negatives und die Befundklassen
@@ -114,6 +126,7 @@ jobs:
         with:
           tool: wasm-bindgen-cli@0.2.128,wasm-opt
       - run: node packages/a11y-wasm/build.mjs
+      # Groessenbudget: build.mjs bricht bei Ueberschreitung ab.
       # 205 KB seit 22.11.2026 (Entscheidung des Nutzers): gemessen 200,8 KB gzip
       # mit der Fokusauswertung je Element, der Beschreibungsregel und F91.
       # 200 KB seit 17.11.2026 (Entscheidung des Nutzers): Messspalte fuer die
@@ -133,17 +146,6 @@ jobs:
       # angehoben (Entscheidung vom 01.10.2026): alle Regeln sollen auch in der
       # laufenden Seite (LiveAudit) greifen, die deutschen Texte bleiben drin.
       # Vorher 110 KB seit B1 (30.09.2026).
-      - name: Groessenbudget (205 KB gzip)
-        run: |
-          python3 - <<'EOF'
-          import gzip, sys
-          p = "packages/a11y-wasm/pkg/a11y_wasm_bg.wasm"
-          raw = open(p, "rb").read()
-          gz = len(gzip.compress(raw, 9)) / 1024
-          print(f"{len(raw)/1024:.1f} KB roh, {gz:.1f} KB gzip")
-          if gz > 205:
-              sys.exit(f"Budget ueberschritten: {gz:.1f} KB gzip > 205 KB")
-          EOF
       # Smoke-/Vertragstests gegen das gebaute Modul.
       - run: npm test
         working-directory: packages/a11y-wasm
@@ -184,7 +186,7 @@ jobs:
 
   node:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       # Ohne version: Die Action nimmt packageManager aus der package.json.
@@ -195,7 +197,34 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # @casoon/a11y-browser bindet die wasm-Pakete aus dem Workspace ein
+      # (linkWorkspacePackages), deshalb wird ihr pkg/ vorher gebaut.
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2
+        with:
+          tool: wasm-bindgen-cli@0.2.128,wasm-opt
+      - run: node packages/a11y-wasm/build.mjs
+      - run: node packages/visual-wasm/build.mjs
       # @casoon/a11y-browser: tsc-Bau (dist/), Typpruefung und jsdom-Tests.
       - run: pnpm --filter @casoon/a11y-browser build
       - run: pnpm --filter @casoon/a11y-browser typecheck
       - run: pnpm --filter @casoon/a11y-browser test
+
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # rehype-mermaid rendert die Diagramme zur Bauzeit in einem Browser; wie
+      # in pages.yml ohne --with-deps.
+      - run: pnpm --filter barrierlab-site exec playwright install chromium
+      - run: pnpm --filter barrierlab-site build

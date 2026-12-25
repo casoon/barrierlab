@@ -22,7 +22,7 @@ use crate::output::{findings, line_column, not_checked_reason, notes, ranges};
 
 const SCHEMA: &str =
     "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json";
-const HELP_URI: &str = "https://casoon.github.io/html-conform/docs/guides/rule-ids/";
+const HELP_URI: &str = "https://casoon.github.io/barrierlab/docs/html-conform/guides/rule-ids/";
 
 fn fnv1a(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, &b| {

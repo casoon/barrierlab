@@ -95,7 +95,10 @@ pub fn draw_annotations(img: &mut RgbaImage, annotations: &[Annotation]) {
         draw_frame_and_fill(img, a);
     }
     for a in annotations {
-        if let Some(n) = a.badge_index {
+        if let Some(n) = a.badge_index
+            && a.rect.width > 0
+            && a.rect.height > 0
+        {
             draw_badge(img, a.rect.x, a.rect.y, n, a.stroke);
         }
     }

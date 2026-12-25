@@ -2,7 +2,7 @@
 
 WAI-ARIA Accessible Name and Description Computation in Rust, generic over the
 document model from [`a11y-dom`](https://crates.io/crates/a11y-dom). Part of
-[a11y-core](https://github.com/casoon/a11y-core).
+[barrierlab](https://github.com/casoon/barrierlab).
 
 An implementation of [accname 1.2](https://w3c.github.io/accname/) and the naming
 rules of [HTML-AAM 1.0](https://www.w3.org/TR/html-aam-1.0/) — written against

@@ -10,6 +10,25 @@ abweichen, steht je Schritt in
 
 ## [Unreleased]
 
+### Added
+
+- **Bewegung:** `motion/long-animation` meldet als Prüfhinweis eine endliche Animation von mehr als fünf Sekunden ohne Bedienelement zum Anhalten (WCAG 2.2.2); ohne gemessene Dauer (`Rendering::finite_animation_s`) ist die Regel nicht gelaufen (casoon/barrierlab#359).
+
+### Changed
+
+- **Kontrast abgedunkelter Folien:** Text unter `aria-hidden="true"`, der bei Deckkraft unter 1 die Schwelle verfehlt, ist `contrast/text-undetermined` statt `contrast/text-insufficient`, und `contrast/text-enhanced` ist dort ungeprüft statt verfehlt (casoon/barrierlab#363).
+
+### Fixed
+
+- **Zielgrößen:** `targets/size` und `targets/size-enhanced` stehen als `not_run: capability_missing` im Bericht, wenn es Zeigerziele gibt, der Host aber an keinem Element `bounds` misst; vorher galten sie dort als gelaufen ohne Befund.
+- **Textkontrast:** Gibt es Text und lässt sich für keinen ein Farbpaar bestimmen, sind `contrast/text-insufficient` und `contrast/text-enhanced` nicht gelaufen (`capability_missing`); die Befunde `contrast/text-undetermined` bleiben.
+- **Bedienelementkontrast:** Ist die Farbe der Grenze eines selbst gezeichneten Bedienelements unbekannt, meldet `contrast/control-undetermined` das, statt das Element zu übergehen.
+- **Kontrast:** `label for` und `aria-labelledby` eines inaktiven Bedienelements gelten nur im eigenen Baumbereich; eine gleiche ID in einer Shadow Root nimmt keine Beschriftung mehr aus.
+- **Vermerke:** Eine Regel, der eine Messung fehlt und die trotzdem Befunde hat (`<marquee>`, `onclick`), steht als gelaufen mit ihrer Zahl und dem Vermerk als Begründung im Bericht, nicht als nicht gelaufen mit null Befunden.
+- **Tastatur:** Ein inaktives Formularfeld ist auch mit `tabindex` nicht per Tab erreichbar, ebenso unter `fieldset disabled` außerhalb der ersten `legend`; Elemente mit `contenteditable` und `audio`/`video` mit `controls` sind es.
+- **Links:** `links/ambiguous-name` meldet in Dokumentreihenfolge.
+- **Tabellen:** Kopfzellen und Zeilen verschachtelter Tabellen zählen nicht zur äußeren.
+
 ## [0.31.12] - 2026-12-16
 
 ### Fixed

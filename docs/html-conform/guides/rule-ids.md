@@ -30,7 +30,7 @@ out of the report.
 Tokenizer errors are covered completely, tree-construction errors in part: stray end tags
 such as `</div>`, ignored start tags and misnested `<b><i>…</b></i>` are reported, but an end
 tag that closes an element with others still open inside it (`<div><span></div>`) is not. See
-[Comparison with vnu](../vnu-comparison/#not-covered-or-different).
+[Comparison with vnu](vnu-comparison.md#not-covered-or-different).
 
 ## `schema.html5`
 
@@ -67,6 +67,11 @@ When a document declares a policy with `<meta http-equiv="Content-Security-Polic
 inline script and style content is checked against `script-src` and `style-src`, each falling
 back to `default-src`. Several meta policies apply cumulatively. A violation is a warning:
 the document is still conforming HTML, but a browser would block that content.
+
+As in a browser, a policy counts only if its `meta` element is a child of `head`, and it
+applies to the content that follows it. Data blocks such as
+`<script type="application/ld+json">` and `nomodule` classic scripts are not executed and are
+not reported.
 
 The model is deliberately narrow. `'unsafe-inline'` allows inline content, except that it is
 ignored once the source list has a nonce or hash source. An inline `<script>` or `<style>` whose

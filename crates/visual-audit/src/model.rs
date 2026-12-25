@@ -49,19 +49,21 @@ pub struct VisualBox {
     pub font_size_px: Option<f32>,
     pub font_weight: Option<u16>,
     /// Ziel steht im Fließtext oder seine Größe wird von der Zeilenhöhe
-    /// fremden Textes bestimmt (WCAG 2.5.8, Ausnahme „Inline“). Ausgenommen.
+    /// fremden Textes bestimmt (WCAG 2.5.8, Ausnahme „Inline“). Wie
+    /// `text_color`, `font_weight`, `inline_level`, `native_control`,
+    /// `essential` und `destination` wertet keine Regel dieses Crates das Feld
+    /// aus.
     pub in_running_text: bool,
     /// Das Ziel ist inline-artig (`display: inline*`), der Host konnte aber
-    /// nicht entscheiden, ob es in einem Satz steht. Ein zu kleines Ziel wird
-    /// dann `Review` statt `Fail`.
+    /// nicht entscheiden, ob es in einem Satz steht.
     pub inline_level: bool,
     /// Vom Browser gesteuertes Bedienelement, ohne Autorenstil (Ausnahme
-    /// „User agent control“). Ausgenommen.
+    /// „User agent control“).
     pub native_control: bool,
-    /// Die Darstellung ist wesentlich (Ausnahme „Essential“). Ausgenommen.
+    /// Die Darstellung ist wesentlich (WCAG 2.5.8, Ausnahme „Essential“).
     pub essential: bool,
-    /// Ziel eines Links (`href`), aufgelöst; Grundlage der Ausnahme
-    /// „Equivalent“. `None` für alles, was kein Link ist, und für Verweise,
+    /// Ziel eines Links (`href`), aufgelöst (WCAG 2.5.8, Ausnahme
+    /// „Equivalent“). `None` für alles, was kein Link ist, und für Verweise,
     /// deren Fragment die ganze Funktion ist (`#`, `#abschnitt`).
     pub destination: Option<String>,
     /// Die Box gehört zu zweidimensionalem Inhalt (Datentabelle, Karte,

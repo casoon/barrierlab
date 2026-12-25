@@ -5,6 +5,10 @@ Alle nennenswerten Änderungen an `audit-score` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Fixed
+
+- **gate:** Eine Schwelle, die sich nicht vergleichen lässt (`NaN`), besteht nicht mehr, sondern löst `Fail` bzw. `Warn` ihrer Prüfung aus.
+
 ## [0.1.0] - 2026-12-03
 
 ### Added
