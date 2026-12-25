@@ -48,6 +48,9 @@
 //! datierte URLs, Teil-Sitemaps nach Art, Medien, `lastmod`-Verteilung, und
 //! eine über die Bereiche verteilte Stichprobe.
 //!
+//! `sitemap` (feature `sitemap`) — reads sitemap XML: URL set or index,
+//! entries with `loc`, `lastmod` and extension counts.
+//!
 //! Weitere Familien folgen einzeln. Jede wird vorher darauf geprüft, ob sie
 //! wirklich dieselbe Frage stellt: bei „Security" etwa sah die Namensgleichheit
 //! nach Doppelung aus, tatsächlich prüft ein Werkzeug HTTP-Header und das
@@ -60,6 +63,8 @@ pub mod meta;
 pub mod render_blocking;
 pub mod robots;
 pub mod site_structure;
+#[cfg(feature = "sitemap")]
+pub mod sitemap;
 pub mod social;
 pub mod structured_data;
 pub mod tech;

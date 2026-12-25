@@ -12,6 +12,14 @@ description = "Shared evaluation for web audits: robots.txt rules and bot classi
 keywords = ["robots-txt", "seo", "audit", "opengraph", "ai-crawler"]
 readme = "README.md"
 
+[features]
+# Sitemap XML parser (module `sitemap`).
+sitemap = ["dep:quick-xml"]
+
+[package.metadata.docs.rs]
+all-features = true
+
 [dependencies]
+quick-xml = { workspace = true, optional = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

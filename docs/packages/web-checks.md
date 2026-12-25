@@ -12,7 +12,8 @@ auditmysite via a live page in Chrome, astro-post-audit via a built
 
 On [crates.io](https://crates.io/crates/web-checks), used by auditmysite and
 astro-post-audit. Families `robots`, `meta`, `social`, `structured_data`, `hreflang`,
-`third_party`, `tech` and `site_structure`. The last two serve the site profile of
+`third_party`, `tech`, `site_structure` and `sitemap` (behind the feature of the
+same name). `tech` and `site_structure` serve the site profile of
 auditmysite (casoon/auditmysite#1291) and so far have one consumer. More follow individually; render-blocking was examined and stays out (shared, it would be about
 five lines, the rest are different checks).
 
@@ -215,6 +216,129 @@ Confirmed as intended (casoon/barrierlab#280): `has_self_reference` ignores `x-d
 
 `is_blocking_script(type, async, defer)`: a classic script (no `type` or a JavaScript MIME type, any capitalization) without `async` and `defer`. `type="module"` is deferred like `defer` and never blocks, data blocks (`application/ld+json`, `importmap`, …) are not executed. `is_blocking_stylesheet_media(media)`: blocking for no, empty, `all` and `screen` media. The host collects the elements; wording and severity stay with the host.
 
+## Sitemap XML
+
+Reads one sitemap document ([protocol](https://www.sitemaps.org/protocol.html))
+from a string. It is behind the feature `sitemap`, off by default, which adds
+`quick-xml`. A tree parser does not fit: real sitemaps use prefixes such as
+`image:image` without declaring them, and both hosts accept that.
+
+`sitemap::parse` returns the `Kind` (`UrlSet` or `Index`) and the entries in
+document order: `loc` (trimmed, entities and CDATA resolved), `lastmod` as
+written (`site_structure::Date::parse_w3c` reads it) and the counts of `image`,
+`video` and `news` elements under any prefix. Following child sitemaps, limits on
+documents and URLs, joining URLs and decompression stay with the host. The module
+documentation has the exact reading rules.
+
+| Error | Input |
+|---|---|
+| `NotASitemap` | first element is not `urlset` or `sitemapindex` (HTML page, RSS), or there is none |
+| `Malformed` | not well-formed: mismatched end tag, unescaped `&` |
+| `Truncated` | the input ends inside the document |
+| `EmptyIndex` | an index without entries; an empty URL set is no error |
+
+How this differs from the hosts' own readers today:
+
+| Input | astro-post-audit | auditmysite | `sitemap::parse` |
+|---|---|---|---|
+| Cut off between two elements | accepted | complete `loc`s read | `Truncated` |
+| Cut off inside a tag | XML error | complete `loc`s read | `Truncated` |
+| Unescaped `&` | XML error | read | `Malformed` |
+| `&amp;` in `loc` | resolved | kept as `&amp;` | resolved |
+| Unknown entity (`&nbsp;`) | dropped | kept | kept |
+| CDATA in `lastmod` | resolved | kept with the CDATA markers | resolved |
+| Well-formed HTML page or RSS | empty URL set | HTML: error; RSS: empty | `NotASitemap` |
+| Index without entries | accepted | error | `EmptyIndex` |
+| Prefixed protocol elements (`sm:urlset`) | no URLs | error | read |
+| Empty `<loc></loc>` | empty URL | skipped | skipped |
+| Image, video, news elements | not read | counted | counted |
+
+## AI crawler policy
+
+`robots` answers what a robots.txt asks of AI crawlers: which class a bot belongs
+to and whether it is blocked fully, partially or not at all.
+
+A robots.txt is a request, not an enforcement: it is not a form of access
+authorization (RFC 9309), and a crawler that ignores it still gets the pages.
+Keeping a bot out takes server or CDN rules.
+
+| `BotClass` | What the registry means by it | Examples |
+|---|---|---|
+| `AiTraining` | collects training data | `GPTBot`, `ClaudeBot`, `CCBot` |
+| `AiCitation` | indexes for AI search answers that cite their sources; a block costs visibility there | `OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot` |
+| `UserFetch` | fetches a page because a user asked an assistant or agent for it | `ChatGPT-User`, `Claude-User`, `Perplexity-User` |
+| `SearchEngine` | search engine crawler | `Googlebot`, `Bingbot`, `Applebot` |
+| `Archive` | web archive | `ia_archiver`, `archive.org_bot` |
+| `AiMixed` | both training and answers or grounding | `Google-Extended`, `meta-externalagent` |
+| `UnknownAi` | unverified scrapers and SEO bots | `Timpibot`, `AhrefsBot` |
+| `General` | known bot without AI relation | `LinkedInBot`, `TwitterBot` |
+
+`classify_bot` also returns `Wildcard` for `*` and `Unknown` for a name the
+registry does not have. `robots::known_bots()` lists the registry.
+
+The group that applies to a bot comes from `RobotsTxt::effective_group`:
+
+- Names are compared case-insensitively. A group applies when its `User-agent`
+  value is a prefix of the bot's name; the longest such value wins. RFC 9309
+  2.2.1 speaks of matching the product token; with the prefix rule a group for
+  `Applebot` also applies to `Applebot-Extended` when that bot has no group of
+  its own.
+- All groups with that name are combined.
+- Without such a group the `*` groups apply, combined. A bot with its own group
+  does not inherit the `*` rules.
+- Without either, nothing is blocked.
+
+`Group::block_scope` then gives `Full` (`Disallow: /` without an `Allow`
+exception), `Partial(paths)` (some paths, or everything with exceptions) or
+`None`. `Content-Signal:` lines are kept as written in
+`RobotsTxt::content_signals`; they are not interpreted and not tied to a group.
+
+The registry is a snapshot, not a census. It follows the operators'
+documentation as of web-checks 0.9.0 (2026-11-28); `UserFetch` and `Archive`
+are separate classes since 0.10.0. Vendors rename and add crawlers.
+
+The example `ai_crawlers` reads a robots.txt from a path or stdin and prints one
+line per known bot:
+
+```sh
+cargo run -p web-checks --example ai_crawlers -- robots.txt
+```
+
+For this file
+
+```text
+User-agent: *
+Disallow: /admin/
+
+User-agent: GPTBot
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: Applebot
+Disallow: /private/
+
+Content-Signal: ai-train=no, search=yes, ai-input=yes
+```
+
+the output contains these lines (excerpt):
+
+```text
+bot                           class         blocked  rules of
+applebot                      SearchEngine  partial  Applebot (/private/)
+gptbot                        AiTraining    full     GPTBot
+claudebot                     AiTraining    full     ClaudeBot
+applebot-extended             AiTraining    partial  Applebot (/private/)
+ccbot                         AiTraining    partial  * (/admin/)
+oai-searchbot                 AiCitation    no       OAI-SearchBot
+chatgpt-user                  UserFetch     partial  * (/admin/)
+
+Content signals:
+  ai-train=no, search=yes, ai-input=yes
+```
+
 ## Public surface
 
 | Entry | Purpose |
@@ -254,6 +378,8 @@ Confirmed as intended (casoon/barrierlab#280): `has_self_reference` ignores `x-d
 | `site_structure::select_sample` → `Sample` | up to N URLs spread over the sections (homepage first), or the first N when there are fewer than two sections; names the `SampleMethod` |
 | `site_structure::classify_sitemap_name` → `SitemapKind` | kind of a child sitemap from its file name (WordPress core, Yoast/Rank Math, Jetpack, Shopify) |
 | `site_structure::Date` | calendar date of a W3C `lastmod`, day differences |
+| `robots::known_bots` | the bot registry as `(name, BotClass)` |
+| `sitemap::parse` → `Sitemap { kind, entries }`, `Error` | one sitemap XML document (feature `sitemap`) |
 
 ## Limits
 

@@ -5,6 +5,11 @@ Alle nennenswerten Änderungen an `web-checks` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Added
+
+- **sitemap:** Modul `sitemap` hinter dem Feature `sitemap` (ohne Voreinstellung, zieht `quick-xml`): `parse` liest ein Sitemap-XML (URL-Menge oder Index) mit `loc`, `lastmod` und den Zahlen der Bild-, Video- und News-Erweiterungen und unterscheidet in `Error` „keine Sitemap“, fehlerhaftes und abgeschnittenes XML und einen Index ohne Einträge.
+- **robots:** `known_bots()` liefert die Bot-Liste mit ihrer Einordnung; Beispiel `ai_crawlers` und Abschnitt zur KI-Crawler-Regelung in README und Paketseite.
+
 ### Fixed
 
 - **robots:** Leerzeilen beenden keine Regelgruppe mehr (RFC 9309 2.1); `User-agent`-Zeilen, die nur eine Leerzeile trennt, teilen sich die folgenden Regeln.
