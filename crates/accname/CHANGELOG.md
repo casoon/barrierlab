@@ -7,6 +7,11 @@ Repository `casoon/a11y-core`.
 
 ## [Unreleased]
 
+### Added
+
+- **Einstieg ab HTML:** Beispiel `examples/from_html.rs` gibt Rolle, Name und Beschreibung der Bedienelemente eines Formulars aus; README und Paketseite nennen die Abhängigkeiten, die Grenzen ohne Rendering und den WPT-Stand.
+- **Doku auf Englisch:** Rustdoc und Kommentare im Quelltext; die Schrittbuchstaben sind als die von accname 1.1 ausgewiesen.
+
 ### Changed
 
 - **Namensverbot:** Ein Element, dessen Rolle keinen Namen erlaubt, bekommt auch über `aria-labelledby` und `title` keinen (accname 1.2, „Initialization"); `title` wird dann zur Beschreibung.

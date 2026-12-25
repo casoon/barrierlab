@@ -14,5 +14,7 @@ categories.workspace = true
 a11y-dom = { workspace = true }
 
 [dev-dependencies]
-# Nur für Tests: der WPT-Korpus liegt als HTML vor.
+# Nur für Tests und Beispiele: der WPT-Korpus und `examples/from_html.rs` gehen
+# von HTML aus.
+a11y-dom = { workspace = true, features = ["html5-parser"] }
 html5-parser = { workspace = true }
