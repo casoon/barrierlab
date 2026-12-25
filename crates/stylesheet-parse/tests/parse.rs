@@ -11,11 +11,7 @@ fn style(rule: &Rule) -> &StyleRule {
 }
 
 fn decl(name: &str, value: &str) -> Declaration {
-    Declaration {
-        name: name.into(),
-        value: value.into(),
-        important: false,
-    }
+    Declaration::new(name, value, false)
 }
 
 fn only_style(css: &str) -> StyleRule {

@@ -20,7 +20,7 @@ runtime-compile = []
 # the crate tarball either way; without the feature it is not compiled in.
 rdfa-lite = []
 # Builds the `html-conform` command-line binary. Adds no dependency.
-cli = []
+cli = ["a11y-report/sarif"]
 
 [dependencies]
 a11y-report = { workspace = true }

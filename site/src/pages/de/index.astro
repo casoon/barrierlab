@@ -181,7 +181,7 @@ const { outcome } = scan.diffAgainst(
   <Split
     index="05"
     title="Ein Befundformat für alle Prüfungen"
-    lead="Barrierefreiheit, Konformanz, visuelle und Web-Checks berichten über `a11y-report`: stabiles JSON mit Regel-ID, Ergebnis, Schweregrad, Fundstelle, WCAG-Kriterien und Link zur Regeldoku. Berichte verschiedener Werkzeuge lassen sich ohne Übersetzung zusammenführen."
+    lead="Barrierefreiheit, Konformanz, visuelle und Web-Checks berichten über `a11y-report`: stabiles JSON mit Regel-ID, Ergebnis, Schweregrad, Fundstelle, WCAG-Kriterien und Link zur Regeldoku, dazu SARIF-Ausgabe für Code Scanning. Berichte verschiedener Werkzeuge lassen sich ohne Übersetzung zusammenführen."
     links={[{ label: 'Das Befundmodell', href: url('docs/a11y/concepts/befunde/') }]}
   >
     <CodeBlock
@@ -211,7 +211,7 @@ const { outcome } = scan.diffAgainst(
       {
         icon: 'web',
         title: 'web-checks',
-        body: 'robots.txt, Meta-Längen, Open Graph und Twitter Cards, strukturierte Daten, hreflang.',
+        body: 'robots.txt und KI-Crawler, Sitemaps, Meta-Längen, Open Graph und Twitter Cards, strukturierte Daten, hreflang.',
       },
       {
         icon: 'sr',

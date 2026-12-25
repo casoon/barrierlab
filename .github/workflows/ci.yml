@@ -35,6 +35,10 @@ jobs:
       - run: cargo clippy -p a11y-wasm --all-targets --no-default-features -- -D warnings
       - run: cargo test -p a11y-wasm --no-default-features
       - run: cargo test --workspace
+      # Module und Beispiele hinter Features, die `--workspace` nicht einschaltet
+      # (SARIF, Sitemap, PNG).
+      - run: cargo clippy -p a11y-report -p web-checks -p pixel-diff --all-targets --all-features -- -D warnings
+      - run: cargo test -p a11y-report -p web-checks -p pixel-diff --all-features
 
       # Jeder Mutationskatalog muss noch auf genau eine Stelle passen; der
       # Mutationslauf selbst laeuft nur von Hand.

@@ -234,6 +234,26 @@ CSS text of each sheet to `stylesheet_parse::parse_stylesheet` and the report of
 with `NotRun::CapabilityMissing`. Where the text comes from is up to the
 host: from `document.styleSheets` in the browser or from the files of a build.
 
+A finding that comes from a stylesheet declaration names it as evidence: `source`
+`css_property`, `field` `declared_at`, `value` `source:line:column` (line and column of the
+property name, from 1). `source` is `Stylesheet::source` if the host sets it (the URL of the
+import for a rule that `style_cascade::expand_imports` brought in), else `stylesheet n` after the
+sheet's place in the slice passed to `run_stylesheets`, from 1. A finding that rests on several
+declarations has one entry per place, each place once:
+
+| Finding | Places |
+|---|---|
+| `focus/outline-removed` | the `outline` declarations behind the up to three selectors in the message |
+| `motion/reduced-motion-ignored` | the `animation` or `transition` declarations behind the up to three examples |
+| `orientation/content-hidden` | the `display` or `visibility` declarations behind the up to three examples |
+| `orientation/locked` | the `transform` and `rotate` declarations that apply in the two orientations |
+| `text/justified` | up to three `text-align` declarations |
+| `text/line-height-tight` | the `line-height` declaration of the value in the message |
+
+The place is not in `Location::position`: that enters `Finding::id`, which would then change with
+every edit above the declaration. A value from a `style` attribute has no place, so the
+`text-spacing/*` findings, which read only that attribute, carry none.
+
 Whether a rule applies on this page is decided by the selector match of
 `style-cascade` (subset of Selectors Level 4; states and
 pseudo-elements count as satisfied, unknown things such as a nested `:has()` as a possible

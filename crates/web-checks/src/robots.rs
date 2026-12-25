@@ -244,6 +244,25 @@ const UNKNOWN_AI_BOTS: &[&str] = &[
 
 const GENERAL_BOTS: &[&str] = &["linkedinbot", "twitterbot"];
 
+const REGISTRY: [(&[&str], BotClass); 8] = [
+    (SEARCH_BOTS, BotClass::SearchEngine),
+    (AI_TRAINING_BOTS, BotClass::AiTraining),
+    (AI_CITATION_BOTS, BotClass::AiCitation),
+    (USER_FETCH_BOTS, BotClass::UserFetch),
+    (AI_MIXED_BOTS, BotClass::AiMixed),
+    (ARCHIVE_BOTS, BotClass::Archive),
+    (UNKNOWN_AI_BOTS, BotClass::UnknownAi),
+    (GENERAL_BOTS, BotClass::General),
+];
+
+/// The bots of the registry [`classify_bot`] uses, as lowercase names with
+/// their class, grouped by class.
+pub fn known_bots() -> impl Iterator<Item = (&'static str, BotClass)> {
+    REGISTRY
+        .into_iter()
+        .flat_map(|(names, class)| names.iter().map(move |name| (*name, class)))
+}
+
 /// Ordnet einen `User-agent` ein.
 ///
 /// Die längere Kennung gewinnt: `claude-searchbot` wird als Citation erkannt,
@@ -257,25 +276,12 @@ pub fn classify_bot(user_agent: &str) -> BotClass {
     }
     let ua = user_agent.to_lowercase();
 
-    let register = [
-        (SEARCH_BOTS, BotClass::SearchEngine),
-        (AI_TRAINING_BOTS, BotClass::AiTraining),
-        (AI_CITATION_BOTS, BotClass::AiCitation),
-        (USER_FETCH_BOTS, BotClass::UserFetch),
-        (AI_MIXED_BOTS, BotClass::AiMixed),
-        (ARCHIVE_BOTS, BotClass::Archive),
-        (UNKNOWN_AI_BOTS, BotClass::UnknownAi),
-        (GENERAL_BOTS, BotClass::General),
-    ];
-
     let mut best: Option<(usize, BotClass)> = None;
-    for (patterns, class) in register {
-        for pat in patterns {
-            if ua.contains(pat) {
-                let laenge = pat.len();
-                if best.is_none_or(|(bisher, _)| laenge > bisher) {
-                    best = Some((laenge, class));
-                }
+    for (pat, class) in known_bots() {
+        if ua.contains(pat) {
+            let laenge = pat.len();
+            if best.is_none_or(|(bisher, _)| laenge > bisher) {
+                best = Some((laenge, class));
             }
         }
     }
@@ -598,6 +604,13 @@ mod tests {
         assert_eq!(classify_bot("ClaudeBot"), BotClass::AiTraining);
         assert_eq!(classify_bot("Claude-SearchBot"), BotClass::AiCitation);
         assert_eq!(classify_bot("Claude-User"), BotClass::UserFetch);
+    }
+
+    #[test]
+    fn known_bots_are_classified_as_listed() {
+        for (name, class) in known_bots() {
+            assert_eq!(classify_bot(name), class, "{name}");
+        }
     }
 
     #[test]

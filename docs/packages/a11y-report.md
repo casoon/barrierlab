@@ -5,7 +5,8 @@ order: 5
 ---
 
 The finding model all tools share: four outcome states, severity,
-WCAG mapping and a stable JSON contract. It evaluates nothing itself.
+WCAG mapping and a stable JSON contract. It evaluates nothing itself. The cargo feature
+`sarif` adds a [SARIF 2.1.0 export](#sarif-export).
 
 ## Status
 
@@ -26,6 +27,7 @@ flowchart LR
   rr[RuleRun] --> rep
   rep --> sum[Summary]
   rep --> json["JSON\n(stable contract)"]
+  rep --> sarif["SARIF 2.1.0\n(feature sarif)"]
 ```
 
 ## Public surface
@@ -41,13 +43,15 @@ flowchart LR
 | `Extra` | host-specific additional fields, without breaking the contract |
 | `FindingId`, `RootCauseId`, `normalize_selector` | stable identifier of a finding (rule + element pattern) and of a cause, the same across pages and across runs |
 | `CauseConfidence`, `ImpactArea`, `EvidenceBasis` | how well a shared cause and an impact are supported |
-| `CriterionState` | state of an assessment criterion; "not detected" is not "not met"
+| `CriterionState` | state of an assessment criterion; "not detected" is not "not met" |
+| `sarif::SarifBuilder` with `Level`, `RuleMetadata`, `Notification`, `Artifact`, `ColumnKind` | SARIF 2.1.0 log from findings and reports (feature `sarif`) |
 
 ### Extensibility decisions
 
 - `Report`, `Finding`, `RuleRun`, `Summary`, `Evidence`, `Location`, `InputNote`, `NotRun` (and `Meta` in `a11y-rules`) are `#[non_exhaustive]`: the crate produces them, hosts only read or build them through constructors, so new fields are not breaking.
 - `Outcome`, `Severity` and `WcagLevel` stay exhaustive: they are closed vocabularies, and a new member would change what a verdict means, so a `match` that breaks is the intended signal.
 - The host-input types `ComputedStyle`, `Layout`, `Rect`, `Color` and `Backdrop` stay exhaustive: hosts fill them completely, and a field added silently would be left at a default instead of being supplied.
+- `sarif::RuleMetadata`, `Notification`, `Artifact` and `ColumnKind` are `#[non_exhaustive]`; `sarif::Level` is exhaustive, its three members are the levels the export writes.
 - `SourcePosition` stays exhaustive: line, column and byte offset are the complete position a parser reports, and the producer fills all three.
 - `Evidence::source` stays a free string: the set of sources is open (`ax_tree`, `dom_attribute`, `computed`, `meta`, `http_header`, and what hosts add), it is part of the JSON contract, and an enum would need an `Other(String)` escape that gives no more safety than the string.
 
@@ -58,9 +62,81 @@ start position, else it stands for the whole page. Node ids never enter it, so
 findings of one rule that set only `Location::node` share one id. A host that
 needs one id per element fills `Location::selector` before calling `id()`.
 
+## SARIF export
+
+`a11y_report::sarif` writes one run, for GitHub Code Scanning and other SARIF consumers.
+It is behind the cargo feature `sarif`, which adds the dependency `serde_json`; the JSON
+contract of `Report` is the same with and without it.
+
+```toml
+a11y-report = { version = "0.31", features = ["sarif"] }
+```
+
+```rust
+use a11y_report::sarif::{Level, SarifBuilder};
+use a11y_report::{Finding, Location, Report, Severity};
+
+let mut report = Report::new();
+report.push(
+    Finding::fail("images/alt-missing", "The image has no alt attribute.")
+        .with_severity(Severity::Low)
+        .at(Location::file("about/index.html").with_selector("main > img")),
+);
+
+let mut sarif = SarifBuilder::new("my-tool")
+    .version("1.0.0")
+    .level(|f| Level::from_severity(f.severity))
+    .fingerprint("myTool/v1");
+sarif.report(&report);
+let log = sarif.build();
+assert_eq!(log["runs"][0]["results"][0]["level"], "note");
+println!("{log:#}");
+```
+
+| Input | In the log |
+|---|---|
+| `Fail`, `Review` finding | a `result`; its rule is listed in `tool.driver.rules`, sorted by id, and referenced by `ruleIndex` |
+| `Untested` finding | `toolExecutionNotifications`, level `note` |
+| `RuleRun` with `not_run` | notification: `error` for `errored`, `warning` for `capability_missing`, `note` for `disabled` and `not_applicable` |
+| `InputNote` | notification, level `warning` |
+| `Pass` finding, rule run that ran | nothing |
+
+`invocations[0].executionSuccessful` is `false` when a notification has level `error`.
+`report()` adds a whole report; `finding()` and `notification()` add single entries, for
+hosts that filter or word notifications themselves (`Notification::not_run` and
+`Notification::input` give the default ones).
+
+The host decides:
+
+- **Level** (`level`): by default from the outcome, `Fail` is `error` and `Review` is
+  `warning`. `Level::from_severity` maps `critical`/`high` to `error`, `medium` to
+  `warning`, `low` to `note`; any other mapping is a closure over the finding.
+- **Rules** (`rules`): name, descriptions, help, help URI, default level, tags and
+  properties. By default the short description is `rule_name` (else the id), with `help`
+  and `help_url` of the first finding.
+- **Tool and run**: `version`, `information_uri`, `column_kind`, `run_property`,
+  `artifact`, `result_properties`.
+- **Locations**: `file` becomes a percent-encoded URI relative to `%SRCROOT%` (an absolute
+  path a `file://` URI), `position`/`end` the region, `selector` a logical location
+  (`without_logical_locations` leaves it out). `artifact_uri` replaces the URI, for
+  instance by a relative pseudo path for an audited URL: `url` is never used as the URI,
+  because GitHub rejects a scheme other than the checkout's.
+- **Fingerprints**: none unless asked for. `fingerprint(key)` uses the default derivation,
+  `fingerprint_with(key, closure)` the host's own; a host with published alerts keeps its
+  old derivation there, since a changed fingerprint reopens every alert.
+
+The default fingerprint is `<id>:<n>`: `<id>` is `FindingId::new(rule, selector)`, that is
+`Finding::id()` without the source position, so that edits above a finding do not change
+it; `<n>` counts the results of one artifact with that id, in the order added. Node ids,
+position and message do not enter it, and digits in a selector are normalised. Findings of
+one rule in one file that have only a node or a position, or selectors differing only in
+digits, are told apart by `<n>` alone: fixing one can shift the numbers of the others.
+
+Example: `cargo run -p a11y-report --features sarif --example sarif`.
+
 ## Dependencies
 
-Downward: only `serde`. Upward: `a11y-rules`, `a11y-static`, `html-conform`, `a11y-wasm`,
+Downward: `serde`, and `serde_json` with the feature `sarif`. Upward: `a11y-rules`, `a11y-static`, `html-conform`, `a11y-wasm`,
 `html-conform-wasm`, all hosts.
 
 ## Mutations

@@ -7,7 +7,9 @@ document model from [`a11y-dom`](https://crates.io/crates/a11y-dom). Part of
 An implementation of [accname 1.2](https://w3c.github.io/accname/) and the naming
 rules of [HTML-AAM 1.0](https://www.w3.org/TR/html-aam-1.0/) — written against
 the specification, not against an existing implementation. The step numbers in
-the source match those of the normative text.
+the source (2A to 2I) follow the lettering of accname 1.1; 1.2 letters three of
+these steps differently: aria-label is 2C in the source and 2D in 1.2, the host
+language label 2D and 2E, the embedded control 2E and 2C.
 
 ## Why this cannot be done in passing
 
@@ -39,6 +41,79 @@ Besides `name` there are `description` and `role` — the latter as role
 computation per HTML-AAM, including the context-dependent cases: `header` and
 `footer` are landmarks only outside sectioning elements, `section` is a `region`
 only when named, and `img` with an empty `alt` is `presentation`.
+
+## From an HTML string
+
+[`a11y-dom`](https://crates.io/crates/a11y-dom) implements its document trait for
+the parse tree of [`html5-parser`](https://crates.io/crates/html5-parser), so
+static HTML needs no browser and no copy of the tree:
+
+```toml
+[dependencies]
+a11y-dom = { version = "0.31", features = ["html5-parser"] }
+accname = "0.31"
+html5-parser = "0.5"
+```
+
+```rust
+use a11y_dom::{Node, elements};
+use accname::{IdIndex, description, name, role};
+
+fn main() {
+    let doc = html5_parser::parse(
+        r#"<span id="s">Street</span>
+           <input aria-labelledby="s" aria-describedby="h">
+           <p id="h">Including the house number</p>
+           <button></button>"#,
+    )
+    .document;
+    // Not `doc.root()`: that is the parser's document node.
+    let ids = IdIndex::build(a11y_dom::Document::root(&doc));
+
+    for element in elements(&doc).filter(|e| matches!(e.local_name(), "input" | "button")) {
+        println!(
+            "<{}> role={} name={:?} description={:?}",
+            element.local_name(),
+            role(element).unwrap_or("-"),
+            name(element, &ids),
+            description(element, &ids),
+        );
+    }
+}
+```
+
+```text
+<input> role=textbox name=Some("Street") description=Some("Including the house number")
+<button> role=button name=None description=None
+```
+
+A longer form, with an image inside a label and an icon button, is in
+[`examples/from_html.rs`](https://github.com/casoon/barrierlab/blob/main/crates/accname/examples/from_html.rs)
+(`cargo run -p accname --example from_html`).
+
+### What the result can and cannot say
+
+The result is what the markup alone yields. Nothing is laid out, styled or
+scripted:
+
+- `display: none` and `visibility: hidden` are not seen, so text hidden that way
+  still counts. Only `hidden` and `aria-hidden="true"` exclude content.
+- Every child is set apart by a space, inline elements included.
+- `::before`/`::after`, CSS counters, `text-transform`, values set by script and
+  shadow DOM built by script are missing.
+- `None` means that no name follows from the markup, not that a browser exposes
+  none. A name is what a screen reader is given, not what it says.
+
+A host that has computed styles can call `name_rendered` instead of `name`.
+
+### Where it was checked
+
+`tests/wpt.rs` runs the web-platform-tests cases `accname/name/*.html`
+(19 files, 489 cases): 418 pass, 71 are listed with their test names in
+`tests/wpt_known_failures.txt`. That run calls `name_rendered` with a test host
+that knows `display` and `visibility` from the `style` attribute and user-agent
+defaults. It therefore says nothing about `name` on raw HTML, and the corpus
+does not check `description` or `role`.
 
 ## Limit without rendering
 

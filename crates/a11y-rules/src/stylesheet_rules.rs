@@ -13,11 +13,18 @@
 //! Der Browser hat bisher die Kurzschreibweisen zerlegt (`animation`,
 //! `transition`, `outline`); das tun jetzt die Hilfen unten. Was sie nicht
 //! sicher lesen, zählt nicht als Beleg.
+//!
+//! Die Stelle, die einen Befund auslöst, steht als Beleg daran
+//! ([`declared_at`]) und nicht in `Location::position`: Die geht in
+//! `Finding::id` ein, und eine Zeile verschiebt sich mit jeder Änderung
+//! darüber.
+
+use std::borrow::Cow;
 
 use stylesheet_parse::{Declaration, Scoped, Stylesheet};
 
 use a11y_dom::{Document, Node, elements};
-use a11y_report::{Finding, Location, Severity};
+use a11y_report::{Evidence, Finding, Location, Severity};
 
 use crate::locale::{Locale, de_text, pick, tr};
 use style_cascade::selector::{Match, Mode, Selector, any_match};
@@ -26,14 +33,63 @@ fn page<D: Document>(doc: &D) -> Location {
     Location::node(doc.root().id().to_string())
 }
 
+/// Eine Stilregel mit dem Namen der Quelle, in der ihre Positionen zählen.
+struct Styled<'a> {
+    rule: Scoped<'a>,
+    source: Cow<'a, str>,
+}
+
+impl Styled<'_> {
+    /// `Quelle:Zeile:Spalte` einer Deklaration dieser Regel.
+    fn place(&self, declaration: &Declaration) -> Option<String> {
+        let p = declaration.position?;
+        Some(format!("{}:{}:{}", self.source, p.line, p.column))
+    }
+}
+
+/// Alle Stilregeln. Die Quelle ist die der Regel (`@import`), sonst die des
+/// Stylesheets, sonst `stylesheet n` nach seiner Stelle in `sheets`, ab 1.
+fn styled(sheets: &[Stylesheet]) -> impl Iterator<Item = Styled<'_>> {
+    sheets.iter().enumerate().flat_map(|(i, sheet)| {
+        sheet.style_rules().into_iter().map(move |rule| {
+            let source = match rule.source.or(sheet.source.as_deref()) {
+                Some(name) => Cow::Borrowed(name),
+                None => Cow::Owned(format!("stylesheet {}", i + 1)),
+            };
+            Styled { rule, source }
+        })
+    })
+}
+
+/// Belege zu den Stellen, jede einmal, in der gegebenen Reihenfolge:
+/// `css_property`, Feld `declared_at`, Wert `Quelle:Zeile:Spalte`.
+fn declared_at(places: impl IntoIterator<Item = String>) -> Vec<Evidence> {
+    let mut seen = Vec::new();
+    for place in places {
+        if !seen.contains(&place) {
+            seen.push(place);
+        }
+    }
+    seen.into_iter()
+        .map(|place| {
+            Evidence::new("css_property")
+                .with_field("declared_at")
+                .with_value(place)
+        })
+        .collect()
+}
+
 fn value<'a>(decls: &'a [Declaration], name: &str) -> Option<&'a str> {
+    declaration(decls, name).map(|d| d.value.as_str())
+}
+
+fn declaration<'a>(decls: &'a [Declaration], name: &str) -> Option<&'a Declaration> {
     // Die letzte Angabe gewinnt, `!important` vor allen anderen
     // (`max_by_key` liefert bei Gleichstand das letzte Element).
     decls
         .iter()
         .filter(|d| d.name == name)
         .max_by_key(|d| d.important)
-        .map(|d| d.value.as_str())
 }
 
 /// Eine kommagetrennte Liste auf oberster Ebene (Kommas in Klammern zählen
@@ -235,13 +291,22 @@ fn is_zero(v: &str) -> bool {
 }
 
 fn removes_frame(decls: &[Declaration]) -> bool {
+    frame_removal(decls).is_some()
+}
+
+/// Die Deklaration, die den Rahmen entfernt.
+fn frame_removal(decls: &[Declaration]) -> Option<&Declaration> {
     let removed = |v: &str| {
         let v = v.trim().to_ascii_lowercase();
         v == "none" || is_zero(&v) || v.split_whitespace().any(|t| t == "none")
     };
-    value(decls, "outline").is_some_and(removed)
-        || value(decls, "outline-style").is_some_and(|v| v.trim().eq_ignore_ascii_case("none"))
-        || value(decls, "outline-width").is_some_and(is_zero)
+    declaration(decls, "outline")
+        .filter(|d| removed(&d.value))
+        .or_else(|| {
+            declaration(decls, "outline-style")
+                .filter(|d| d.value.trim().eq_ignore_ascii_case("none"))
+        })
+        .or_else(|| declaration(decls, "outline-width").filter(|d| is_zero(&d.value)))
 }
 
 /// Ein sichtbarer Hinweis in derselben Regel: ein wieder gesetzter
@@ -312,26 +377,34 @@ pub(crate) fn outline_removed<D: Document>(
     locale: Locale,
     out: &mut Vec<Finding>,
 ) {
-    let rules: Vec<Scoped<'_>> = sheets.iter().flat_map(|s| s.style_rules()).collect();
+    let rules: Vec<Styled<'_>> = styled(sheets).collect();
     // Ein `:focus-visible`, das selbst den Rahmen entfernt, ist kein Ersatz,
     // sondern das Entfernen für die Tastatur (F78).
     let with_focus_visible = rules.iter().any(|r| {
-        !removes_frame(r.declarations)
-            && r.selectors.iter().any(|s| {
+        !removes_frame(r.rule.declarations)
+            && r.rule.selectors.iter().any(|s| {
                 s.to_ascii_lowercase().contains(":focus-visible") && !only_without_keyboard(s)
             })
     });
-    let with_replacement = rules
-        .iter()
-        .any(|r| r.selectors.iter().any(|s| focus_selector(s)) && replaces_frame(r.declarations));
+    let with_replacement = rules.iter().any(|r| {
+        r.rule.selectors.iter().any(|s| focus_selector(s)) && replaces_frame(r.rule.declarations)
+    });
     if with_focus_visible || with_replacement {
         return;
     }
-    let removed: Vec<&str> = rules
+    // Je betroffenem Selektor die Stelle der Deklaration, die den Rahmen
+    // entfernt.
+    let removed: Vec<(&str, Option<String>)> = rules
         .iter()
-        .filter(|r| removes_frame(r.declarations))
-        .flat_map(|r| r.selectors.iter().filter(|s| removes_focus(s)))
-        .map(String::as_str)
+        .filter_map(|r| Some((r, frame_removal(r.rule.declarations)?)))
+        .flat_map(|(r, d)| {
+            let place = r.place(d);
+            r.rule
+                .selectors
+                .iter()
+                .filter(|s| removes_focus(s))
+                .map(move |s| (s.as_str(), place.clone()))
+        })
         .collect();
     if removed.is_empty() {
         return;
@@ -339,9 +412,10 @@ pub(crate) fn outline_removed<D: Document>(
     let examples = removed
         .iter()
         .take(3)
-        .copied()
+        .map(|(s, _)| *s)
         .collect::<Vec<_>>()
         .join(", ");
+    let places = declared_at(removed.iter().take(3).filter_map(|(_, p)| p.clone()));
     // Ein Handler auf `focus`/`focusin` kann den Hinweis per Skript setzen
     // (eine Klasse am Element oder an einem Rahmen darum; ACT oj04fd,
     // bestandene Beispiele). Das sieht kein Stylesheet: offen, nicht
@@ -363,6 +437,7 @@ pub(crate) fn outline_removed<D: Document>(
             )
             .with_severity(Severity::Medium)
             .with_wcag(["2.4.7"])
+            .with_evidence(places)
             .at(page(doc)),
         );
         return;
@@ -380,6 +455,7 @@ pub(crate) fn outline_removed<D: Document>(
         )
         .with_severity(Severity::High)
         .with_wcag(["2.4.7"])
+        .with_evidence(places)
         .at(page(doc)),
     );
 }
@@ -484,7 +560,7 @@ pub(crate) fn reduced_motion_ignored<D: Document>(
     locale: Locale,
     out: &mut Vec<Finding>,
 ) {
-    let rules: Vec<Scoped<'_>> = sheets.iter().flat_map(|s| s.style_rules()).collect();
+    let rules: Vec<Styled<'_>> = styled(sheets).collect();
     let keyframes: Vec<_> = sheets.iter().flat_map(|s| s.keyframes()).collect();
     let moving_keyframes = |name: &str| -> Option<String> {
         keyframes
@@ -496,20 +572,20 @@ pub(crate) fn reduced_motion_ignored<D: Document>(
             .map(|d| d.name.clone())
     };
     let state_moving = rules.iter().any(|r| {
-        position(&r.context.media) == Position::Normal
-            && r.selectors.iter().any(|s| {
+        position(&r.rule.context.media) == Position::Normal
+            && r.rule.selectors.iter().any(|s| {
                 let s = s.to_ascii_lowercase();
                 STATE.iter().any(|z| s.contains(z))
             })
-            && r.declarations.iter().any(|d| is_motion(&d.name))
+            && r.rule.declarations.iter().any(|d| is_motion(&d.name))
     });
 
     // Abschaltungen im Block `prefers-reduced-motion: reduce`.
     let switch_offs: Vec<(Vec<String>, bool, bool)> = rules
         .iter()
-        .filter(|r| position(&r.context.media) == Position::Reduced)
+        .filter(|r| position(&r.rule.context.media) == Position::Reduced)
         .map(|r| {
-            let d = r.declarations;
+            let d = r.rule.declarations;
             // Ein nicht dargestelltes Element bewegt nichts.
             let gone = value(d, "display").is_some_and(|v| v.trim().eq_ignore_ascii_case("none"));
             let animation_off = gone
@@ -537,7 +613,7 @@ pub(crate) fn reduced_motion_ignored<D: Document>(
                     !u.is_empty() && u.iter().all(|(_, ms)| *ms <= NEUTRALISED_UNTIL_MS)
                 };
             (
-                r.selectors.iter().map(|s| selector_parts(s)).collect(),
+                r.rule.selectors.iter().map(|s| selector_parts(s)).collect(),
                 animation_off,
                 transition_off,
             )
@@ -579,23 +655,33 @@ pub(crate) fn reduced_motion_ignored<D: Document>(
         any
     };
 
-    let mut evidences: Vec<String> = Vec::new();
+    let mut evidences: Vec<(String, Option<String>)> = Vec::new();
     for r in rules
         .iter()
-        .filter(|r| position(&r.context.media) == Position::Normal)
+        .filter(|r| position(&r.rule.context.media) == Position::Normal)
     {
-        for selector in &r.selectors {
+        let decls = r.rule.declarations;
+        // Die Deklaration, die die Animation bzw. den Übergang benennt.
+        let place = |longhand: &str, shorthand: &str| {
+            declaration(decls, longhand)
+                .or_else(|| declaration(decls, shorthand))
+                .and_then(|d| r.place(d))
+        };
+        for selector in &r.rule.selectors {
             let mut evidence = None;
-            for name in animation_names(r.declarations) {
+            for name in animation_names(decls) {
                 if let Some(p) = moving_keyframes(&name) {
                     if !switched_off(selector, true) {
-                        evidence = Some(format!("{selector}: @keyframes {name} ({p})"));
+                        evidence = Some((
+                            format!("{selector}: @keyframes {name} ({p})"),
+                            place("animation-name", "animation"),
+                        ));
                     }
                     break;
                 }
             }
             if evidence.is_none() {
-                let moving = transitions(r.declarations)
+                let moving = transitions(decls)
                     .into_iter()
                     .filter(|(_, ms)| *ms > 0.0)
                     .find_map(|(p, _)| {
@@ -610,7 +696,10 @@ pub(crate) fn reduced_motion_ignored<D: Document>(
                 if let Some(p) = moving
                     && !switched_off(selector, false)
                 {
-                    evidence = Some(format!("{selector}: transition {p}"));
+                    evidence = Some((
+                        format!("{selector}: transition {p}"),
+                        place("transition-property", "transition"),
+                    ));
                 }
             }
             if let Some(b) = evidence
@@ -627,9 +716,10 @@ pub(crate) fn reduced_motion_ignored<D: Document>(
     let examples = evidences
         .iter()
         .take(3)
-        .cloned()
+        .map(|(e, _)| e.as_str())
         .collect::<Vec<_>>()
         .join("; ");
+    let places = declared_at(evidences.into_iter().take(3).filter_map(|(_, p)| p));
     out.push(
         Finding::review(
             "motion/reduced-motion-ignored",
@@ -643,6 +733,7 @@ pub(crate) fn reduced_motion_ignored<D: Document>(
         )
         .with_severity(Severity::Medium)
         .with_wcag(["2.3.3"])
+        .with_evidence(places)
         .at(page(doc)),
     );
 }
@@ -676,10 +767,11 @@ pub(crate) fn orientation_content_hidden<D: Document>(
     locale: Locale,
     out: &mut Vec<Finding>,
 ) {
-    let mut evidences: Vec<(String, String)> = Vec::new();
+    let mut evidences: Vec<(String, String, Option<String>)> = Vec::new();
     let mut whole = false;
-    for r in sheets.iter().flat_map(|s| s.style_rules()) {
+    for r in styled(sheets) {
         let Some(media) = r
+            .rule
             .context
             .media
             .iter()
@@ -687,13 +779,15 @@ pub(crate) fn orientation_content_hidden<D: Document>(
         else {
             continue;
         };
-        let d = r.declarations;
-        let hidden = value(d, "display").is_some_and(|v| v.trim().eq_ignore_ascii_case("none"))
-            || value(d, "visibility").is_some_and(|v| v.trim().eq_ignore_ascii_case("hidden"));
-        if !hidden {
+        let d = r.rule.declarations;
+        let is = |name: &str, keyword: &str| {
+            declaration(d, name).filter(|d| d.value.trim().eq_ignore_ascii_case(keyword))
+        };
+        let Some(hiding) = is("display", "none").or_else(|| is("visibility", "hidden")) else {
             continue;
-        }
-        for sel in &r.selectors {
+        };
+        let place = r.place(hiding);
+        for sel in &r.rule.selectors {
             if sel.contains("::")
                 || sel.to_ascii_lowercase().contains(":before")
                 || sel.to_ascii_lowercase().contains(":after")
@@ -702,7 +796,7 @@ pub(crate) fn orientation_content_hidden<D: Document>(
                 continue;
             }
             whole |= whole_content(sel);
-            evidences.push((sel.clone(), media.to_string()));
+            evidences.push((sel.clone(), media.to_string(), place.clone()));
         }
     }
     if evidences.is_empty() {
@@ -712,9 +806,10 @@ pub(crate) fn orientation_content_hidden<D: Document>(
     let examples = evidences
         .iter()
         .take(3)
-        .map(|(s, m)| format!("{s} @media {m}"))
+        .map(|(s, m, _)| format!("{s} @media {m}"))
         .collect::<Vec<_>>()
         .join("; ");
+    let places = declared_at(evidences.into_iter().take(3).filter_map(|(_, _, p)| p));
     out.push(
         Finding::review(
             "orientation/content-hidden",
@@ -732,6 +827,7 @@ pub(crate) fn orientation_content_hidden<D: Document>(
             Severity::Medium
         })
         .with_wcag(["1.3.4"])
+        .with_evidence(places)
         .at(page(doc)),
     );
 }
@@ -901,8 +997,16 @@ fn may_rotate(transform: &str) -> bool {
 struct Turn {
     selector: Selector,
     condition: Condition,
-    transform: Option<(String, bool)>,
-    rotate: Option<(String, bool)>,
+    transform: Option<Set>,
+    rotate: Option<Set>,
+}
+
+/// Eine Angabe von `transform` oder `rotate`.
+struct Set {
+    value: String,
+    important: bool,
+    /// `None` aus dem `style`-Attribut.
+    place: Option<String>,
 }
 
 /// Der Wert, der in einer Ausrichtung gilt: `!important` vor allem anderen,
@@ -912,8 +1016,8 @@ fn turn_value<'a, N: Node<'a>>(
     property: &str,
     turns: &[(&Turn, Match)],
     o: Orientation,
-    pick: fn(&Turn) -> &Option<(String, bool)>,
-) -> Option<String> {
+    pick: fn(&Turn) -> &Option<Set>,
+) -> Option<(String, Option<String>)> {
     let rules = turns
         .iter()
         .filter(|(t, _)| match t.condition {
@@ -923,12 +1027,13 @@ fn turn_value<'a, N: Node<'a>>(
         })
         .filter_map(|(t, _)| pick(t).as_ref());
     let attribute = in_style_attribute(n, property);
-    let important = rules.clone().rfind(|(_, i)| *i);
+    let important = rules.clone().rfind(|s| s.important);
+    let from_rule = |s: &Set| (s.value.clone(), s.place.clone());
     match (attribute, important) {
-        (Some((v, true)), _) => Some(v),
-        (_, Some((v, _))) => Some(v.clone()),
-        (Some((v, false)), _) => Some(v),
-        (None, None) => rules.clone().next_back().map(|(v, _)| v.clone()),
+        (Some((v, true)), _) => Some((v, None)),
+        (_, Some(s)) => Some(from_rule(s)),
+        (Some((v, false)), _) => Some((v, None)),
+        (None, None) => rules.clone().next_back().map(from_rule),
     }
 }
 
@@ -951,24 +1056,22 @@ pub(crate) fn orientation_locked<D: Document>(
     locale: Locale,
     out: &mut Vec<Finding>,
 ) {
-    let property = |decls: &[Declaration], name: &str| {
-        decls
-            .iter()
-            .filter(|d| d.name == name)
-            .max_by_key(|d| d.important)
-            .map(|d| (d.value.clone(), d.important))
+    let property = |r: &Styled<'_>, name: &str| {
+        declaration(r.rule.declarations, name).map(|d| Set {
+            value: d.value.clone(),
+            important: d.important,
+            place: r.place(d),
+        })
     };
-    let turns: Vec<Turn> = sheets
-        .iter()
-        .flat_map(|s| s.style_rules())
+    let turns: Vec<Turn> = styled(sheets)
         .filter_map(|r| {
-            let condition = condition(&r.context.media);
-            let transform = property(r.declarations, "transform");
-            let rotate = property(r.declarations, "rotate");
+            let condition = condition(&r.rule.context.media);
+            let transform = property(&r, "transform");
+            let rotate = property(&r, "rotate");
             (!matches!(condition, Condition::Never | Condition::Other)
                 && (transform.is_some() || rotate.is_some()))
             .then(|| Turn {
-                selector: Selector::parse(&r.selectors.join(", ")),
+                selector: Selector::parse(&r.rule.selectors.join(", ")),
                 condition,
                 transform,
                 rotate,
@@ -990,17 +1093,26 @@ pub(crate) fn orientation_locked<D: Document>(
             .collect();
         let applicable = matching.iter().any(|(t, _)| {
             matches!(t.condition, Condition::Only(..))
-                && (t.transform.as_ref().is_some_and(|(v, _)| may_rotate(v)) || t.rotate.is_some())
+                && (t.transform.as_ref().is_some_and(|s| may_rotate(&s.value))
+                    || t.rotate.is_some())
         });
         if !applicable || !shown(n, &displays) {
             continue;
         }
-        let angle = |o| -> Option<f64> {
+        // Die Stellen der Angaben, die in den beiden Ausrichtungen gelten.
+        let mut places = Vec::new();
+        let mut angle = |o| -> Option<f64> {
             let transform = turn_value(n, "transform", &matching, o, |t| &t.transform);
             let rotate = turn_value(n, "rotate", &matching, o, |t| &t.rotate);
+            places.extend(
+                [&transform, &rotate]
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|(_, place)| place.clone()),
+            );
             Some(
-                transform.as_deref().map_or(Some(0.0), transform_angle)?
-                    + rotate.as_deref().map_or(Some(0.0), rotate_angle)?,
+                transform.map_or(Some(0.0), |(v, _)| transform_angle(&v))?
+                    + rotate.map_or(Some(0.0), |(v, _)| rotate_angle(&v))?,
             )
         };
         let certain = matching
@@ -1053,6 +1165,7 @@ pub(crate) fn orientation_locked<D: Document>(
             finding
                 .with_severity(Severity::High)
                 .with_wcag(["1.3.4"])
+                .with_evidence(declared_at(places))
                 .at(Location::node(n.id().to_string())),
         );
     }
@@ -1082,43 +1195,51 @@ fn in_style_attribute<'a, N: Node<'a>>(n: N, property: &str) -> Option<(String, 
 /// Spezifität bleibt außen vor; `!important` gewinnt. Das `style`-Attribut
 /// schlägt jede Regel eines Stylesheets ohne `!important` (CSS Cascade 4,
 /// „Cascade Sorting Order": Stilattribut vor Selektoren).
+/// Liefert den Wert und, wenn er aus einem Stylesheet kommt, seine Stelle.
 fn effective<'a, N: Node<'a>>(
     n: N,
     property: &str,
-    rules: &[(Selector, String, bool)],
-) -> Option<String> {
+    rules: &[Applied],
+) -> Option<(String, Option<String>)> {
     for e in std::iter::once(n).chain(a11y_dom::ancestors(n)) {
         let fitting = rules
             .iter()
-            .filter(|(sel, _, _)| sel.matches(e, Mode::Possible) == Match::Yes)
-            .max_by_key(|(_, _, important)| *important);
+            .filter(|a| a.selector.matches(e, Mode::Possible) == Match::Yes)
+            .max_by_key(|a| a.important);
         let attribute = in_style_attribute(e, property);
+        let from_rule = |a: &Applied| (a.value.clone(), a.place.clone());
         match (attribute, fitting) {
-            (Some((v, true)), _) => return Some(v),
-            (_, Some((_, v, true))) => return Some(v.clone()),
-            (Some((v, false)), _) => return Some(v),
-            (None, Some((_, v, _))) => return Some(v.clone()),
+            (Some((v, true)), _) => return Some((v, None)),
+            (_, Some(a)) if a.important => return Some(from_rule(a)),
+            (Some((v, false)), _) => return Some((v, None)),
+            (None, Some(a)) => return Some(from_rule(a)),
             (None, None) => {}
         }
     }
     None
 }
 
-fn rules_for(sheets: &[Stylesheet], property: &str) -> Vec<(Selector, String, bool)> {
-    sheets
-        .iter()
-        .flat_map(|s| s.style_rules())
-        .filter(|r| r.context.media.is_empty())
+/// Eine Angabe einer Eigenschaft in einer Regel ohne Media Query.
+struct Applied {
+    selector: Selector,
+    value: String,
+    important: bool,
+    place: Option<String>,
+}
+
+fn rules_for(sheets: &[Stylesheet], property: &str) -> Vec<Applied> {
+    styled(sheets)
+        .filter(|r| r.rule.context.media.is_empty())
         .flat_map(|r| {
-            r.declarations
+            r.rule
+                .declarations
                 .iter()
                 .filter(|d| d.name == property)
-                .map(|d| {
-                    (
-                        Selector::parse(&r.selectors.join(", ")),
-                        d.value.clone(),
-                        d.important,
-                    )
+                .map(|d| Applied {
+                    selector: Selector::parse(&r.rule.selectors.join(", ")),
+                    value: d.value.clone(),
+                    important: d.important,
+                    place: r.place(d),
                 })
                 .collect::<Vec<_>>()
         })
@@ -1157,19 +1278,28 @@ pub(crate) fn visual_presentation<D: Document>(
     }
     let alignment = rules_for(sheets, "text-align");
     let rows = rules_for(sheets, "line-height");
-    let justified_text = paragraphs
+    let justified: Vec<(String, Option<String>)> = paragraphs
         .iter()
-        .filter(|p| {
-            effective(**p, "text-align", &alignment)
-                .is_some_and(|v| v.trim().eq_ignore_ascii_case("justify"))
-        })
-        .count();
-    let eng: Vec<String> = paragraphs
+        .filter_map(|p| effective(*p, "text-align", &alignment))
+        .filter(|(v, _)| v.trim().eq_ignore_ascii_case("justify"))
+        .collect();
+    let justified_text = justified.len();
+    let eng: Vec<(String, Option<String>)> = paragraphs
         .iter()
         .filter_map(|p| effective(*p, "line-height", &rows))
-        .filter(|v| line_factor(v).is_some_and(|z| z > 0.0 && z < 1.5))
+        .filter(|(v, _)| line_factor(v).is_some_and(|z| z > 0.0 && z < 1.5))
         .collect();
     if justified_text > 0 {
+        // Bis zu drei verschiedene Stellen, wie die Beispiele anderer Regeln.
+        let mut places: Vec<String> = Vec::new();
+        for (_, place) in justified {
+            if let Some(place) = place
+                && places.len() < 3
+                && !places.contains(&place)
+            {
+                places.push(place);
+            }
+        }
         out.push(
             Finding::review(
                 "text/justified",
@@ -1183,10 +1313,11 @@ pub(crate) fn visual_presentation<D: Document>(
             )
             .with_severity(Severity::Low)
             .with_wcag(["1.4.8"])
+            .with_evidence(declared_at(places))
             .at(page(doc)),
         );
     }
-    if let Some(lh) = eng.first() {
+    if let Some((lh, place)) = eng.first() {
         let count = eng.len();
         out.push(
             Finding::review(
@@ -1199,6 +1330,7 @@ pub(crate) fn visual_presentation<D: Document>(
             )
             .with_severity(Severity::Low)
             .with_wcag(["1.4.8"])
+            .with_evidence(declared_at(place.clone()))
             .at(page(doc)),
         );
     }
@@ -1233,23 +1365,19 @@ fn important_in_style<'a, N: Node<'a>>(n: N, property: &str) -> Option<String> {
 /// Ob das Element gezeichnet wird: Diese Stufe sieht keine berechneten
 /// Stile; `display: none` liest sie selbst, am Element und an seinen
 /// Vorfahren.
-fn shown<'a, N: Node<'a>>(n: N, displays: &[(Selector, String, bool)]) -> bool {
+fn shown<'a, N: Node<'a>>(n: N, displays: &[Applied]) -> bool {
     std::iter::once(n).chain(a11y_dom::ancestors(n)).all(|e| {
         !own(e, "display", displays).is_some_and(|d| d.trim().eq_ignore_ascii_case("none"))
     })
 }
 
-fn own<'a, N: Node<'a>>(
-    e: N,
-    property: &str,
-    rules: &[(Selector, String, bool)],
-) -> Option<String> {
+fn own<'a, N: Node<'a>>(e: N, property: &str, rules: &[Applied]) -> Option<String> {
     in_style_attribute(e, property).map(|(v, _)| v).or_else(|| {
         rules
             .iter()
-            .filter(|(sel, _, _)| sel.matches(e, Mode::Possible) == Match::Yes)
-            .max_by_key(|(_, _, important)| *important)
-            .map(|(_, v, _)| v.clone())
+            .filter(|a| a.selector.matches(e, Mode::Possible) == Match::Yes)
+            .max_by_key(|a| a.important)
+            .map(|a| a.value.clone())
     })
 }
 
@@ -1330,7 +1458,7 @@ pub(crate) fn spacing_important<D: Document>(
             }
             let font_px = match effective(n, "font-size", &sizes) {
                 None => Some(16.0),
-                Some(f) => f
+                Some((f, _)) => f
                     .trim()
                     .strip_suffix("px")
                     .and_then(|p| p.trim().parse().ok()),

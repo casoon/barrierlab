@@ -1107,3 +1107,32 @@ fn focus_rules_follow_what_tab_reaches() {
     let r = audit(&editable, &[], Environment::default());
     assert_eq!(failed_at(&r, "focus/indicator-missing"), 1);
 }
+
+#[test]
+fn stylesheet_findings_name_sheet_line_and_column() {
+    let places = |r: &Report| -> Vec<String> {
+        r.findings
+            .iter()
+            .filter(|f| f.rule_id == "focus/outline-removed")
+            .flat_map(|f| &f.evidence)
+            .filter(|e| e.field.as_deref() == Some("declared_at"))
+            .filter_map(|e| e.value.clone())
+            .collect()
+    };
+    let env = Environment::default;
+    let link = doc("<link rel=stylesheet href=css/a.css>", "<a href=#>x</a>");
+    let linked = audit(
+        &link,
+        &[sheet("css/a.css", "\n a:focus { outline: none }")],
+        env(),
+    );
+    assert_eq!(places(&linked), ["css/a.css:2:12"]);
+    let imported = sheet("css/a.css", "@import url(b.css);")
+        .with_imports(vec![sheet("b.css", "a:focus { outline: none }")]);
+    assert_eq!(places(&audit(&link, &[imported], env())), ["b.css:1:11"]);
+    let inline = doc(
+        "<style>a:focus { outline: none }</style>",
+        "<a href=#>x</a>",
+    );
+    assert_eq!(places(&audit(&inline, &[], env())), ["stylesheet 1:1:11"]);
+}

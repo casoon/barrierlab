@@ -38,11 +38,6 @@ pub fn findings(result: &FileResult) -> &[Finding] {
     result.report().map_or(&[], |r| r.findings.as_slice())
 }
 
-/// Where each finding of `findings(result)` ends, when known.
-pub fn ranges(result: &FileResult) -> &[Option<html_conform::SourceRange>] {
-    &result.ranges
-}
-
 /// `error`, `warning` or `info`, as the text format and JUnit name them.
 pub fn level_word(outcome: Outcome) -> &'static str {
     match outcome {

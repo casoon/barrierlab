@@ -112,6 +112,14 @@ their position is that of an explicit `<html>` tag and empty when the source has
 on a text node points at the start of the text, not at a tag. A position already present is not
 overwritten.
 
+## Stylesheet places
+
+Findings of the stylesheet rules that come from a declaration carry it as evidence
+`declared_at` (see [a11y-rules](a11y-rules.md#stylesheets)). The source name is the `href` of a
+linked sheet or the URL of an `@import`, both as written in the document or the importing sheet.
+A `<style>` block has no name: it is `stylesheet n`, counted from 1 over the stylesheets that
+could be read, in document order, and its lines count from the start of the block's content.
+
 ## Dependencies
 
 Downward: `html5-parser`, `a11y-dom` (feature `html5-parser`), `a11y-report`, `a11y-rules`,

@@ -6,6 +6,11 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+### Changed
+
+- **Command line:** SARIF output is written by `a11y_report::sarif` (feature `cli` enables
+  `a11y-report/sarif`); the output itself does not differ.
+
 ### Removed
 
 - **Assertions:** one finding per defect. The duplicate rules

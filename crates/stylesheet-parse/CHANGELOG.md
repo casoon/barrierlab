@@ -5,6 +5,16 @@ Alle nennenswerten Änderungen an `stylesheet-parse` stehen hier. Das Format fol
 
 ## [Unreleased]
 
+### Added
+
+- **Quellpositionen:** Stilregeln und Deklarationen tragen `position` (Zeile, Spalte, Byte-Versatz), `Scoped` reicht die der Regel durch; `Stylesheet::source` und `StyleRule::source` benennen die Quelle. `parse_stylesheet` braucht dafür etwa 15 % länger.
+- **Konstruktoren:** `Stylesheet::new`, `StyleRule::new` und `Declaration::new`.
+
+### Changed
+
+- **Strukturen, nicht abwärtskompatibel:** `Stylesheet`, `StyleRule`, `Declaration` und `Scoped` haben neue Felder und sind `#[non_exhaustive]`; wer sie als Literal baut, nimmt die Konstruktoren. Verlangt eine neue Minor-Version.
+- **Gleichheit:** `==` vergleicht den Inhalt; `position` und `source` zählen nicht.
+
 ### Fixed
 
 - **Verschachtelung:** Ein Typselektor hinter `&` wird nicht mehr an den Elternselektor angehängt

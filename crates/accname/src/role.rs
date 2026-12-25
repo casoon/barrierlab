@@ -1,12 +1,11 @@
-//! Rollenberechnung nach [HTML-AAM](https://www.w3.org/TR/html-aam-1.0/).
+//! Role computation per [HTML-AAM](https://www.w3.org/TR/html-aam-1.0/).
 //!
-//! Die explizite `role`-Auszeichnung hat Vorrang, sofern sie eine gültige,
-//! nicht abstrakte Rolle benennt. Andernfalls gilt die implizite Rolle des
-//! HTML-Elements.
+//! The explicit `role` attribute takes precedence if it names a valid,
+//! non-abstract role. Otherwise the implicit role of the HTML element applies.
 
 use a11y_dom::{Node, ancestors};
 
-/// Gültige, nicht abstrakte Rollen aus WAI-ARIA 1.2.
+/// Valid, non-abstract roles from WAI-ARIA 1.2.
 const VALID: &[&str] = &[
     "alert",
     "alertdialog",
@@ -93,7 +92,7 @@ const VALID: &[&str] = &[
     "treeitem",
 ];
 
-/// Rollen, deren Name sich aus dem eigenen Inhalt speist
+/// Roles whose name is taken from their own content
 /// ([ARIA: name from author *and* contents](https://w3c.github.io/aria/#namefromcontent)).
 const NAME_FROM_CONTENT: &[&str] = &[
     "button",
@@ -117,8 +116,8 @@ const NAME_FROM_CONTENT: &[&str] = &[
     "treeitem",
 ];
 
-/// Rollen, für die ein Accessible Name laut ARIA **verboten** ist. Autoren
-/// dürfen sie nicht benennen; ein `aria-label` daran wird ignoriert.
+/// Roles for which ARIA **prohibits** an accessible name. Authors must not name
+/// them; an `aria-label` on such an element is ignored.
 const NAME_PROHIBITED: &[&str] = &[
     "caption",
     "code",
@@ -136,30 +135,29 @@ const NAME_PROHIBITED: &[&str] = &[
     "time",
 ];
 
-/// Ob der Name dieser Rolle aus dem Inhalt des Elements gebildet wird.
+/// Whether the name of this role is computed from the element's content.
 pub fn allows_name_from_content(role: &str) -> bool {
     NAME_FROM_CONTENT.contains(&role)
 }
 
-/// Ob ein Accessible Name für diese Rolle verboten ist.
+/// Whether an accessible name is prohibited for this role.
 pub fn name_is_prohibited(role: &str) -> bool {
     NAME_PROHIBITED.contains(&role)
 }
 
-/// Die berechnete Rolle eines Knotens.
+/// The computed role of a node.
 ///
-/// `None` bedeutet: keine Rolle abgeleitet. Das ist etwas anderes als
-/// `Some("none")` — Letzteres ist die ausdrückliche Auszeichnung als
-/// präsentational.
+/// `None` means that no role was derived. This differs from `Some("none")`,
+/// which is the explicit marking as presentational.
 pub fn role<'a, N: Node<'a>>(node: N) -> Option<&'static str> {
     if let Some(explicit) = node.attr("role") {
-        // Mehrere Rollen sind ein Fallback-Stapel: die erste gültige gewinnt.
+        // Multiple roles are a fallback list: the first valid one wins.
         for token in explicit.split_whitespace() {
             if let Some(known) = VALID.iter().find(|v| **v == token) {
-                // WAI-ARIA 1.2, „Presentational Roles Conflict Resolution":
-                // Ist das Element fokussierbar oder trägt es ein globales
-                // ARIA-Attribut, gilt `none`/`presentation` nicht, sondern
-                // die implizite Rolle.
+                // WAI-ARIA 1.2, "Presentational Roles Conflict Resolution": if the
+                // element is focusable or carries a global ARIA attribute,
+                // `none`/`presentation` does not apply and the implicit role is used
+                // instead.
                 if matches!(*known, "none" | "presentation")
                     && (focusable(node) || has_global_aria(node))
                 {
@@ -172,12 +170,12 @@ pub fn role<'a, N: Node<'a>>(node: N) -> Option<&'static str> {
     implicit(node)
 }
 
-/// Globale Zustände und Eigenschaften aus WAI-ARIA 1.2, die die
-/// präsentationale Rolle aufheben (§ 9.3) — ohne `aria-hidden`, das das
-/// Element ohnehin ausblendet. `aria-label` und `aria-labelledby` zählen mit,
-/// obwohl sie an `none`/`presentation` verboten sind: Gerade deshalb stellt
-/// der Browser die implizite Rolle aus (ACT ffd0e9, `<h1 role="none"
-/// aria-label="">` bleibt eine Überschrift).
+/// Global states and properties from WAI-ARIA 1.2 that override the
+/// presentational role (§ 9.3), without `aria-hidden`, which hides the element
+/// anyway. `aria-label` and `aria-labelledby` are included although they are
+/// prohibited on `none`/`presentation`: for exactly that reason the browser
+/// exposes the implicit role (ACT ffd0e9, `<h1 role="none" aria-label="">`
+/// stays a heading).
 const PRESENTATION_CONFLICT: &[&str] = &[
     "aria-atomic",
     "aria-busy",
@@ -200,18 +198,18 @@ const PRESENTATION_CONFLICT: &[&str] = &[
     "aria-roledescription",
 ];
 
-/// Ob das Element ein globales ARIA-Attribut trägt. Schon das Vorhandensein
-/// zählt, auch mit leerem Wert: WAI-ARIA 1.2, § 9.3 fragt nach dem Attribut,
-/// nicht nach seinem Wert (ACT ffd0e9, `<h1 aria-label="" role="none">` bleibt
-/// eine Überschrift).
+/// Whether the element carries a global ARIA attribute. Its presence alone
+/// counts, even with an empty value: WAI-ARIA 1.2, § 9.3 asks for the
+/// attribute, not for its value (ACT ffd0e9, `<h1 aria-label="" role="none">`
+/// stays a heading).
 fn has_global_aria<'a, N: Node<'a>>(node: N) -> bool {
     PRESENTATION_CONFLICT.iter().any(|a| node.has_attr(a))
 }
 
-/// Ob das Element nach HTML fokussierbar ist, soweit das Markup es zeigt:
-/// ein nicht deaktiviertes Bedienelement, ein Link mit `href`, `tabindex`
-/// oder `contenteditable`. Ein deaktiviertes Element ist nicht fokussierbar
-/// (HTML, „disabled"), auch nicht mit `tabindex`.
+/// Whether the element is focusable according to HTML, as far as the markup
+/// shows: a control that is not disabled, a link with `href`, `tabindex` or
+/// `contenteditable`. A disabled element is not focusable (HTML, "disabled"),
+/// not even with `tabindex`.
 fn focusable<'a, N: Node<'a>>(node: N) -> bool {
     let control = matches!(
         node.local_name(),
@@ -236,7 +234,7 @@ fn focusable<'a, N: Node<'a>>(node: N) -> bool {
             .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
 }
 
-/// Die implizite Rolle des HTML-Elements, ohne Rücksicht auf `role`.
+/// The implicit role of the HTML element, regardless of `role`.
 pub fn implicit<'a, N: Node<'a>>(node: N) -> Option<&'static str> {
     let tag = node.local_name();
     Some(match tag {
@@ -268,8 +266,8 @@ pub fn implicit<'a, N: Node<'a>>(node: N) -> Option<&'static str> {
         "hr" => "separator",
         "html" => "document",
         "img" => match node.attr("alt") {
-            // Leeres alt ist die ausdrückliche Auszeichnung als dekorativ —
-            // derselbe Konflikt wie bei `role="presentation"` hebt sie auf.
+            // An empty alt is the explicit marking as decorative; the same conflict
+            // as with `role="presentation"` overrides it.
             Some("") if !focusable(node) && !has_global_aria(node) => "presentation",
             _ => "img",
         },
@@ -288,7 +286,7 @@ pub fn implicit<'a, N: Node<'a>>(node: N) -> Option<&'static str> {
         "progress" => "progressbar",
         "search" => "search",
         "select" => {
-            // Mehrfachauswahl oder aufgeklappt: Listbox. Sonst Combobox.
+            // Multiple selection or expanded: listbox. Otherwise combobox.
             if node.has_attr("multiple")
                 || node
                     .attr("size")
@@ -309,8 +307,8 @@ pub fn implicit<'a, N: Node<'a>>(node: N) -> Option<&'static str> {
         "td" => "cell",
         "textarea" => "textbox",
         "th" => {
-            // scope entscheidet; ohne scope ist die Spaltenüberschrift die
-            // häufigere und vom Browser bevorzugte Auslegung.
+            // scope decides; without scope, column header is the more frequent
+            // reading and the one browsers prefer.
             match node.attr("scope") {
                 Some("row") | Some("rowgroup") => "rowheader",
                 _ => "columnheader",
@@ -318,8 +316,8 @@ pub fn implicit<'a, N: Node<'a>>(node: N) -> Option<&'static str> {
         }
         "time" => "time",
         "tr" => "row",
-        // header und footer sind nur dann Landmarks, wenn sie nicht in einem
-        // sektionierenden Element stecken.
+        // header and footer are landmarks only if they are not inside a
+        // sectioning element.
         "header" => {
             if in_sectioning_content(node) {
                 "generic"
@@ -334,7 +332,7 @@ pub fn implicit<'a, N: Node<'a>>(node: N) -> Option<&'static str> {
                 "contentinfo"
             }
         }
-        // section ist nur dann eine Landmark, wenn sie benannt ist.
+        // section is a landmark only if it is named.
         "section" => {
             if node.has_attr("aria-label") || node.has_attr("aria-labelledby") {
                 "region"
@@ -360,7 +358,7 @@ fn input_role<'a, N: Node<'a>>(node: N) -> Option<&'static str> {
         "button" | "image" | "reset" | "submit" => "button",
         "checkbox" => "checkbox",
         "email" | "tel" | "text" | "url" => {
-            // Mit Vorschlagsliste wird daraus eine Combobox.
+            // With a suggestions list it becomes a combobox.
             if node.has_attr("list") {
                 "combobox"
             } else {
@@ -377,8 +375,8 @@ fn input_role<'a, N: Node<'a>>(node: N) -> Option<&'static str> {
                 "searchbox"
             }
         }
-        // password, color, date, datetime-local, file, month, time, week und
-        // hidden haben laut HTML-AAM keine Rolle.
+        // password, color, date, datetime-local, file, month, time, week and
+        // hidden have no role according to HTML-AAM.
         _ => return None,
     })
 }

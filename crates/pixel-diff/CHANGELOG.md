@@ -9,6 +9,7 @@ Alle nennenswerten Änderungen an `pixel-diff` stehen hier. Das Format folgt
 
 - **ssim:** `ssim_ignoring(a, b, regions)` rechnet die SSIM ohne ausgesparte Pixel und liefert `None`, wenn nichts übrig bleibt.
 - **error:** `PixelError::NothingCompared` und `PixelError::InvalidBackgroundAlpha`.
+- **Visuelle Regression:** Beispiel `examples/compare.rs` vergleicht zwei PNG-Dateien und endet über 0,1 % geänderter Pixel mit einem Fehlercode; README und Paketseite beschreiben den Ablauf und wie `diff` ausgesparte Bereiche behandelt.
 
 ### Fixed
 
