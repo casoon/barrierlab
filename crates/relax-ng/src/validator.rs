@@ -1021,6 +1021,95 @@ mod tests {
         assert!(errors.is_empty());
     }
 
+    /// Several `element` patterns of one name are told apart by the
+    /// attributes or content of the child, and which of them it was decides
+    /// what may follow.
+    #[test]
+    fn same_named_elements_keep_their_order_and_number() {
+        let by_attribute: fn(&str) -> TestElement =
+            |kind| TestElement::new("s").attr("class", kind);
+        let by_text: fn(&str) -> TestElement = |kind| TestElement::new("s").text(kind);
+        let by_child: fn(&str) -> TestElement =
+            |kind| TestElement::new("s").child(TestElement::new(kind));
+        for (element, contents) in [
+            (
+                by_attribute,
+                ["a", "b", "c"].map(|kind| format!("attribute class {{ \"{kind}\" }}")),
+            ),
+            (by_text, ["a", "b", "c"].map(|kind| format!("\"{kind}\""))),
+            (
+                by_child,
+                ["a", "b", "c"].map(|kind| format!("element {kind} {{ empty }}")),
+            ),
+        ] {
+            let [a, b, c] = contents;
+            let compiled = schema(&format!(
+                "start = element r {{ element s {{ {a} }}*, element s {{ {b} }}?, element s {{ {c} }}* }}"
+            ));
+            let is_valid = |order: &str| {
+                let document = order
+                    .split_terminator(' ')
+                    .fold(TestElement::new("r"), |r, kind| r.child(element(kind)));
+                validate(&compiled, &registry(), &document)
+                    .expect("datatypes supported")
+                    .is_empty()
+            };
+            for order in ["", "a", "c", "a a", "b c c", "a a b c c"] {
+                assert!(is_valid(order), "{order:?} with {a}");
+            }
+            for order in ["b a", "c a", "c b", "b b", "a b b", "b c b", "d"] {
+                assert!(!is_valid(order), "{order:?} with {a}");
+            }
+        }
+    }
+
+    /// A child with wrong content is one finding: the parent goes on as if
+    /// the child had matched, also if nothing can (`notAllowed`).
+    #[test]
+    fn wrong_content_of_a_child_is_no_finding_of_its_parent() {
+        for content in ["notAllowed", "element c { empty }"] {
+            let compiled = schema(&format!(
+                "start = element r {{ element a {{ {content} }}, element b {{ empty }} }}"
+            ));
+            for a in [TestElement::new("a"), TestElement::new("a").text(" ")] {
+                let document = TestElement::new("r").child(a).child(TestElement::new("b"));
+                let errors =
+                    validate(&compiled, &registry(), &document).expect("datatypes supported");
+                assert_eq!(kinds(&errors), [ValidationErrorKind::MissingContent]);
+                assert_eq!(errors[0].path(), [name("r"), name("a")]);
+            }
+        }
+    }
+
+    /// §6.2.7: whitespace that is all of the content also matches as none,
+    /// whatever else in the schema would take it as text.
+    #[test]
+    fn whitespace_as_the_only_content_also_counts_as_none() {
+        let compiled = schema(
+            "start = element r { (s, b) | (element s { text }, c) }
+             s = element s { empty }
+             b = element b { empty }
+             c = element c { empty }",
+        );
+        for (text, follower, valid) in [
+            (" ", "b", true),
+            (" ", "c", true),
+            ("x", "b", false),
+            ("x", "c", true),
+        ] {
+            let document = TestElement::new("r")
+                .child(TestElement::new("s").text(text))
+                .child(TestElement::new(follower));
+            let errors = validate(&compiled, &registry(), &document).expect("datatypes supported");
+            assert_eq!(errors.is_empty(), valid, "{text:?} before {follower}");
+        }
+
+        let compiled = schema("start = element a { empty | (text, element b { empty }) }");
+        let document = TestElement::new("a").text(" ");
+        let errors = validate(&compiled, &registry(), &document).expect("datatypes supported");
+        assert!(errors.is_empty(), "{errors:?}");
+    }
+
     #[test]
     fn one_or_more_requires_at_least_one_occurrence() {
         let compiled = schema("start = element foo { element item { empty }+ }");
