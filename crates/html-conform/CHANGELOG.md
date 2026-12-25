@@ -6,12 +6,9 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
-### Changed
+## [0.10.0] - 2026-12-25
 
-- **Command line:** SARIF output is written by `a11y_report::sarif` (feature `cli` enables
-  `a11y-report/sarif`); the output itself does not differ.
-
-### Removed
+### Breaking
 
 - **Assertions:** one finding per defect. The duplicate rules
   `unnecessary-role-extra.*`, `select-listbox-role.redundant`,
@@ -19,6 +16,12 @@ All notable changes to this project will be documented in this file. The format 
   `aria-valuemin-on-meter.forbidden` are removed, and `--only`/`--disable` reject them; `roles.unnecessary-*`,
   `elements.script-type-text-javascript-unnecessary`, `aria-valuemax.not-with-max` and
   `aria-valuemin.on-meter` report the same cases.
+- **Dependencies:** `to_report` returns the `Report` of `a11y-report` 0.32.
+
+### Changed
+
+- **Command line:** SARIF output is written by `a11y_report::sarif` (feature `cli` enables
+  `a11y-report/sarif`); the output itself does not differ.
 
 ### Fixed
 

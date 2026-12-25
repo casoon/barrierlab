@@ -7,6 +7,8 @@ in the git history only.
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-25
+
 ### Added
 
 - **Document:** `Document::identity` returns a number no other document of the process has, for data cached per `NodeId`.

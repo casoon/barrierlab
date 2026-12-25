@@ -69,7 +69,7 @@ It is behind the cargo feature `sarif`, which adds the dependency `serde_json`; 
 contract of `Report` is the same with and without it.
 
 ```toml
-a11y-report = { version = "0.31", features = ["sarif"] }
+a11y-report = { version = "0.32", features = ["sarif"] }
 ```
 
 ```rust

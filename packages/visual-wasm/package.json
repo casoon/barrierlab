@@ -1,6 +1,6 @@
 {
   "name": "@casoon/visual-wasm",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Visual audit as WebAssembly: backdrop sampling, layout and pixel audits, baseline diffs and overlays on raw canvas RGBA, in the shared a11y-report model.",
   "license": "MIT",
   "type": "module",

@@ -5,6 +5,12 @@ Alle nennenswerten Änderungen an `audit-score` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
+### Breaking
+
+- **Abhängigkeiten:** nimmt Berichte aus `a11y-report` 0.32 entgegen.
+
 ### Fixed
 
 - **gate:** Eine Schwelle, die sich nicht vergleichen lässt (`NaN`), besteht nicht mehr, sondern löst `Fail` bzw. `Warn` ihrer Prüfung aus.

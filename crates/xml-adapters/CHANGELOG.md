@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an `xml-adapters` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-25
+
 ### Fixed
 
 - **roxmltree:** Knoten zweier `XmlDoc`s sind nicht mehr gleich; ein mit dem ersten Dokument benutzter `DocumentCache` liefert für das zweite keine fremden Knoten mehr.

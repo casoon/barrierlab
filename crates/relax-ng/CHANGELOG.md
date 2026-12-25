@@ -7,6 +7,8 @@ in the git history only.
 
 ## [Unreleased]
 
+## [0.2.7] - 2026-12-25
+
 ### Fixed
 
 - **totalDigits:** the facet is a maximum, not the exact number of digits.

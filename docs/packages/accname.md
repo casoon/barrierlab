@@ -38,8 +38,8 @@ static HTML needs no browser and no copy of the tree:
 
 ```toml
 [dependencies]
-a11y-dom = { version = "0.31", features = ["html5-parser"] }
-accname = "0.31"
+a11y-dom = { version = "0.32", features = ["html5-parser"] }
+accname = "0.32"
 html5-parser = "0.5"
 ```
 

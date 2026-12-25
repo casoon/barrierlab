@@ -10,6 +10,12 @@ abweichen, steht je Schritt in
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-25
+
+### Breaking
+
+- **Abhängigkeiten:** baut auf `style-cascade` 0.5 und `stylesheet-parse` 0.2, deren Typen in der öffentlichen API stehen.
+
 ### Added
 
 - **Bewegung:** `motion/long-animation` meldet als Prüfhinweis eine endliche Animation von mehr als fünf Sekunden ohne Bedienelement zum Anhalten (WCAG 2.2.2); ohne gemessene Dauer (`Rendering::finite_animation_s`) ist die Regel nicht gelaufen (casoon/barrierlab#359).
