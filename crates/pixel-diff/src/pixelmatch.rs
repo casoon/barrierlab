@@ -130,7 +130,7 @@ fn is_antialiased(img: &[u8], x: usize, y: usize, w: usize, h: usize, other: &[u
 }
 
 /// Marks ignored pixels; `None` if there are no (effective) regions.
-fn build_mask(regions: &[PixelRect], w: u32, h: u32) -> (Option<Vec<bool>>, u64) {
+pub(crate) fn build_mask(regions: &[PixelRect], w: u32, h: u32) -> (Option<Vec<bool>>, u64) {
     let mut mask: Option<Vec<bool>> = None;
     let mut count = 0_u64;
     for r in regions {

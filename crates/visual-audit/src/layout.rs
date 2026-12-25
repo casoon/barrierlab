@@ -166,7 +166,7 @@ pub(crate) fn text_overlap(
 /// Norm waagerechtes Scrollen erlaubt — dann `Review`, ebenso bei breiterem
 /// Viewport, wo die Norm kein Scrollen verbietet. Nicht gemeldet wird, was
 /// in einem beschneidenden Container liegt, der selbst im Viewport endet,
-/// und Boxen unterhalb eines schon gemeldeten Elters.
+/// und Boxen unterhalb eines schon gemeldeten Vorfahren.
 pub(crate) fn viewport_overflow(
     s: &VisualSnapshot<'_>,
     locale: Locale,
@@ -197,11 +197,13 @@ pub(crate) fn viewport_overflow(
         })
         .collect();
     for (i, b) in s.boxes.iter().enumerate() {
-        if !over[i] || tree.parent(i).is_some_and(|p| over[p]) {
+        if !over[i] || tree.ancestors(i).any(|a| over[a]) {
             continue;
         }
         let excess = right(&b.rect) - (s.viewport.x + s.viewport.width);
-        let two_d = b.is_image || b.two_dimensional;
+        let two_d = b.is_image
+            || b.two_dimensional
+            || tree.ancestors(i).any(|a| s.boxes[a].two_dimensional);
         let finding = if at_reflow_width && !two_d {
             Finding::fail(
                 "visual/viewport-overflow",
@@ -259,8 +261,8 @@ pub(crate) fn viewport_overflow(
     Applic::Ran
 }
 
-/// `visual/container-clipped`: eine Textbox ragt über den nächsten
-/// beschneidenden Vorfahren hinaus. Immer `Review`: Der Text kann absichtlich
+/// `visual/container-clipped`: eine Textbox ragt über einen beschneidenden
+/// Vorfahren hinaus; gemeldet wird der nächste, der sie beschneidet. Immer `Review`: Der Text kann absichtlich
 /// gekürzt sein (Auslassungspunkte, Karussell).
 pub(crate) fn container_clipped(
     s: &VisualSnapshot<'_>,
@@ -273,22 +275,30 @@ pub(crate) fn container_clipped(
         if !b.is_text || !rect_ok(&b.rect) {
             continue;
         }
-        let Some(c) = tree
+        let t = &b.rect;
+        let mut clippers = tree
             .ancestors(i)
             .map(|a| &s.boxes[a])
-            .find(|c| c.overflow_clips && rect_ok(&c.rect))
-        else {
-            continue;
-        };
-        candidates += 1;
-        let (t, k) = (&b.rect, &c.rect);
-        let excess = (k.x - t.x)
-            .max(k.y - t.y)
-            .max(right(t) - right(k))
-            .max(bottom(t) - bottom(k));
-        if excess <= CLIP_TOLERANCE || !shown_somewhere(s, &tree, i) {
+            .filter(|c| c.overflow_clips && rect_ok(&c.rect))
+            .peekable();
+        if clippers.peek().is_none() {
             continue;
         }
+        candidates += 1;
+        let Some((c, excess)) = clippers.find_map(|c| {
+            let k = &c.rect;
+            let excess = (k.x - t.x)
+                .max(k.y - t.y)
+                .max(right(t) - right(k))
+                .max(bottom(t) - bottom(k));
+            (excess > CLIP_TOLERANCE).then_some((c, excess))
+        }) else {
+            continue;
+        };
+        if !shown_somewhere(s, &tree, i) {
+            continue;
+        }
+        let k = &c.rect;
         out.push(
             Finding::review(
                 "visual/container-clipped",

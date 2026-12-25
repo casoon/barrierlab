@@ -5,6 +5,14 @@ Alle nennenswerten Änderungen an `visual-wasm` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Added
+
+- **api:** `runAudit` und `runAuditGeometry` nehmen nach `locale` optional `fontSizes` (Schriftgröße je Box, `0` unbekannt); ohne sie konnte `visual/text-overlap` 4 px hohe Textreste nicht aussortieren. In Rust: `run_audit_geometry_with_font_sizes` und `Capture::run_audit_with_font_sizes`.
+
+### Changed
+
+- **types:** `report.d.ts` nennt `Finding.basis` sowie `Location.position` und `end`.
+
 ## [0.1.0] - 2026-12-03
 
 ### Added

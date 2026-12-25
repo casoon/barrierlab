@@ -51,6 +51,9 @@ impl DiffOptions {
         if !(0.0..=1.0).contains(&self.threshold) {
             return Err(PixelError::InvalidThreshold(self.threshold));
         }
+        if self.background_alpha.is_nan() {
+            return Err(PixelError::InvalidBackgroundAlpha);
+        }
         Ok(())
     }
 }

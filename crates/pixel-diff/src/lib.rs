@@ -4,7 +4,8 @@
 //!
 //! - **Pixel metric** — a YIQ colour delta with anti-aliasing detection, in the
 //!   spirit of the well-known `pixelmatch` algorithm (reimplemented, not copied).
-//! - **SSIM** — structural similarity over 8x8 luminance windows ([`ssim`]).
+//! - **SSIM** — structural similarity over 8x8 luminance windows ([`ssim`],
+//!   or [`ssim_ignoring`] with ignore regions).
 //! - **Ignore masks** — known dynamic regions are excluded from the comparison.
 //! - **Clusters** — changed pixels are merged into a few [`PixelRect`] regions.
 //! - **Diff image** — an optional visualisation buffer.
@@ -42,4 +43,4 @@ pub use error::PixelError;
 pub use image::{PixelRect, RgbaImage, RgbaView};
 pub use options::{DiffOptions, DiffResult};
 pub use pixelmatch::diff;
-pub use ssim::ssim;
+pub use ssim::{ssim, ssim_ignoring};

@@ -14,6 +14,10 @@ pub enum PixelError {
     EmptyImage,
     /// The threshold is `NaN` or outside `0.0..=1.0`.
     InvalidThreshold(f64),
+    /// The ignore regions cover the whole image, so nothing was compared.
+    NothingCompared,
+    /// `background_alpha` is `NaN`.
+    InvalidBackgroundAlpha,
     /// PNG decoding failed (feature `png`).
     #[cfg(feature = "png")]
     PngDecode(String),
@@ -39,6 +43,8 @@ impl fmt::Display for PixelError {
             }
             Self::EmptyImage => f.write_str("image has zero width or height"),
             Self::InvalidThreshold(t) => write!(f, "invalid threshold {t} (expected 0.0..=1.0)"),
+            Self::NothingCompared => f.write_str("the ignore regions cover the whole image"),
+            Self::InvalidBackgroundAlpha => f.write_str("background_alpha is NaN"),
             #[cfg(feature = "png")]
             Self::PngDecode(m) => write!(f, "PNG decode error: {m}"),
             #[cfg(feature = "png")]

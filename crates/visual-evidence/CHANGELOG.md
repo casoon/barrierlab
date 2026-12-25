@@ -5,6 +5,10 @@ Alle nennenswerten Änderungen an `visual-evidence` stehen hier. Das Format folg
 
 ## [Unreleased]
 
+### Fixed
+
+- **overlay:** Ein leeres Rechteck (Breite oder Höhe 0) bekommt auch kein Badge.
+
 ## [0.1.0] - 2026-12-03
 
 ### Added

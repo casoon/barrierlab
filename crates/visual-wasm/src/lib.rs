@@ -217,27 +217,52 @@ pub fn build_boxes(c: &Columns<'_>) -> Result<Vec<VisualBox>, String> {
         b.is_fixed_or_sticky = on(flag::IS_FIXED_OR_STICKY);
         b.overflow_clips = on(flag::OVERFLOW_CLIPS);
         b.two_dimensional = on(flag::TWO_DIMENSIONAL);
-        if let Some(&t) = c.text_colors.get(i) {
-            if t != -1 {
-                if !(0..=0xFF_FFFF).contains(&t) {
-                    return Err(format!("box {i}: text color {t} is not -1 or 0xRRGGBB"));
-                }
-                b.text_color = Some(color_from_rgb(t as u32));
+        if let Some(&t) = c.text_colors.get(i)
+            && t != -1
+        {
+            if !(0..=0xFF_FFFF).contains(&t) {
+                return Err(format!("box {i}: text color {t} is not -1 or 0xRRGGBB"));
             }
+            b.text_color = Some(color_from_rgb(t as u32));
         }
-        if let Some(&k) = c.top_node_counts.get(i) {
-            if k >= 0 {
-                let k = k as usize;
-                b.top_nodes = Some(
-                    c.top_node_idx[next_top..next_top + k]
-                        .iter()
-                        .map(|&t| c.node_ids[t as usize].clone())
-                        .collect(),
-                );
-                next_top += k;
-            }
+        if let Some(&k) = c.top_node_counts.get(i)
+            && k >= 0
+        {
+            let k = k as usize;
+            b.top_nodes = Some(
+                c.top_node_idx[next_top..next_top + k]
+                    .iter()
+                    .map(|&t| c.node_ids[t as usize].clone())
+                    .collect(),
+            );
+            next_top += k;
         }
         boxes.push(b);
+    }
+    Ok(boxes)
+}
+
+/// Wie [`build_boxes`], dazu `VisualBox::font_size_px`: je Box die Schriftgröße
+/// in CSS-Pixeln, `0` für unbekannt; leer heißt „für keine Box bekannt“.
+fn boxes_with_font_sizes(c: &Columns<'_>, font_sizes: &[f32]) -> Result<Vec<VisualBox>, String> {
+    let mut boxes = build_boxes(c)?;
+    if font_sizes.is_empty() {
+        return Ok(boxes);
+    }
+    if font_sizes.len() != boxes.len() {
+        return Err(format!(
+            "column `font_sizes` has {} entries, expected {}",
+            font_sizes.len(),
+            boxes.len()
+        ));
+    }
+    for (i, (b, &px)) in boxes.iter_mut().zip(font_sizes).enumerate() {
+        if !(px.is_finite() && px >= 0.0) {
+            return Err(format!(
+                "box {i}: font size {px} is not 0 or a positive number"
+            ));
+        }
+        b.font_size_px = Some(px).filter(|px| *px > 0.0);
     }
     Ok(boxes)
 }
@@ -262,11 +287,22 @@ pub fn run_audit_geometry(
     columns: &Columns<'_>,
     locale: Option<&str>,
 ) -> Result<Report, String> {
+    run_audit_geometry_with_font_sizes(viewport, columns, &[], locale)
+}
+
+/// [`run_audit_geometry`] mit den Schriftgrößen je Box (`0` für unbekannt, leer
+/// für „keine`).
+pub fn run_audit_geometry_with_font_sizes(
+    viewport: [f32; 4],
+    columns: &Columns<'_>,
+    font_sizes: &[f32],
+    locale: Option<&str>,
+) -> Result<Report, String> {
     let snapshot = VisualSnapshot {
         viewport: viewport_rect(viewport)?,
         device_pixel_ratio: 1.0,
         screenshot: None,
-        boxes: build_boxes(columns)?,
+        boxes: boxes_with_font_sizes(columns, font_sizes)?,
     };
     Ok(run_in(&snapshot, parse_locale(locale)?))
 }
@@ -305,7 +341,7 @@ impl Capture {
         rects_xywh: &[f32],
         canvas: Option<u32>,
     ) -> Result<Vec<Option<Vec<f64>>>, String> {
-        if rects_xywh.len() % 4 != 0 {
+        if !rects_xywh.len().is_multiple_of(4) {
             return Err(format!(
                 "rects_xywh has {} entries, expected a multiple of 4",
                 rects_xywh.len()
@@ -313,7 +349,9 @@ impl Capture {
         }
         let canvas = color_from_rgb(canvas.unwrap_or(0xFF_FFFF).min(0xFF_FFFF));
         Ok(rects_xywh
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .map(|r| {
                 let rect = Rect {
                     x: r[0],
@@ -344,11 +382,23 @@ impl Capture {
         columns: &Columns<'_>,
         locale: Option<&str>,
     ) -> Result<Report, String> {
+        self.run_audit_with_font_sizes(viewport, columns, &[], locale)
+    }
+
+    /// [`Capture::run_audit`] mit den Schriftgrößen je Box (`0` für unbekannt,
+    /// leer für „keine“).
+    pub fn run_audit_with_font_sizes(
+        &self,
+        viewport: [f32; 4],
+        columns: &Columns<'_>,
+        font_sizes: &[f32],
+        locale: Option<&str>,
+    ) -> Result<Report, String> {
         let snapshot = VisualSnapshot {
             viewport: viewport_rect(viewport)?,
             device_pixel_ratio: self.dpr,
             screenshot: Some(self.view()),
-            boxes: build_boxes(columns)?,
+            boxes: boxes_with_font_sizes(columns, font_sizes)?,
         };
         Ok(run_in(&snapshot, parse_locale(locale)?))
     }
@@ -368,7 +418,7 @@ impl Capture {
         ignore_rects_xywh: &[f32],
         locale: Option<&str>,
     ) -> Result<BaselineResult, String> {
-        if ignore_rects_xywh.len() % 4 != 0 {
+        if !ignore_rects_xywh.len().is_multiple_of(4) {
             return Err(format!(
                 "ignore_rects_xywh has {} entries, expected a multiple of 4",
                 ignore_rects_xywh.len()
@@ -384,7 +434,9 @@ impl Capture {
             )
         };
         let ignore_regions = ignore_rects_xywh
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .enumerate()
             .filter_map(|(i, r)| {
                 let rect = Rect {
@@ -511,6 +563,7 @@ pub fn run_audit_geometry_js(
     top_node_counts: Vec<i32>,
     top_node_idx: Vec<i32>,
     locale: Option<String>,
+    font_sizes: Option<Vec<f32>>,
 ) -> Result<JsValue, JsValue> {
     let columns = Columns {
         node_ids: &node_ids,
@@ -521,9 +574,10 @@ pub fn run_audit_geometry_js(
         top_node_counts: &top_node_counts,
         top_node_idx: &top_node_idx,
     };
-    let report = run_audit_geometry(
+    let report = run_audit_geometry_with_font_sizes(
         viewport(viewport_x, viewport_y, viewport_w, viewport_h),
         &columns,
+        &font_sizes.unwrap_or_default(),
         locale.as_deref(),
     )
     .map_err(js_err)?;
@@ -578,6 +632,7 @@ impl VisualScan {
         top_node_counts: Vec<i32>,
         top_node_idx: Vec<i32>,
         locale: Option<String>,
+        font_sizes: Option<Vec<f32>>,
     ) -> Result<JsValue, JsValue> {
         let columns = Columns {
             node_ids: &node_ids,
@@ -590,9 +645,10 @@ impl VisualScan {
         };
         let report = self
             .inner
-            .run_audit(
+            .run_audit_with_font_sizes(
                 viewport(viewport_x, viewport_y, viewport_w, viewport_h),
                 &columns,
+                &font_sizes.unwrap_or_default(),
                 locale.as_deref(),
             )
             .map_err(js_err)?;

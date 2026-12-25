@@ -1,9 +1,3 @@
----
-title: "visual-audit"
-description: "Screenshot and layout geometry audits: backdrop sampling for contrast, overlap, overflow, clipping, fixed layers, visual anomalies and a baseline diff policy."
-order: 20
----
-
 # visual-audit
 
 Audits that need a rendered page: an RGBA screenshot plus layout boxes in CSS

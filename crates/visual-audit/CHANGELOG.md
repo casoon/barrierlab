@@ -5,6 +5,17 @@ Alle nennenswerten Änderungen an `visual-audit` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Changed
+
+- **baseline:** Aussparungen, die das ganze Bild bedecken, und eine Toleranz `NaN` sind jetzt ein `PixelError` statt `Match`. Braucht `pixel_diff::ssim_ignoring`.
+
+### Fixed
+
+- **baseline:** Ausgesparte Pixel gehen nicht mehr als gleiche Fenster in die SSIM ein und heben den Wert nicht mehr an.
+- **layout:** `visual/container-clipped` prüft alle beschneidenden Vorfahren, nicht nur den nächsten.
+- **layout:** `visual/viewport-overflow` meldet keine Nachfahren eines schon gemeldeten Vorfahren mehr und wertet Inhalt innerhalb einer `two_dimensional`-Box als `Review`.
+- **model:** Die Feldbeschreibungen von `VisualBox` versprechen keine Ausnahmen mehr, die keine Regel anwendet.
+
 ## [0.1.1] - 2026-12-07
 
 ### Changed
