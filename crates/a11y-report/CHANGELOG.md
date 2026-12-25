@@ -7,6 +7,10 @@ Repository `casoon/a11y-core`.
 
 ## [Unreleased]
 
+### Added
+
+- **SARIF:** Cargo-Feature `sarif` mit `a11y_report::sarif`, einem Export nach SARIF 2.1.0 (`SarifBuilder`): `Fail` und `Review` werden Ergebnisse, `Untested`, nicht gelaufene Regeln und `InputNote` Benachrichtigungen; Stufe, Regel-Metadaten, Artefakt-URI und Fingerabdruck wählt der Host. Ohne das Feature kommt keine Abhängigkeit hinzu.
+
 ### Fixed
 
 - **normalize_selector:** `document` steht in jeder Schreibweise für die ganze Seite; zuvor ergab erst ein zweiter Durchlauf `__pagewide__`.

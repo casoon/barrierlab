@@ -10,8 +10,20 @@ rust-version.workspace = true
 authors.workspace = true
 categories.workspace = true
 
+[features]
+# SARIF 2.1.0 export (`a11y_report::sarif`).
+sarif = ["dep:serde_json"]
+
 [dependencies]
 serde = { workspace = true }
+serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
 serde_json = { workspace = true }
+
+[[example]]
+name = "sarif"
+required-features = ["sarif"]
+
+[package.metadata.docs.rs]
+all-features = true
