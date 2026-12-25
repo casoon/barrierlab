@@ -210,6 +210,37 @@ fn xsl_functions_run() {
     assert_eq!(found, ["failed"]);
 }
 
+// `xsl:value-of` and `xsl:text` make a text node in XSLT 2.0, so a function's declared type
+// converts their result like `xs:untypedAtomic` (XPath 2.0 3.1.5.2): "true" becomes the boolean
+// true. PINT A-NZ 1.1.3 (OpenPeppol) declares `u:abn`, `u:gln` and `u:slack` this way.
+#[test]
+fn xsl_value_of_result_converts_to_the_declared_type() {
+    let functions = format!(
+        r#"<xsl:function {XSL} name="u:within" as="xs:boolean">
+            <xsl:param name="a" as="xs:decimal"/>
+            <xsl:param name="b" as="xs:decimal"/>
+            <xsl:value-of select="abs($a - $b) &lt;= 0.02"/>
+        </xsl:function>
+        <xsl:function {XSL} name="u:yes" as="xs:boolean"><xsl:text>true</xsl:text></xsl:function>
+        <xsl:function {XSL} name="u:count" as="xs:integer"><xsl:value-of select="count(cac:Line)"/></xsl:function>
+        <xsl:function {XSL} name="u:three" as="xs:integer"><xsl:value-of select="3"/></xsl:function>
+        <xsl:function {XSL} name="u:maybe" as="xs:boolean"><xsl:text>maybe</xsl:text></xsl:function>"#
+    );
+    for test in [
+        "u:within(30.40, 30.41)",
+        "not(u:within(30.40, 30.50))",
+        "u:yes()",
+        "u:three() + 1 = 4",
+    ] {
+        let found = messages("xslt2", &with_functions(&functions, test)).unwrap();
+        assert_eq!(found, Vec::<String>::new(), "{test}");
+    }
+    let found = messages("xslt2", &with_functions(&functions, "u:within(1, 2)")).unwrap();
+    assert_eq!(found, ["failed"]);
+    // A text that is not a boolean is still an error, not a silent false.
+    assert!(messages("xslt2", &with_functions(&functions, "u:maybe()")).is_err());
+}
+
 // A function body sees the global `<let>`s (schema- and pattern-level), not a rule's, and has no
 // context item: a path in it is the dynamic error XPDY0002, not a lookup in some document node.
 #[test]
