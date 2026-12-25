@@ -5,6 +5,10 @@ All notable changes to this crate are listed here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- **Dependencies:** built with `serde_json` 1.0.157 (RUSTSEC-2026-0650: stack overflow when parsing crafted JSON values) and `url` 2.5.9.
+
 ## [0.4.1] - 2026-12-09
 
 ### Fixed
