@@ -46,7 +46,8 @@ resolver = "3"
 [workspace.package]
 edition = "2024"
 # Niedrigster gemeinsamer Stand der Pakete hier. Wer mehr braucht, setzt
-# rust-version im eigenen Manifest (html-conform: 1.88).
+# rust-version im eigenen Manifest (1.88: let-Ketten, eigene oder die einer
+# Abhängigkeit).
 rust-version = "1.85"
 license = "MIT"
 authors = ["Jörn Seidel <info@casoon.de>"]

@@ -32,17 +32,15 @@ jobs:
       - name: Tag matches the package version
         run: test "${GITHUB_REF_NAME#"$PKG"-npm-v}" = "$(node -p "require('./packages/$PKG/package.json').version")"
 
-      # `a11y-browser` has no WASM of its own: it only needs Node, pnpm and tsc.
-      - if: env.PKG != 'a11y-browser'
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      # `a11y-browser` has no WASM of its own, but its tests and `tsc` run against
+      # the workspace WASM packages, so every package needs the Rust toolchain.
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           targets: wasm32-unknown-unknown
-      - if: env.PKG != 'a11y-browser'
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
 
       # The CLI must match the wasm-bindgen version in Cargo.lock (same pin as ci.yml).
-      - if: env.PKG != 'a11y-browser'
-        uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2
+      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2
         with:
           tool: wasm-bindgen-cli@0.2.128,wasm-opt
 
@@ -55,9 +53,17 @@ jobs:
       - if: env.PKG == 'a11y-browser'
         run: pnpm install --frozen-lockfile --filter @casoon/a11y-browser
       - if: env.PKG == 'a11y-browser'
-        run: pnpm --filter @casoon/a11y-browser test
+        run: |
+          node packages/a11y-wasm/build.mjs
+          node packages/visual-wasm/build.mjs
+          pnpm --filter @casoon/a11y-browser test
 
       - run: node "packages/$PKG/build.mjs"
+
+      # `a11y-browser` is tested above, from source.
+      - if: env.PKG != 'a11y-browser'
+        run: npm test
+        working-directory: packages/${{ env.PKG }}
 
       - name: Pack
         working-directory: packages/${{ env.PKG }}
