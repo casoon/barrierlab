@@ -21,6 +21,32 @@ const DOC: &str = r#"<inv xmlns:c="urn:c">
   <n>3</n><word>abc</word>
 </inv>"#;
 
+/// XPath 2.0 §3.4 and F&O §6.2: a result that `xs:decimal` cannot hold is `FOAR0002`.
+#[test]
+fn decimal_overflow_at_the_minimum_is_an_error_not_a_panic() {
+    let min = "xs:decimal(-170141183460469231731687303715884105727 - 1)";
+    for expr in [
+        format!("-{min}"),
+        format!("abs({min})"),
+        format!("{min} div -1"),
+        format!("{min} idiv -1"),
+    ] {
+        match run_in(XPathVersion::V2, DOC, &expr) {
+            Err(e) => assert!(e.to_string().contains("FOAR0002"), "{expr}: {e}"),
+            Ok(items) => panic!("{expr}: {:?}", render(items)),
+        }
+    }
+    assert_eq!(typed(&format!("{min} mod -1")), ["xs:decimal:0"]);
+}
+
+/// F&O §6.4.4 `fn:round`: also for a value with all 38 fraction digits.
+#[test]
+fn round_of_a_decimal_with_38_fraction_digits() {
+    let places = format!("{}1", "0".repeat(36));
+    assert_eq!(typed(&format!("round(1.5{places})")), ["xs:decimal:2"]);
+    assert_eq!(typed(&format!("round(-1.5{places})")), ["xs:decimal:-2"]);
+}
+
 fn namespaces(prefix: &str) -> Option<String> {
     (prefix == "c").then(|| "urn:c".to_owned())
 }

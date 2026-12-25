@@ -11,6 +11,11 @@ in the git history only.
 
 - **Tests:** the integration tests (Jaxen, XPath 1.0/2.0 regression, EN 16931) moved to `xml-adapters`; the crate no longer has a dev-dependency on it (casoon/barrierlab#308).
 
+### Fixed
+
+- **xs:decimal:** unary minus, `abs`, `div` and `idiv` on the smallest representable mantissa raise `FOAR0002` instead of panicking, and `mod -1` returns 0.
+- **fn:round:** a decimal with 38 fraction digits is rounded instead of returned unchanged.
+
 ## [0.4.0] - 2026-11-11
 
 ### Added

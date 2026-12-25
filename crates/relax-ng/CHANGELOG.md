@@ -7,6 +7,13 @@ in the git history only.
 
 ## [Unreleased]
 
+### Fixed
+
+- **totalDigits:** the facet is a maximum, not the exact number of digits.
+- **pattern:** the value is matched after the whitespace handling of its type; for `string` surrounding white space is no longer trimmed.
+- **List types:** empty `NMTOKENS`, `IDREFS` and `ENTITIES` are rejected.
+- **Dates:** days that do not exist in their month (`2026-02-31`) and the year `0000` (XSD 1.0) are rejected.
+
 ## [0.2.6] - 2026-11-11
 
 ### Changed

@@ -128,12 +128,11 @@ Brzozowski-derivative validation engine, and the built-in+XSD datatype
 libraries are implemented. The vendored official RELAX NG test suite
 passes at 100% for both schema classification (385 cases) and instance
 validation (580 instances), including the multi-file cases, which the test
-harness serves through an in-memory resolver. Not yet published to crates.io; the public
-API may still change before `1.0`.
+harness serves through an in-memory resolver.
 
 ## Why this exists
 
-Built for [`html-conform`](https://github.com/casoon/html-conform)'s
+Built for [`html-conform`](https://github.com/casoon/barrierlab/tree/main/crates/html-conform)'s
 RELAX NG validation layer (schema.rs), after evaluating two existing
 options and rejecting both:
 
@@ -155,10 +154,9 @@ no code taken from it — published under MIT from the start.
 
 ## Package name and versioning
 
-Published on crates.io as `relax-ng`. The current `0.1.1` in `Cargo.toml`
-is a pre-release working version, not a semver commitment — breaking
-changes to the public API are still expected before a `1.0` release.
-After that, this crate follows normal semver.
+Published on crates.io as [`relax-ng`](https://crates.io/crates/relax-ng). Before
+`1.0`, breaking changes to the public API are still to be expected; after that,
+the crate follows normal semver.
 
 ## License
 

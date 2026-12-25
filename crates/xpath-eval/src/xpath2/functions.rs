@@ -417,7 +417,7 @@ fn collapse_whitespace(s: &str) -> String {
 fn numeric_function<N>(
     value: Option<Atomic>,
     integer: impl Fn(i128) -> Option<i128>,
-    decimal: impl Fn(Decimal) -> Decimal,
+    decimal: impl Fn(Decimal) -> Option<Decimal>,
     double: impl Fn(f64) -> f64,
 ) -> Result<Sequence<N>, VersionedError> {
     Ok(match value {
@@ -427,7 +427,11 @@ fn numeric_function<N>(
                 VersionedError::dynamic("FOAR0002", "numeric overflow")
             })?))
         }
-        Some(Atomic::Decimal(d)) => atom(Atomic::Decimal(decimal(d))),
+        Some(Atomic::Decimal(d)) => {
+            atom(Atomic::Decimal(decimal(d).ok_or_else(|| {
+                VersionedError::dynamic("FOAR0002", "numeric overflow")
+            })?))
+        }
         Some(Atomic::Double(d)) => atom(Atomic::Double(double(d))),
         Some(_) => unreachable!("opt_numeric returns numbers"),
     })
@@ -739,19 +743,19 @@ fn library<'e, 'ctx, 'hook, N: Node<'ctx>>(
         ("ceiling", 1) => numeric_function(
             opt_numeric(&args[0], local)?,
             Some,
-            Decimal::ceiling,
+            |d| Some(d.ceiling()),
             f64::ceil,
         ),
         ("floor", 1) => numeric_function(
             opt_numeric(&args[0], local)?,
             Some,
-            Decimal::floor,
+            |d| Some(d.floor()),
             f64::floor,
         ),
         ("round", 1) => numeric_function(
             opt_numeric(&args[0], local)?,
             Some,
-            Decimal::round,
+            |d| Some(d.round()),
             round_double,
         ),
         ("sum", 1 | 2) => {

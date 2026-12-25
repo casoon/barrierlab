@@ -7,6 +7,10 @@ version bump.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Rule context:** in XPath 1.0 schemas, `rule/@context` can read the schema, phase and pattern `<let>`s, as in 2.0 mode; it ended in an unbound-variable error.
+
 ## [0.5.0] - 2026-11-11
 
 ### Added
