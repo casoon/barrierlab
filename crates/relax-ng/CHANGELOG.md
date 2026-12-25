@@ -17,6 +17,9 @@ in the git history only.
 - **Compact syntax:** a quoted identifier (`\list`, `\start`) is the name without its backslash and
   never a keyword. The backslash used to stay in the name, so `element \list { … }` matched no
   document.
+- **Whitespace:** a no-break space or another Unicode space is no longer taken for whitespace.
+  Between elements, or inside an element whose content is `empty`, it was ignored; it is now
+  reported as unexpected text. XSD values and the names in a schema are trimmed the same way.
 
 ## [0.2.8] - 2026-12-26
 
