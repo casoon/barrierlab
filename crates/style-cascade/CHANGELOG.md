@@ -5,6 +5,10 @@ Alle nennenswerten Änderungen an `style-cascade` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Added
+
+- **Selektoren:** `:has()` wird abgeglichen (relative Selektoren mit Nachfahre, `>`, `+`, `~`; Spezifität des spezifischsten Arguments). Steht im Argument links vom Subjekt eine Kette (`:has(a b)`, `:has(> a b)`), ist ein Treffer am Subjekt unbestimmt. `:has()` in `:has()` ist unbestimmt (casoon/barrierlab#368).
+
 ## [0.4.5] - 2026-12-12
 
 ### Added

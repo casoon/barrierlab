@@ -22,7 +22,7 @@ styles differ): text colour (about 2,800 elements), effective background (about 
 determined), font size and weight agree on all but two elements (Chrome's 13 px default for
 `monospace`, see Limits). Hacker News showed that presentational attributes (`bgcolor`,
 `<font color>`) must count; they do now. Not compared: the luminance samples over gradients, and
-pages with heavy use of container queries or `:has()`, which come out undetermined.
+pages with heavy use of container queries or `:has()` (not part of that comparison).
 
 ## Structure
 
@@ -141,7 +141,7 @@ Downward: `a11y-dom`, `stylesheet-parse`, `media-query-parse`. Upward: `a11y-rul
 What cannot be determined without layout stays undetermined, never guessed:
 
 - **`Unknown` propagates.** A rule whose selector or `@media` condition is not understood
-  (`:has()`, `@container`, resolution queries, `hover`/`pointer` queries without a value in `Environment`) makes every property it declares unknown on the
+  (a chain inside `:has()` such as `:has(a b)` whose subject matches, `@container`, resolution queries, `hover`/`pointer` queries without a value in `Environment`) makes every property it declares unknown on the
   elements it could match, unless a certain rule with higher weight wins anyway.
 - **Backgrounds.** A background image makes the colour unknown. A gradient gives luminance
   samples (each stop and the midpoints), not every pixel. `opacity`, `filter` and blend modes

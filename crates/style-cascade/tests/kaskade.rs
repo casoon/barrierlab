@@ -210,8 +210,112 @@ fn unbekannte_bedingung_macht_unbestimmt() {
 #[test]
 fn unbekannter_selektor_macht_unbestimmt() {
     let d = seite(r#"<p id="b">t</p>"#);
-    let c = kaskade("p { color: #010101 } p:has(b) { color: #020202 }");
+    let c = kaskade("p { color: #010101 } p:lang(de) { color: #020202 }");
     assert_eq!(farbe(&c, &d, "b"), None);
+}
+
+#[test]
+fn has_entscheidet_den_hintergrund_des_geschwisters() {
+    // Home-Footer von geographia.eu: `.banner:has(.stage)~:not(main)`.
+    let css =
+        "footer { background: #ffffff } .banner:has(.stage) ~ :not(main) { background: #000000 }";
+    let mit = seite(r#"<div class="banner"><i class="stage"></i></div><footer id="b">t</footer>"#);
+    let ohne = seite(r#"<div class="banner"><i></i></div><footer id="b">t</footer>"#);
+    // Je Dokument eine Kaskade: die Zwischenspeicher sind nach Knoten geordnet.
+    let hinter = |d: &Arena| kaskade(css).effective_background(finde(d, "b"));
+    assert_eq!(hinter(&mit), Some(rgb(0, 0, 0)));
+    assert_eq!(hinter(&ohne), Some(rgb(255, 255, 255)));
+}
+
+#[test]
+fn has_vergleichsfaelle_wie_chrome() {
+    // Je Fall: Selektor, Inhalt von `body`, was Chrome an `#b` berechnet
+    // (`true`: die Regel gilt). `None`: die Kaskade darf es offen lassen.
+    let faelle = [
+        (
+            ".a:has(.s) #b",
+            r#"<div class="a"><i><i class="s"></i></i><p id="b">t</p></div>"#,
+            Some(true),
+        ),
+        (
+            ".a:has(.s) #b",
+            r#"<div class="a"><p id="b">t</p></div><i class="s"></i>"#,
+            Some(false),
+        ),
+        (
+            ".a:has(> .s) #b",
+            r#"<div class="a"><i class="s"></i><p id="b">t</p></div>"#,
+            Some(true),
+        ),
+        (
+            ".a:has(> .s) #b",
+            r#"<div class="a"><i><i class="s"></i></i><p id="b">t</p></div>"#,
+            Some(false),
+        ),
+        (
+            ".a:has(+ .s) + #b",
+            r#"<div class="a"></div><p id="b" class="s">t</p>"#,
+            Some(true),
+        ),
+        (
+            ".a:has(+ .s) ~ #b",
+            r#"<div class="a"></div><i></i><i class="s"></i><p id="b">t</p>"#,
+            Some(false),
+        ),
+        (
+            ".a:has(~ .s) ~ #b",
+            r#"<div class="a"></div><i></i><i class="s"></i><p id="b">t</p>"#,
+            Some(true),
+        ),
+        (
+            ".a:has(~ .s) + #b",
+            r#"<i class="s"></i><div class="a"></div><p id="b">t</p>"#,
+            Some(false),
+        ),
+        // Kombinatoren im Argument: die Kette links vom Subjekt bleibt offen.
+        (
+            ".a:has(.m .s) + #b",
+            r#"<div class="a"><i class="m"><i class="s"></i></i></div><p id="b">t</p>"#,
+            None,
+        ),
+        (
+            ".a:has(.m .s) + #b",
+            r#"<div class="a"><i class="m"></i></div><p id="b">t</p>"#,
+            Some(false),
+        ),
+        (
+            ".a:has(> .m .s) + #b",
+            r#"<div class="a"><i class="m"><i class="s"></i></i></div><p id="b">t</p>"#,
+            None,
+        ),
+        (
+            ".a:has(> .m > .s) + #b",
+            r#"<div class="a"><i class="m"><i class="s"></i></i></div><p id="b">t</p>"#,
+            None,
+        ),
+        (
+            ".a:has(+ .m .s) + #b",
+            r#"<div class="a"></div><p id="b" class="m"><i class="s"></i></p>"#,
+            None,
+        ),
+        // `:has()` in `:has()` ist ungültig (Selectors 4 §4.5), Chrome verwirft die Regel.
+        (
+            ".a:has(:has(.s)) + #b",
+            r#"<div class="a"><i><i class="s"></i></i></div><p id="b">t</p>"#,
+            None,
+        ),
+    ];
+    for (selektor, inhalt, gilt) in faelle {
+        let c = kaskade(&format!(
+            "#b {{ color: #010101 }} {selektor} {{ color: #020202 }}"
+        ));
+        let erwartet = gilt.map(|g| if g { rgb(2, 2, 2) } else { rgb(1, 1, 1) });
+        assert_eq!(
+            farbe(&c, &seite(inhalt), "b"),
+            erwartet,
+            "{selektor} in {inhalt}"
+        );
+    }
 }
 
 #[test]
@@ -1312,7 +1416,7 @@ fn fokus_auf_anderes_element_oder_unbekanntes_ist_unbestimmt() {
     );
     assert_eq!(
         fokus(
-            "input { outline: none } input:has(+ b):focus { color: red }",
+            "input { outline: none } input:lang(de):focus { color: red }",
             html,
             "a"
         ),

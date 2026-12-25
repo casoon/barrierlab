@@ -8,8 +8,8 @@
 //! bundesregierung.de). auditmysite fragte dafür `querySelectorAll`; hier
 //! steht dieselbe Frage ohne Browser.
 //!
-//! Drei Antworten, nicht zwei: Was dieser Abgleich nicht versteht (`:has()`,
-//! Namensräume), ist [`Match::Unknown`]. Eine
+//! Drei Antworten, nicht zwei: Was dieser Abgleich nicht versteht (Namensräume,
+//! `:has()` mit Kette links vom Subjekt), ist [`Match::Unknown`]. Eine
 //! Regel behandelt das wie einen Match — lieber ein Hinweis zu viel als
 //! eine stille Lücke.
 //!
@@ -139,6 +139,9 @@ enum Einfach {
         gross_klein_egal: bool,
     },
     Nicht(Vec<Komplex>),
+    /// `:has()`: relative Selektoren, jeder mit dem Kombinator, der ihn an das
+    /// Bezugselement bindet.
+    Hat(Vec<(Kombinator, Komplex)>),
     Eines(Vec<Komplex>),
     /// `:where()`: trifft wie `:is()`, zählt aber nichts zur Spezifität.
     Wo(Vec<Komplex>),
@@ -180,6 +183,16 @@ struct Komplex {
 }
 
 /// Eine Selektorliste. `None`, wenn sie sich nicht lesen ließ.
+fn relative(text: &str) -> Option<Vec<(Kombinator, Komplex)>> {
+    let mut p = Leser {
+        z: text.chars().collect(),
+        i: 0,
+    };
+    let l = p.relative_liste()?;
+    p.leer();
+    (p.i == p.z.len()).then_some(l)
+}
+
 fn liste(text: &str) -> Option<Vec<Komplex>> {
     let mut p = Leser {
         z: text.chars().collect(),
@@ -256,6 +269,30 @@ impl Leser {
             if self.sieh() == Some(',') {
                 self.i += 1;
                 out.push(self.komplex()?);
+            } else {
+                return Some(out);
+            }
+        }
+    }
+
+    /// Eine Liste relativer Selektoren (`:has(> a, + b, c d)`).
+    fn relative_liste(&mut self) -> Option<Vec<(Kombinator, Komplex)>> {
+        let mut out = Vec::new();
+        loop {
+            self.leer();
+            let k = match self.sieh() {
+                Some('>') => Kombinator::Kind,
+                Some('+') => Kombinator::Nachbar,
+                Some('~') => Kombinator::Geschwister,
+                _ => Kombinator::Nachfahre,
+            };
+            if k != Kombinator::Nachfahre {
+                self.i += 1;
+            }
+            out.push((k, self.komplex()?));
+            self.leer();
+            if self.sieh() == Some(',') {
+                self.i += 1;
             } else {
                 return Some(out);
             }
@@ -428,6 +465,10 @@ impl Leser {
         }
         Some(match (name.as_str(), argument) {
             ("not", Some(a)) => liste(&a).map_or(Einfach::Unbekannt, Einfach::Nicht),
+            // `:has()` in `:has()` ist ungültig (Selectors 4 §4.5).
+            ("has", Some(a)) if !a.to_ascii_lowercase().contains(":has(") => {
+                relative(&a).map_or(Einfach::Unbekannt, Einfach::Hat)
+            }
             ("where", Some(a)) => liste(&a).map_or(Einfach::Unbekannt, Einfach::Wo),
             ("is" | "matches" | "-webkit-any" | "-moz-any", Some(a)) => {
                 liste(&a).map_or(Einfach::Unbekannt, Einfach::Eines)
@@ -582,6 +623,7 @@ fn einfach<'a, N: Node<'a>>(n: N, e: &Einfach, m: Mode) -> Match {
             })
         }
         Einfach::Nicht(l) => komplex_liste(n, l, m).nicht(),
+        Einfach::Hat(l) => hat(n, l, m),
         Einfach::Eines(l) | Einfach::Wo(l) => komplex_liste(n, l, m),
         Einfach::Wurzel => ja(n.parent().is_none_or(|p| p.kind() != NodeKind::Element)),
         Einfach::ErstesKind => ja(geschwister_davor(n).is_empty()),
@@ -936,6 +978,60 @@ fn zustand<'a, N: Node<'a>>(n: N, z: &str, m: Mode) -> Match {
     }
 }
 
+/// `:has()`. Ein relativer Selektor ohne Kette links vom Subjekt wird genau
+/// geprüft. Mit Kette (`:has(a b)`) liegt der Teil links nicht zwingend unter
+/// dem Bezugselement; trifft das Subjekt, bleibt das Ergebnis [`Match::Unknown`].
+fn hat<'a, N: Node<'a>>(n: N, l: &[(Kombinator, Komplex)], m: Mode) -> Match {
+    l.iter()
+        .map(|(k, kx)| {
+            let nachfahren = || {
+                self_and_descendants(n)
+                    .filter(|d| d.id() != n.id() && d.kind() == NodeKind::Element)
+            };
+            let kandidaten: Vec<N> = match k {
+                Kombinator::Kind if kx.davor.is_empty() => elementkinder(n).collect(),
+                // Mit Kette (`> a b`) kann das Subjekt tiefer als ein Kind liegen.
+                Kombinator::Kind | Kombinator::Nachfahre => nachfahren().collect(),
+                Kombinator::Nachbar | Kombinator::Geschwister => {
+                    let folgende: Vec<N> = n
+                        .parent()
+                        .map(|p| {
+                            elementkinder(p)
+                                .skip_while(|c| c.id() != n.id())
+                                .skip(1)
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    if *k == Kombinator::Nachbar && kx.davor.is_empty() {
+                        folgende.into_iter().take(1).collect()
+                    } else if kx.davor.is_empty() {
+                        folgende
+                    } else {
+                        folgende
+                            .into_iter()
+                            .flat_map(|f| self_and_descendants(f).collect::<Vec<_>>())
+                            .filter(|d| d.kind() == NodeKind::Element)
+                            .collect()
+                    }
+                }
+            };
+            kandidaten
+                .into_iter()
+                .map(|c| {
+                    if kx.davor.is_empty() {
+                        komplex(c, kx, m)
+                    } else {
+                        match zusammen(c, &kx.subjekt, m) {
+                            Match::No => Match::No,
+                            _ => Match::Unknown,
+                        }
+                    }
+                })
+                .fold(Match::No, Match::oder)
+        })
+        .fold(Match::No, Match::oder)
+}
+
 fn zusammen<'a, N: Node<'a>>(n: N, z: &Zusammengesetzt, m: Mode) -> Match {
     z.iter().fold(Match::Yes, |t, e| t.und(einfach(n, e, m)))
 }
@@ -1019,6 +1115,11 @@ fn spez_einfach(e: &Einfach) -> Specificity {
         }
         Einfach::Typ(_) | Einfach::PseudoElement => Specificity(0, 0, 1),
         Einfach::Nicht(l) | Einfach::Eines(l) => spez_liste(l),
+        Einfach::Hat(l) => l
+            .iter()
+            .map(|(_, k)| spez_komplex(k))
+            .max()
+            .unwrap_or_default(),
         Einfach::Wo(_) | Einfach::Erfuellt => Specificity::default(),
     }
 }
@@ -1241,8 +1342,26 @@ mod tests {
     }
 
     #[test]
+    fn has_prueft_nachfahren_kinder_und_geschwister() {
+        assert_eq!(t("article:has(a)"), Match::Yes);
+        assert_eq!(t("article:has(> a)"), Match::Yes);
+        assert_eq!(t("article:has(table)"), Match::No);
+        assert_eq!(t("main:has(> a)"), Match::No);
+        assert_eq!(t("main:has(a)"), Match::Yes);
+        assert_eq!(t("h2:has(+ a)"), Match::Yes);
+        assert_eq!(t("h2:has(~ a)"), Match::Yes);
+        assert_eq!(t("a:has(+ h2)"), Match::No);
+        assert_eq!(t("li:has(~ .aktiv)"), Match::Yes);
+        assert_eq!(t(".card:has(table, a[href])"), Match::Yes);
+        // Mit Kette links vom Subjekt bleibt es unbestimmt, ohne Treffer am Subjekt ein Nein.
+        assert_eq!(t("main:has(article a)"), Match::Unknown);
+        assert_eq!(t("main:has(article table)"), Match::No);
+        assert_eq!(t(":not(:has(table))"), Match::Yes);
+    }
+
+    #[test]
     fn unbekanntes_ist_unbekannt() {
-        assert_eq!(t("article:has(a)"), Match::Unknown);
+        assert_eq!(t("article:has(a["), Match::Unknown);
         assert_eq!(t("li:nth-child(zwei)"), Match::Unknown);
         assert_eq!(t("svg|rect"), Match::Unknown);
         assert_eq!(t("a[href"), Match::Unknown);

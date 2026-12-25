@@ -5,9 +5,9 @@
 //! [`ComputedStyle::background_color`]: ein Hintergrundbild, ein Verlauf, eine
 //! Mischung oder ein absolut positioniertes Element machen ihn unbestimmt.
 
-use a11y_dom::{Color, ColorPairs, ComputedStyle, Node, NodeKind, ancestors};
+use a11y_dom::{Color, ColorPairs, ComputedStyle, Node, NodeKind, ancestors, descendants};
 
-use crate::cascade::{Cascade, Specified};
+use crate::cascade::{Cascade, Declared, Specified};
 use crate::color::{parse_color, teile_oberste_ebene};
 use crate::pairs::{PaintLayer, compose_color_pairs, gradient_stops, shadow_tokens};
 use crate::value::{font_size_min_px, font_size_px, font_weight, laenge, tokens};
@@ -167,27 +167,96 @@ impl Cascade {
         }
     }
 
+    /// Ob `n` Text in einem `svg` ist (`text`, `tspan`, `textPath`).
+    fn ist_svg_text<'a, N: Node<'a>>(n: N) -> bool {
+        matches!(
+            n.local_name().to_ascii_lowercase().as_str(),
+            "text" | "tspan" | "textpath"
+        ) && ancestors(n).any(|a| a.local_name().eq_ignore_ascii_case("svg"))
+    }
+
+    /// Der angegebene `fill` an `n`, klein geschrieben. Vom Element aufwärts:
+    /// erst die CSS-Angabe an diesem Element, dann sein Präsentationsattribut
+    /// `fill="…"` (das schwächste, aber näher als jede geerbte Angabe), sonst
+    /// weiter zum Elternelement. `Some(None)`: nicht bestimmbar; `None`: nirgends
+    /// angegeben (Anfangswert schwarz).
+    fn fill_wert<'a, N: Node<'a>>(&self, n: N) -> Option<Option<String>> {
+        let wert = std::iter::once(n)
+            .chain(ancestors(n))
+            .filter(|a| a.kind() == NodeKind::Element)
+            .find_map(|a| match self.declared(a, "fill") {
+                Declared::Unknown => Some(None),
+                Declared::Nothing => a
+                    .attr("fill")
+                    .filter(|v| !v.trim().eq_ignore_ascii_case("inherit"))
+                    .map(|v| Some(v.trim().to_ascii_lowercase())),
+                _ => Some(match self.specified(a, "fill") {
+                    Specified::Set(v) => Some(v.trim().to_ascii_lowercase()),
+                    _ => None,
+                }),
+            });
+        match wert {
+            Some(Some(v)) if v == "inherit" => None,
+            w => w,
+        }
+    }
+
     /// Die Farbe, mit der der Text von `n` gemalt wird. Gewöhnlicher Text:
     /// `color`. SVG-Text (`text`, `tspan`, `textPath` in einem `svg`): `fill`
     /// (Anfangswert schwarz, `currentColor` ist `color`, `none` malt nichts,
     /// ein Verweis `url(…)` ist nicht bestimmbar).
     pub fn text_color<'a, N: Node<'a>>(&self, n: N) -> Option<Color> {
-        let svg_text = matches!(
-            n.local_name().to_ascii_lowercase().as_str(),
-            "text" | "tspan" | "textpath"
-        ) && ancestors(n).any(|a| a.local_name().eq_ignore_ascii_case("svg"));
-        if !svg_text {
+        if !Self::ist_svg_text(n) {
             return self.color(n);
         }
-        match self.specified(n, "fill") {
-            Specified::Unknown => None,
-            Specified::Unset => self.parse_at(n, "black"),
-            Specified::Set(v) => match v.trim().to_ascii_lowercase().as_str() {
+        match self.fill_wert(n) {
+            Some(None) => None,
+            None => self.parse_at(n, "black"),
+            Some(Some(v)) => match v.as_str() {
                 "currentcolor" => self.color(n),
                 "none" => self.parse_at(n, "transparent"),
                 _ => self.parse_at(n, &v),
             },
         }
+    }
+
+    /// Ob unter dem SVG-Text `n` eine gefüllte Form liegen kann: ein `rect`,
+    /// `circle`, `ellipse`, `path`, `polygon`, `polyline`, `image` oder `use`
+    /// mit anderem `fill` als `none` steht im selben `svg` davor. Wo sie liegt,
+    /// weiß eine Kaskade ohne Geometrie nicht; der Hintergrund des Textes ist
+    /// dann nicht der des HTML-Vorfahren.
+    pub fn svg_text_ueber_formen<'a, N: Node<'a>>(&self, n: N) -> bool {
+        if !Self::ist_svg_text(n) {
+            return false;
+        }
+        let Some(svg) = ancestors(n).find(|a| a.local_name().eq_ignore_ascii_case("svg")) else {
+            return false;
+        };
+        for e in descendants(svg) {
+            if e.id() == n.id() {
+                return false;
+            }
+            if e.kind() != NodeKind::Element
+                || !matches!(
+                    e.local_name().to_ascii_lowercase().as_str(),
+                    "rect"
+                        | "circle"
+                        | "ellipse"
+                        | "path"
+                        | "polygon"
+                        | "polyline"
+                        | "image"
+                        | "use"
+                )
+            {
+                continue;
+            }
+            match self.fill_wert(e) {
+                Some(Some(v)) if v == "none" => {}
+                _ => return true,
+            }
+        }
+        false
     }
 
     /// Das verwendete Farbschema am Element, `Some(true)` für dunkel (CSS
@@ -634,6 +703,10 @@ impl Cascade {
         if self.mischt_farben(n) || self.lage_unsicher(n) {
             return None;
         }
+        if self.svg_text_ueber_formen(n) {
+            // Nötig, aber nicht bestimmbar: die Form hinter dem Text ist unbekannt.
+            return Some(ColorPairs::default());
+        }
         let kette: Vec<N> = std::iter::once(n)
             .chain(ancestors(n))
             .filter(|a| a.kind() == NodeKind::Element)
@@ -840,7 +913,7 @@ impl Cascade {
         };
         let unsicher = self.darstellung_unsicher(n);
         let bg = self.effective_background(n);
-        let farbe = if unsicher {
+        let farbe = if unsicher || self.svg_text_ueber_formen(n) {
             None
         } else {
             self.text_color(n).and_then(|c| match (c.a, bg) {
