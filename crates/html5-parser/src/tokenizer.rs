@@ -2229,6 +2229,7 @@ impl Tokenizer {
                     false
                 }
                 None => {
+                    self.error(ParseErrorKind::EofInProcessingInstruction, position);
                     self.current_processing_instruction = None;
                     push_eof(out, position);
                     false
@@ -4401,6 +4402,7 @@ mod tests {
             ),
             ("<!DOCTYPE", ParseErrorKind::EofInDoctype),
             ("<?", ParseErrorKind::EofInProcessingInstruction),
+            ("<?a ?", ParseErrorKind::EofInProcessingInstruction),
             (
                 "<? >",
                 ParseErrorKind::InvalidFirstCharacterOfProcessingInstructionTarget,

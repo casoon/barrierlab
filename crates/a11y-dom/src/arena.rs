@@ -8,7 +8,13 @@
 //! Für Hosts mit eigener Baumdarstellung (`scraper::Html`, ein AXTree) ist sie
 //! nicht gedacht — die implementieren die Traits direkt über ihre eigenen Typen.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use crate::tree::{Document, Node, NodeId, NodeKind, TreeScope};
+
+/// Zählt die gebauten Arenen. Ihre Kennungen sind gerade, die der
+/// `html5-parser`-Dokumente ungerade.
+static NEXT_IDENTITY: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug)]
 struct Entry {
@@ -22,9 +28,22 @@ struct Entry {
 }
 
 /// Ein Dokument als flache Knotenliste.
-#[derive(Debug, Default)]
+///
+/// Der zuerst angelegte Knoten ist die Wurzel ([`Document::root`]); eine leere
+/// Arena hat keine. Weitere Knoten ohne offenes Elternelement werden zwar von
+/// [`Arena::len`] und `node_count` gezählt und sind über [`Arena::get`]
+/// erreichbar, aber nicht von der Wurzel aus: Regeln sehen sie nicht.
+#[derive(Default)]
 pub struct Arena {
     nodes: Vec<Entry>,
+    /// Gesetzt von [`ArenaBuilder::build`]; danach ändert sich nichts mehr.
+    identity: Option<u64>,
+}
+
+impl std::fmt::Debug for Arena {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Arena").field("nodes", &self.nodes).finish()
+    }
 }
 
 impl Arena {
@@ -117,6 +136,10 @@ impl<'a> Node<'a> for ArenaNode<'a> {
     fn tree_scope(self) -> TreeScope {
         TreeScope(self.entry().scope)
     }
+
+    fn document_identity(self) -> Option<u64> {
+        self.arena.identity
+    }
 }
 
 impl Document for Arena {
@@ -125,7 +148,16 @@ impl Document for Arena {
     where
         Self: 'a;
 
+    /// Der zuerst angelegte Knoten.
+    ///
+    /// # Panics
+    ///
+    /// Wenn die Arena leer ist.
     fn root(&self) -> Self::N<'_> {
+        assert!(
+            !self.nodes.is_empty(),
+            "empty Arena has no root: add an element before calling root()"
+        );
         ArenaNode {
             arena: self,
             idx: 0,
@@ -139,6 +171,10 @@ impl Document for Arena {
 
 /// Baut eine [`Arena`] auf. Elemente werden geöffnet und geschlossen, Text wird
 /// in das gerade offene Element gelegt.
+///
+/// Genau ein Element gehört auf die oberste Ebene: Es ist die Wurzel. Was
+/// danach ohne offenes Elternelement angelegt wird, ist von ihr aus nicht
+/// erreichbar, und ohne jeden Knoten panickt [`Document::root`].
 ///
 /// ```
 /// use a11y_dom::{Arena, Document, Node};
@@ -245,7 +281,28 @@ impl ArenaBuilder {
         self.open(local_name).close()
     }
 
-    pub fn build(self) -> Arena {
+    pub fn build(mut self) -> Arena {
+        self.arena.identity = Some(NEXT_IDENTITY.fetch_add(1, Ordering::Relaxed) * 2);
         self.arena
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_arena_has_its_own_document_identity() {
+        let build = || Arena::builder().leaf("p").build();
+        let (a, b) = (build(), build());
+        assert!(a.root().document_identity().is_some());
+        assert_eq!(a.root().document_identity(), a.root().document_identity());
+        assert_ne!(a.root().document_identity(), b.root().document_identity());
+    }
+
+    #[test]
+    #[should_panic(expected = "empty Arena")]
+    fn root_of_an_empty_arena_says_why_it_panics() {
+        let _ = Arena::builder().build().root();
     }
 }

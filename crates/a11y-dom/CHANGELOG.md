@@ -7,6 +7,19 @@ Repository `casoon/a11y-core`.
 
 ## [Unreleased]
 
+### Added
+
+- **Dokumentkennung:** `Node::document_identity` (Vorgabe `None`) unterscheidet Dokumente für Zwischenspeicher je `NodeId`; `Arena` und der `html5-parser`-Adapter geben sie an (casoon/barrierlab#375).
+- **Animationsdauer:** `Rendering::finite_animation_s` nimmt die aktive Dauer der längsten endlichen, von selbst startenden Animation eines Elements auf; Vorgabe `None`, nicht gemessen (casoon/barrierlab#359).
+
+### Changed
+
+- **Parsebaum:** Der Inhalt eines `<template>` erscheint beim `html5-parser`-Adapter nicht mehr als Kind des Elements; ID-Auflösung, Selektoren und Regeln sehen das inerte Markup nicht. `<template shadowrootmode="open|closed">` bleibt sichtbar.
+
+### Fixed
+
+- **Arena:** `root()` auf einer leeren Arena panickt mit einer erklärenden Meldung statt mit einem Indexfehler; die Dokumentation nennt, dass nur der erste Knoten die Wurzel ist.
+
 ## [0.31.12] - 2026-12-16
 
 ### Changed
