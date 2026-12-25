@@ -3,7 +3,7 @@ name = "html-conform-wasm"
 version = "0.4.1"
 edition.workspace = true
 # html-conform verlangt 1.88.
-rust-version = "1.88.0"
+rust-version = "1.88"
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true

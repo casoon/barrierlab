@@ -5,6 +5,10 @@ All notable changes to this crate are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Types:** `report.d.ts` lists `Finding.basis` and `Location.end`.
+
 ## [0.4.1] - 2026-12-09
 
 ### Fixed

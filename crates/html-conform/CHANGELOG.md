@@ -6,6 +6,44 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+### Removed
+
+- **Assertions:** one finding per defect. The duplicate rules
+  `unnecessary-role-extra.*`, `select-listbox-role.redundant`,
+  `elements.script-type-text-javascript-warning`, `aria-valuemax-on-max.forbidden` and
+  `aria-valuemin-on-meter.forbidden` are removed, and `--only`/`--disable` reject them; `roles.unnecessary-*`,
+  `elements.script-type-text-javascript-unnecessary`, `aria-valuemax.not-with-max` and
+  `aria-valuemin.on-meter` report the same cases.
+
+### Fixed
+
+- **Schema:** the compiled `rdfa-lite` schema is regenerated and accepts `pathLength` on all SVG
+  basic shapes, as the default schema does since 0.9.1.
+- **Datatypes:** a multi-byte character in `sizes`, such as `10µm` or a no-break space, no longer
+  panics.
+- **Datatypes:** media queries accept the resolution unit `x` and reject `min-`/`max-` names in
+  range syntax; a language tag with a non-alphanumeric extension singleton or subtag, such as
+  `en-$-foo`, is rejected.
+- **Assertions:** `itemref` is checked against the document's IDs, not for the literal word
+  `nonexistent`.
+- **Assertions:** `nonce` is allowed on `script` of type `importmap`, `speculationrules` and on
+  data blocks; messages name the attributes that are checked, and `integrity` is reported once.
+  `type` values are compared case-insensitively, and every JavaScript MIME type counts as
+  JavaScript, not only three.
+- **Assertions:** the content of a `template` is its own ID scope and does not count as a visible
+  `main` or as rows of the surrounding table; `headers` must name a `th` of the same table element,
+  not of one with the same text.
+- **Assertions:** `headings.skip-level-h1-to-h3` uses heading levels computed with
+  `headingoffset` and `headingreset`.
+- **Tables:** `tables.integrity` leaves `template` rows out of the surrounding table's grid.
+- **CSP:** data blocks such as `application/ld+json` and `nomodule` scripts are not reported; a
+  meta policy counts only in `head` and applies only to what follows it;
+  `'inline-speculation-rules'` allows speculation rules.
+- **Parser:** a `meta` charset declaration that starts within the first 1024 bytes but ends after
+  them is reported.
+- **Command line:** `--only` and `--disable` accept `text.normalization`; SARIF help URIs point to
+  the current documentation.
+
 ## [0.9.2] - 2026-12-09
 
 ### Added

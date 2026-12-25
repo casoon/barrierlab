@@ -215,9 +215,8 @@ fn check_source_size_length(token: &str) -> Result<(), String> {
         return Ok(());
     }
     let split_at = token
-        .rfind(|c: char| !c.is_ascii_alphabetic())
-        .map(|i| i + 1)
-        .unwrap_or(0);
+        .trim_end_matches(|c: char| c.is_ascii_alphabetic())
+        .len();
     let (number, unit) = token.split_at(split_at);
     if unit.is_empty() {
         return Err(format!("length \"{token}\" is missing a unit"));
@@ -267,9 +266,8 @@ fn check_source_size_entry(entry: &str, is_last: bool) -> Result<(), String> {
             .ok_or_else(|| format!("mismatched parentheses in source size entry \"{entry}\""))?;
         let before = &stripped[..open_idx];
         let func_name_start = before
-            .rfind(|c: char| !c.is_ascii_alphanumeric())
-            .map(|i| i + 1)
-            .unwrap_or(0);
+            .trim_end_matches(|c: char| c.is_ascii_alphanumeric())
+            .len();
         let func_name = &before[func_name_start..];
         if !SOURCE_SIZE_MATH_FUNCTIONS
             .iter()
