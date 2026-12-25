@@ -7,6 +7,19 @@ Repository `casoon/a11y-core`.
 
 ## [Unreleased]
 
+### Changed
+
+- **Namensverbot:** Ein Element, dessen Rolle keinen Namen erlaubt, bekommt auch über `aria-labelledby` und `title` keinen (accname 1.2, „Initialization"); `title` wird dann zur Beschreibung.
+
+### Fixed
+
+- **Label:** Der Inhalt von `<label>` wird rekursiv berechnet: Bildalternativen, `aria-label`, Werte eingebetteter Steuerelemente und Verstecktes zählen wie bei jedem Namen.
+- **aria-labelledby:** Ein Verweis des Elements auf sich selbst geht nicht mehr verloren.
+- **title und placeholder:** `title` geht bei Textfeldern vor `placeholder`, und `<textarea>` nimmt `placeholder`.
+- **Leerraum:** Nur ASCII-Leerraum wird zusammengefasst; geschützte Leerzeichen bleiben im Namen.
+- **Beschreibung:** `title` ist Beschreibung, wenn es nicht den Namen gestellt hat, auch bei Namen aus dem Inhalt.
+- **Rolle:** `<img alt="">` mit globalem ARIA-Attribut oder Fokussierbarkeit hat die Rolle `img` statt `presentation`.
+
 ## [0.31.12] - 2026-12-16
 
 ### Changed

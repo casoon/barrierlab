@@ -38,6 +38,10 @@ struct Ctx<'i, 'a, N: Node<'a>> {
     /// Die per IDREF herangezogene Wurzel war versteckt: Schritt 2A gilt dann
     /// für ihren ganzen Teilbaum nicht (accname 1.2, 2A).
     verweis_versteckt: bool,
+    /// Der Knoten, dessen Name oder Beschreibung berechnet wird.
+    wurzel: NodeId,
+    /// `title` hat zum Namen der Wurzel beigetragen.
+    title_als_name: bool,
 }
 
 /// Berechnet den Accessible Name.
@@ -82,6 +86,8 @@ fn name_mit_stil<'a, N: Node<'a>>(
         besucht: HashSet::new(),
         ziel: Ziel::Name,
         verweis_versteckt: false,
+        wurzel: node.id(),
+        title_als_name: false,
     };
     let s = flatten(&berechne(&mut ctx, node, false, false));
     (!s.is_empty()).then_some(s)
@@ -98,6 +104,8 @@ pub fn description<'a, N: Node<'a>>(node: N, ids: &IdIndex<'a, N>) -> Option<Str
             besucht: HashSet::new(),
             ziel: Ziel::Beschreibung,
             verweis_versteckt: false,
+            wurzel: node.id(),
+            title_als_name: false,
         };
         let mut teile = Vec::new();
         for id in v.split_whitespace() {
@@ -112,14 +120,28 @@ pub fn description<'a, N: Node<'a>>(node: N, ids: &IdIndex<'a, N>) -> Option<Str
     }
     // title dient nur dann als Beschreibung, wenn es nicht schon den Namen
     // gestellt hat.
-    let title = node.attr("title")?.trim();
-    if title.is_empty() {
+    let title = node.attr("title")?;
+    if title.trim().is_empty() || name_stammt_aus_title(node, ids) {
         return None;
     }
-    let name_kommt_woanders_her = node.has_attr("aria-label")
-        || node.has_attr("aria-labelledby")
-        || natives_label(node, ids, None).is_some();
-    name_kommt_woanders_her.then(|| title.to_string())
+    Some(title.trim_ascii().to_string())
+}
+
+/// Ob `title` den Namen stellt: in Schritt 2I oder als native Alternative eines
+/// `iframe`.
+fn name_stammt_aus_title<'a, N: Node<'a>>(node: N, ids: &IdIndex<'a, N>) -> bool {
+    let mut ctx = Ctx {
+        ids,
+        stil: None,
+        besucht: HashSet::new(),
+        ziel: Ziel::Name,
+        // Auch ein verstecktes Element behält die Quelle seines Namens.
+        verweis_versteckt: ist_versteckt(node),
+        wurzel: node.id(),
+        title_als_name: false,
+    };
+    berechne(&mut ctx, node, false, false);
+    ctx.title_als_name
 }
 
 /// Der Kern der Berechnung.
@@ -172,6 +194,15 @@ fn berechne_knoten<'a, N: Node<'a>>(
         return String::new();
     }
 
+    // Rollen mit Namensverbot: An der Wurzel der Berechnung entsteht gar kein
+    // Name (accname 1.2, 4.3.2, „Initialization"), auch nicht über
+    // aria-labelledby oder title. Als Teil eines anderen Namens bleiben 2C und
+    // 2D außen vor, ihr Inhalt zählt aber weiterhin mit.
+    let verboten = rolle.is_some_and(name_is_prohibited);
+    if verboten && !rekursion && !via_verweis {
+        return String::new();
+    }
+
     // Schritt 2B: aria-labelledby. Gilt nur an der Wurzel der Berechnung, nicht
     // innerhalb einer bereits laufenden Verweisauflösung.
     if ctx.ziel == Ziel::Name && !via_verweis {
@@ -179,6 +210,11 @@ fn berechne_knoten<'a, N: Node<'a>>(
             let mut teile = Vec::new();
             for id in v.split_whitespace() {
                 if let Some(ziel) = ctx.ids.get(node, id) {
+                    // Ein Selbstverweis rechnet den Knoten ein zweites Mal,
+                    // ohne 2B: Der Zyklenschutz darf ihn nicht schlucken.
+                    if ziel == node {
+                        ctx.besucht.remove(&node.id());
+                    }
                     teile.push(berechne(ctx, ziel, true, true));
                 }
             }
@@ -189,26 +225,34 @@ fn berechne_knoten<'a, N: Node<'a>>(
         }
     }
 
-    // Für Rollen mit Namensverbot bleiben 2C und 2D außen vor; ihr Inhalt zählt
-    // bei einer Rekursion aber weiterhin mit.
-    let verboten = rolle.is_some_and(name_is_prohibited);
-
     // Schritt 2C: aria-label.
     if !verboten {
         if let Some(label) = node.attr("aria-label") {
-            let label = label.trim();
+            // Nur ASCII-Leerraum fällt weg; U+00A0 gehört zum Namen, für sich
+            // allein ist es aber keiner.
+            let leer = label.trim().is_empty();
+            let label = label.trim_ascii();
             // Bei einem eingebetteten Steuerelement innerhalb einer Rekursion
             // gewinnt dessen Wert, nicht sein Label.
-            if !label.is_empty() && !(rekursion && ist_eingebettetes_steuerelement(rolle)) {
+            if !leer && !(rekursion && ist_eingebettetes_steuerelement(rolle)) {
                 return label.to_string();
             }
         }
     }
 
+    // Ein in ein Label eingebettetes Steuerelement gibt seinen Wert her, auch
+    // wenn es selbst beschriftet ist.
+    let wert = if rekursion {
+        eingebetteter_wert(node, rolle)
+    } else {
+        None
+    };
+
     // Schritt 2D: die Textalternative aus dem HTML selbst.
-    if !verboten {
-        if let Some(s) = natives_label(node, ctx.ids, ctx.stil) {
+    if !verboten && (via_verweis || wert.is_none()) {
+        if let Some(s) = natives_label(ctx, node) {
             if !s.trim().is_empty() {
+                ctx.title_als_name |= node.id() == ctx.wurzel && node.is_element("iframe");
                 return s;
             }
         }
@@ -216,10 +260,8 @@ fn berechne_knoten<'a, N: Node<'a>>(
 
     // Schritt 2E: eingebettetes Steuerelement innerhalb einer Rekursion —
     // hier zählt der Wert, nicht die Beschriftung.
-    if rekursion {
-        if let Some(wert) = eingebetteter_wert(node, rolle) {
-            return wert;
-        }
+    if let Some(wert) = wert {
+        return wert;
     }
 
     // Schritt 2F: Name aus dem Inhalt. Erlaubt, wenn die Rolle es vorsieht,
@@ -244,6 +286,7 @@ fn berechne_knoten<'a, N: Node<'a>>(
     // Schritt 2I: title als letzte Rückfallebene.
     if let Some(t) = node.attr("title") {
         if !t.trim().is_empty() {
+            ctx.title_als_name |= node.id() == ctx.wurzel;
             return t.to_string();
         }
     }
@@ -367,14 +410,11 @@ fn eingebetteter_wert<'a, N: Node<'a>>(node: N, rolle: Option<&str>) -> Option<S
 
 /// Schritt 2D: die vom HTML selbst gestellte Textalternative, nach
 /// [HTML-AAM](https://www.w3.org/TR/html-aam-1.0/).
-fn natives_label<'a, N: Node<'a>>(
-    node: N,
-    ids: &IdIndex<'a, N>,
-    stil: Stil<'_, N>,
-) -> Option<String> {
+fn natives_label<'a, N: Node<'a>>(ctx: &mut Ctx<'_, 'a, N>, node: N) -> Option<String> {
+    let stil = ctx.stil;
     // Beschriftende Elemente: mit Stil nach denselben Trennregeln wie 2F.
     let beschriftung = |n: N| match stil {
-        Some(_) => teilbaum_text(stil, n, None),
+        Some(_) => teilbaum_text(stil, n),
         None => subtree_plain(n),
     };
     let tag = node.local_name();
@@ -392,15 +432,13 @@ fn natives_label<'a, N: Node<'a>>(
                 "image" => node
                     .attr("alt")
                     .map(str::to_string)
-                    .or_else(|| label_elemente(node, ids, stil))
+                    .or_else(|| label_elemente(ctx, node))
                     .or_else(|| Some("Submit Query".to_string())),
-                _ => label_elemente(node, ids, stil).or_else(|| {
-                    // placeholder ist die letzte Rückfallebene vor title.
-                    node.attr("placeholder").map(str::to_string)
-                }),
+                _ => label_elemente(ctx, node).or_else(|| placeholder(node)),
             }
         }
-        "select" | "textarea" | "meter" | "progress" | "output" => label_elemente(node, ids, stil),
+        "textarea" => label_elemente(ctx, node).or_else(|| placeholder(node)),
+        "select" | "meter" | "progress" | "output" => label_elemente(ctx, node),
         "fieldset" => erstes_kind_mit_tag(node, "legend").map(beschriftung),
         "figure" => descendants(node)
             .find(|d| d.is_element("figcaption"))
@@ -412,35 +450,46 @@ fn natives_label<'a, N: Node<'a>>(
     }
 }
 
+/// `placeholder` kommt nach HTML-AAM erst hinter `title`: Mit `title` bleibt
+/// hier nichts, und Schritt 2I nimmt ihn.
+fn placeholder<'a, N: Node<'a>>(node: N) -> Option<String> {
+    if node.attr("title").is_some_and(|t| !t.trim().is_empty()) {
+        return None;
+    }
+    node.attr("placeholder").map(str::to_string)
+}
+
 fn erstes_kind_mit_tag<'a, N: Node<'a>>(node: N, tag: &str) -> Option<N> {
     node.children().find(|c| c.is_element(tag))
 }
 
 /// Die `<label>`-Elemente eines Formularelements: umschließend oder per `for`.
 ///
+/// Der Inhalt eines Labels wird wie jeder Name rekursiv berechnet (accname 1.2,
+/// 2F): Bildalternativen, eingebettete Werte und Verstecktes zählen nach
+/// denselben Regeln. Das Feld selbst ist schon besucht und fließt nicht in sein
+/// eigenes Label zurück.
+///
 /// Ein Label, das nicht dargestellt wird, trägt nichts bei — so rechnen es
 /// die Browser (in Chrome per CDP nachgemessen: Name `""`). Anders als bei
 /// `aria-labelledby` zieht HTML-AAM versteckte Labels nicht heran. Ohne Stil
 /// ist das nicht erkennbar, und das Label zählt wie bisher.
-fn label_elemente<'a, N: Node<'a>>(
-    node: N,
-    ids: &IdIndex<'a, N>,
-    stil: Stil<'_, N>,
-) -> Option<String> {
+fn label_elemente<'a, N: Node<'a>>(ctx: &mut Ctx<'_, 'a, N>, node: N) -> Option<String> {
     let mut teile: Vec<String> = Vec::new();
 
+    let ids = ctx.ids;
     for &l in ids.labels_for(node) {
-        if per_stil_versteckt(stil, l, true) {
+        if per_stil_versteckt(ctx.stil, l, true) {
             continue;
         }
-        let t = teilbaum_text(stil, l, Some(node));
+        let t = label_text(ctx, l);
         if !t.trim().is_empty() {
             teile.push(t);
         }
     }
     if teile.is_empty() {
         if let Some(l) = a11y_dom::closest(node, "label") {
-            let t = teilbaum_text(stil, l, Some(node));
+            let t = label_text(ctx, l);
             if !t.trim().is_empty() {
                 teile.push(t);
             }
@@ -450,22 +499,27 @@ fn label_elemente<'a, N: Node<'a>>(
     (!teile.is_empty()).then(|| teile.join(" "))
 }
 
-/// Text eines beschriftenden Teilbaums, ohne den Teilbaum von `aussparen` —
-/// damit der Wert des beschrifteten Feldes nicht in sein eigenes Label
-/// zurückfließt. Trenner nach [`abgesetzt`]; mit Stil fallen per Stil
+fn label_text<'a, N: Node<'a>>(ctx: &mut Ctx<'_, 'a, N>, label: N) -> String {
+    // Ein per Attribut verstecktes Label ist ausdrücklich herangezogen: 2A gilt
+    // dann für seinen Teilbaum nicht.
+    let outer = ctx.verweis_versteckt;
+    ctx.verweis_versteckt = outer || ist_versteckt(label);
+    let text = berechne(ctx, label, true, false);
+    ctx.verweis_versteckt = outer;
+    flatten(&text)
+}
+
+/// Text von `legend`, `figcaption` und `caption`. Trenner nach [`abgesetzt`]; mit Stil fallen per Stil
 /// versteckte Teilbäume weg.
-fn teilbaum_text<'a, N: Node<'a>>(stil: Stil<'_, N>, wurzel: N, aussparen: Option<N>) -> String {
-    fn sammle<'a, N: Node<'a>>(stil: Stil<'_, N>, node: N, aussparen: Option<N>, out: &mut String) {
+fn teilbaum_text<'a, N: Node<'a>>(stil: Stil<'_, N>, wurzel: N) -> String {
+    fn sammle<'a, N: Node<'a>>(stil: Stil<'_, N>, node: N, out: &mut String) {
         for kind in node.children() {
-            if Some(kind) == aussparen {
-                continue;
-            }
             let teil = match kind.kind() {
                 NodeKind::Text => kind.text().to_string(),
                 _ if per_stil_versteckt(stil, kind, false) => continue,
                 _ => {
                     let mut innen = String::new();
-                    sammle(stil, kind, aussparen, &mut innen);
+                    sammle(stil, kind, &mut innen);
                     innen
                 }
             };
@@ -476,7 +530,7 @@ fn teilbaum_text<'a, N: Node<'a>>(stil: Stil<'_, N>, wurzel: N, aussparen: Optio
         }
     }
     let mut out = String::new();
-    sammle(stil, wurzel, aussparen, &mut out);
+    sammle(stil, wurzel, &mut out);
     flatten(&out)
 }
 
@@ -485,7 +539,8 @@ fn subtree_plain<'a, N: Node<'a>>(node: N) -> String {
 }
 
 /// Die Spezifikation verlangt einen „flat string": Zeilenumbrüche und
-/// Mehrfach-Leerzeichen werden zu einem Leerzeichen, Ränder fallen weg.
+/// Mehrfach-Leerzeichen werden zu einem Leerzeichen, Ränder fallen weg. Gemeint
+/// ist ASCII-Leerraum: ein geschütztes Leerzeichen bleibt stehen.
 pub(crate) fn flatten(s: &str) -> String {
-    s.split_whitespace().collect::<Vec<_>>().join(" ")
+    s.split_ascii_whitespace().collect::<Vec<_>>().join(" ")
 }

@@ -268,8 +268,9 @@ pub fn implicit<'a, N: Node<'a>>(node: N) -> Option<&'static str> {
         "hr" => "separator",
         "html" => "document",
         "img" => match node.attr("alt") {
-            // Leeres alt ist die ausdrückliche Auszeichnung als dekorativ.
-            Some("") => "presentation",
+            // Leeres alt ist die ausdrückliche Auszeichnung als dekorativ —
+            // derselbe Konflikt wie bei `role="presentation"` hebt sie auf.
+            Some("") if !focusable(node) && !has_global_aria(node) => "presentation",
             _ => "img",
         },
         "input" => return input_role(node),
