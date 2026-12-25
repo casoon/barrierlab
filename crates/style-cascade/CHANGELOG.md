@@ -7,7 +7,25 @@ Alle nennenswerten Änderungen an `style-cascade` stehen hier. Das Format folgt
 
 ### Added
 
-- **Selektoren:** `:has()` wird abgeglichen (relative Selektoren mit Nachfahre, `>`, `+`, `~`; Spezifität des spezifischsten Arguments). Steht im Argument links vom Subjekt eine Kette (`:has(a b)`, `:has(> a b)`), ist ein Treffer am Subjekt unbestimmt. `:has()` in `:has()` ist unbestimmt (casoon/barrierlab#368).
+- **Selektoren:** `:has()` wird abgeglichen (relative Selektoren mit Nachfahre, `>`, `+`, `~`; Spezifität des spezifischsten Arguments). In Ketten (`:has(> a b)`) hängt das linke Ende mit seinem Kombinator am Bezugselement. `:has()` in `:has()` ist unbestimmt (casoon/barrierlab#368).
+
+### Fixed
+
+- **Zweites Dokument:** Eine Kaskade, die nacheinander oder abwechselnd nach mehreren Dokumenten gefragt wird, liefert nicht mehr die Werte des ersten. Voraussetzung ist `Node::document_identity`; ohne sie gehört eine Kaskade weiter zu einem Dokument (casoon/barrierlab#375).
+- **Anfangswert:** `font-size: initial` ist `medium` (16 px) und `font-weight: initial` ist `normal` (400), nicht mehr der Elternwert; `specified` meldet dafür `Set` statt `Unset`.
+- **Kurzschreibweisen:** In `border` und `outline` ist eine Rechenfunktion wie `calc()` die Breite, nicht die Farbe.
+- **Fokus:** `focus_indicator` meldet `Unknown` statt `Removed`, wenn ein Fokuszustand in `:has()` steht oder in `:is()`/`:not()`/`:where()` ein anderes Element als das Subjekt meint, und ebenso, wenn statt des Elements ein Vorfahre mit `:focus-within` sein Aussehen ändert.
+- **SVG-Kontrast:** `defs`, `clipPath`, `mask`, `pattern`, `symbol`, `marker`, Verläufe, Filter und `display: none` machen Text nicht mehr unbestimmt. `image`, `use`, `foreignObject`, Formen eines äußeren `svg` und HTML-Text in einem `foreignObject` ohne deckende Fläche werden nicht mehr gegen den HTML-Hintergrund gemessen; `effective_background` und `backdrop_luminances` sind dann ebenfalls unbestimmt.
+- **SVG-Textfarbe:** `fill: initial` ist schwarz, `inherit`, `unset` und `revert` berücksichtigen Präsentationsattribute der Vorfahren, `fill-opacity` geht in das Alpha ein, und das Attribut `color` wird gelesen.
+- **Vererbung:** Tiefe Dokumente machen geerbte Werte nicht mehr unbestimmt und lassen den Stapel nicht überlaufen; die Tiefengrenze gilt nur für `var()`-Verweise.
+- **Kaskade:** Ein CSS-weites Schlüsselwort, das erst durch `var()` entsteht, wirkt als dieses. `revert` geht zum Browser-Stylesheet, sonst verhält es sich wie `unset`, statt den Anfangswert auch für geerbte Eigenschaften zu setzen; `revert-layer` ist unbestimmt.
+- **Selektoren:** Klammern in Zeichenketten beenden das Argument einer Pseudoklasse nicht mehr. Eine Regel mit unlesbarem Selektor verliert nur noch durch Wichtigkeit oder Ebene sicher, nicht durch Spezifität. `:only-of-type` zählt (0,1,0), ein unlesbares `:where()` nichts.
+- **Medienabfragen:** Absteigende Intervalle (`1400px >= width >= 1000px`) werden richtig herum ausgewertet; eine leere Liste (`@media {}`) gilt.
+- **Medienabfragen:** `any-pointer` und `any-hover` sagen nur zu, was das Hauptgerät belegt, sonst sind sie unbestimmt; `prefers-contrast: less` und `custom` gelten bei festgelegtem Kontrastwunsch nicht.
+- **`@supports`:** Eine eingeklammerte oder verschachtelte Verneinung (`(not (display: grid))`) gilt nicht.
+- **Kurzschreibweisen:** `inherit`, `initial`, `unset`, `revert` und `revert-layer` gelten für jede Einzeleigenschaft; `outline: revert` zählte als entfernter Fokusrahmen.
+- **Kurzschreibweise `font`:** Leerraum um `/` und eine Größe aus `calc()`, `min()`, `max()` oder `clamp()` werden gelesen.
+- **Farben:** `hwb()` liest Zahlen wie Prozentwerte (0 bis 100); die Verlaufsstufe `tomato` gilt nicht mehr als Richtungsangabe.
 
 ## [0.4.5] - 2026-12-12
 

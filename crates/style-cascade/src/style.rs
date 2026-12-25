@@ -5,12 +5,41 @@
 //! [`ComputedStyle::background_color`]: ein Hintergrundbild, ein Verlauf, eine
 //! Mischung oder ein absolut positioniertes Element machen ihn unbestimmt.
 
-use a11y_dom::{Color, ColorPairs, ComputedStyle, Node, NodeKind, ancestors, descendants};
+use a11y_dom::{Color, ColorPairs, ComputedStyle, Node, NodeKind, ancestors};
 
-use crate::cascade::{Cascade, Declared, Specified};
+use crate::cascade::{Cascade, Declared, Fehler, Specified, uncached};
 use crate::color::{parse_color, teile_oberste_ebene};
 use crate::pairs::{PaintLayer, compose_color_pairs, gradient_stops, shadow_tokens};
 use crate::value::{font_size_min_px, font_size_px, font_weight, laenge, tokens};
+
+/// SVG-Elemente, deren Inhalt nicht an seiner Stelle gemalt wird
+/// (SVG 2 §5.5, „never-rendered elements" und Effektdefinitionen).
+const NEVER_PAINTED: &[&str] = &[
+    "defs",
+    "clippath",
+    "mask",
+    "pattern",
+    "symbol",
+    "marker",
+    "lineargradient",
+    "radialgradient",
+    "filter",
+];
+
+/// Eine Deckkraft, 0 bis 1 (CSS Color 4 §15.1: Zahl oder Prozent, auf 0 bis 1
+/// begrenzt).
+fn alpha_value(v: &str) -> Option<f64> {
+    let v = v.trim();
+    let (zahl, teiler) = match v.strip_suffix('%') {
+        Some(z) => (z, 100.0),
+        None => (v, 1.0),
+    };
+    zahl.trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|o| o.is_finite())
+        .map(|o| (o / teiler).clamp(0.0, 1.0))
+}
 
 /// Wie `background-clip` die Ebenen eines Elements zuschneidet.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -68,9 +97,19 @@ impl Cascade {
     /// Die Schriftgröße in Pixeln; `None`, wenn sie von `calc()`, `vw` oder
     /// einer unbestimmten Regel abhängt.
     pub fn font_size_px<'a, N: Node<'a>>(&self, n: N) -> Option<f32> {
+        self.bind(n);
         if let Some(s) = self.sizes.borrow().get(&n.id()) {
             return *s;
         }
+        for e in uncached(n, |id| self.sizes.borrow().contains_key(&id)) {
+            let groesse = self.size_below_parent(e);
+            self.sizes.borrow_mut().insert(e.id(), groesse);
+        }
+        self.sizes.borrow()[&n.id()]
+    }
+
+    /// [`Cascade::font_size_px`], wenn die Vorfahren schon berechnet sind.
+    fn size_below_parent<'a, N: Node<'a>>(&self, n: N) -> Option<f32> {
         let eltern = match element_eltern(n) {
             Some(p) => self.font_size_px(p),
             None => Some(16.0),
@@ -80,7 +119,7 @@ impl Cascade {
         } else {
             self.font_size_px(wurzel(n))
         };
-        let groesse = match self.specified(n, "font-size") {
+        match self.specified(n, "font-size") {
             Specified::Unknown => None,
             Specified::Unset => eltern,
             Specified::Set(v) if v == "inherit" => eltern,
@@ -88,9 +127,7 @@ impl Cascade {
                 (Some(e), Some(r)) => font_size_px(&v, e, r).filter(|x| x.is_finite() && *x >= 0.0),
                 _ => None,
             },
-        };
-        self.sizes.borrow_mut().insert(n.id(), groesse);
-        groesse
+        }
     }
 
     /// Eine sichere Untergrenze der Schriftgröße in Pixeln: die genaue Größe,
@@ -110,6 +147,17 @@ impl Cascade {
         if let Some(s) = self.min_sizes.borrow().get(&n.id()) {
             return *s;
         }
+        for e in uncached(n, |id| self.min_sizes.borrow().contains_key(&id)) {
+            let grenze = match self.font_size_px(e) {
+                Some(px) => Some(px),
+                None => self.min_size_below_parent(e),
+            };
+            self.min_sizes.borrow_mut().insert(e.id(), grenze);
+        }
+        self.min_sizes.borrow()[&n.id()]
+    }
+
+    fn min_size_below_parent<'a, N: Node<'a>>(&self, n: N) -> Option<f32> {
         let eltern = match element_eltern(n) {
             Some(p) => self.font_size_min_px(p),
             None => Some(16.0),
@@ -119,7 +167,7 @@ impl Cascade {
         } else {
             self.font_size_min_px(wurzel(n))
         };
-        let grenze = match self.specified(n, "font-size") {
+        match self.specified(n, "font-size") {
             Specified::Unknown => None,
             Specified::Unset => eltern,
             Specified::Set(v) if v == "inherit" => eltern,
@@ -127,43 +175,48 @@ impl Cascade {
                 (Some(e), Some(r)) => font_size_min_px(&v, e, r),
                 _ => None,
             },
-        };
-        self.min_sizes.borrow_mut().insert(n.id(), grenze);
-        grenze
+        }
     }
 
     /// Das Schriftgewicht, 1 bis 1000.
     pub fn font_weight<'a, N: Node<'a>>(&self, n: N) -> Option<u16> {
+        self.bind(n);
         if let Some(s) = self.weights.borrow().get(&n.id()) {
             return *s;
         }
-        let eltern = match element_eltern(n) {
-            Some(p) => self.font_weight(p),
-            None => Some(400),
-        };
-        let gewicht = match self.specified(n, "font-weight") {
-            Specified::Unknown => None,
-            Specified::Unset => eltern,
-            Specified::Set(v) if v == "inherit" => eltern,
-            Specified::Set(v) => eltern.and_then(|e| font_weight(&v, e)),
-        };
-        self.weights.borrow_mut().insert(n.id(), gewicht);
-        gewicht
+        for e in uncached(n, |id| self.weights.borrow().contains_key(&id)) {
+            let eltern = match element_eltern(e) {
+                Some(p) => self.font_weight(p),
+                None => Some(400),
+            };
+            let gewicht = match self.specified(e, "font-weight") {
+                Specified::Unknown => None,
+                Specified::Unset => eltern,
+                Specified::Set(v) if v == "inherit" => eltern,
+                Specified::Set(v) => eltern.and_then(|p| font_weight(&v, p)),
+            };
+            self.weights.borrow_mut().insert(e.id(), gewicht);
+        }
+        self.weights.borrow()[&n.id()]
     }
 
     /// Die Textfarbe samt Alpha. `None`, wenn sie sich nicht lesen lässt.
     pub fn color<'a, N: Node<'a>>(&self, n: N) -> Option<Color> {
-        match self.specified(n, "color") {
-            Specified::Unknown => None,
-            // Der Anfangswert ist `CanvasText` des Farbschemas des Elements.
-            Specified::Unset => self.parse_at(n, "canvastext"),
-            Specified::Set(v) if v.trim().eq_ignore_ascii_case("currentcolor") => {
-                match element_eltern(n) {
-                    Some(p) => self.color(p),
-                    None => self.parse_at(n, "canvastext"),
+        // `currentcolor` meint die Farbe des Elternelements.
+        let mut e = n;
+        loop {
+            match self.specified(e, "color") {
+                Specified::Unknown => return None,
+                // Der Anfangswert ist `CanvasText` des Farbschemas des Elements.
+                Specified::Unset => return self.parse_at(e, "canvastext"),
+                Specified::Set(v) if v.trim().eq_ignore_ascii_case("currentcolor") => {
+                    match element_eltern(e) {
+                        Some(p) => e = p,
+                        None => return self.parse_at(e, "canvastext"),
+                    }
                 }
+                Specified::Set(v) => return self.parse_at(e, &v),
             }
-            Specified::Set(v) => self.parse_at(n, &v),
         }
     }
 
@@ -175,41 +228,53 @@ impl Cascade {
         ) && ancestors(n).any(|a| a.local_name().eq_ignore_ascii_case("svg"))
     }
 
-    /// Der angegebene `fill` an `n`, klein geschrieben. Vom Element aufwärts:
-    /// erst die CSS-Angabe an diesem Element, dann sein Präsentationsattribut
-    /// `fill="…"` (das schwächste, aber näher als jede geerbte Angabe), sonst
-    /// weiter zum Elternelement. `Some(None)`: nicht bestimmbar; `None`: nirgends
-    /// angegeben (Anfangswert schwarz).
-    fn fill_wert<'a, N: Node<'a>>(&self, n: N) -> Option<Option<String>> {
-        let wert = std::iter::once(n)
+    /// Der angegebene Wert einer vererbten SVG-Malangabe (`fill`,
+    /// `fill-opacity`), klein geschrieben. Vom Element aufwärts: erst die
+    /// CSS-Angabe an diesem Element, dann sein Präsentationsattribut (das
+    /// schwächste, aber näher als jede geerbte Angabe), sonst weiter zum
+    /// Elternelement. `Some(None)`: nicht bestimmbar; `None`: Anfangswert.
+    fn svg_paint<'a, N: Node<'a>>(&self, n: N, prop: &str) -> Option<Option<String>> {
+        for a in std::iter::once(n)
             .chain(ancestors(n))
             .filter(|a| a.kind() == NodeKind::Element)
-            .find_map(|a| match self.declared(a, "fill") {
-                Declared::Unknown => Some(None),
-                Declared::Nothing => a
-                    .attr("fill")
-                    .filter(|v| !v.trim().eq_ignore_ascii_case("inherit"))
-                    .map(|v| Some(v.trim().to_ascii_lowercase())),
-                _ => Some(match self.specified(a, "fill") {
-                    Specified::Set(v) => Some(v.trim().to_ascii_lowercase()),
-                    _ => None,
-                }),
-            });
-        match wert {
-            Some(Some(v)) if v == "inherit" => None,
-            w => w,
+        {
+            let wert = match self.authored(a, prop) {
+                Declared::Unknown | Declared::Pending { .. } => return Some(None),
+                Declared::Value(v) if v.to_ascii_lowercase().contains("var(") => {
+                    match self.loese_var(a, &v, 0) {
+                        Ok(w) => w,
+                        // „Ungültig zur Berechnungszeit": wie `unset`.
+                        Err(Fehler::Ungueltig) => continue,
+                        Err(Fehler::Unbekannt) => return Some(None),
+                    }
+                }
+                Declared::Value(v) => v,
+                Declared::Nothing => match a.attr(prop) {
+                    Some(v) => v.to_string(),
+                    None => continue,
+                },
+            };
+            match wert.trim().to_ascii_lowercase().as_str() {
+                // Präsentationsattribute gehören zur Autorenherkunft: `revert`
+                // geht dahinter zurück, also zum geerbten Wert.
+                "inherit" | "unset" | "revert" => {}
+                "initial" => return None,
+                "revert-layer" => return Some(None),
+                v => return Some(Some(v.to_string())),
+            }
         }
+        None
     }
 
     /// Die Farbe, mit der der Text von `n` gemalt wird. Gewöhnlicher Text:
     /// `color`. SVG-Text (`text`, `tspan`, `textPath` in einem `svg`): `fill`
     /// (Anfangswert schwarz, `currentColor` ist `color`, `none` malt nichts,
-    /// ein Verweis `url(…)` ist nicht bestimmbar).
+    /// ein Verweis `url(…)` ist nicht bestimmbar) mit `fill-opacity` im Alpha.
     pub fn text_color<'a, N: Node<'a>>(&self, n: N) -> Option<Color> {
         if !Self::ist_svg_text(n) {
             return self.color(n);
         }
-        match self.fill_wert(n) {
+        let farbe = match self.svg_paint(n, "fill") {
             Some(None) => None,
             None => self.parse_at(n, "black"),
             Some(Some(v)) => match v.as_str() {
@@ -217,46 +282,87 @@ impl Cascade {
                 "none" => self.parse_at(n, "transparent"),
                 _ => self.parse_at(n, &v),
             },
-        }
+        }?;
+        let deckung = match self.svg_paint(n, "fill-opacity") {
+            None => 1.0,
+            Some(v) => alpha_value(&v?)?,
+        };
+        Some(Color {
+            a: (f64::from(farbe.a) * deckung).round() as u8,
+            ..farbe
+        })
     }
 
-    /// Ob unter dem SVG-Text `n` eine gefüllte Form liegen kann: ein `rect`,
-    /// `circle`, `ellipse`, `path`, `polygon`, `polyline`, `image` oder `use`
-    /// mit anderem `fill` als `none` steht im selben `svg` davor. Wo sie liegt,
-    /// weiß eine Kaskade ohne Geometrie nicht; der Hintergrund des Textes ist
-    /// dann nicht der des HTML-Vorfahren.
+    /// Ob unter dem Text `n` in einem `svg` etwas Gemaltes liegen kann: eine
+    /// Form mit anderem `fill` als `none`, ein `image`, `use` oder
+    /// `foreignObject`, das davor steht. Das gilt für SVG-Text und für
+    /// HTML-Text in einem `foreignObject` ohne eigene deckende Fläche. Wo die
+    /// Form liegt, weiß eine Kaskade ohne Geometrie nicht; der Hintergrund des
+    /// Textes ist dann nicht der des HTML-Vorfahren.
     pub fn svg_text_ueber_formen<'a, N: Node<'a>>(&self, n: N) -> bool {
-        if !Self::ist_svg_text(n) {
-            return false;
-        }
-        let Some(svg) = ancestors(n).find(|a| a.local_name().eq_ignore_ascii_case("svg")) else {
+        let Some(svg) = ancestors(n)
+            .filter(|a| a.local_name().eq_ignore_ascii_case("svg"))
+            .last()
+        else {
             return false;
         };
-        for e in descendants(svg) {
+        if !Self::ist_svg_text(n) && !self.in_bare_foreign_object(n) {
+            return false;
+        }
+        let mut offen: Vec<N> = vec![svg];
+        while let Some(e) = offen.pop() {
             if e.id() == n.id() {
                 return false;
             }
+            let name = e.local_name().to_ascii_lowercase();
             if e.kind() != NodeKind::Element
-                || !matches!(
-                    e.local_name().to_ascii_lowercase().as_str(),
-                    "rect"
-                        | "circle"
-                        | "ellipse"
-                        | "path"
-                        | "polygon"
-                        | "polyline"
-                        | "image"
-                        | "use"
-                )
+                || NEVER_PAINTED.contains(&name.as_str())
+                || self.not_displayed(e)
             {
                 continue;
             }
-            match self.fill_wert(e) {
-                Some(Some(v)) if v == "none" => {}
-                _ => return true,
+            match name.as_str() {
+                // Ihr Inhalt malt unabhängig vom `fill` an diesem Element.
+                "image" | "use" => return true,
+                "foreignobject" if ancestors(n).all(|a| a.id() != e.id()) => return true,
+                "rect" | "circle" | "ellipse" | "path" | "polygon" | "polyline" if !matches!(self.svg_paint(e, "fill"), Some(Some(v)) if v == "none") =>
+                {
+                    return true;
+                }
+                _ => {}
+            }
+            let start = offen.len();
+            offen.extend(e.children());
+            offen[start..].reverse();
+        }
+        false
+    }
+
+    /// HTML-Inhalt eines `foreignObject`, der bis dorthin keine deckende
+    /// Farbfläche hat.
+    fn in_bare_foreign_object<'a, N: Node<'a>>(&self, n: N) -> bool {
+        for a in std::iter::once(n).chain(ancestors(n)) {
+            if a.local_name().eq_ignore_ascii_case("foreignobject") {
+                return true;
+            }
+            if matches!(
+                self.specified(a, "background-color"),
+                Specified::Set(v) if self.parse_at(a, &v).is_some_and(|c| c.a == 255)
+            ) {
+                return false;
             }
         }
         false
+    }
+
+    /// `display: none` als CSS-Angabe oder, darunter, als Attribut.
+    fn not_displayed<'a, N: Node<'a>>(&self, n: N) -> bool {
+        let wert = match self.authored(n, "display") {
+            Declared::Value(v) => Some(v),
+            Declared::Nothing => n.attr("display").map(str::to_string),
+            _ => None,
+        };
+        wert.is_some_and(|v| v.trim().eq_ignore_ascii_case("none"))
     }
 
     /// Das verwendete Farbschema am Element, `Some(true)` für dunkel (CSS
@@ -349,18 +455,7 @@ impl Cascade {
         match self.specified(a, "opacity") {
             Specified::Unset => Some(1.0),
             Specified::Unknown => None,
-            Specified::Set(v) => {
-                let v = v.trim();
-                let (zahl, teiler) = match v.strip_suffix('%') {
-                    Some(z) => (z, 100.0),
-                    None => (v, 1.0),
-                };
-                zahl.trim()
-                    .parse::<f64>()
-                    .ok()
-                    .filter(|o| o.is_finite())
-                    .map(|o| (o / teiler).clamp(0.0, 1.0))
-            }
+            Specified::Set(v) => alpha_value(&v),
         }
     }
 
@@ -545,9 +640,10 @@ impl Cascade {
 
     /// Der Hintergrund hinter dem Text des Elements: Farben von innen nach
     /// außen übereinandergelegt bis zur ersten deckenden, darunter Weiß.
-    /// `None` bei Bild, Verlauf, Mischung oder unbestimmter Regel.
+    /// `None` bei Bild, Verlauf, Mischung, SVG-Formen darunter oder
+    /// unbestimmter Regel.
     pub fn effective_background<'a, N: Node<'a>>(&self, n: N) -> Option<Color> {
-        if self.darstellung_unsicher(n) || self.lage_unsicher(n) {
+        if self.darstellung_unsicher(n) || self.lage_unsicher(n) || self.svg_text_ueber_formen(n) {
             return None;
         }
         let grund = self.canvas(n)?;
@@ -594,7 +690,7 @@ impl Cascade {
     /// eine unlesbare Stufe, `var()` ohne Wert), schon eine Farbe feststeht
     /// oder die Kette unsicher ist (Deckkraft, Filter, absolute Lage).
     pub fn backdrop_luminances<'a, N: Node<'a>>(&self, n: N) -> Option<Vec<f64>> {
-        if self.darstellung_unsicher(n) || self.lage_unsicher(n) {
+        if self.darstellung_unsicher(n) || self.lage_unsicher(n) || self.svg_text_ueber_formen(n) {
             return None;
         }
         // Von innen nach außen bis zum Element mit dem Bild. Was davor
