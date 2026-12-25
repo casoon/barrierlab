@@ -137,7 +137,8 @@ function giltDemBereich(finding: Finding): boolean {
   return node === undefined || Number(node) === 0;
 }
 
-function fasseZusammen(findings: Finding[], ruleRuns: RuleRun[]): Summary {
+/** Wie `Report::finish` in `a11y-report`. */
+function fasseZusammen(findings: Finding[], ruleRuns: RuleRun[] = []): Summary {
   const s: Summary = {
     fail: 0,
     review: 0,
@@ -151,7 +152,8 @@ function fasseZusammen(findings: Finding[], ruleRuns: RuleRun[]): Summary {
   };
   for (const f of findings) {
     s[f.outcome] += 1;
-    s[f.severity] += 1;
+    // Schwere haben nur Probleme.
+    if (f.outcome === "fail" || f.outcome === "review") s[f.severity] += 1;
   }
   for (const r of ruleRuns) {
     if (r.not_run !== undefined) s.rules_not_run += 1;

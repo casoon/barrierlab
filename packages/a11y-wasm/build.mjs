@@ -17,6 +17,9 @@ import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+/** Größenbudget in KiB gzip, wie in `.github/workflows/ci.yml` begründet. */
+const BUDGET_KIB = 205;
+
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = dirname(dirname(here));
 const pkg = join(here, "pkg");
@@ -108,6 +111,7 @@ const wasm = join(pkg, "a11y_wasm_bg.wasm");
 try {
   run("wasm-opt", [
     "-Oz",
+    "--converge",
     "--enable-bulk-memory",
     "--enable-nontrapping-float-to-int",
     wasm,
@@ -118,5 +122,18 @@ try {
   console.warn("wasm-opt nicht gefunden oder fehlgeschlagen — ungeoptimiert.");
 }
 
-const kib = (statSync(wasm).size / 1024).toFixed(1);
-console.log(`a11y_wasm_bg.wasm: ${kib} KiB (wasm-bindgen ${soll})`);
+const roh = statSync(wasm).size;
+// Das gzip-Programm wie in den anderen Paketen, nicht node:zlib.
+const gzip = execFileSync("gzip", ["-9", "-c"], {
+  input: readFileSync(wasm),
+  maxBuffer: 64 * 1024 * 1024,
+}).length;
+console.log(
+  `a11y_wasm_bg.wasm: ${(roh / 1024).toFixed(1)} KiB roh, ${(gzip / 1024).toFixed(1)} KiB gzip, Budget ${BUDGET_KIB} KiB (wasm-bindgen ${soll})`,
+);
+if (gzip / 1024 > BUDGET_KIB) {
+  console.error(
+    `Größenbudget überschritten: ${(gzip / 1024).toFixed(1)} KiB gzip > ${BUDGET_KIB} KiB (ohne wasm-opt ist das Artefakt größer).`,
+  );
+  process.exit(1);
+}

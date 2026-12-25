@@ -8,9 +8,9 @@
 //! tragbar wäre.
 //!
 //! Layout und Geometrie kommen in eigenen Spalten ([`LayoutColumns`]) für die
-//! heuristischen Regeln. Geometrie (`bounds`) erhebt der Collector nur an
-//! Bedienelementen: `getBoundingClientRect()` je Knoten kostet laut derselben
-//! Messung so viel wie der ganze Collector.
+//! heuristischen Regeln. Geometrie (`bounds`, in Dokumentkoordinaten) erhebt der
+//! Collector nur, wo eine Regel sie liest: `getBoundingClientRect()` je Knoten
+//! kostet laut derselben Messung so viel wie der ganze Collector.
 
 #[cfg(feature = "probes")]
 use a11y_dom::{BoxTransform, FocusCover, MediaPlayback, PasteProbe, SpacingClip};
@@ -25,11 +25,15 @@ use crate::semantics::SemanticArena;
 
 /// Bit 0: `display: none`. Bit 1: `visibility: hidden`. Bit 2: Stil erfasst.
 /// Bit 3: optisch verborgen (`.sr-only`-Muster), siehe
-/// `Rendering::visually_hidden`.
+/// `Rendering::visually_hidden`. Bit 4: `display: inline`. Bit 5:
+/// `display: contents`. Ohne die beiden gilt jedes dargestellte Element als
+/// `block`.
 const FLAG_DISPLAY_NONE: u8 = 1;
 const FLAG_VISIBILITY_HIDDEN: u8 = 2;
 const FLAG_ERFASST: u8 = 4;
 const FLAG_VISUELL_VERBORGEN: u8 = 8;
+const FLAG_INLINE: u8 = 16;
+const FLAG_CONTENTS: u8 = 32;
 
 /// Ein Farbwert aus dem Collector, gepackt als `0xRRGGBBAA`. `0` heißt
 /// „nicht bestimmbar" — nicht „schwarz und durchsichtig".
@@ -92,9 +96,10 @@ pub fn check_layout(version: u32, flags: &[u16]) -> Result<(), String> {
 }
 
 /// Die Layout-Spalten für die heuristischen Regeln, parallel zu den
-/// Arena-Indizes. `bounds` hält vier Werte je Knoten (x, y, Breite, Höhe);
-/// eine Breite `NaN` heißt „nicht erhoben" — der Collector misst Geometrie nur
-/// an Bedienelementen, weil sie je Knoten so viel kostet wie der ganze Scan.
+/// Arena-Indizes. `bounds` hält vier Werte je Knoten (x, y, Breite, Höhe) in
+/// Dokumentkoordinaten; eine Breite `NaN` heißt „nicht erhoben" — der Collector
+/// misst Geometrie nur, wo eine Regel sie liest, weil sie je Knoten so viel
+/// kostet wie der ganze Scan.
 pub struct LayoutColumns {
     pub flags: Vec<u16>,
     pub order: Vec<i32>,
@@ -200,11 +205,18 @@ impl Rendering for RenderArena<'_> {
             background_color: farbe(self.spalten.background[index]),
             font_size_px: Some(self.spalten.font_size_px[index]).filter(|px| *px > 0.0),
             font_weight: Some(self.spalten.font_weight[index]).filter(|w| *w > 0),
-            display: Some(if flags & FLAG_DISPLAY_NONE != 0 {
-                "none".to_string()
-            } else {
-                "block".to_string()
-            }),
+            display: Some(
+                if flags & FLAG_DISPLAY_NONE != 0 {
+                    "none"
+                } else if flags & FLAG_CONTENTS != 0 {
+                    "contents"
+                } else if flags & FLAG_INLINE != 0 {
+                    "inline"
+                } else {
+                    "block"
+                }
+                .to_string(),
+            ),
             visibility: Some(if flags & FLAG_VISIBILITY_HIDDEN != 0 {
                 "hidden".to_string()
             } else {
@@ -226,7 +238,7 @@ impl Rendering for RenderArena<'_> {
         Some(self.spalten.flags[index] & FLAG_VISUELL_VERBORGEN != 0)
     }
 
-    /// Nur an Bedienelementen erhoben, und nur mit Layout-Spalten.
+    /// Nur mit Layout-Spalten, und nur wo der Collector gemessen hat.
     fn bounds<'n>(&'n self, node: Self::N<'n>) -> Option<Rect> {
         let i = node.id().0 as usize * 4;
         let b = self.layout?.bounds.get(i..i + 4)?;
@@ -354,6 +366,86 @@ mod tests {
         );
     }
 
+    /// Bit 4 und 5 tragen `display: inline` und `contents`; der Name eines
+    /// Knopfs fügt inline gesetzte Teile ohne Leerzeichen zusammen.
+    #[test]
+    fn inline_und_contents_setzen_im_namen_nicht_ab() {
+        let arena = build(|b| {
+            b.open("body")
+                .open("button")
+                .open("span")
+                .text("Bar")
+                .close()
+                .text("riere")
+                .close()
+                .close();
+        });
+        let span = elements_mit_tag(&arena, "span");
+        let button = a11y_dom::elements(&arena)
+            .find(|n| n.local_name() == "button")
+            .unwrap();
+        let name = |bit: u8| {
+            let mut s = spalten(arena.len(), 0, 0);
+            s.flags[span] |= bit;
+            RenderArena::new(&arena, &s).accessible_name(button)
+        };
+        assert_eq!(name(FLAG_INLINE).as_deref(), Some("Barriere"));
+        assert_eq!(name(FLAG_CONTENTS).as_deref(), Some("Barriere"));
+        // Ein Aufrufer ohne die Bits bekommt wie bisher `block`.
+        assert_eq!(name(0).as_deref(), Some("Bar riere"));
+    }
+
+    /// HTML, „The inert attribute": Was inert ist, steht nicht im
+    /// Accessibility-Tree. Ein offener `<dialog>` kann per `showModal()` der
+    /// Inertness seiner Vorfahren entgehen und wird deshalb weiter geprüft.
+    #[test]
+    fn inerte_teilbaeume_erzeugen_keine_namensbefunde() {
+        let arena = build(|b| {
+            b.open("body")
+                .open("div")
+                .attr("inert", "")
+                .open("button")
+                .attr("id", "unter-inert")
+                .close()
+                .open("dialog")
+                .attr("open", "")
+                .open("button")
+                .attr("id", "im-dialog")
+                .close()
+                .close()
+                .close()
+                .open("button")
+                .attr("id", "selbst-inert")
+                .attr("inert", "")
+                .close()
+                .close();
+        });
+        let s = spalten(arena.len(), 0x3333_33ff, 0xffff_ffff);
+        let id = |wert: &str| {
+            a11y_dom::elements(&arena)
+                .find(|n| n.attr("id") == Some(wert))
+                .unwrap()
+                .id()
+                .to_string()
+        };
+        for report in [
+            a11y_rules::run_full(&RenderArena::new(&arena, &s)),
+            a11y_rules::run_with_semantics(&SemanticArena::new(&arena)),
+        ] {
+            let knoten = |regel: &str| -> Vec<String> {
+                report
+                    .findings
+                    .iter()
+                    .filter(|f| f.rule_id == regel)
+                    .filter_map(|f| f.location.node.clone())
+                    .collect()
+            };
+            assert_eq!(knoten("buttons/name-missing"), vec![id("im-dialog")]);
+            // Die Regel über inerte Dialoge sieht ihren Fall weiterhin.
+            assert_eq!(knoten("inert/dialog-inert").len(), 1);
+        }
+    }
+
     #[test]
     fn schwacher_kontrast_wird_gemeldet() {
         let arena = dokument();
@@ -429,6 +521,7 @@ mod tests {
                     // stehen als nicht gelaufen im Bericht.
                     "order/visual-mismatch",
                     "motion/infinite-animation",
+                    "motion/long-animation",
                     "reflow/min-width",
                     "keyboard/pointer-only",
                     "focus/obscured",
