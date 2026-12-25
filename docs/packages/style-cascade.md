@@ -54,19 +54,19 @@ flowchart LR
 | `expand_imports(css, resolver)` | replaces every `@import` the resolver answers (`Resolution::Css`) by the wrapped rules, recursively; `Inert` drops it, `Failed` and `Unresolved` leave it; cycles and more than 16 levels stop |
 | `imports_in(css)`, `wrap_media(rules, media)` | the top-level `@import`s of a text, parsed; the `@media` wrapper for a `<link media>` that keeps `@import` at the top |
 | `Cascade::is_dark(node)` | the used colour scheme at an element (`Some(true)` dark) |
-| `Cascade::focus_indicator(node)` | whether focusing the element shows an indicator: `Shown`, `Removed` (outline gone without a replacement, F78) or `Unknown`; runs the cascade again with `:focus`, `:focus-visible` and `:focus-within` for that element |
+| `Cascade::focus_indicator(node)` | whether focusing the element shows an indicator: `Shown`, `Removed` (outline gone without a replacement, F78) or `Unknown` (also when only an ancestor changes, through `:focus-within`); runs the cascade again with `:focus`, `:focus-visible` and `:focus-within` for that element |
 | `selector::Selector`, `Specificity`, `Mode` | selector matching; `Resting` for the cascade, `Possible` for "could this rule apply?", `Focused(NodeId)` for one element holding focus |
 | `parse_color` | CSS colours (including `oklch()`, `lab()`, `color-mix()` in srgb and oklab); compositing and luminance live on `a11y_dom::Color` (`over` and `luminance` here are deprecated forwards) |
 | `Environment` | the assumed window: size, colour scheme, reduced motion; optional hover, pointer, contrast and forced-colors (`Unknown` when unset) |
 
 ## Sharing the rules across pages
 
-`Cascade` belongs to one document (its caches are keyed by node ID and are not `Sync`). What
+`Cascade` holds the caches of one document at a time (keyed by node ID, not `Sync`). What
 does not depend on the document, the parsed rules and their index by id, class and type, is the
 `RuleSet`. A host whose pages share stylesheets builds it once, wraps it in an `Arc` and makes one
 `Cascade::with_rules` per page: no clone of the sheets and no re-indexing per page. A `RuleSet` is
 evaluated against one `Environment`; another environment needs another set. `Cascade::new` is the
-same two steps in one call, so existing code keeps working.
+same two steps in one call.
 
 ```rust
 let rules = Arc::new(RuleSet::new(&[&base, &theme], Environment::default()));
@@ -74,6 +74,20 @@ for page in pages {
     let cascade = Cascade::with_rules(Arc::clone(&rules)); // cheap, per page
 }
 ```
+
+## Several documents
+
+Node IDs repeat from document to document, so the caches are only valid for the document they
+were filled from. The cascade tells documents apart by `Node::document_identity`
+(`a11y-dom`): when a node of another document arrives, it drops the caches and computes again.
+Values are right even if two documents are queried alternately, though every switch starts from
+empty caches, so one cascade per page is still the faster way. `Arena` and the
+`html5-parser` adapter state an identity.
+
+A host with its own `Node` implementation states none unless it overrides the method. For it a
+cascade belongs to **one** document: a second one would be answered with the first one's values.
+Make a new one with `Cascade::with_rules(Arc::clone(cascade.rules()))`, which keeps the parsed
+and indexed sheets.
 
 ## Imports
 
@@ -141,8 +155,11 @@ Downward: `a11y-dom`, `stylesheet-parse`, `media-query-parse`. Upward: `a11y-rul
 What cannot be determined without layout stays undetermined, never guessed:
 
 - **`Unknown` propagates.** A rule whose selector or `@media` condition is not understood
-  (a chain inside `:has()` such as `:has(a b)` whose subject matches, `@container`, resolution queries, `hover`/`pointer` queries without a value in `Environment`) makes every property it declares unknown on the
-  elements it could match, unless a certain rule with higher weight wins anyway.
+  (`:has()` inside `:has()`, `@container`, resolution queries, `hover`/`pointer` queries without a value in `Environment`) makes every property it declares unknown on the
+  elements it could match, unless a certain rule with higher weight wins anyway. If the selector
+  itself cannot be read (or an argument of `:is()`, `:not()`, `:has()`), its specificity is unknown
+  too, and only importance or layer order can decide against it.
+- **`revert-layer`** is `Unknown`: the values of earlier layers are not kept.
 - **Backgrounds.** A background image makes the colour unknown. A gradient gives luminance
   samples (each stop and the midpoints), not every pixel. `opacity`, `filter` and blend modes
   anywhere up the chain, and `position: absolute|fixed` or non-blur `backdrop-filter` in front
@@ -162,6 +179,10 @@ What cannot be determined without layout stays undetermined, never guessed:
   (casoon/barrierlab#349). Gradient text over a gradient backdrop pairs every fill sample with
   every backdrop sample, since their positions are unknown (#349): all fail is a fail, all pass
   a pass, anything between a review.
+- **SVG text.** Where a painted shape, `image`, `use` or `foreignObject` precedes the text in
+  its outermost `svg`, the backdrop is unknown; definitions (`defs`, `symbol`, gradients, …) and
+  `display: none` subtrees do not count. `fill` and `fill-opacity` give the text colour; the
+  `opacity` attribute and strokes are not read.
 - **No layout.** Overlap, sizes and what an absolutely positioned box really sits on are not
   known.
 - **Approximations.** `@supports` conditions count as true unless negated; layers (named, dotted, nested and anonymous, Cascade 5 §6.4) rank by first
@@ -182,7 +203,7 @@ What cannot be determined without layout stays undetermined, never guessed:
 - **Monospace size.** Chrome shrinks the default size to 13 px for `font-family: monospace`;
   the cascade does not, so `<code>` can come out 16 px where Chrome has 13 px.
 - **Presentational attributes** are read for `bgcolor`, `background`, `<font color>`, `<font size>`,
-  `<body text>` and `<body link>`; other legacy attributes are ignored.
+  `<body text>` and `<body link>`, plus `color` on SVG elements; other legacy attributes are ignored.
 - **Shorthands** are expanded only for `background`, `font`, `border*`, `text-decoration`,
   `list-style`, `animation` and `flex-flow`; `all` is ignored.
-- **One document per cascade.** Caches are keyed by node ID. The `RuleSet` underneath is shareable.
+- **One document per cascade** for hosts that state no document identity, see Several documents.

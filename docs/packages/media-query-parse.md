@@ -34,7 +34,7 @@ flowchart LR
 | Entry | Purpose |
 |---|---|
 | `parse_media_query` | one query → `Result<MediaQuery, ParseError>` |
-| `parse_media_query_list` | comma-separated list → one `Result` per entry, so one invalid entry does not hide the others |
+| `parse_media_query_list` | comma-separated list → one `Result` per entry, so one invalid entry does not hide the others; input without tokens gives no entry and matches every device |
 | `MediaQuery`, `MediaQueryList`, `MediaType`, `MediaModifier` | type queries (`not`/`only`) and condition queries |
 | `MediaCondition`, `MediaInParens`, `MediaFeature`, `MfName`, `MfValue`, `MfRange`, `MfComparison` | conditions, plain, boolean and range features |
 | `GeneralEnclosed` | the forward-compatible fallback block, kept as raw tokens |

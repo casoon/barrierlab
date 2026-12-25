@@ -88,6 +88,12 @@ reference via `aria-labelledby`. The host must supply the whitespace text nodes
 auditmysite corpus (35 pages) this leaves one real deviation pattern instead of
 six. `text-transform` and `::before`/`::after` remain out of scope there as well.
 
+The content of a `<label>` is computed like any name from content, so image
+alternatives, `aria-label` and embedded control values count and hidden content
+does not. An element whose role prohibits naming gets no name at all, not even
+from `aria-labelledby` or `title`; its `title` is then the description. Only
+ASCII white space is collapsed, so a no-break space stays in the name.
+
 `<dt>` (role `term`) gets no name from content: `term` is listed neither in
 ARIA 1.2 nor in the ARIA 1.3 draft under "name from content", and in the draft
 explicitly under "name prohibited". Chrome nevertheless names `<dt>` from its

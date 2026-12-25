@@ -18,8 +18,8 @@ feature `html5-parser`, `a11y-dom` (an arena built from parsed HTML). Tests of `
 
 Measured against the vendored html5lib-tests tree-construction corpus: all 1,726
 applicable cases pass. The tokenizer corpus matches on token streams. The parse errors are
-compared with the corpus too, but only partly: presence of an error agrees in 1,581 of 1,602
-cases, the WHATWG codes in 1,560; the 51 differing cases are listed with reasons in
+compared with the corpus too, but only partly: presence of an error agrees in 1,591 of 1,602
+cases, the WHATWG codes in 1,600; the 11 differing cases are listed with reasons in
 `tests/html5lib_errors_known_failures.txt`. Counts and gates:
 [`README.md`](https://github.com/casoon/barrierlab/blob/main/crates/html5-parser/README.md).
 

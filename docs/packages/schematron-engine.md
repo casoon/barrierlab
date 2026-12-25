@@ -21,6 +21,13 @@ reading (SchXslt compiles pattern variables as global XSLT variables, which its
 own README lists as a scoping limitation), not the standard's text. The case
 stays in the known-failure list.
 
+The variables in scope (schema, phase and pattern `<let>`) can be read by a rule
+`context` (`item[$enabled]`) in XPath 1.0 and 2.0. A plain XSLT 1.0 template
+match pattern may not contain a variable reference (XSLT 1.0, 5.3); the engine
+accepts it, as 5.4.5 puts the variable in scope there. A rule's own `<let>`s are
+computed per matched node, so its `context` cannot read them: that is an
+unbound-variable error, not a non-match.
+
 ## XPath 2.0 schemas
 
 `queryBinding="xslt2"` or `"xpath2"` (ISO/IEC 19757-3:2016, 5.4.4, Query language
@@ -44,8 +51,8 @@ binding stay XPath 1.0 and behave as before. Any other binding is a parse error.
   from a failed one. Static and dynamic XPath errors use
   the same variant; syntax errors keep `Parse`.
 - `xsl:function` declarations are run, see below.
-- A rule `context` may read the variables in scope (`cac:Party[$supplierCountry = 'NO']` in the
-  Peppol rules) and call the functions of the schema.
+- A rule `context` may call the functions of the schema (and reads variables as in 1.0, for
+  example `cac:Party[$supplierCountry = 'NO']` in the Peppol rules).
 
 Measured end to end with the preprocessed EN 16931 UBL rules (release
 validation-1.3.17, fetched on demand by `crates/xpath-eval/xtask/vendor-en16931.sh`,
@@ -150,3 +157,19 @@ model does not carry them. The structure follows the informative Annex D.
 namespace are written with `local-name()`/`namespace-uri()` so the path needs no
 prefix bindings. A test evaluates every generated path and checks that it
 selects exactly the node it names.
+
+## Limits
+
+- It parses no instance document; the caller provides one through `Document`/`Node`.
+- A rule `context` is evaluated as a location path from the root, not as a full XSLT match
+  pattern.
+- XPath is 1.0, or the subset of 2.0 that `xpath-eval` implements; XSLT only as far as the
+  `xsl:function` table above.
+- `<include>` needs a caller-supplied resolver, and a `#fragment` reference is not supported.
+- Some attributes are not read (`flag`, `subject`, `assert/@properties`), so neither reports nor
+  SVRL carry them.
+- A run without a finding says that the schema's assertions held, nothing about what the schema
+  does not assert.
+
+The full support matrix is in the
+[`README.md`](https://github.com/casoon/barrierlab/blob/main/crates/schematron-engine/README.md).

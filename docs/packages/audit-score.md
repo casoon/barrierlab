@@ -9,7 +9,7 @@ It only computes; the finding model stays untouched.
 
 ## Status
 
-New, unreleased. Depends only on `a11y-report` and `serde`; builds for
+On [crates.io](https://crates.io/crates/audit-score). Depends only on `a11y-report` and `serde`; builds for
 `wasm32-unknown-unknown`.
 
 ## Why a separate crate
@@ -81,7 +81,8 @@ fifth of a confirmed fail. `visual_focus` shifts weight towards rules under
 optional.
 
 - `min_score` / `min_coverage`: `Fail` if the value is **strictly below**. A
-  value exactly on the threshold passes.
+  value exactly on the threshold passes. A threshold that cannot be compared
+  (`NaN`) does not pass.
 - `warn_score` / `warn_coverage`: same, but `Warn`.
 - `max_blocking_fails` with `blocking_severity`: `Fail` if the number of
   `Outcome::Fail` findings at that severity or higher is **greater than** the

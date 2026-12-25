@@ -47,7 +47,8 @@ flowchart LR
 
 Nesting: `&` at the start of a selector is replaced by the parent selector
 (by `:is(a, b)` if there are several), elsewhere by `:is(parent)`, and a
-selector without `&` is treated as `& selector`. Declarations directly in a
+selector without `&` is treated as `& selector`. A type selector after `&` moves
+to the front (`&div` → `div:is(parent)`). Declarations directly in a
 nested `@media` apply to the parent selector.
 
 ## Dependencies

@@ -69,7 +69,7 @@ implements `std::error::Error`, so `?` into `Box<dyn Error>` or `anyhow::Error` 
   schema finding on an element the parser inserted implicitly (a `<head>` that is not in the
   source).
 - Match on `rule_id` rather than on `message`. Rule IDs are listed in
-  [Findings and rule IDs](../rule-ids/).
+  [Findings and rule IDs](rule-ids.md).
 
 ## Patterns
 

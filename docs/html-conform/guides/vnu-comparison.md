@@ -84,7 +84,7 @@ finding-by-finding parity.
   including SVG 1.1 and MathML 3. MathML is measured with 48 fixtures (no disagreement); SVG
   with only 6 (see the triage below).
 - **Parser diagnostics, microsyntaxes, co-constraints**: see
-  [Findings and rule IDs](../rule-ids/) for each layer.
+  [Findings and rule IDs](rule-ids.md) for each layer.
 - **Import maps, speculation rules and meta CSP**: checked by dedicated Rust code.
 - **Table integrity**: the 2D cell grid, which was once the largest group of false
   negatives.
@@ -245,7 +245,8 @@ issue #181: 2 and 0 false positives, 5 and 2 false negatives): none.
 - **HTML syntax only.** The input is parsed as HTML with browser-style recovery; there is no
   XHTML (XML syntax) mode, and none is planned.
 - **A library, not a service.** html-conform checks the string you pass it, in-process. It
-  makes no HTTP requests, needs no JVM and ships no command-line tool.
+  makes no HTTP requests and needs no JVM. The optional `cli` feature adds a
+  [command-line tool](cli.md) for files and directories.
 - **Messages and rule IDs are its own.** Wording differs from vnu, and there is no mapping from
   html-conform rule IDs to vnu messages.
 - **Missing `lang` is a warning, on purpose.** vnu's test runner switches the missing-`lang`

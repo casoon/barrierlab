@@ -14,7 +14,7 @@ On [crates.io](https://crates.io/crates/a11y-rules), versioned in lockstep with 
 three a11y crates. Used by auditmysite (`wcag/shared.rs` calls `run_full_in`, without
 computed styles `run_with_semantics_in`, then `run_stylesheets_in`), astro-post-audit and Relief directly, by liveaudit through `a11y-wasm` and by barrierlab-cli
 through `a11y-static`. The identifiers are stable across all surfaces and declared in
-`Meta::ids`: 111 in tier 1 (structure), 35 in tier 2 (semantics), 22 in tier 3 (rendering),
+`Meta::ids`: 112 in tier 1 (structure), 38 in tier 2 (semantics), 24 in tier 3 (rendering),
 9 over stylesheets. The
 complete list is in the [rule reference](../a11y/reference/regeln.mdx).
 
@@ -51,14 +51,40 @@ the **heuristics** in tier 3 (`REVIEW`, from `Rendering::layout` and
 `bounds`; without this data they report no finding and are recorded as
 `NotRun::CapabilityMissing` with a reason, as are the measured presentation
 rules whose field the host does not provide: `order/visual-mismatch`,
-`motion/infinite-animation`, `reflow/min-width`, `keyboard/pointer-only`,
+`motion/infinite-animation`, `motion/long-animation`, `reflow/min-width`, `keyboard/pointer-only`,
 `focus/obscured`, `focus/indicator-missing`, `lists/role-redundant`,
 `color/link-indistinct`, `keyboard/scrollable-region-not-focusable`,
-`images/css-image-text-alternative`). `UNTESTED`
+`images/css-image-text-alternative`, `targets/size` and `targets/size-enhanced`
+when there are pointer targets but no element has `bounds`,
+`contrast/text-insufficient` and `contrast/text-enhanced` when there is text
+and not one colour pair can be determined). A rule that lacks a measurement but
+still has findings (`<marquee>`, `onclick`) is recorded as run, with the
+reason. `UNTESTED`
 findings remain only where a result concerns one element or the page:
 `contrast/text-undetermined`, `contrast/control-undetermined`,
 `tables/data-undetermined`, `targets/size` (target still animating),
 `frames/cross-origin`, `language/part-undetermined` and the `manual/*` items.
+
+## Moving content (2.2.2)
+
+Both rules are `REVIEW`, report one finding per group of siblings and stay silent when the page
+has a control whose label says pause, stop or motion.
+
+| ID | Hits |
+|---|---|
+| `motion/infinite-animation` | `Layout::infinite_animation`, and `<marquee>` |
+| `motion/long-animation` | `Rendering::finite_animation_s` over five seconds: duration times iteration count of the longest animation that starts by itself, without the delay. Transitions and `:hover`/`:focus` animations are not counted. A pulsing opacity counts as blinking; whether motion is essential is for a person to judge |
+
+An element is reported under one of the two IDs, the endless one first.
+
+## Contrast of dimmed hidden text
+
+Text inside an `aria-hidden="true"` subtree that fails the threshold at an effective opacity
+below 1 (`ColorPairs::opacity`), such as a dimmed carousel slide, is not judged: instead of
+`contrast/text-insufficient` it is `contrast/text-undetermined` (`UNTESTED`, with ratio and
+opacity as evidence), and `contrast/text-enhanced` is `UNTESTED` rather than `FAIL`. The measured
+state may not be the presented one; this claims no exemption from 1.4.3. `aria-hidden` alone and
+opacity alone change nothing.
 
 ## Rules over host measurements
 
@@ -210,7 +236,7 @@ host: from `document.styleSheets` in the browser or from the files of a build.
 
 Whether a rule applies on this page is decided by the selector match of
 `style-cascade` (subset of Selectors Level 4; states and
-pseudo-elements count as satisfied, unknown things such as `:has()` as a possible
+pseudo-elements count as satisfied, unknown things such as a nested `:has()` as a possible
 match). No cascade with specificity: for body text, the last
 matching declaration on the paragraph counts, otherwise on the nearest ancestor.
 

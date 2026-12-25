@@ -32,7 +32,7 @@ flowchart LR
 
 | Type | Purpose |
 |---|---|
-| `Outcome` | the four states; `NotRun` is one of them, not a special case of "passed" |
+| `Outcome` | the four states of a finding. That a rule did not run is not an outcome: `RuleRun::not_run` holds the `NotRun` reason, so it cannot pass for "passed" |
 | `Basis` | criterion or recommendation: a best-practice finding (`Finding::best_practice`) is `REVIEW` with `Basis::BestPractice`, never a WCAG failure |
 | `Severity`, `WcagLevel` | classification of a finding; `WcagLevel::of_criterion("1.4.3")` gives the level of a WCAG 2.2 criterion |
 | `Finding`, `Evidence`, `Location`, `SourcePosition` | a finding and what it is anchored to; `Location::end` is the exclusive end of a source range, `Finding::id()` the stable id (selector, else file and start position) |
@@ -50,6 +50,13 @@ flowchart LR
 - The host-input types `ComputedStyle`, `Layout`, `Rect`, `Color` and `Backdrop` stay exhaustive: hosts fill them completely, and a field added silently would be left at a default instead of being supplied.
 - `SourcePosition` stays exhaustive: line, column and byte offset are the complete position a parser reports, and the producer fills all three.
 - `Evidence::source` stays a free string: the set of sources is open (`ax_tree`, `dom_attribute`, `computed`, `meta`, `http_header`, and what hosts add), it is part of the JSON contract, and an enum would need an `Other(String)` escape that gives no more safety than the string.
+
+## Finding ids
+
+`Finding::id()` is built from the rule id and the selector, else from file and
+start position, else it stands for the whole page. Node ids never enter it, so
+findings of one rule that set only `Location::node` share one id. A host that
+needs one id per element fills `Location::selector` before calling `id()`.
 
 ## Dependencies
 

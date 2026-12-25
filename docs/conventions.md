@@ -9,7 +9,9 @@ Was für jedes Paket in diesem Repository gilt.
 ## Befunde
 
 - Ein Befundmodell für alle: `a11y-report` (`Outcome`, `Evidence`, `NotRun`,
-  `RuleRun`, `Severity`). Kein Paket definiert ein eigenes.
+  `RuleRun`, `Severity`). Neue Pakete definieren kein eigenes. `html-conform`
+  liefert noch seinen `CheckReport`, den `to_report()` überführt;
+  `web-checks` und `a11y-perception` liefern Daten, keine Befunde.
 - **„Lief nicht" ist nicht „bestanden".** Fehlt eine Voraussetzung — kein
   AX-Baum, kein Fokus, abgebrochene Aufnahme, uneindeutige Knotenidentität —,
   dann `NotRun` mit Grund. Niemals still ein Erfolg.

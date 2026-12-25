@@ -10,7 +10,7 @@ system.
 
 ## Status
 
-New, not yet released. Consumers are the visual-evidence and visual-audit
+On [crates.io](https://crates.io/crates/pixel-diff). Consumers are the visual-evidence and visual-audit
 packages and the auditors built on them.
 
 ## What the package does
@@ -22,6 +22,9 @@ packages and the auditors built on them.
   implementation of the pixelmatch algorithm.
 - **SSIM:** mean over 8x8 luminance windows at stride 4, constants
   `C1 = 6.5025`, `C2 = 58.5225`; identical images give exactly `1.0`.
+  `ssim_ignoring` leaves ignored pixels out: a window made only of them does not
+  count, a partly covered one counts with its remaining pixels, and `None`
+  means every pixel was ignored. `DiffResult::ssim` covers the whole image.
 - **Ignore masks:** `ignore_regions` are excluded and reported as
   `ignored_pixels`; `diff_ratio` relates to the remaining pixels.
 - **Clusters:** `cluster_distance` merges changed pixels via a grid (cell size

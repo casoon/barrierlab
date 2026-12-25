@@ -10,7 +10,7 @@ bytes go in, reports in the shared model (`a11y-report`) come out.
 
 ## Status
 
-New, not yet released. Crate `visual-wasm` and npm package `@casoon/visual-wasm` (built by
+Released: crate `visual-wasm` on crates.io and npm package `@casoon/visual-wasm` (built by
 `packages/visual-wasm/build.mjs`). The consumer is `liveaudit`, which loads the package only when
 the user turns the visual check on.
 
@@ -44,7 +44,7 @@ the fields.
 
 - `runAudit` takes the columns `nodeIds`, `parentIdx` (`-1` for none), `rectsXywh`, `flags`
   (bits: text, interactive, image, fixed/sticky, overflow clips, two-dimensional), the optional
-  `textColors` and the paint-order pair `topNodeCounts` / `topNodeIdx` (per box a count, `-1` for
+  `textColors`, the optional `fontSizes` (after `locale`) and the paint-order pair `topNodeCounts` / `topNodeIdx` (per box a count, `-1` for
   "no hit test", and the concatenated box indices of the topmost nodes at the sample points). The
   fields `in_running_text`, `inline_level`, `native_control`, `essential` and `destination` of
   `VisualBox` have no bit or column: no rule reads them. The host computes the pair with
@@ -74,12 +74,12 @@ use the native crates instead.
 
 ## Size
 
-Measured on 2026-12-03 (`wasm-opt` after the build, `gzip -9`):
+Measured on 2026-12-25 (`wasm-opt` after the build, `gzip -9`):
 
 | | Value |
 |---|---|
-| WASM, raw | 221.5 KiB (226,851 bytes) |
-| WASM, gzip -9 | 98.5 KiB (100,848 bytes) |
+| WASM, raw | 224.9 KiB |
+| WASM, gzip -9 | 100.0 KiB |
 | Budget (`build.mjs`) | 103 KiB gzip |
 
 ## Dependencies

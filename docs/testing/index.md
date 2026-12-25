@@ -138,8 +138,8 @@ every remaining wrong case.
 - **Without a browser, the page is the source.** barrierlab-cli and astro-post-audit do not see
   what scripts build, where things sit on screen, focus, target sizes or reflow. Those rules
   are reported as not run. For a single-page application the result says little.
-- **Its own cascade is not a browser.** barrierlab-cli computes styles itself. Selectors such as
-  `:has()` or container queries leave values undetermined, and the computation has not been
+- **Its own cascade is not a browser.** barrierlab-cli computes styles itself. Container
+  queries and a few selectors leave values undetermined, and the computation has not been
   compared with a browser on a large corpus.
 - **No browser extension.** liveaudit runs inside your own page, behind a script tag; it is not
   an extension you point at someone else's site.

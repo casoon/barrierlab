@@ -62,6 +62,15 @@ computed styles (Tier 3, without it the contrast rules do not run) and
 `withLayout(version, flags, order, min_width_px, bounds)` for the heuristic rules; plus
 the two groups below.
 
+The `flags` of `withRendering` are: bit 0 `display: none`, bit 1 `visibility: hidden`,
+bit 2 style captured, bit 3 visually hidden, bit 4 `display: inline`, bit 5
+`display: contents`. Without bits 4 and 5 a rendered element counts as `block`.
+`bounds` are document coordinates.
+
+Semantics ignores what the `inert` attribute removes from the accessibility tree. An open
+`<dialog>` without its own `inert` is still checked below an inert ancestor: a modal dialog
+escapes it, and the markup does not say whether the dialog is modal.
+
 ## Layout format version
 
 `withLayout` takes the format version of the columns as its first argument. The
@@ -121,9 +130,12 @@ artifact, about 9 KB gzip. Budget decision of 2026-11-09 (liveaudit#16): the gzi
 budget rises from 170 KB to 180 KB (earlier steps: 110, 130, 150, 170 KB) and the
 columns ship in the default build (measured 183,122 bytes gzip, 178.8 KiB). Since
 2026-11-14 the budget is 195 KB: the corrections from the W3C ACT test cases
-(barrierlab#225) brought the default build to 192.5 KB gzip. Since 2026-11-17 it is 200 KB: the media column and the rules of `a11y-rules` 0.30.x brought it to 195.0 KB. Since 2026-11-22 it is 205 KB: the per-element focus evaluation, the description rule and the F91 header rule brought it to 200.8 KB.
+(barrierlab#225) brought the default build to 192.5 KB gzip. Since 2026-11-17 it is 200 KB: the media column and the rules of `a11y-rules` 0.30.x brought it to 195.0 KB. Since 2026-11-22 it is 205 KB: the per-element focus evaluation, the description rule and the F91 header rule brought it to 200.8 KB. Measured on 2026-12-25: 204.6 KB.
 
 ## Limits
+
+No column carries the length of finite animations, so `motion/long-animation` is recorded as
+not run.
 
 No collection: the package opens no page and reads no DOM. Anyone who collects the tree
 incorrectly gets incorrect findings — responsibility for shadow DOM,

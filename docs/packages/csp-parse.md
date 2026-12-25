@@ -12,8 +12,7 @@ Level 3.
 ## Status
 
 On [crates.io](https://crates.io/crates/csp-parse), no dependencies. Used by `html-conform`
-for the CSP datatypes and checks and, through `parse_hash_expression`, for the Subresource
-Integrity `integrity` attribute.
+for the CSP datatypes and checks. Its `integrity` attribute check does not use this crate.
 
 No official grammar-only test suite exists: the CSP tests in web-platform-tests check
 enforcement in a browser, not syntax, so nothing could be vendored. Confidence comes from
