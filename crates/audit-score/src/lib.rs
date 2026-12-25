@@ -399,7 +399,8 @@ pub struct GateResult {
 /// Grenzwerte: Score und Abdeckung schlagen **strikt unterhalb** der Schwelle
 /// an (`score < min_score`); ein Wert genau auf der Schwelle besteht. Bei den
 /// blockierenden Fails schlägt das Gate an, wenn die Anzahl **größer** als
-/// `max_blocking_fails` ist.
+/// `max_blocking_fails` ist. Lässt sich ein Wert nicht mit der Schwelle
+/// vergleichen (`NaN`), gilt die Prüfung als nicht bestanden.
 ///
 /// Fail-Schwellen führen zu [`GateDecision::Fail`], Warn-Schwellen zu
 /// [`GateDecision::Warn`]. Gilt für dieselbe Größe beides, steht nur der
@@ -451,15 +452,21 @@ impl GatePolicy {
     /// Wertet ein [`ScoreResult`] gegen die Schwellen aus.
     pub fn decide(&self, result: &ScoreResult) -> GateResult {
         let mut reasons = Vec::new();
+        // Unvergleichbares (NaN) besteht nicht.
+        let misses = |actual: f64, t: f64| {
+            actual
+                .partial_cmp(&t)
+                .is_none_or(|o| o == std::cmp::Ordering::Less)
+        };
         let mut below = |check, actual: f64, fail: Option<f64>, warn: Option<f64>| {
-            if let Some(t) = fail.filter(|t| actual < *t) {
+            if let Some(t) = fail.filter(|t| misses(actual, *t)) {
                 reasons.push(GateReason {
                     check,
                     level: GateDecision::Fail,
                     actual,
                     threshold: t,
                 });
-            } else if let Some(t) = warn.filter(|t| actual < *t) {
+            } else if let Some(t) = warn.filter(|t| misses(actual, *t)) {
                 reasons.push(GateReason {
                     check,
                     level: GateDecision::Warn,

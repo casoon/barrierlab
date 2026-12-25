@@ -248,6 +248,10 @@ impl Finding {
     /// ([`FindingId::new`]). Ohne Selektor, aber mit Quelltextstelle: Regel,
     /// Datei und Startposition ([`FindingId::at`]). Sonst gilt der Befund
     /// der ganzen Seite.
+    ///
+    /// `Location::node` geht nicht in die Kennung ein. Befunde derselben Regel,
+    /// die nur `node` tragen, teilen sich daher eine ID; wer je Element eine
+    /// braucht, füllt `Location::selector` vor dem Aufruf.
     #[must_use]
     pub fn id(&self) -> FindingId {
         let loc = &self.location;

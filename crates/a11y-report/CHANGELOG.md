@@ -7,6 +7,10 @@ Repository `casoon/a11y-core`.
 
 ## [Unreleased]
 
+### Fixed
+
+- **normalize_selector:** `document` steht in jeder Schreibweise für die ganze Seite; zuvor ergab erst ein zweiter Durchlauf `__pagewide__`.
+
 ## [0.31.12] - 2026-12-16
 
 ### Changed

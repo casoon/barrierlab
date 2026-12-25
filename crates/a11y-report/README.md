@@ -1,7 +1,7 @@
 # a11y-report
 
 Shared finding and report model for accessibility tools. Part of
-[a11y-core](https://github.com/casoon/a11y-core).
+[barrierlab](https://github.com/casoon/barrierlab).
 
 ## Two axes, not three
 
