@@ -5,6 +5,10 @@ Alle nennenswerten Änderungen an `style-cascade` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Fixed
+
+- **Verläufe:** `gradient_stops` nimmt die dunkelste Stelle zwischen zwei deckenden Stufen auf, wenn sie dunkler ist als beide. Schwarzer Text auf `linear-gradient(red, cyan)` galt als bestanden (5,2:1 an den Stufen und in der Mitte), obwohl er dazwischen nur 4:1 erreicht; er ist jetzt ein Prüfhinweis. Umgekehrt gilt heller Text dort nicht mehr sicher als verfehlt. Nur für Verläufe, die in sRGB interpolieren (casoon/barrierlab#349).
+
 ## [0.5.0] - 2026-12-25
 
 ### Breaking

@@ -28,6 +28,11 @@ pub struct PaintLayer {
 /// (CSS Images 3 §3). `None` bei einem Bild (`url()`, `image-set()` …) oder
 /// einer nicht lesbaren Stufe: Dann ist der Hintergrund nicht bekannt.
 /// Nimmt angegebene wie berechnete Werte (`rgb(…)` statt Namen).
+///
+/// Zwischen zwei deckenden Stufen kann der Verlauf dunkler sein als beide
+/// (`red` nach `cyan` geht durch ein dunkles Grau). Diese dunkelste Stelle
+/// steht dann als weitere Stufe zwischen ihnen, sofern der Verlauf in sRGB
+/// interpoliert; heller als beide Stufen wird er dort nie.
 pub fn gradient_stops(value: &str, dark: bool) -> Option<Vec<Color>> {
     let mut out = Vec::new();
     for schicht in teile_oberste_ebene(value, ',') {
@@ -49,9 +54,14 @@ pub fn gradient_stops(value: &str, dark: bool) -> Option<Vec<Color>> {
             return None;
         }
         let inhalt = rest.strip_suffix(')')?;
+        let mut stufen: Vec<Color> = Vec::new();
+        let mut in_srgb = true;
         for teil in teile_oberste_ebene(inhalt, ',') {
             let t = tokens(teil);
             let erstes = t.first()?;
+            if t.windows(2).any(|w| w[0] == "in" && w[1] != "srgb") {
+                in_srgb = false;
+            }
             // Richtung, Form, Ort, Farbraum und Farbhinweise sind keine Stufen.
             let keine_stufe = *erstes == "to"
                 || *erstes == "circle"
@@ -72,10 +82,57 @@ pub fn gradient_stops(value: &str, dark: bool) -> Option<Vec<Color>> {
             if keine_stufe {
                 continue;
             }
-            out.push(parse_color(erstes, dark)?);
+            in_srgb &= interpoliert_in_srgb(erstes);
+            stufen.push(parse_color(erstes, dark)?);
+        }
+        for (i, stufe) in stufen.iter().enumerate() {
+            if in_srgb && i > 0 {
+                out.extend(dunkelste_stelle(stufen[i - 1], *stufe));
+            }
+            out.push(*stufe);
         }
     }
     (!out.is_empty()).then_some(out)
+}
+
+/// Ob zwei solche Farben ohne `in …` in sRGB interpoliert werden (CSS Color 4
+/// §12): Hex, Namen, `rgb()`, `hsl()` und `hwb()`. Alle übrigen Funktionen
+/// führen zu Oklab.
+fn interpoliert_in_srgb(farbe: &str) -> bool {
+    farbe
+        .split_once('(')
+        .is_none_or(|(name, _)| matches!(name, "rgb" | "rgba" | "hsl" | "hsla" | "hwb"))
+}
+
+/// Die dunkelste Stelle zwischen zwei deckenden Stufen eines Verlaufs in
+/// sRGB, wenn sie dunkler ist als beide. Die Leuchtdichte ist entlang der
+/// Strecke konvex: Es gibt höchstens eine solche Stelle, und nur, wenn ein
+/// Kanal steigt, während ein anderer fällt.
+fn dunkelste_stelle(a: Color, b: Color) -> Option<Color> {
+    let kanaele = [(a.r, b.r), (a.g, b.g), (a.b, b.b)];
+    if a.a != 255
+        || b.a != 255
+        || !kanaele.iter().any(|(x, y)| x < y)
+        || !kanaele.iter().any(|(x, y)| x > y)
+    {
+        return None;
+    }
+    let bei = |k: u8| {
+        let k = f64::from(k) / 255.0;
+        let m = |x: u8, y: u8| (f64::from(x) * (1.0 - k) + f64::from(y) * k).round() as u8;
+        Color {
+            r: m(a.r, b.r),
+            g: m(a.g, b.g),
+            b: m(a.b, b.b),
+            a: 255,
+        }
+    };
+    let rand = a.relative_luminance().min(b.relative_luminance());
+    (1..255)
+        .map(|k| (bei(k), bei(k).relative_luminance()))
+        .min_by(|x, y| x.1.total_cmp(&y.1))
+        .filter(|(_, l)| *l < rand)
+        .map(|(c, _)| c)
 }
 
 /// Die Farbe je Schatten eines `text-shadow`; `None` an einer Stelle heißt
@@ -239,6 +296,88 @@ mod tests {
         .unwrap();
         assert_eq!(stufen.len(), 4);
         assert_eq!(gradient_stops("url(\"a.png\")", false), None);
+    }
+
+    /// casoon/barrierlab#349: Schwarz auf `red` → `cyan` erreicht an den
+    /// Stufen und in der Mitte 5,2:1, dazwischen nur 4:1.
+    #[test]
+    fn dunkelste_stelle_zwischen_zwei_stufen_ist_dabei() {
+        let kleinstes = |verlauf: &str| {
+            gradient_stops(verlauf, false)
+                .unwrap()
+                .into_iter()
+                .map(|c| BLACK.contrast_ratio(c))
+                .fold(f64::INFINITY, f64::min)
+        };
+        assert!(kleinstes("linear-gradient(red, cyan)") < 4.1);
+        assert!(kleinstes("linear-gradient(in srgb, #f00, hsl(180 100% 50%))") < 4.1);
+        // Keine dunklere Stelle: Alle Kanäle laufen in dieselbe Richtung.
+        assert_eq!(
+            gradient_stops("linear-gradient(#024e63, #028baa)", false).map(|s| s.len()),
+            Some(2)
+        );
+        // Nicht in sRGB interpoliert, eine durchsichtige Stufe, zwei Ebenen.
+        for verlauf in [
+            "linear-gradient(to right in oklab, red, cyan)",
+            "linear-gradient(red, oklch(0.9 0.15 195))",
+            "linear-gradient(rgba(255, 0, 0, 0.5), cyan)",
+            "linear-gradient(red, red), linear-gradient(cyan, cyan)",
+        ] {
+            let stufen = gradient_stops(verlauf, false).unwrap().len();
+            assert_eq!(
+                stufen,
+                if verlauf.contains("), linear") { 4 } else { 2 },
+                "{verlauf}"
+            );
+        }
+    }
+
+    /// Die Abtastung verspricht nie mehr, als der Verlauf hält: Kein Paar
+    /// Stufen, bei dem alle Proben 4,5:1 erreichen, eine Stelle aber nicht.
+    #[test]
+    fn proben_sind_nie_zu_optimistisch() {
+        let werte = [0u8, 64, 128, 191, 255];
+        let farben: Vec<Color> = werte
+            .iter()
+            .flat_map(|&r| werte.iter().flat_map(move |&g| werte.map(|b| rgb(r, g, b))))
+            .collect();
+        let hex = |c: Color| format!("#{:02x}{:02x}{:02x}", c.r, c.g, c.b);
+        for (i, &a) in farben.iter().enumerate() {
+            for &b in &farben[i + 1..] {
+                let verlauf = format!("linear-gradient({}, {})", hex(a), hex(b));
+                let strecke: Vec<Color> = (0..=64)
+                    .map(|k| {
+                        let k = f64::from(k) / 64.0;
+                        let m = |x: u8, y: u8| {
+                            (f64::from(x) * (1.0 - k) + f64::from(y) * k).round() as u8
+                        };
+                        rgb(m(a.r, b.r), m(a.g, b.g), m(a.b, b.b))
+                    })
+                    .collect();
+                for text in [BLACK, WHITE, rgb(51, 51, 51), rgb(89, 89, 89)] {
+                    let schicht = PaintLayer {
+                        background_color: None,
+                        gradient: gradient_stops(&verlauf, false),
+                        opacity: 1.0,
+                    };
+                    let p = compose_color_pairs(Some(text), &[schicht], Some(WHITE), Some(vec![]))
+                        .unwrap();
+                    let besteht = |s: f64| p.pairs.iter().all(|(t, b)| t.contrast_ratio(*b) >= s);
+                    let verfehlt = |s: f64| p.pairs.iter().all(|(t, b)| t.contrast_ratio(*b) < s);
+                    for s in [3.0, 4.5, 7.0] {
+                        let gut = strecke
+                            .iter()
+                            .filter(|c| text.contrast_ratio(**c) >= s)
+                            .count();
+                        assert!(
+                            !besteht(s) || gut == strecke.len(),
+                            "{verlauf} {text:?} {s}"
+                        );
+                        assert!(!verfehlt(s) || gut == 0, "{verlauf} {text:?} {s}");
+                    }
+                }
+            }
+        }
     }
 
     #[test]

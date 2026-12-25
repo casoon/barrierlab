@@ -161,7 +161,9 @@ What cannot be determined without layout stays undetermined, never guessed:
   too, and only importance or layer order can decide against it.
 - **`revert-layer`** is `Unknown`: the values of earlier layers are not kept.
 - **Backgrounds.** A background image makes the colour unknown. A gradient gives luminance
-  samples (each stop and the midpoints), not every pixel. `opacity`, `filter` and blend modes
+  samples (each stop, the midpoints, and the darkest point between two opaque stops where it is
+  darker than both), not every pixel. The darkest point is only known for gradients that
+  interpolate in sRGB; with `in oklab` or a stop such as `oklch()` the midpoints are approximations. `opacity`, `filter` and blend modes
   anywhere up the chain, and `position: absolute|fixed` or non-blur `backdrop-filter` in front
   of the first opaque surface, make the background unknown. So does a backdrop beside the
   chain: a sibling of the element or of an ancestor up to that surface with
