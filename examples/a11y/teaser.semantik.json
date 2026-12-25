@@ -318,18 +318,6 @@
     {
       "rule_id": "links/generic-name",
       "outcome": "review",
-      "severity": "medium",
-      "message": "The link text \"Start\" says nothing about its target.",
-      "location": {
-        "node": "8"
-      },
-      "wcag": [
-        "2.4.4"
-      ]
-    },
-    {
-      "rule_id": "links/generic-name",
-      "outcome": "review",
       "severity": "low",
       "message": "The link text \"mehr\" says nothing about its target; the surrounding text may explain it.",
       "location": {
@@ -349,18 +337,6 @@
       },
       "wcag": [
         "2.4.4"
-      ]
-    },
-    {
-      "rule_id": "links/purpose-link-only",
-      "outcome": "review",
-      "severity": "low",
-      "message": "The link text \"Start\" does not name its purpose on its own.",
-      "location": {
-        "node": "8"
-      },
-      "wcag": [
-        "2.4.9"
       ]
     },
     {
@@ -1941,7 +1917,7 @@
       "wcag": [
         "2.4.4"
       ],
-      "findings": 3
+      "findings": 2
     },
     {
       "rule_id": "links/url-name",
@@ -1969,7 +1945,7 @@
       "wcag": [
         "2.4.9"
       ],
-      "findings": 3
+      "findings": 2
     },
     {
       "rule_id": "aria/attribute-not-allowed",
@@ -2230,6 +2206,15 @@
       "reason": "host provides no computed styles and no geometry"
     },
     {
+      "rule_id": "motion/long-animation",
+      "wcag": [
+        "2.2.2"
+      ],
+      "not_run": "capability_missing",
+      "findings": 0,
+      "reason": "host provides no computed styles and no geometry"
+    },
+    {
       "rule_id": "reflow/min-width",
       "wcag": [
         "1.4.10"
@@ -2452,13 +2437,13 @@
   ],
   "summary": {
     "fail": 2,
-    "review": 15,
+    "review": 13,
     "pass": 0,
     "untested": 16,
     "critical": 1,
     "high": 2,
-    "medium": 8,
-    "low": 6,
-    "rules_not_run": 32
+    "medium": 7,
+    "low": 5,
+    "rules_not_run": 33
   }
 }

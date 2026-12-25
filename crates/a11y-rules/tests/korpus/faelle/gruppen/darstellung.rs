@@ -29,6 +29,7 @@ pub fn cases() -> Vec<Fall> {
     v.extend(control());
     v.extend(order());
     v.extend(motion());
+    v.extend(long_motion());
     v.extend(reflow());
     v.extend(only_pointer());
     v.extend(covered());
@@ -158,6 +159,10 @@ fn contrast() -> Vec<Fall> {
             .variant("abgetasteter Hintergrund, teils zu dunkel"),
         negative(tu, r#"<p style="color:#000000;--bg-unknown:1;--backdrop:1,1,1,1,1,1,1,1,1,1">Over a bright photo</p>"#,
             "WCAG 2.2 1.4.3: sampled backdrop gives 21:1 throughout — determinable and sufficient"),
+        untested(tu, r#"<div aria-hidden="true"><p style="--pairs:#adadae/#ffffff;--opacity:0.36">Drama</p></div>"#,
+            "casoon/barrierlab#363 (apple.com): dimmed aria-hidden carousel slide; the measured state may not be the presented one")
+            .variant("abgedunkelt unter aria-hidden")
+            .count(1),
         negative(tu, r#"<p style="color:#000000;background-color:#ffffff">Plain text</p>"#,
             "WCAG 2.2 1.4.3: both colours known — determinable"),
         negative(tu, r#"<p hidden style="--bg-unknown:1">Hidden</p>"#,
@@ -276,6 +281,36 @@ fn motion() -> Vec<Fall> {
         negative(id, r#"<div style="display:none;--infinite-animation:1">Loop</div>"#,
             "WCAG 2.2 2.2.2: content not displayed does not move")
             .variant("versteckt"),
+        na(id, r#"<p>Static text</p>"#, "WCAG 2.2 2.2.2: no moving content"),
+        not_run(id, r#"<!DOCTYPE html><html lang="en" style="--unmeasured: animation"><head><title>T</title></head><body><p>Text</p></body></html>"#,
+            "docs/conventions.md: not measured is not passed"),
+    ]
+}
+
+fn long_motion() -> Vec<Fall> {
+    let id = "motion/long-animation";
+    let q = "WCAG 2.2 SC 2.2.2: moving or blinking content that starts automatically and lasts more than five seconds needs a pause/stop/hide mechanism; REVIEW (heuristic)";
+    vec![
+        review(id, r#"<p style="--animation-seconds:6">Pulsing notice</p>"#, q).count(1),
+        review(id, r#"<div><span style="--animation-seconds:60">a</span><span style="--animation-seconds:60">b</span></div>"#, q)
+            .variant("Gruppe: eine Bewegung")
+            .count(1),
+        review(id, r#"<div style="--infinite-animation:1;--animation-seconds:60"><p style="--animation-seconds:60">Pulsing inside a loop</p></div>"#,
+            "WCAG 2.2 2.2.2: the inner element has a movement of its own")
+            .variant("endliche Animation in einer endlosen")
+            .count(1),
+        negative(id, r#"<p style="--animation-seconds:5">Short pulse</p>"#,
+            "WCAG 2.2 2.2.2: not more than five seconds")
+            .variant("Grenze: genau fünf Sekunden"),
+        negative(id, r#"<p style="--animation-seconds:60">Pulsing notice</p><button>Pause animation</button>"#,
+            "WCAG 2.2 2.2.2: a mechanism to pause is provided (G4)")
+            .variant("Schalter"),
+        negative(id, r#"<p style="display:none;--animation-seconds:60">Pulsing notice</p>"#,
+            "WCAG 2.2 2.2.2: content not displayed does not move")
+            .variant("versteckt"),
+        negative(id, r#"<p style="--infinite-animation:1;--animation-seconds:60">Loop</p>"#,
+            "one element is reported under one of the two ids: motion/infinite-animation")
+            .variant("zugleich endlos"),
         na(id, r#"<p>Static text</p>"#, "WCAG 2.2 2.2.2: no moving content"),
         not_run(id, r#"<!DOCTYPE html><html lang="en" style="--unmeasured: animation"><head><title>T</title></head><body><p>Text</p></body></html>"#,
             "docs/conventions.md: not measured is not passed"),

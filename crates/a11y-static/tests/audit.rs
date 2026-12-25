@@ -461,7 +461,73 @@ fn untested(r: &Report, id: &str) -> bool {
         .any(|run| run.rule_id == id && run.not_run.is_some())
 }
 
-const LAYOUT_RULES: [&str; 3] = [
+/// casoon/barrierlab#359: the duration comes from the cascade, duration times
+/// iteration count, the delay not counted; shorter lists repeat as in CSS.
+#[test]
+fn long_animation_from_the_cascade() {
+    let count = |css: &str, extra: &str| {
+        let r = audit(
+            &doc(
+                &format!("<style>p{{{css}}}@keyframes pulse{{to{{opacity:.6}}}}</style>"),
+                &format!("<p>Notice</p>{extra}"),
+            ),
+            &[],
+            Environment::default(),
+        );
+        assert!(!untested(&r, "motion/long-animation"), "{css}");
+        r.findings
+            .iter()
+            .filter(|f| f.rule_id == "motion/long-animation" && f.outcome == Outcome::Review)
+            .count()
+    };
+    assert_eq!(count("animation:pulse 2s ease-in-out 30", ""), 1);
+    assert_eq!(count("animation:pulse 6000ms", ""), 1);
+    assert_eq!(count("animation:pulse 4s", ""), 0);
+    assert_eq!(count("animation:pulse 5s", ""), 0);
+    assert_eq!(count("animation:pulse 4s 10s", ""), 0);
+    assert_eq!(count("animation:pulse 3s 2 paused", ""), 0);
+    assert_eq!(count("animation:none 60s", ""), 0);
+    // Two names, one duration and count: both take 3s twice.
+    assert_eq!(
+        count(
+            "animation-name:a,b;animation-duration:3s;animation-iteration-count:1,2",
+            ""
+        ),
+        1
+    );
+    // A third duration without a name is not used.
+    assert_eq!(count("animation-name:a;animation-duration:1s,60s", ""), 0);
+    assert_eq!(
+        count("animation:pulse 60s", "<button>Pause animation</button>"),
+        0
+    );
+}
+
+/// casoon/barrierlab#363: dimmed text in an `aria-hidden` slide is left to a
+/// person, the same text in plain sight fails.
+#[test]
+fn dimmed_hidden_slide_is_not_a_failure() {
+    let css = "<style>.dim{opacity:.36}</style>";
+    let slide = |attr: &str| {
+        audit(
+            &doc(css, &format!("<div class=dim {attr}><p>Drama</p></div>")),
+            &[],
+            Environment::default(),
+        )
+    };
+    let hidden = slide("aria-hidden=true");
+    assert!(!failed(&hidden, "contrast/text-insufficient"));
+    assert!(
+        hidden
+            .findings
+            .iter()
+            .any(|f| f.rule_id == "contrast/text-undetermined")
+    );
+    assert!(failed(&slide(""), "contrast/text-insufficient"));
+}
+
+const LAYOUT_RULES: [&str; 4] = [
+    "motion/long-animation",
     "order/visual-mismatch",
     "keyboard/pointer-only",
     "motion/infinite-animation",
@@ -474,12 +540,14 @@ const LAYOUT_RULES: [&str; 3] = [
 fn layout_from_the_cascade() {
     let css = ".row{display:flex}.order-1{order:1}.order-2{order:2}\
                .btn{cursor:pointer}\
-               .ticker-run{animation:tb-ticker 16s linear infinite}";
+               .ticker-run{animation:tb-ticker 16s linear infinite}\
+               .fade{animation:fade 2s 4}";
     let body = "<form class=row>\
                 <label class=order-2>Name <input></label>\
                 <label class=order-1>Mail <input></label></form>\
                 <div class=btn>Send</div>\
-                <div class=ticker><p class=ticker-run>News</p></div>";
+                <div class=ticker><p class=ticker-run>News</p></div>\
+                <div><p class=fade>Sale</p></div>";
     let r = audit(
         &doc(&format!("<style>{css}</style>"), body),
         &[],
@@ -986,4 +1054,56 @@ fn svg_text_after_a_filled_shape_is_untested_not_guessed() {
         Environment::default(),
     );
     assert!(!contrast(&clear, Outcome::Untested) && !failed(&clear, "contrast/text-insufficient"));
+}
+
+#[test]
+fn target_size_without_layout_did_not_run() {
+    let r = audit(&doc("", "<a href=/a>A</a>"), &[], Environment::default());
+    assert!(untested(&r, "targets/size"));
+    assert!(untested(&r, "targets/size-enhanced"));
+}
+
+/// Ohne Stylesheets ist kein Farbpaar bestimmbar: Der Textkontrast ist nicht
+/// gelaufen, die offenen Texte bleiben als Befunde stehen.
+#[test]
+fn text_contrast_did_not_run_without_any_colour() {
+    let html = doc("<link rel=stylesheet href=a.css>", LOW);
+    let r = audit(&html, &[], Environment::default());
+    assert!(untested(&r, "contrast/text-insufficient"));
+    assert!(untested(&r, "contrast/text-enhanced"));
+    assert!(!untested(&r, "contrast/text-undetermined"));
+    assert!(contrast(&r, Outcome::Untested));
+}
+
+#[test]
+fn custom_control_with_missing_sheet_is_undetermined() {
+    let body = "<input type=checkbox aria-label=x>";
+    let head = "<style>input{appearance:none;border:1px solid #ccc}</style>\
+                <link rel=stylesheet href=a.css>";
+    let r = audit(&doc(head, body), &[], Environment::default());
+    assert!(
+        r.findings
+            .iter()
+            .any(|f| f.rule_id == "contrast/control-undetermined" && f.outcome == Outcome::Untested),
+        "{:?}",
+        r.findings
+    );
+    // Ob das fehlende Blatt `appearance: none` setzt, ist offen.
+    let r = audit(
+        &doc("<link rel=stylesheet href=a.css>", body),
+        &[],
+        Environment::default(),
+    );
+    assert!(untested(&r, "contrast/control-insufficient"));
+}
+
+#[test]
+fn focus_rules_follow_what_tab_reaches() {
+    let css = "<style>:focus{outline:none}</style>";
+    let disabled = doc(css, "<fieldset disabled><button>x</button></fieldset>");
+    let r = audit(&disabled, &[], Environment::default());
+    assert_eq!(failed_at(&r, "focus/indicator-missing"), 0);
+    let editable = doc(css, "<div contenteditable>x</div>");
+    let r = audit(&editable, &[], Environment::default());
+    assert_eq!(failed_at(&r, "focus/indicator-missing"), 1);
 }

@@ -2174,6 +2174,15 @@
       "reason": "host provides no computed styles and no geometry"
     },
     {
+      "rule_id": "motion/long-animation",
+      "wcag": [
+        "2.2.2"
+      ],
+      "not_run": "capability_missing",
+      "findings": 0,
+      "reason": "host provides no computed styles and no geometry"
+    },
+    {
       "rule_id": "reflow/min-width",
       "wcag": [
         "1.4.10"
@@ -2403,6 +2412,6 @@
     "high": 1,
     "medium": 4,
     "low": 1,
-    "rules_not_run": 70
+    "rules_not_run": 71
   }
 }

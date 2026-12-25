@@ -1,0 +1,21 @@
+{
+  "case": "contrast_dimmed_visible_text",
+  "expectations": [
+    {
+      "rule_id": "contrast/text-insufficient",
+      "selector": "#genre",
+      "verdict": "violation",
+      "occurrences": 1,
+      "requires": [
+        "tier:rendering"
+      ]
+    },
+    {
+      "rule_id": "contrast/text-undetermined",
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
+    }
+  ]
+}

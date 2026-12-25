@@ -51,11 +51,12 @@ impl<'a> Host<'a> {
         }
     }
 
-    /// Ob auf dem Element eine Animation endlos läuft: Name nicht `none`,
-    /// Dauer über 0, `infinite` und nicht `paused`. Die Listen der
-    /// `animation-*`-Werte gehören paarweise zusammen; eine kürzere
-    /// wiederholt sich wie in CSS.
-    fn infinite_animation(&self, node: Html5Node<'_>) -> Option<bool> {
+    /// Die laufenden Animationen des Elements als (Wiederholungen, Dauer):
+    /// Name nicht `none`, nicht `paused`. Die Liste der Namen bestimmt, wie
+    /// viele es sind; die übrigen `animation-*`-Listen gehören paarweise dazu,
+    /// eine kürzere wiederholt sich, eine längere wird abgeschnitten (CSS
+    /// Animations Level 1, §3).
+    fn running_animations(&self, node: Html5Node<'_>) -> Option<Vec<(String, String)>> {
         let list = |p: &str, initial: &str| -> Option<Vec<String>> {
             let v = self.value(node, p)?.unwrap_or_else(|| initial.to_string());
             Some(v.split(',').map(|s| s.trim().to_string()).collect())
@@ -65,18 +66,44 @@ impl<'a> Host<'a> {
         let counts = list("animation-iteration-count", "1")?;
         let states = list("animation-play-state", "running")?;
         let at = |l: &[String], i: usize| l[i % l.len()].clone();
-        Some(names.iter().enumerate().any(|(i, name)| {
-            name != "none"
-                && at(&counts, i) == "infinite"
-                && at(&states, i) != "paused"
-                && seconds(&at(&durations, i)).is_some_and(|d| d > 0.0)
-        }))
+        Some(
+            names
+                .iter()
+                .enumerate()
+                .filter(|(i, name)| *name != "none" && at(&states, *i) != "paused")
+                .map(|(i, _)| (at(&counts, i), at(&durations, i)))
+                .collect(),
+        )
+    }
+
+    /// Ob auf dem Element eine Animation endlos läuft: `infinite` und Dauer
+    /// über 0.
+    fn infinite_animation(&self, node: Html5Node<'_>) -> Option<bool> {
+        Some(
+            self.running_animations(node)?
+                .iter()
+                .any(|(count, duration)| {
+                    count == "infinite" && seconds(duration).is_some_and(|d| d > 0.0)
+                }),
+        )
+    }
+
+    /// Dauer mal Wiederholungen der längsten endlichen Animation, 0 ohne eine.
+    /// `None`, wenn sich eine davon nicht lesen lässt, etwa `calc()`.
+    fn longest_finite_animation(&self, node: Html5Node<'_>) -> Option<f64> {
+        self.running_animations(node)?
+            .iter()
+            .filter(|(count, _)| count != "infinite")
+            .try_fold(0.0_f64, |longest, (count, duration)| {
+                let active = seconds(duration)? * count.parse::<f64>().ok()?;
+                Some(longest.max(active))
+            })
     }
 }
 
-fn seconds(value: &str) -> Option<f32> {
+fn seconds(value: &str) -> Option<f64> {
     match value.strip_suffix("ms") {
-        Some(ms) => ms.parse::<f32>().ok().map(|ms| ms / 1000.0),
+        Some(ms) => ms.parse::<f64>().ok().map(|ms| ms / 1000.0),
         None => value.strip_suffix('s')?.parse().ok(),
     }
 }
@@ -127,6 +154,10 @@ impl Rendering for Host<'_> {
                 style.background_color = None;
                 style.own_background_color = None;
                 style.border_top_color = None;
+                // It may also set `appearance: none`: only a value the known
+                // sheets give is claimed, so without one the control rules
+                // did not run instead of passing.
+                style.appearance = style.appearance.filter(|a| a == "none");
             }
             style
         })
@@ -191,6 +222,15 @@ impl Rendering for Host<'_> {
         Some(self.cascade.visually_hidden(node))
     }
 
+    /// Nur an dargestellten Elementen und mit vollständigen Stylesheets, wie
+    /// [`Rendering::layout`].
+    fn finite_animation_s<'n>(&'n self, node: Self::N<'n>) -> Option<f64> {
+        if self.incomplete || node.kind() != NodeKind::Element || !self.is_rendered(node) {
+            return None;
+        }
+        self.longest_finite_animation(node)
+    }
+
     /// Was die Kaskade über die Anordnung sagt: `order`, umgekehrte
     /// Flex-Richtung, `cursor: pointer` und endlose Animationen — nur an
     /// dargestellten Elementen, wie ein Browser sie nur an Elementen mit
@@ -242,21 +282,58 @@ impl Rendering for Host<'_> {
 
 /// Per Tab erreichbar, wie `a11y-rules` es für die Fokusregeln zählt: ein
 /// `tabindex` ab 0, sonst ein Link mit `href`, ein Feld, eine Schaltfläche,
-/// `summary` oder `iframe`.
+/// `summary`, `iframe`, `audio`/`video` mit `controls` oder ein editierbares
+/// Element; nie ein inaktives Formularfeld.
 fn reachable_by_tab<'a, N: Node<'a>>(n: N) -> bool {
+    if disabled_control(n) {
+        return false;
+    }
     if let Some(t) = n
         .attr("tabindex")
         .and_then(|t| t.trim().parse::<i32>().ok())
     {
         return t >= 0;
     }
-    (match n.local_name() {
+    let native = match n.local_name() {
         "a" | "area" => n.has_attr("href"),
         "input" => !n
             .attr("type")
             .is_some_and(|t| t.trim().eq_ignore_ascii_case("hidden")),
         "button" | "select" | "textarea" | "summary" | "iframe" => true,
+        "audio" | "video" => n.has_attr("controls"),
         _ => false,
-    }) && !(n.has_attr("disabled")
-        && matches!(n.local_name(), "button" | "input" | "select" | "textarea"))
+    };
+    native
+        || n.attr("contenteditable").is_some_and(|v| {
+            ["", "true", "plaintext-only"]
+                .iter()
+                .any(|s| v.eq_ignore_ascii_case(s))
+        })
+}
+
+/// HTML „actually disabled": `disabled` am Formularelement selbst oder an einem
+/// `fieldset` darüber, außer in dessen erster `legend`.
+fn disabled_control<'a, N: Node<'a>>(n: N) -> bool {
+    if !matches!(
+        n.local_name(),
+        "button" | "input" | "select" | "textarea" | "fieldset"
+    ) {
+        return false;
+    }
+    if n.has_attr("disabled") {
+        return true;
+    }
+    let mut child = n;
+    for a in ancestors(n) {
+        if a.is_element("fieldset")
+            && a.has_attr("disabled")
+            && a.children()
+                .find(|c| c.is_element("legend"))
+                .is_none_or(|legend| legend.id() != child.id())
+        {
+            return true;
+        }
+        child = a;
+    }
+    false
 }

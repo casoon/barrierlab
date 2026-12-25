@@ -39,27 +39,64 @@ pub(super) fn tabindex<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Findi
     }
 }
 
-/// Ob die Tabtaste dieses Element erreicht: nativ fokussierbar oder mit
-/// `tabindex` ≥ 0, und nicht per `tabindex="-1"` oder `disabled` ausgenommen.
+/// Ob die Tabtaste dieses Element erreicht: nativ fokussierbar, editierbar
+/// (`contenteditable`) oder mit `tabindex` ≥ 0, und nicht per
+/// `tabindex="-1"` oder `disabled` ausgenommen.
 /// `inert` und Nicht-Dargestelltes prüft der Aufrufer.
 pub(crate) fn per_tab_reachable<'a, N: Node<'a>>(n: N) -> bool {
+    // Ein inaktives Formularfeld ist nie fokussierbar, auch mit `tabindex`.
+    if disabled_control(n) {
+        return false;
+    }
     let tabindex = n
         .attr("tabindex")
         .and_then(|t| t.trim().parse::<i32>().ok());
     if let Some(t) = tabindex {
         return t >= 0;
     }
-    (match n.local_name() {
+    let native = match n.local_name() {
         "a" | "area" => n.has_attr("href"),
         "input" => !n
             .attr("type")
             .is_some_and(|t| t.trim().eq_ignore_ascii_case("hidden")),
         "button" | "select" | "textarea" | "summary" | "iframe" => true,
+        "audio" | "video" => n.has_attr("controls"),
         _ => false,
-    }) && !(n.has_attr("disabled")
-        // `disabled` gibt es nur an Formularfeldern; an einem Link ist es
-        // wirkungslos, der Link bleibt per Tab erreichbar.
-        && matches!(n.local_name(), "button" | "input" | "select" | "textarea"))
+    };
+    native
+        || n.attr("contenteditable").is_some_and(|v| {
+            ["", "true", "plaintext-only"]
+                .iter()
+                .any(|s| v.eq_ignore_ascii_case(s))
+        })
+}
+
+/// HTML „actually disabled": `disabled` am Formularelement selbst oder an einem
+/// `fieldset` darüber, außer in dessen erster `legend`. An einem Link ist
+/// `disabled` wirkungslos, er bleibt per Tab erreichbar.
+fn disabled_control<'a, N: Node<'a>>(n: N) -> bool {
+    if !matches!(
+        n.local_name(),
+        "button" | "input" | "select" | "textarea" | "fieldset"
+    ) {
+        return false;
+    }
+    if n.has_attr("disabled") {
+        return true;
+    }
+    let mut child = n;
+    for a in ancestors(n) {
+        if a.is_element("fieldset")
+            && a.has_attr("disabled")
+            && a.children()
+                .find(|c| c.is_element("legend"))
+                .is_none_or(|legend| legend.id() != child.id())
+        {
+            return true;
+        }
+        child = a;
+    }
+    false
 }
 
 /// Fokussierbar und zugleich vor dem Accessibility-Tree versteckt — Nutzer

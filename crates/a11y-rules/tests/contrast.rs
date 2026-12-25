@@ -539,3 +539,108 @@ fn text_in_aria_hidden_html_stays_a_fail() {
     let r = check(&arena, true);
     assert_eq!(verdicts(&r, "contrast/text-insufficient"), [Outcome::Fail]);
 }
+
+/// Ein `label for` trifft nur ein Feld im selben Baumbereich: Das inaktive
+/// Feld einer Shadow Root befreit keine gleichnamige Beschriftung außerhalb.
+#[test]
+fn disabled_field_in_a_shadow_root_does_not_exempt_a_light_label() {
+    let arena = Arena::builder()
+        .open("html")
+        .open("body")
+        .open("x-feld")
+        .shadow_root()
+        .open("input")
+        .attr("id", "name")
+        .attr("disabled", "")
+        .close()
+        .end_scope()
+        .close()
+        .open("label")
+        .attr("for", "name")
+        .attr("data-fg", "999999")
+        .text("Name")
+        .close()
+        .open("input")
+        .attr("id", "name")
+        .close()
+        .close()
+        .close()
+        .build();
+    let r = run_with_rendering(&Host {
+        doc: &arena,
+        measures_hidden: true,
+    });
+    assert!(
+        r.findings
+            .iter()
+            .any(|f| f.rule_id == "contrast/text-insufficient"),
+        "{:?}",
+        r.findings
+    );
+}
+
+/// casoon/barrierlab#363: abgedunkelter Folieninhalt unter `aria-hidden`
+/// (apple.com). `#1d1d1f` bei Deckkraft 0,36 auf Weiß ist `#adadae`, 2,2:1.
+#[test]
+fn dimmed_aria_hidden_text_is_undetermined_not_failed() {
+    let arena = page(|b| {
+        b.open("div")
+            .attr("aria-hidden", "true")
+            .open("p")
+            .attr("data-pairs", "adadae/ffffff")
+            .attr("data-opacity", "0.36")
+            .text("Drama")
+            .close()
+            .close()
+    });
+    let r = check(&arena, true);
+    assert!(verdicts(&r, "contrast/text-insufficient").is_empty());
+    assert_eq!(
+        verdicts(&r, "contrast/text-undetermined"),
+        [Outcome::Untested]
+    );
+    assert!(verdicts(&r, "contrast/text-enhanced").is_empty());
+    // Beurteilt, nicht „nicht gelaufen".
+    let run = r
+        .rule_runs
+        .iter()
+        .find(|x| x.rule_id == "contrast/text-insufficient")
+        .unwrap();
+    assert_eq!(run.not_run, None);
+}
+
+/// Weder `aria-hidden` allein noch Deckkraft allein nimmt Text aus.
+#[test]
+fn aria_hidden_or_opacity_alone_still_fails() {
+    for (hidden, opacity) in [("true", "1"), ("false", "0.36")] {
+        let arena = page(|b| {
+            b.open("p")
+                .attr("aria-hidden", hidden)
+                .attr("data-pairs", "adadae/ffffff")
+                .attr("data-opacity", opacity)
+                .text("Drama")
+                .close()
+        });
+        let r = check(&arena, true);
+        assert_eq!(
+            verdicts(&r, "contrast/text-insufficient"),
+            [Outcome::Fail],
+            "{hidden} {opacity}"
+        );
+    }
+}
+
+/// 1.4.6: besteht AA (5,7:1), verfehlt AAA — unter denselben Bedingungen offen.
+#[test]
+fn dimmed_aria_hidden_text_is_not_failed_for_enhanced_contrast() {
+    let arena = page(|b| {
+        b.open("p")
+            .attr("aria-hidden", "true")
+            .attr("data-pairs", "666666/ffffff")
+            .attr("data-opacity", "0.9")
+            .text("Drama")
+            .close()
+    });
+    let r = check(&arena, true);
+    assert_eq!(verdicts(&r, "contrast/text-enhanced"), [Outcome::Untested]);
+}

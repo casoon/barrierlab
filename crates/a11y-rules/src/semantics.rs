@@ -711,8 +711,10 @@ fn purpose_link_only<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Findin
 }
 
 fn ambiguous_link_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
-    use std::collections::HashMap;
-    let mut by_name: HashMap<String, Vec<(NodeId, String)>> = HashMap::new();
+    use std::collections::{HashMap, HashSet};
+    // In Dokumentreihenfolge: Die Reihenfolge der Befunde darf nicht von der
+    // Hashfunktion abhängen.
+    let mut links: Vec<(NodeId, String, String)> = Vec::new();
 
     for n in elements(doc) {
         if !n.is_element("a") || doc.is_ignored(n) {
@@ -725,36 +727,31 @@ fn ambiguous_link_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Fin
         if key.is_empty() {
             continue;
         }
-        by_name
-            .entry(key)
-            .or_default()
-            .push((n.id(), href.to_string()));
+        links.push((n.id(), key, href.to_string()));
     }
 
-    for (name, hit) in by_name {
-        if hit.len() < 2 {
+    let mut targets: HashMap<&str, HashSet<&str>> = HashMap::new();
+    for (_, name, href) in &links {
+        targets.entry(name).or_default().insert(href);
+    }
+    for (id, name, _) in &links {
+        // gleicher Text, gleiches Ziel: unproblematisch
+        if targets[name.as_str()].len() < 2 {
             continue;
         }
-        let targets: std::collections::HashSet<&str> =
-            hit.iter().map(|(_, h)| h.as_str()).collect();
-        if targets.len() < 2 {
-            continue; // gleicher Text, gleiches Ziel: unproblematisch
-        }
-        for (id, _) in &hit {
-            out.push(
-                Finding::review(
-                    "links/ambiguous-name",
-                    tr!(
-                        locale,
-                        "Several links are named \"{name}\" but point to different targets.",
-                        "Mehrere Links heißen \"{name}\", zeigen aber auf verschiedene Ziele."
-                    ),
-                )
-                .with_severity(Severity::Medium)
-                .with_wcag(["2.4.4"])
-                .at(at(*id)),
-            );
-        }
+        out.push(
+            Finding::review(
+                "links/ambiguous-name",
+                tr!(
+                    locale,
+                    "Several links are named \"{name}\" but point to different targets.",
+                    "Mehrere Links heißen \"{name}\", zeigen aber auf verschiedene Ziele."
+                ),
+            )
+            .with_severity(Severity::Medium)
+            .with_wcag(["2.4.4"])
+            .at(at(*id)),
+        );
     }
 }
 

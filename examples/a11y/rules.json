@@ -2125,8 +2125,17 @@
     ]
   },
   {
-    "help": "Movement that lasts longer than five seconds needs a way to pause, stop or hide it.",
+    "help": "Movement that lasts longer than five seconds needs a way to pause, stop or hide it. A pulsing opacity counts as blinking; whether motion is essential is for a person to judge.",
     "id": "motion/infinite-animation",
+    "severity": "medium",
+    "tier": "rendering",
+    "wcag": [
+      "2.2.2"
+    ]
+  },
+  {
+    "help": "Movement that lasts longer than five seconds needs a way to pause, stop or hide it. A pulsing opacity counts as blinking; whether motion is essential is for a person to judge.",
+    "id": "motion/long-animation",
     "severity": "medium",
     "tier": "rendering",
     "wcag": [

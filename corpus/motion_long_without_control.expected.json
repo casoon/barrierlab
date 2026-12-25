@@ -1,0 +1,21 @@
+{
+  "case": "motion_long_without_control",
+  "expectations": [
+    {
+      "rule_id": "motion/long-animation",
+      "selector": "p.pulse",
+      "verdict": "needs_review",
+      "occurrences": 1,
+      "requires": [
+        "tier:rendering"
+      ]
+    },
+    {
+      "rule_id": "motion/infinite-animation",
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
+    }
+  ]
+}
