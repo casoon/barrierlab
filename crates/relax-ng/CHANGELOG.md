@@ -20,6 +20,8 @@ in the git history only.
 - **Whitespace:** a no-break space or another Unicode space is no longer taken for whitespace.
   Between elements, or inside an element whose content is `empty`, it was ignored; it is now
   reported as unexpected text. XSD values and the names in a schema are trimmed the same way.
+- **Dates:** a date or time value with a non-ASCII character near its end, such as U+FEFF before
+  `2026`, no longer panics. Years far beyond the usual range compare correctly; they overflowed.
 
 ## [0.2.8] - 2026-12-26
 
