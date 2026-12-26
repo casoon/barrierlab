@@ -7,6 +7,14 @@ in the git history only.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Compact syntax:** `include "…" inherit = prefix` and `external "…" inherit = prefix` hand that
+  namespace to the referenced file. The clause was parsed and then ignored, so unprefixed names
+  there ended up in the including file's `default namespace`, or in none.
+- **Composition:** the inherited namespace also crosses from one syntax to the other: a `default
+  namespace` reaches a referenced file in the XML syntax, and `ns` one in the compact syntax.
+
 ## [0.2.8] - 2026-12-26
 
 ### Fixed
@@ -17,11 +25,6 @@ in the git history only.
   at once and the parent moved on as if it had been each of them.
 - **Validation:** an element that contains only whitespace also matches a pattern for no content
   (specification 6.2.7) when another branch accepts the text but needs more after it.
-- **Compact syntax:** `include "…" inherit = prefix` and `external "…" inherit = prefix` hand that
-  namespace to the referenced file. The clause was parsed and then ignored, so unprefixed names
-  there ended up in the including file's `default namespace`, or in none.
-- **Composition:** the inherited namespace also crosses from one syntax to the other: a `default
-  namespace` reaches a referenced file in the XML syntax, and `ns` one in the compact syntax.
 
 ## [0.2.7] - 2026-12-25
 
