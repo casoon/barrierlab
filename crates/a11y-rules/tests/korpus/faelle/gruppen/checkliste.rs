@@ -728,16 +728,27 @@ fn convention() -> Vec<Fall> {
         // --- display/toggle-missing (2.2.2) ---------------------------------
         fail(
             "display/toggle-missing",
-            r#"<figure data-viz="diagram"><div data-viz-text>a</div><figcaption>A</figcaption></figure><figure data-viz="chart"><div data-viz-text>b</div><figcaption>B</figcaption></figure>"#,
+            r#"<figure data-viz="3d"><div data-viz-text>a</div><figcaption>A</figcaption></figure><figure data-viz="interactive"><div data-viz-text>b</div><figcaption>B</figcaption></figure>"#,
             "Darstellungskonvention: Umschalter [data-display-toggle]; einmal je Seite",
         )
         .count(1),
         fail(
             "display/toggle-missing",
-            r#"<figure data-viz="image"><img src="a.png" alt="A"><div data-viz-text>a</div><figcaption>A</figcaption></figure>"#,
-            "Darstellungskonvention: schon eine Visualisierung braucht den Umschalter",
+            r#"<figure data-viz="3d"><img src="a.png" alt="A"><div data-viz-text>a</div><figcaption>A</figcaption></figure>"#,
+            "Darstellungskonvention: schon eine bedienbare Visualisierung braucht den Umschalter",
         )
         .variant("Grenze: eine Visualisierung"),
+        fail(
+            "display/toggle-missing",
+            r#"<!DOCTYPE html><html lang="en" data-display="visual"><head><title>T</title></head><body><figure data-viz="chart"><div data-viz-text>a</div><figcaption>A</figcaption></figure></body></html>"#,
+            "Darstellungskonvention: html[data-display] zeigt, dass die Seite sie benutzt",
+        )
+        .variant("ruhendes Diagramm, Modus gesetzt"),
+        na(
+            "display/toggle-missing",
+            r#"<figure data-viz="chart"><div data-viz-text>a</div><figcaption>A</figcaption></figure>"#,
+            "casoon/auditmysite#1412: ein ruhendes Diagramm allein ist kein Zeichen der Konvention (Chartlet setzt data-viz an jede Figur)",
+        ),
         negative("display/toggle-missing", VIZ_FULFILLED, CONVENTION),
         na(
             "display/toggle-missing",
@@ -747,12 +758,12 @@ fn convention() -> Vec<Fall> {
         // --- display/init-missing (2.2.2) -----------------------------------
         review(
             "display/init-missing",
-            r#"<figure data-viz="diagram"><div data-viz-text>a</div><figcaption>A</figcaption></figure>"#,
+            r#"<div data-display-toggle><button type="button">Text</button></div><figure data-viz="diagram"><div data-viz-text>a</div><figcaption>A</figcaption></figure>"#,
             "Darstellungskonvention: Modus vor dem ersten Zeichnen; REVIEW, weil nur die Abwesenheit statisch feststeht",
         ),
         review(
             "display/init-missing",
-            r#"<!DOCTYPE html><html lang="en"><head><title>T</title><script src="/init.js" defer></script><script type="module" src="/m.js"></script><script type="application/json">{}</script></head><body><figure data-viz="diagram"><div data-viz-text>a</div><figcaption>A</figcaption></figure><script src="/late.js"></script></body></html>"#,
+            r#"<!DOCTYPE html><html lang="en"><head><title>T</title><script src="/init.js" defer></script><script type="module" src="/m.js"></script><script type="application/json">{}</script></head><body><div data-display-toggle><button type="button">Text</button></div><figure data-viz="diagram"><div data-viz-text>a</div><figcaption>A</figcaption></figure><script src="/late.js"></script></body></html>"#,
             "HTML scripting: defer, module und Datenblock halten das Parsen nicht an; Skript im body zu spät",
         )
         .variant("nicht blockierende Skripte"),
@@ -764,18 +775,23 @@ fn convention() -> Vec<Fall> {
         .variant("nur Umschalter"),
         negative(
             "display/init-missing",
-            r#"<!DOCTYPE html><html lang="en" data-display="calm"><head><title>T</title></head><body><figure data-viz="diagram"><div data-viz-text>a</div><figcaption>A</figcaption></figure></body></html>"#,
+            r#"<!DOCTYPE html><html lang="en" data-display="calm"><head><title>T</title></head><body><div data-display-toggle><button type="button">Text</button></div><figure data-viz="diagram"><div data-viz-text>a</div><figcaption>A</figcaption></figure></body></html>"#,
             CONVENTION,
         )
         .variant("data-display im Markup"),
         negative(
             "display/init-missing",
-            r#"<!DOCTYPE html><html lang="en"><head><title>T</title><script async>document.documentElement.dataset.display = "visual";</script></head><body><figure data-viz="diagram"><div data-viz-text>a</div><figcaption>A</figcaption></figure></body></html>"#,
+            r#"<!DOCTYPE html><html lang="en"><head><title>T</title><script async>document.documentElement.dataset.display = "visual";</script></head><body><div data-display-toggle><button type="button">Text</button></div><figure data-viz="diagram"><div data-viz-text>a</div><figcaption>A</figcaption></figure></body></html>"#,
             "HTML: async wirkt an Inline-Skripten nicht, das Skript blockiert",
         )
         .variant("Inline-Skript in head"),
         negative("display/init-missing", VIZ_FULFILLED, CONVENTION).variant("klassisches Skript"),
         na("display/init-missing", r#"<p>No convention</p>"#, CONVENTION),
+        na(
+            "display/init-missing",
+            r#"<figure data-viz="chart"><div data-viz-text>a</div><figcaption>A</figcaption></figure>"#,
+            "casoon/auditmysite#1412: ohne Umschalter gibt es keinen Modus zu setzen",
+        ),
     ]
 }
 
@@ -788,6 +804,18 @@ fn stylesheets() -> Vec<Fall> {
             "WCAG 2.4.7, F78: Fokusrahmen ohne Ersatz entfernt",
         )
         .count(1),
+        negative(
+            "focus/outline-removed",
+            r#"<style>.card a:focus-visible { outline: none } .card:focus-within { outline: 3px solid #b85c00 }</style><div class="card"><a href="/">x</a></div>"#,
+            "WCAG 2.4.7: the indicator has to be visible, not to sit on the focused element; the card draws it for its link (casoon/auditmysite#1404)",
+        )
+        .variant("Rahmen am Container per :focus-within"),
+        fail(
+            "focus/outline-removed",
+            r#"<style>.card a:focus-visible { outline: none } .card:focus-within { --ring: #b85c00 }</style><div class="card"><a href="/">x</a></div>"#,
+            "F78: a :focus-within rule without a visible indicator replaces nothing",
+        )
+        .variant(":focus-within ohne sichtbaren Rahmen"),
         fail(
             "focus/outline-removed",
             r#"<style>button:focus { outline: 0 }</style><button>x</button>"#,
