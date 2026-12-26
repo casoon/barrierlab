@@ -8,6 +8,13 @@ Reads a RELAX NG schema (compact and XML syntax), simplifies it and validates in
 Brzozowski derivatives. Norm: the RELAX NG Specification. The core contains no XML parser;
 instances come in through the `Element` trait (tree) or as events (`StreamValidator`).
 
+## Schemas in several files
+
+`include` and `external` (`externalRef` in the XML syntax) are read through the caller's
+`SchemaResolver`. A referenced file inherits the namespace in force at the reference: the one
+`inherit = prefix` names, else the `default namespace` (`ns` in the XML syntax). It applies to names
+the file gives no namespace of their own, and the two files may use different syntaxes.
+
 ## Streaming validation
 
 `StreamValidator` validates a document from events, without the caller building an `Element`
@@ -44,7 +51,8 @@ them with the start tag anyway, and so there is no state "tag open, attributes i
 - Whitespace only (§6.2.7, weak match): next to other children it is not derived. "Next to other
   children" means that an earlier child existed or that a child starts right after it. This is
   the tree path's criterion `child count > 1`, only without looking ahead to the end of the
-  element. An element whose only child is a whitespace run is offered that run as before.
+  element. An element whose only child is a whitespace run is offered that run, and also matches
+  a pattern for no content.
 - Text that does not match is `UnexpectedText`, except for whitespace when nothing in the pattern
   asks for text (`wants_text`), identical to the tree path.
 

@@ -54,7 +54,7 @@ instead of passing or failing on an unstyled page; `display` and `visibility` st
 
 ## Status
 
-On [crates.io](https://crates.io/crates/a11y-static). Used by `barrierlab-cli` (not yet
-published).
+On [crates.io](https://crates.io/crates/a11y-static). Used by
+[`barrierlab-cli`](https://github.com/casoon/barrierlab-cli).
 
 MIT licensed.
