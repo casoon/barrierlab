@@ -97,7 +97,7 @@ Built and maintained by [Jörn Seidel](https://www.casoon.de/joern-seidel/) ([CA
 
 Thank you for the code contributions:
 
-- [Deyan Ginev](https://github.com/dginev): `relax-ng`, order and number of elements with the same name ([#381](https://github.com/casoon/barrierlab/pull/381))
+- [Deyan Ginev](https://github.com/dginev): `relax-ng`, order and number of elements with the same name ([#381](https://github.com/casoon/barrierlab/pull/381)), `inherit` in the compact syntax ([#382](https://github.com/casoon/barrierlab/pull/382))
 - [Daniel Bryar](https://github.com/dbryar): `schematron-engine`, results of `xsl:value-of` and `xsl:text` in `xsl:function` ([#365](https://github.com/casoon/barrierlab/pull/365))
 
 ## License
