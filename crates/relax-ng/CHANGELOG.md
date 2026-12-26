@@ -7,6 +7,8 @@ in the git history only.
 
 ## [Unreleased]
 
+## [0.2.9] - 2026-12-26
+
 ### Fixed
 
 - **Compact syntax:** `include "…" inherit = prefix` and `external "…" inherit = prefix` hand that

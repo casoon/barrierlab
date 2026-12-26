@@ -6,10 +6,15 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-26
+
 ### Fixed
 
 - **Schema:** Content MathML such as `<plus/>`, `<set>` or `<bvar>` is no longer reported as an unexpected
-  element. These elements were read without the MathML namespace (casoon/barrierlab#382).
+  element. These elements were read without the MathML namespace (casoon/barrierlab#382). The same
+  goes for `<list>`, whose name was read with a backslash (casoon/barrierlab#387).
+- **Schema:** a no-break space where no text is allowed, such as directly inside `<ul>`, `<dl>` or
+  `<select>`, is reported as unexpected text. It was taken for whitespace (casoon/barrierlab#388).
 
 ## [0.10.0] - 2026-12-25
 
