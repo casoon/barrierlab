@@ -93,6 +93,13 @@ accessibility. Articles, tools and background: **<https://barrierlab.eu>**.
 
 Built and maintained by [Jörn Seidel](https://www.casoon.de/joern-seidel/) ([CASOON](https://www.casoon.de/)). Background and design decisions are described in an article on Insights (in German): [Das barrierlab-Ökosystem: Accessibility-Prüfung vom Build bis zur laufenden Seite](https://insights.casoon.de/artikel/barrierlab-oekosystem-accessibility-werkzeuge/).
 
+## Contributors
+
+Thank you for the code contributions:
+
+- [Deyan Ginev](https://github.com/dginev): `relax-ng`, order and number of elements with the same name ([#381](https://github.com/casoon/barrierlab/pull/381)), `inherit` in the compact syntax ([#382](https://github.com/casoon/barrierlab/pull/382))
+- [Daniel Bryar](https://github.com/dbryar): `schematron-engine`, results of `xsl:value-of` and `xsl:text` in `xsl:function` ([#365](https://github.com/casoon/barrierlab/pull/365))
+
 ## License
 
 MIT
