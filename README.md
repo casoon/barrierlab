@@ -95,7 +95,7 @@ Built and maintained by [Jörn Seidel](https://www.casoon.de/joern-seidel/) ([CA
 
 ## Contributors
 
-Thank you for the code contributions:
+How to contribute: [CONTRIBUTING.md](CONTRIBUTING.md). Thank you for the code contributions:
 
 - [Deyan Ginev](https://github.com/dginev): `relax-ng`, order and number of elements with the same name ([#381](https://github.com/casoon/barrierlab/pull/381)), `inherit` ([#382](https://github.com/casoon/barrierlab/pull/382)) and quoted names ([#387](https://github.com/casoon/barrierlab/pull/387)) in the compact syntax, no-break spaces ([#388](https://github.com/casoon/barrierlab/pull/388))
 - [Daniel Bryar](https://github.com/dbryar): `schematron-engine`, results of `xsl:value-of` and `xsl:text` in `xsl:function` ([#365](https://github.com/casoon/barrierlab/pull/365))
