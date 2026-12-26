@@ -789,14 +789,14 @@ impl Temporal {
     }
 }
 
-fn days_since_epoch(year: i64, month: u32, day: u32) -> i64 {
+fn days_since_epoch(year: i64, month: u32, day: u32) -> i128 {
     // Days from a fixed epoch (0000-03-01) using the standard proleptic-
     // Gregorian day-count algorithm (Howard Hinnant's `days_from_civil`).
-    let year = if month <= 2 { year - 1 } else { year };
+    let year = i128::from(if month <= 2 { year - 1 } else { year });
     let era = if year >= 0 { year } else { year - 399 } / 400;
     let year_of_era = year - era * 400;
-    let month_index = if month > 2 { month - 3 } else { month + 9 } as i64;
-    let day_of_year = (153 * month_index + 2) / 5 + day as i64 - 1;
+    let month_index = i128::from(if month > 2 { month - 3 } else { month + 9 });
+    let day_of_year = (153 * month_index + 2) / 5 + i128::from(day) - 1;
     let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
     era * 146097 + day_of_era - 719468
 }
@@ -806,18 +806,17 @@ fn split_timezone(value: &str) -> Option<(&str, Option<i32>)> {
         return Some((body, Some(0)));
     }
     // A trailing `[+-]HH:MM`, but not the leading sign of the year itself.
-    if value.len() > 6 {
-        let tail = &value[value.len() - 6..];
-        if let Some(sign_char) = tail.chars().next()
-            && (sign_char == '+' || sign_char == '-')
-            && tail.as_bytes()[3] == b':'
-        {
-            let hours: i32 = tail[1..3].parse().ok()?;
-            let minutes: i32 = tail[4..6].parse().ok()?;
-            let offset = hours * 60 + minutes;
-            let offset = if sign_char == '-' { -offset } else { offset };
-            return Some((&value[..value.len() - 6], Some(offset)));
-        }
+    if value.len() > 6
+        && let Some((body, tail)) = value.split_at_checked(value.len() - 6)
+        && let Some(sign_char) = tail.chars().next()
+        && (sign_char == '+' || sign_char == '-')
+        && tail.as_bytes()[3] == b':'
+    {
+        let hours: i32 = tail[1..3].parse().ok()?;
+        let minutes: i32 = tail[4..6].parse().ok()?;
+        let offset = hours * 60 + minutes;
+        let offset = if sign_char == '-' { -offset } else { offset };
+        return Some((body, Some(offset)));
     }
     Some((value, None))
 }
@@ -1270,6 +1269,49 @@ mod tests {
         assert!(matches("gMonthDay", &[], "--02-29"));
         assert!(!matches("date", &[], "0000-01-01"));
         assert!(!matches("gYear", &[], "-0000"));
+    }
+
+    /// The time zone is looked for in the last six bytes, which need not start
+    /// at a character. This used to panic.
+    #[test]
+    fn non_ascii_dates_are_rejected_without_a_panic() {
+        for type_name in [
+            "dateTime",
+            "time",
+            "date",
+            "gYearMonth",
+            "gYear",
+            "gMonthDay",
+            "gDay",
+            "gMonth",
+        ] {
+            for value in [
+                "\u{feff}2026",
+                "2026-01-0\u{4e2d}1",
+                "\u{e4}+01:00",
+                "2026+\u{e4}:00",
+            ] {
+                assert!(!matches(type_name, &[], value), "{type_name} {value:?}");
+            }
+        }
+    }
+
+    /// The number of days of such a year does not fit into 64 bits. This used
+    /// to panic, or to compare wrongly in a release build.
+    #[test]
+    fn far_years_are_compared_without_an_overflow() {
+        for far in ["9223372036854775807", "99999999999999999"] {
+            assert!(matches("gYear", &[("minInclusive", "2026")], far));
+            assert!(!matches("gYear", &[("maxInclusive", "2026")], far));
+            let before = format!("-{far}");
+            assert!(matches("gYear", &[("maxInclusive", "2026")], &before));
+            assert!(!matches("gYear", &[("minInclusive", "2026")], &before));
+        }
+        assert!(equal(
+            "gYearMonth",
+            "9223372036854775807-02",
+            "9223372036854775807-02"
+        ));
     }
 
     #[test]
