@@ -67,9 +67,9 @@ a child is shows only in its attributes and content, so what may follow it is de
 tag. Their number is bounded by the schema, not by the nesting depth. In addition the path of element names, the
 list of findings and a counter for skipped subtrees. Memory grows with nesting depth, findings,
 the length of the longest undivided text run and the pattern interner of the schema, not with the
-size of the document. (The interner grows with the number of distinct patterns that occur; the
-memo of attribute derivatives keeps at most 1,024 distinct values per pattern and attribute name,
-so unique ids or URLs do not add up.)
+size of the document. (The interner grows with the number of distinct patterns that occur. An
+attribute whose content is `text` is derived once per name; for the others, the memo keeps at most
+1,024 distinct values per pattern and attribute name. So unique ids or URLs do not add up.)
 
 ### Measured
 
@@ -89,6 +89,9 @@ elements. (Before the attribute memo was capped, the same run peaked at 487 MiB 
 Moving the tree path onto the push core changed neither number: before and after, median of 10
 runs on one machine, the tree run took 0.35 s (building the tree included) and peaked at 185 MiB,
 the push run 0.25 s.
+
+Deriving an attribute whose content is `text` once per name halved the push run: before and after,
+median of 9 runs on one machine, it took 0.40 s and 0.20 s, and its peak fell below 0.1 MiB.
 
 ### Positions
 

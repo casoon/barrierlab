@@ -7,6 +7,11 @@ in the git history only.
 
 ## [Unreleased]
 
+### Changed
+
+- **Validator:** an attribute whose content is `text` is derived once per name, not once per value.
+  Ids and URLs rarely repeat, so documents with many of them validate in about half the time.
+
 ## [0.2.9] - 2026-12-26
 
 ### Fixed

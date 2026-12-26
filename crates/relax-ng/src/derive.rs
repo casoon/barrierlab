@@ -77,6 +77,18 @@ impl Hash for Leaf<'_> {
     }
 }
 
+/// What a pattern asks of an attribute with a given name. Ordered: a pattern
+/// asks as much as the strictest of its parts.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum AttributeUse {
+    /// No `attribute` has a name class matching the name.
+    NotAllowed,
+    /// The content of each that has one is `text`: the value is not looked at.
+    AnyValue,
+    /// The value decides whether at least one of them matches.
+    CheckedValue,
+}
+
 /// Facts about one node, each computed the first time it is asked for.
 #[derive(Clone, Copy, Default)]
 struct Facts {
@@ -267,10 +279,13 @@ pub(crate) struct Interner<'s> {
     names: KeyedMap<ExpandedName, u32>,
     contexts: KeyedMap<Vec<(String, String)>, u32>,
     starts: IdMap<(Id, u32), Rc<[Start]>>,
-    attribute_known: IdMap<(Id, u32), bool>,
+    attribute_uses: IdMap<(Id, u32), AttributeUse>,
     /// Seeds the hashes of attribute values, shared by all value maps.
     value_state: RandomState,
     attribute_derivs: IdMap<(Id, u32, u32), KeyedMap<Box<str>, Id>>,
+    /// The attribute derivatives that are the same for every value
+    /// ([`AttributeUse::AnyValue`]).
+    any_value_derivs: IdMap<(Id, u32), Id>,
     /// Recovery only ([`Self::recovery_contents`]): every `element` pattern
     /// of the schema, collected on first use.
     all_elements: Option<Vec<&'s Pattern>>,
@@ -290,9 +305,10 @@ impl<'s> Interner<'s> {
             names: KeyedMap::new(),
             contexts: KeyedMap::new(),
             starts: IdMap::default(),
-            attribute_known: IdMap::default(),
+            attribute_uses: IdMap::default(),
             value_state: RandomState::new(),
             attribute_derivs: IdMap::default(),
+            any_value_derivs: IdMap::default(),
             all_elements: None,
             recovery_contents: IdMap::default(),
         };
@@ -808,11 +824,24 @@ impl<'s> Interner<'s> {
     fn deriv(&mut self, id: Id, event: Event<'_>) -> Id {
         match event {
             Event::Attribute {
+                name,
                 name_id,
                 value,
                 context_id,
                 ..
             } => {
+                match self.attribute_use(id, name, name_id) {
+                    AttributeUse::NotAllowed => return NOT_ALLOWED,
+                    AttributeUse::AnyValue => {
+                        if let Some(&known) = self.any_value_derivs.get(&(id, name_id)) {
+                            return known;
+                        }
+                        let result = self.deriv_uncached(id, event);
+                        self.any_value_derivs.insert((id, name_id), result);
+                        return result;
+                    }
+                    AttributeUse::CheckedValue => {}
+                }
                 let key = (id, name_id, context_id);
                 let hash = self.value_state.hash_one(value);
                 if let Some(&known) = self
@@ -1097,29 +1126,58 @@ impl<'s> Interner<'s> {
         name: &ExpandedName,
         name_id: u32,
     ) -> bool {
-        if let Some(&known) = self.attribute_known.get(&(id, name_id)) {
+        self.attribute_use(id, name, name_id) != AttributeUse::NotAllowed
+    }
+
+    /// What `id` asks of an attribute `name`, over every `attribute` in reach
+    /// whose name class matches.
+    fn attribute_use(&mut self, id: Id, name: &ExpandedName, name_id: u32) -> AttributeUse {
+        if let Some(&known) = self.attribute_uses.get(&(id, name_id)) {
             return known;
         }
         let result = match self.node(id) {
             Node::Leaf(Leaf(Pattern::Attribute {
-                name: name_class, ..
-            })) => name_class_matches(name_class, &name.namespace, &name.local),
+                name: name_class,
+                body,
+                ..
+            })) if name_class_matches(name_class, &name.namespace, &name.local) => {
+                let body = self.intern(&body[0]);
+                if self.is_text(body) {
+                    AttributeUse::AnyValue
+                } else {
+                    AttributeUse::CheckedValue
+                }
+            }
             Node::Group(values) | Node::Interleave(values) | Node::Choice(values) => values
                 .iter()
-                .any(|&value| self.attribute_known_by_id(value, name, name_id)),
-            Node::OneOrMore(inner) => self.attribute_known_by_id(inner, name, name_id),
+                .map(|&value| self.attribute_use(value, name, name_id))
+                .max()
+                .unwrap_or(AttributeUse::NotAllowed),
+            Node::OneOrMore(inner) => self.attribute_use(inner, name, name_id),
+            Node::Ref(position)
+                if self
+                    .definitions
+                    .may_reach_attribute_at(position, &name.local) =>
+            {
+                let target = self.ref_target(position);
+                self.attribute_use(target, name, name_id)
+            }
+            _ => AttributeUse::NotAllowed,
+        };
+        self.attribute_uses.insert((id, name_id), result);
+        result
+    }
+
+    /// Whether `id` is `text`, directly or through `ref`s.
+    fn is_text(&mut self, id: Id) -> bool {
+        match self.node(id) {
+            Node::Text => true,
             Node::Ref(position) => {
-                self.definitions
-                    .may_reach_attribute_at(position, &name.local)
-                    && {
-                        let target = self.ref_target(position);
-                        self.attribute_known_by_id(target, name, name_id)
-                    }
+                let target = self.ref_target(position);
+                self.is_text(target)
             }
             _ => false,
-        };
-        self.attribute_known.insert((id, name_id), result);
-        result
+        }
     }
 
     /// Error recovery after an element no position allowed: the union (a
