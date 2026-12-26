@@ -82,7 +82,8 @@ finding-by-finding parity.
 
 - **The same schema.** The RELAX NG schema in `schema/` is vnu's, vendored unchanged,
   including SVG 1.1 and MathML 3. MathML is measured with 48 fixtures (no disagreement); SVG
-  with only 6 (see the triage below).
+  with only 6 (see the triage below). The fixtures hardly use Content MathML: its `list` element
+  is reported although it is valid (casoon/barrierlab#366).
 - **Parser diagnostics, microsyntaxes, co-constraints**: see
   [Findings and rule IDs](rule-ids.md) for each layer.
 - **Import maps, speculation rules and meta CSP**: checked by dedicated Rust code.

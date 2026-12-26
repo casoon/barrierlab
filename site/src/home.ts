@@ -1,6 +1,6 @@
 // Shared material of the English and the German start page.
 //
-// The audit output is real: a11y_static::audit over `pageHtml` with a11y-static 0.6.1,
+// The audit output is real: a11y_static::audit over `pageHtml` with a11y-static 0.7.0,
 // one line per finding (`outcome`, `rule_id`, `wcag`), untested manual checks left out,
 // the summary from `Report::summary`, the not-run rules from `Report::rule_runs`.
 
@@ -37,6 +37,8 @@ export const notRun = [
   'reflow/min-width',
   'focus/obscured',
   'focus/obscured-enhanced',
+  'targets/size',
+  'targets/size-enhanced',
   'keyboard/scrollable-region-not-focusable',
   'orientation/root-rotated',
 ];
@@ -45,8 +47,8 @@ export const notRun = [
 export function heroScene(lang: 'en' | 'de'): string {
   const summary =
     lang === 'de'
-      ? ['4 Fehler · 7 prüfen', '6 von Hand · 5 nicht gelaufen']
-      : ['4 fail · 7 review · 6 by hand · 5 not run'];
+      ? ['4 Fehler · 7 prüfen', '6 von Hand · 7 nicht gelaufen']
+      : ['4 fail · 7 review · 6 by hand · 7 not run'];
   const lines = [
     `${DIM}$${RESET} cat page.html`,
     ...pageHtml.split('\n'),

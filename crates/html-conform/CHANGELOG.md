@@ -6,6 +6,11 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+### Fixed
+
+- **Schema:** Content MathML such as `<plus/>`, `<set>` or `<bvar>` is no longer reported as an unexpected
+  element. These elements were read without the MathML namespace (casoon/barrierlab#382).
+
 ## [0.10.0] - 2026-12-25
 
 ### Breaking

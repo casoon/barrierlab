@@ -4,7 +4,7 @@ description: "Was im Repository liegt und wo die offenen Aufgaben stehen."
 order: 5
 ---
 
-**Stand: 2026-12-25**
+**Stand: 2026-12-26**
 
 ## Was ist das
 
