@@ -7,6 +7,8 @@ in the git history only.
 
 ## [Unreleased]
 
+## [0.2.8] - 2026-12-26
+
 ### Fixed
 
 - **Validation:** several elements of the same name in one content model, told apart by their
