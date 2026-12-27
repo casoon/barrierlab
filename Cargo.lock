@@ -470,7 +470,7 @@ dependencies = [
 
 [[package]]
 name = "html-conform-wasm"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "a11y-report",
  "html-conform",
