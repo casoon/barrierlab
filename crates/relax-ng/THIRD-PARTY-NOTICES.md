@@ -1,22 +1,23 @@
 # Third-party notices
 
-This project is MIT-licensed (see [LICENSE](LICENSE)) and vendors one
-external test suite. Full [REUSE](https://reuse.software/)-compliant
+This project is MIT-licensed (see [LICENSE](LICENSE)) and vendors two
+external test suites. Full [REUSE](https://reuse.software/)-compliant
 per-file license metadata lives in [`REUSE.toml`](REUSE.toml) and the
 `.license` sidecars under `tests/corpus/relaxng/`; this file is a
 human-readable summary. License texts referenced below are in
 [`LICENSES/`](LICENSES).
 
-## Vendored: RELAX NG validation test suite
+## Vendored: RELAX NG test suites
 
 - **Source:** [`relaxng/jing-trang`](https://github.com/relaxng/jing-trang),
-  path `mod/rng-validate/test/spectest.xml`
+  paths `mod/rng-validate/test/spectest.xml` (validation) and
+  `mod/rng-schema/test/compacttest.xml` (compact syntax)
 - **Vendored revision:** `a6bc0041035988325dfbfe7823ef2c098fc56597`
 - **License:** BSD-3-Clause, copyright 2001–2003 Thai Open Source Software
   Center Ltd (unmodified upstream `copying.txt`, vendored alongside it)
-- **Location:** `tests/corpus/relaxng/spectest.xml`
-- **Integrity:** SHA-256 pinned in `tests/corpus/relaxng/spectest.xml.sha256`
-  and checked in CI; see `tests/corpus/relaxng/UPSTREAM.md` for the full
+- **Location:** `tests/corpus/relaxng/`
+- **Integrity:** SHA-256 pinned in the `.sha256` files there and checked by
+  `xtask/vendor-testsuite.sh`; see `tests/corpus/relaxng/UPSTREAM.md` for the full
   provenance record and refresh procedure.
 
 The vendored files are used unmodified, solely to drive this crate's own
