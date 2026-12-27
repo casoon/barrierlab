@@ -99,6 +99,15 @@
       "requires": [
         "tier:rendering"
       ]
+    },
+    {
+      "rule_id": "motion/long-animation",
+      "selector": "a#slow",
+      "verdict": "needs_review",
+      "occurrences": 1,
+      "requires": [
+        "tier:rendering"
+      ]
     }
   ]
 }

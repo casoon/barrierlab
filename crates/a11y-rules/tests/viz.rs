@@ -140,7 +140,8 @@ fn convention_rules_are_best_practice_auditmysite_704() {
         .iter()
         .filter(|f| f.rule_id.starts_with("viz/") || f.rule_id.starts_with("display/"))
         .collect();
-    assert!(findings.len() >= 5, "{findings:?}");
+    // Ohne Umschalter gibt es kein `display/init-missing`.
+    assert!(findings.len() >= 4, "{findings:?}");
     for f in findings {
         assert_eq!(f.tags, ["best-practice"], "{}", f.rule_id);
     }
@@ -382,7 +383,8 @@ fn table_only_for_charts() {
 fn without_toggle_geographia_lab_page() {
     // atmosphere/labor/globus/ (noindex): Visualisierung, Initialisierung,
     // aber keine Kopfzeile mit Umschalter.
-    let doc = document("", INIT, &format!("<main>{CHART}</main>"));
+    let globe = CHART.replacen(r#"data-viz="diagram""#, r#"data-viz="3d""#, 1);
+    let doc = document("", INIT, &format!("<main>{globe}</main>"));
     let r = run(&doc);
     assert_eq!(
         verdicts(&r, "display/toggle-missing"),
@@ -401,6 +403,18 @@ fn without_toggle_geographia_lab_page() {
         f.message
     );
     assert!(!f.message.contains("cannot switch"), "{}", f.message);
+}
+
+/// casoon/auditmysite#1412: Chartlet schreibt `data-viz="chart"` an jede Figur;
+/// eine Seite, die nur solche Diagramme zeigt, benutzt die Konvention nicht.
+#[test]
+fn static_charts_alone_do_not_use_the_convention() {
+    let page = |attributes: &str| run(&document(attributes, "", &format!("<main>{CHART}</main>")));
+    assert!(convention_findings(&page("")).is_empty());
+    // Mit `html[data-display]` schon: Dann fehlt der Umschalter.
+    let r = page(r#" data-display="visual""#);
+    assert_eq!(verdicts(&r, "display/toggle-missing").len(), 1);
+    assert!(verdicts(&r, "display/init-missing").is_empty());
 }
 
 #[test]
@@ -468,7 +482,7 @@ fn toggle_alone_suffices_for_init() {
 #[cfg(feature = "de")]
 #[test]
 fn findings_follow_the_language() {
-    let doc = document("", "", r#"<main><figure data-viz="chart"></figure></main>"#);
+    let doc = document("", "", r#"<main><figure data-viz="3d"></figure></main>"#);
     let r = a11y_rules::run_in(&doc, a11y_rules::Locale::De);
     let f = r
         .findings

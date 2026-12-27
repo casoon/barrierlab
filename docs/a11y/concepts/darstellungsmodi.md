@@ -111,8 +111,8 @@ still visible in text mode — is measured by [auditmysite](https://github.com/c
 | `viz/caption-missing` | `figure[data-viz]` without a `<figcaption>` child | `FAIL`, low | 1.1.1 |
 | `viz/static-missing` | `3d` or `interactive` without `[data-viz-static]` | `FAIL`, medium | 2.2.2 |
 | `viz/table-missing` | `chart` without `<table>` | `REVIEW`, low | 1.3.1 |
-| `display/toggle-missing` | visualizations, but no `[data-display-toggle]` | `FAIL`, medium | 2.2.2 |
-| `display/init-missing` | neither `html[data-display]` in the markup nor a blocking script in `<head>` | `REVIEW`, low | 2.2.2 |
+| `display/toggle-missing` | `3d` or `interactive` visualizations, or any with `html[data-display]` set, but no `[data-display-toggle]` | `FAIL`, medium | 2.2.2 |
+| `display/init-missing` | a `[data-display-toggle]`, but neither `html[data-display]` in the markup nor a blocking script in `<head>` | `REVIEW`, low | 2.2.2 |
 
 `display/text-hidden` was called `viz/text-hidden` in the first draft; the ID follows auditmysite
 so that static and measured findings coincide.

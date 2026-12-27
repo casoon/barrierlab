@@ -10,6 +10,11 @@ abweichen, steht je Schritt in
 
 ## [Unreleased]
 
+### Fixed
+
+- **Darstellungskonvention:** `display/toggle-missing` meldet nur bei bewegten oder bedienbaren Visualisierungen oder gesetztem `html[data-display]`, `display/init-missing` nur mit einem Umschalter; ein ruhendes Diagramm mit `data-viz` allein gilt nicht mehr als Nutzung der Konvention (casoon/auditmysite#1412).
+- **Fokus:** `focus/outline-removed` erkennt einen Fokusrahmen an, den ein Container unter `:focus-within` zeichnet (casoon/auditmysite#1404).
+
 ## [0.32.0] - 2026-12-25
 
 ### Breaking

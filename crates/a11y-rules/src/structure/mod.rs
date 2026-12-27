@@ -627,11 +627,11 @@ pub const METAS: &[Meta] = &[
         wcag: &["2.2.2"],
         primary_wcag: Some("2.2.2"),
         severity: Severity::Medium,
-        help: "A page with visualisations needs a display-mode toggle marked \
-               [data-display-toggle].",
+        help: "A page with moving or operable visualisations needs a display-mode toggle \
+               marked [data-display-toggle].",
         help_de: de_text!(
-            "Eine Seite mit Visualisierungen braucht einen mit [data-display-toggle] \
-                  markierten Umschalter für den Darstellungsmodus."
+            "Eine Seite mit bewegten oder bedienbaren Visualisierungen braucht einen mit \
+                  [data-display-toggle] markierten Umschalter für den Darstellungsmodus."
         ),
     },
     Meta {

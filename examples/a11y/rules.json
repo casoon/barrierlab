@@ -1591,7 +1591,7 @@
     ]
   },
   {
-    "help": "A page with visualisations needs a display-mode toggle marked [data-display-toggle].",
+    "help": "A page with moving or operable visualisations needs a display-mode toggle marked [data-display-toggle].",
     "id": "display/toggle-missing",
     "severity": "medium",
     "tier": "structure",

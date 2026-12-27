@@ -704,10 +704,10 @@ id = "viz/static-missing"
 file = "src/viz.rs"
 kind = "drop-condition"
 find = '''
-        if !matches!(kind.as_str(), "3d" | "interactive")
+    matches!(kind(n).as_str(), "3d" | "interactive")
 '''
 replace = '''
-        if !matches!(kind.as_str(), "3d")
+    matches!(kind(n).as_str(), "3d")
 '''
 test = "korpus"
 expect = "killed"
@@ -716,12 +716,8 @@ expect = "killed"
 id = "viz/static-missing"
 file = "src/viz.rs"
 kind = "invert"
-find = '''
-            || descendants(fig).any(|n| n.has_attr("data-viz-static"))
-'''
-replace = '''
-            || descendants(fig).any(|n| n.has_attr("data-viz-live"))
-'''
+find = '''descendants(fig).any(|n| n.has_attr("data-viz-static"))'''
+replace = '''descendants(fig).any(|n| n.has_attr("data-viz-live"))'''
 test = "korpus"
 expect = "killed"
 
@@ -773,6 +769,33 @@ find = '''
 '''
 replace = '''
     if count <= 1 || elements(doc).any(|n| n.has_attr("data-display-toggle")) {
+'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "display/toggle-missing"
+file = "src/viz.rs"
+kind = "drop-condition"
+find = '''
+        .filter(|fig| mode_set || operable(*fig))
+'''
+replace = '''
+        .filter(|fig| mode_set || !operable(*fig) || operable(*fig))
+'''
+test = "korpus"
+expect = "killed"
+note = "Ein ruhendes Diagramm allein ist kein Zeichen der Konvention (casoon/auditmysite#1412)."
+
+[[mutation]]
+id = "display/init-missing"
+file = "src/viz.rs"
+kind = "drop-condition"
+find = '''
+    let used = elements(doc).any(|n| n.has_attr("data-display-toggle"));
+'''
+replace = '''
+    let used = elements(doc).any(|n| is_viz(n) || n.has_attr("data-display-toggle"));
 '''
 test = "korpus"
 expect = "killed"
@@ -849,6 +872,20 @@ replace = '''
 '''
 test = "korpus"
 expect = "killed"
+
+[[mutation]]
+id = "focus/outline-removed"
+file = "src/stylesheet_rules.rs"
+kind = "drop-condition"
+find = '''
+            || (selectors.iter().any(|s| focus_within_selector(s)) && draws_ring(decls))
+'''
+replace = '''
+            || (selectors.iter().any(|s| focus_within_selector(s)) && draws_ring(decls) && false)
+'''
+test = "korpus"
+expect = "killed"
+note = "Ein Container zeichnet den Fokusrahmen (casoon/auditmysite#1404)."
 
 [[mutation]]
 id = "motion/reduced-motion-ignored"

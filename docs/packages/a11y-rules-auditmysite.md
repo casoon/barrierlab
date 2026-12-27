@@ -510,6 +510,10 @@ convention, none of the seven rules reports.
 - `viz/orphan-media` from the draft (`canvas`, `video`, `svg[role=img]` outside
   the convention) is not included: in Geographia every such medium sits in
   `[data-viz]` or under `aria-hidden`; a real positive case is missing.
+- `display/toggle-missing` reports for `3d` and `interactive` visualisations, or for any
+  where `html[data-display]` is set, and `display/init-missing` only with a
+  `[data-display-toggle]`: a static chart with `data-viz` alone is no sign of the
+  convention, chart libraries write it on every figure (casoon/auditmysite#1412).
 - `display/init-missing` can only establish absence; whether an existing script
   sets the mode shows only on the running page.
 

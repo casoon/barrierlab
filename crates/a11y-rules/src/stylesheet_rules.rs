@@ -317,33 +317,59 @@ fn frame_removal(decls: &[Declaration]) -> Option<&Declaration> {
 /// setzt ihn mit `[data-whatintent='keyboard'] *:focus { outline: 2px solid }`
 /// für die Tastatur wieder.
 fn replaces_frame(decls: &[Declaration]) -> bool {
+    draws_ring(decls)
+        || sets_visible(
+            decls,
+            &[
+                "background-color",
+                "background",
+                "text-decoration",
+                "text-decoration-line",
+            ],
+        )
+}
+
+/// Ein Rahmen um das Element: `outline`, `box-shadow` oder `border`. Unter
+/// `:focus-within` zählt nur er als Ersatz (casoon/auditmysite#1404): Ein
+/// Container zeichnet ihn für das fokussierte Element darin, während
+/// Hintergrund und Unterstreichung dort meist zu einem aufgeklappten Menü
+/// gehören.
+fn draws_ring(decls: &[Declaration]) -> bool {
     let frame_set = ["outline", "outline-style", "outline-width"]
         .iter()
         .filter_map(|n| value(decls, n))
         .any(|v| !matches!(v.trim(), "initial" | "unset" | "revert" | "inherit"))
         && !removes_frame(decls);
+    frame_set
+        || sets_visible(
+            decls,
+            &[
+                "box-shadow",
+                "border",
+                "border-bottom",
+                "border-color",
+                "border-bottom-color",
+            ],
+        )
+}
+
+fn sets_visible(decls: &[Declaration], names: &[&str]) -> bool {
     let set = |v: &str| {
         let v = v.trim().to_ascii_lowercase();
         !v.is_empty() && v != "none" && !is_zero(&v) && v != "transparent" && v != "inherit"
     };
-    decls.iter().any(|d| {
-        let n = d.name.as_str();
-        (n == "box-shadow"
-            || n == "background-color"
-            || n == "background"
-            || n == "text-decoration"
-            || n == "text-decoration-line"
-            || n == "border"
-            || n == "border-bottom"
-            || n == "border-color"
-            || n == "border-bottom-color")
-            && set(&d.value)
-    }) || frame_set
+    decls
+        .iter()
+        .any(|d| names.contains(&d.name.as_str()) && set(&d.value))
 }
 
 fn focus_selector(s: &str) -> bool {
     let s = s.to_ascii_lowercase();
     s.contains(":focus") && !s.contains(":focus-within") && !s.contains(":focus-visible")
+}
+
+fn focus_within_selector(s: &str) -> bool {
+    s.to_ascii_lowercase().contains(":focus-within")
 }
 
 /// `:focus:not(:focus-visible)` trifft nur den Fokus, den der Browser ohnehin
@@ -387,7 +413,9 @@ pub(crate) fn outline_removed<D: Document>(
             })
     });
     let with_replacement = rules.iter().any(|r| {
-        r.rule.selectors.iter().any(|s| focus_selector(s)) && replaces_frame(r.rule.declarations)
+        let (selectors, decls) = (&r.rule.selectors, r.rule.declarations);
+        (selectors.iter().any(|s| focus_selector(s)) && replaces_frame(decls))
+            || (selectors.iter().any(|s| focus_within_selector(s)) && draws_ring(decls))
     });
     if with_focus_visible || with_replacement {
         return;

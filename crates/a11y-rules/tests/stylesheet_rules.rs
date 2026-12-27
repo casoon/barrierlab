@@ -145,6 +145,36 @@ fn replacement_or_focus_visible_withdraw_the_finding() {
     assert_eq!(verdicts(&without, "focus/outline-removed").len(), 1);
 }
 
+/// casoon/auditmysite#1404: Die Karte zeichnet den Ring für ihren Link.
+#[test]
+fn a_ring_on_the_container_replaces_the_outline() {
+    let found = |container: &str| {
+        let css = format!(
+            ".card a:focus-visible {{ outline: none }} .card:focus-within {{ {container} }}"
+        );
+        verdicts(
+            &check(r#"<div class="card"><a href="/">x</a></div>"#, &css),
+            "focus/outline-removed",
+        )
+        .len()
+    };
+    for ring in [
+        "outline: 3px solid #b85c00",
+        "box-shadow: 0 0 0 3px #b85c00",
+        "border-color: #b85c00",
+    ] {
+        assert_eq!(found(ring), 0, "{ring}");
+    }
+    for other in [
+        "--ring: #b85c00",
+        "outline: none",
+        "box-shadow: none",
+        "background: #ffffff",
+    ] {
+        assert_eq!(found(other), 1, "{other}");
+    }
+}
+
 // --- motion/reduced-motion-ignored ------------------------------------------
 
 const CARD: &str = "
