@@ -5,9 +5,9 @@ import {
   CodeBlock,
   Compare,
   Faq,
-  Features,
   Hero,
   Install,
+  PackageCatalog,
   Section,
   Split,
   StatBand,
@@ -18,6 +18,7 @@ import {
 import Base from '@casoon/pages-theme/layouts/Base.astro';
 import { url } from '@casoon/pages-theme/url';
 import Diagram from '../components/Diagram.astro';
+import { catalogGroups } from '../catalog';
 import { heroScene, notRunScene } from '../home';
 
 const alternates = [
@@ -195,32 +196,15 @@ const { outcome } = scan.diffAgainst(
     />
   </Split>
 
-  <Features
-    heading="Also in the box"
-    layout="grid"
-    items={[
-      {
-        icon: 'web',
-        title: 'web-checks',
-        body: 'robots.txt and AI crawler policy, sitemaps, meta lengths, Open Graph and Twitter Cards, structured data, hreflang.',
-      },
-      {
-        icon: 'sr',
-        title: 'a11y-perception',
-        body: 'What a page announces: snapshot, reading order and the difference between two snapshots.',
-      },
-      {
-        icon: '%',
-        title: 'audit-score',
-        body: 'A score and a coverage figure that are never merged, with a full breakdown and a CI gate.',
-      },
-      {
-        icon: '</>',
-        title: 'Parsers on their own',
-        body: 'html5-parser, CSS, CSP, media queries, XPath, RELAX NG and Schematron — usable without the audit code.',
-      },
-    ]}
-  />
+  <Section
+    id="packages"
+    title="Every package and what it is for"
+    lead="25 crates on crates.io and 5 packages on npm, grouped by purpose. Each one stands on its own: take the package you need, not the whole set."
+    width="wide"
+    links={[{ label: 'Packages in the documentation', href: url('docs/packages/') }]}
+  >
+    <PackageCatalog groups={catalogGroups('en')} />
+  </Section>
 
   <Section
     title="Measured, not claimed"
