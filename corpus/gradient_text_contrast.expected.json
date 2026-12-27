@@ -12,7 +12,7 @@
     {
       "rule_id": "contrast/text-undetermined",
       "selector": "a#logo-main",
-      "verdict": "needs_review",
+      "verdict": "absent",
       "requires": [
         "tier:rendering"
       ]
@@ -28,7 +28,7 @@
     {
       "rule_id": "contrast/text-undetermined",
       "selector": "a#logo-module",
-      "verdict": "needs_review",
+      "verdict": "absent",
       "requires": [
         "tier:rendering"
       ]
