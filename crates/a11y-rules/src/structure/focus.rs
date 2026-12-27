@@ -43,7 +43,7 @@ pub(super) fn tabindex<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Findi
 /// (`contenteditable`) oder mit `tabindex` ≥ 0, und nicht per
 /// `tabindex="-1"` oder `disabled` ausgenommen.
 /// `inert` und Nicht-Dargestelltes prüft der Aufrufer.
-pub(crate) fn per_tab_reachable<'a, N: Node<'a>>(n: N) -> bool {
+pub fn per_tab_reachable<'a, N: Node<'a>>(n: N) -> bool {
     // Ein inaktives Formularfeld ist nie fokussierbar, auch mit `tabindex`.
     if disabled_control(n) {
         return false;

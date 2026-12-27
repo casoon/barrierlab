@@ -64,7 +64,8 @@ struct Rule {
     layer_unsure: bool,
     /// `Yes` oder `Unknown`; `No` kommt gar nicht erst hinein.
     cond: Match,
-    decls: Vec<Decl>,
+    /// Geteilt von allen Selektoren derselben Stilregel.
+    decls: Arc<[Decl]>,
 }
 
 /// Rangfolge zweier Angaben (CSS Cascade 5 §6.1, §6.5): Wichtigkeit,
@@ -339,7 +340,7 @@ impl RuleSet {
                 if layer_unsure {
                     cond = cond.und(Match::Unknown);
                 }
-                let decls: Vec<Decl> = scoped
+                let decls: Arc<[Decl]> = scoped
                     .declarations
                     .iter()
                     .flat_map(|d| {
@@ -420,7 +421,7 @@ impl RuleSet {
                         layer: None,
                         layer_unsure,
                         cond,
-                        decls: decls.clone(),
+                        decls: Arc::clone(&decls),
                     });
                     knoten.push(node);
                 }

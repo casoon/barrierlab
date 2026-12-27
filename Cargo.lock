@@ -24,7 +24,6 @@ name = "a11y-perception"
 version = "0.3.1"
 dependencies = [
  "serde",
- "serde_json",
 ]
 
 [[package]]

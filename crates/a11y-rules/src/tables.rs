@@ -251,9 +251,14 @@ fn unassigned<'a, N: Node<'a>>(table: N) -> Vec<N> {
                 x += 1;
             }
             let w = span(c, "colspan", 1000).max(1);
+            // Eine Zelle reicht nie in die nächste Zeilengruppe: Nach HTML
+            // („algorithm for ending a row group") beginnt die nächste erst unter
+            // dem Überstand, und in ihm liegt keine andere Zelle. Er fällt weg
+            // und kostet damit auch keinen Speicher.
+            let rest = group_end[g] - y;
             let h = match span(c, "rowspan", 65534) {
-                0 => group_end[g].saturating_sub(y).max(1),
-                h => h,
+                0 => rest,
+                h => h.min(rest),
             };
             let i = slots.len();
             if grid.len() < y + h {
