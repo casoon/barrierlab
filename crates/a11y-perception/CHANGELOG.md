@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an `a11y-perception` stehen hier. Das Format folg
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-27
+
 ### Fixed
 
 - **AXTree:** Die Knoten stehen in Dokumentreihenfolge, auch wenn der Browser sie Ebene für Ebene liefert; `headings()` gab eine tiefer verschachtelte Überschrift nach einer späteren aus (casoon/auditmysite#1393).
