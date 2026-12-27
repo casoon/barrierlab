@@ -7,6 +7,12 @@ in the git history only.
 
 ## [Unreleased]
 
+### Added
+
+- **Tests:** the official test suite for the compact syntax (`compacttest.xml` from jing-trang) runs
+  next to the one for validation. 62 of its 87 cases pass; the others are listed in
+  `tests/compacttest_known_failures.txt`.
+
 ### Changed
 
 - **Validator:** a text is derived once per pattern where no `data`, `value` or `list` compares it,

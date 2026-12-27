@@ -128,7 +128,9 @@ Brzozowski-derivative validation engine, and the built-in+XSD datatype
 libraries are implemented. The vendored official RELAX NG test suite
 passes at 100% for both schema classification (385 cases) and instance
 validation (580 instances), including the multi-file cases, which the test
-harness serves through an in-memory resolver.
+harness serves through an in-memory resolver. The official suite for the
+compact syntax runs as well; the cases that still fail are listed in
+[`tests/compacttest_known_failures.txt`](tests/compacttest_known_failures.txt).
 
 ## Why this exists
 

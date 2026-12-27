@@ -1,0 +1,45 @@
+# Cases of the compact syntax suite that this crate still gets wrong (see
+# tests/compacttest.rs): the line of the schema in
+# tests/corpus/relaxng/compacttest.xml. Remove a line once its case passes;
+# never add one just to silence a failure.
+
+# Correct, but rejected
+# - quoted names that start with `x`, and `\xx{…}` escapes with several `x`
+1585
+1640
+1668
+# - `"""…"""` and `'''…'''`
+1710
+2103
+# - `~` between string literals
+1767
+1779
+1792
+# - annotation elements without a prefix between definitions: `foo []`
+2184
+2211
+# - annotations after a pattern: `>> x[]`
+2258
+2283
+
+# Incorrect, but accepted
+# - the same annotation attribute twice
+1303
+1312
+# - `xmlns` and `xml`, or their namespaces, bound to something else
+1322
+1331
+1340
+1349
+# - a line break inside `"…"`
+2115
+# - an escaped line break used as whitespace: `element \x{D}foo`
+2123
+# - annotations in the RELAX NG namespace
+2130
+2139
+# - an annotation element before a value that is the whole schema
+2312
+2320
+# - a QName value with an undeclared prefix
+2380
