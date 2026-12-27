@@ -22,7 +22,7 @@ W3C counts:
 | ACT rules implemented consistently | 36 | 35 (30 WCAG rules, 5 proposed) |
 | implemented partially consistently | 5 | 9 |
 
-Of the 611 test cases of the rules BarrierLab maps, 563 come out right, 45 undecided and 3
+Of the 611 test cases of the 43 rules BarrierLab maps, 563 come out right, 45 undecided and 3
 wrong. All three need a script to run before the content exists (a shadow root built by
 script), which a check of the page source never sees.
 
@@ -46,7 +46,7 @@ and [auditmysite](https://casoon.github.io/barrierlab/act/earl-auditmysite.json)
 The same rules run inside a browser when a host hands them the rendered page.
 [auditmysite](https://github.com/casoon/auditmysite) does that in Chrome: computed styles,
 layout, scroll extents, the colours text is drawn with, the playback of autoplaying media. Run
-of 17 November 2026 with auditmysite on `a11y-rules` 0.30.10 and `style-cascade` 0.3.2
+of 17 November 2026 with auditmysite 2.0.2 on `a11y-rules` 0.30.10 and `style-cascade` 0.3.2
 ([casoon/auditmysite#1099](https://github.com/casoon/auditmysite/pull/1099)), all 611 mapped
 test cases, `--level aaa` so that the AAA rules run too:
 

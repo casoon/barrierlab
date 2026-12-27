@@ -7,6 +7,51 @@ Repository `casoon/a11y-core`.
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-25
+
+### Added
+
+- **Einstieg ab HTML:** Beispiel `examples/from_html.rs` gibt Rolle, Name und Beschreibung der Bedienelemente eines Formulars aus; README und Paketseite nennen die Abhängigkeiten, die Grenzen ohne Rendering und den WPT-Stand.
+- **Doku auf Englisch:** Rustdoc und Kommentare im Quelltext; die Schrittbuchstaben sind als die von accname 1.1 ausgewiesen.
+
+### Changed
+
+- **Gleichschritt:** mit `a11y-rules` 0.32.0.
+- **Namensverbot:** Ein Element, dessen Rolle keinen Namen erlaubt, bekommt auch über `aria-labelledby` und `title` keinen (accname 1.2, „Initialization"); `title` wird dann zur Beschreibung.
+
+### Fixed
+
+- **Label:** Der Inhalt von `<label>` wird rekursiv berechnet: Bildalternativen, `aria-label`, Werte eingebetteter Steuerelemente und Verstecktes zählen wie bei jedem Namen.
+- **aria-labelledby:** Ein Verweis des Elements auf sich selbst geht nicht mehr verloren.
+- **title und placeholder:** `title` geht bei Textfeldern vor `placeholder`, und `<textarea>` nimmt `placeholder`.
+- **Leerraum:** Nur ASCII-Leerraum wird zusammengefasst; geschützte Leerzeichen bleiben im Namen.
+- **Beschreibung:** `title` ist Beschreibung, wenn es nicht den Namen gestellt hat, auch bei Namen aus dem Inhalt.
+- **Rolle:** `<img alt="">` mit globalem ARIA-Attribut oder Fokussierbarkeit hat die Rolle `img` statt `presentation`.
+
+## [0.31.12] - 2026-12-16
+
+### Changed
+
+- **Gleichschritt:** mit `a11y-rules` 0.31.12; keine eigene Änderung.
+
+## [0.31.11] - 2026-12-15
+
+### Changed
+
+- **Gleichschritt:** mit `a11y-rules` 0.31.11; keine eigene Änderung.
+
+## [0.31.10] - 2026-12-14
+
+### Changed
+
+- **Gleichschritt:** mit `a11y-rules` 0.31.10; keine eigene Änderung.
+
+## [0.31.9] - 2026-12-12
+
+### Changed
+
+- **Gleichschritt:** Gemeinsame Patchversion der vier a11y-Crates.
+
 ## [0.31.8] - 2026-12-10
 
 ### Changed

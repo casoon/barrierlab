@@ -5,7 +5,8 @@ The WASM boundary over the structured data profiles of
 `assess(scripts)` calls `parse_blocks`, `assess_node`, `validate_vocabulary` and
 `duplicate_types` and returns the result as plain objects. A missing rule belongs in `web-checks`.
 
-Not yet published: the crate is `publish = false` until its first release. See
+Published as the npm package `@casoon/structured-data-wasm`; the crate is not on crates.io
+(`publish = false`). See
 [docs/packages/structured-data-wasm.md](https://github.com/casoon/barrierlab/blob/main/docs/packages/structured-data-wasm.md).
 
 ## License

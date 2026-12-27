@@ -24,15 +24,16 @@ impl Date {
 
     /// Liest das Datum eines Werts im W3C-Datumsformat, wie es das
     /// Sitemap-Protokoll für `lastmod` verlangt: `JJJJ-MM-TT`, optional mit
-    /// Uhrzeit (`2026-12-02T14:15:40+00:00`). Die Uhrzeit und ihre Zeitzone
-    /// werden ignoriert; es zählt das Datum, wie es geschrieben steht. Nur
+    /// Uhrzeit (`2026-12-02T14:15:40+00:00`). Die Uhrzeit muss wohlgeformt sein,
+    /// die Zeitzone darf fehlen; beide zählen nicht mit, es zählt das Datum, wie es geschrieben steht. Nur
     /// Jahr (`2026`) oder Jahr und Monat (`2026-12`) sind nach W3C zulässig,
     /// sagen aber keinen Tag und gelten hier als unlesbar.
     pub fn parse_w3c(value: &str) -> Option<Self> {
         let v = value.trim();
         let date = v.get(..10)?;
-        match v.as_bytes().get(10) {
-            None | Some(b'T') => {}
+        match v.get(10..)? {
+            "" => {}
+            rest if rest.strip_prefix('T').is_some_and(is_w3c_time) => {}
             _ => return None,
         }
         let b = date.as_bytes();
@@ -68,6 +69,37 @@ impl Date {
     }
 }
 
+/// `hh:mm[:ss[.s]]`, danach optional `Z` oder `±hh:mm`.
+fn is_w3c_time(value: &str) -> bool {
+    let (time, zone) = match value.find(['Z', '+', '-']) {
+        Some(i) => value.split_at(i),
+        None => (value, ""),
+    };
+    let below = |s: &str, limit: u8| {
+        s.len() == 2
+            && s.bytes().all(|b| b.is_ascii_digit())
+            && s.parse::<u8>().is_ok_and(|n| n < limit)
+    };
+    let mut parts = time.splitn(3, ':');
+    let hour = parts.next().is_some_and(|h| below(h, 24));
+    let minute = parts.next().is_some_and(|m| below(m, 60));
+    let second = parts.next().is_none_or(|s| {
+        let (whole, fraction) = match s.split_once('.') {
+            Some((whole, fraction)) => (whole, Some(fraction)),
+            None => (s, None),
+        };
+        // 60 ist die Schaltsekunde.
+        below(whole, 61)
+            && fraction.is_none_or(|f| !f.is_empty() && f.bytes().all(|b| b.is_ascii_digit()))
+    });
+    let zone_ok = matches!(zone, "" | "Z")
+        || zone
+            .get(1..)
+            .and_then(|z| z.split_once(':'))
+            .is_some_and(|(h, m)| below(h, 24) && below(m, 60));
+    hour && minute && second && zone_ok
+}
+
 #[cfg(test)]
 mod tests {
     use super::Date;
@@ -86,6 +118,10 @@ mod tests {
             "02.12.2026",
             "2026-12-02x",
             "2026/12/02",
+            "2026-12-02T Müll",
+            "2026-12-02T",
+            "2026-12-02T25:00Z",
+            "2026-12-02T14:15:40+0",
             "",
         ] {
             assert_eq!(Date::parse_w3c(bad), None, "{bad}");

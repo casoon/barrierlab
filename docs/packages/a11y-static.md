@@ -75,8 +75,9 @@ flowchart LR
   empty or missing `href` (no subject; it is not in `stylesheet_refs`, there is nothing to fetch).
   An `@import` that stays unresolved gives `InputKind::StylesheetUnresolved` (detail: the import's
   failure reason, if any). While either note is present, the internal host
-  claims no colour or background (`display` and `visibility` stay), so the contrast rules report
-  `untested`, never pass or fail on an unstyled page.
+  claims no colour or background (`display` and `visibility` stay), and no `appearance` other than
+  `none`. The contrast rules report `untested` or are recorded as not run, never pass or fail on
+  an unstyled page.
 - **Not rendered.** `aria-hidden="true"` and `inert` (node or ancestor) make a node ignored;
   `display: none` (including the `hidden` attribute through the UA rules), `visibility: hidden`
   and `collapse` make it not rendered.
@@ -111,6 +112,14 @@ their position is that of an explicit `<html>` tag and empty when the source has
 on a text node points at the start of the text, not at a tag. A position already present is not
 overwritten.
 
+## Stylesheet places
+
+Findings of the stylesheet rules that come from a declaration carry it as evidence
+`declared_at` (see [a11y-rules](a11y-rules.md#stylesheets)). The source name is the `href` of a
+linked sheet or the URL of an `@import`, both as written in the document or the importing sheet.
+A `<style>` block has no name: it is `stylesheet n`, counted from 1 over the stylesheets that
+could be read, in document order, and its lines count from the start of the block's content.
+
 ## Dependencies
 
 Downward: `html5-parser`, `a11y-dom` (feature `html5-parser`), `a11y-report`, `a11y-rules`,
@@ -118,9 +127,10 @@ Downward: `html5-parser`, `a11y-dom` (feature `html5-parser`), `a11y-report`, `a
 
 ## Limits
 
-- No layout: no box geometry, so rules that need it do not decide. `Rendering::layout` carries
+- No layout: no box geometry, so rules that need it do not decide (`targets/size` is recorded as
+  not run). `Rendering::layout` carries
   only what the cascade knows — `order`, a reversed flex direction, `cursor: pointer`, endless
-  animations and, for elements the Tab key reaches, whether focus shows an indicator — on
+  animations and, through `Rendering::finite_animation_s`, the length of finite ones, and, for elements the Tab key reaches, whether focus shows an indicator — on
   rendered elements, and nothing when a sheet is missing. The focus answer comes from running
   the cascade a second time with `:focus` for that element (`Cascade::focus_indicator`); an
   author who removes the outline without a replacement gets a failure (F78), anything the

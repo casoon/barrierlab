@@ -711,7 +711,6 @@ pub fn inventory_fields(schema_type: &str) -> &'static [&'static str] {
         ],
         "ProfessionalService"
         | "Service"
-        | "WebDesignCompany"
         | "LegalService"
         | "AccountingService"
         | "FinancialService"
@@ -2038,6 +2037,8 @@ mod tests {
             .is_empty()
         );
         assert!(inventory_fields("FutureSchemaType").is_empty());
+        // Kein schema.org-Typ, also auch kein Feldinventar.
+        assert!(inventory_fields("WebDesignCompany").is_empty());
     }
 
     #[test]

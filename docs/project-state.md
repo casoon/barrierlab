@@ -4,7 +4,7 @@ description: "Was im Repository liegt und wo die offenen Aufgaben stehen."
 order: 5
 ---
 
-**Stand: 2026-12-09**
+**Stand: 2026-12-26**
 
 ## Was ist das
 
@@ -27,7 +27,7 @@ Repositories und binden die Pakete aus den Registries ein
 
 Dazu kommt `a11y-corpus`, eine unveröffentlichte Crate (`publish = false`) ohne
 Schicht: Sie bettet den gemeinsamen Konformanz-Korpus aus `corpus/` ein
-(231 Fälle aus auditmysite) und liefert ihn typisiert an Tests.
+(236 Fälle, 231 davon aus auditmysite) und liefert ihn typisiert an Tests.
 
 Schichten und Regeln: [Architektur](architecture.md). Je Paket eine Seite unter
 `docs/packages/`.
@@ -53,11 +53,11 @@ Der zwischenzeitliche Pflegemodus (2026-11-11 bis 2026-11-29, #256) ist beendet:
 geschlossen). Neue Aufgaben werden wie gewohnt über GitHub-Issues
 gesteuert.
 
-Die visuelle Audit-Suite ist als 0.1.0 auf crates.io und npm veröffentlicht:
+Die visuelle Audit-Suite ist auf crates.io und npm veröffentlicht:
 `pixel-diff` (L0), `visual-evidence` (L1), `visual-audit` und `audit-score` (L2),
 `visual-wasm` (L3). Die Regeln von `visual-audit` sind an einem eigenen Korpus
 und an 24 echten Seiten kalibriert (siehe [visual-audit](packages/visual-audit.md)).
-Die a11y-Crates stehen auf 0.31.8.
+Die a11y-Crates stehen auf 0.32.0.
 
 Die Konsolidierung von Doku, CI, Tests, Locale und `unsafe`-Verbot ist abgeschlossen
 (#304–#309, #315). Offene Aufgaben stehen als GitHub-Issues im Repository; die Liste dort

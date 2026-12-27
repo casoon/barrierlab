@@ -43,40 +43,23 @@ impl std::error::Error for ParseError {}
 /// restrictions; pass the result to [`crate::simplify`] for that (or use
 /// [`crate::Schema::compile`], which does both steps).
 pub fn parse(source: &SchemaSource) -> Result<SchemaDocument, ParseError> {
-    parse_with_inherited_ns(source, None, None)
+    parse_with_inherited_ns(source, None)
 }
 
-/// Like [`parse`], but for `externalRef`/`include`-referenced content
-/// specifically — two independent, syntax-specific inheritance rules:
-///
-/// - `inherited_ns`: §4.6/§4.7 have the referencing element's own (already
-///   §4.9-resolved) `ns` transfer to the referenced content's root as a
-///   fallback — used only if that root doesn't set its own `ns` — exactly
-///   as if the reference were replaced in-place by the referenced content.
-///   `datatypeLibrary` deliberately does *not* transfer this way (per
-///   spec), so this only ever affects `ns`. XML-syntax-only in practice —
-///   [`CompactParser`] never reads `Context::ns`.
-/// - `inherited_default_namespace`: compact syntax's own `default
-///   namespace = "..."` declaration is a compact-syntax-only convenience
-///   (§ the compact-syntax spec's `default namespace` production; it has
-///   no direct XML-syntax equivalent — XML syntax uses `ns=`/`xmlns`
-///   attributes per element instead), so it needs its own, separate
-///   inheritance path across `include`/`externalRef` rather than reusing
-///   `inherited_ns`: a compact-syntax file that `include`s another
-///   compact-syntax file without repeating `default namespace` (the
-///   normal, idiomatic way to structure a multi-file compact-syntax
-///   schema — see the vendored `html-conform` HTML5 schema, where only
-///   the entry module declares it) must still resolve that included
-///   file's own unprefixed element names against the includer's declared
-///   default namespace, not silently against no namespace at all.
+/// Like [`parse`], but for a file an `include`/`externalRef` names: §4.6/§4.7
+/// have the namespace in force at the reference transfer to the referenced
+/// content, exactly as if that content stood in its place. It applies to
+/// names the file gives no namespace of their own, whichever syntax either
+/// file is in: it starts out as the `ns` of the XML syntax and as the
+/// `default namespace` of the compact syntax. (`datatypeLibrary` deliberately
+/// does *not* transfer this way, per spec.)
 pub(crate) fn parse_with_inherited_ns(
     source: &SchemaSource,
     inherited_ns: Option<String>,
-    inherited_default_namespace: Option<String>,
 ) -> Result<SchemaDocument, ParseError> {
     match source.syntax() {
         SchemaSyntax::Xml => parse_xml(source, inherited_ns),
-        SchemaSyntax::Compact => CompactParser::new(source, inherited_default_namespace).parse(),
+        SchemaSyntax::Compact => CompactParser::new(source, inherited_ns).parse(),
     }
 }
 
@@ -162,7 +145,7 @@ fn xml_context(node: Node<'_, '_>, parent: &Context) -> Result<Context, ParseErr
     // the `SchemaResolver`'s job; this only tracks *which* base a given
     // node's `href` should be resolved against).
     let base_uri = match node.attribute(("http://www.w3.org/XML/1998/namespace", "base")) {
-        Some(value) => resolve_relative_reference(&parent.base_uri, value.trim()),
+        Some(value) => resolve_relative_reference(&parent.base_uri, value.trim_ascii()),
         None => parent.base_uri.clone(),
     };
     Ok(Context {
@@ -277,7 +260,8 @@ fn attribute(node: Node<'_, '_>, name: &str) -> Option<String> {
 /// attributes — per XML attribute-value normalization their leading and
 /// trailing whitespace must be stripped before comparison.
 fn token_attribute(node: Node<'_, '_>, name: &str) -> Option<String> {
-    node.attribute(name).map(|value| value.trim().to_owned())
+    node.attribute(name)
+        .map(|value| value.trim_ascii().to_owned())
 }
 
 fn require_attribute_value(value: Option<String>, name: &str) -> Result<String, ParseError> {
@@ -500,7 +484,7 @@ fn xml_pattern(node: Node<'_, '_>, context: Context) -> Result<Pattern, ParseErr
             require_no_children(node, &["href"])?;
             Ok(Pattern::ExternalRef {
                 href: required_attribute(node, "href")?,
-                inherit_namespace: token_attribute(node, "ns"),
+                inherit_namespace: context.ns.clone(),
                 context,
             })
         }
@@ -679,7 +663,7 @@ fn xml_name_class(node: Node<'_, '_>, context: Context) -> Result<NameClass, Par
     match node.tag_name().name() {
         "name" => {
             require_no_child_elements(node, &[])?;
-            let raw = node.text().unwrap_or_default().trim().to_owned();
+            let raw = node.text().unwrap_or_default().trim_ascii().to_owned();
             let (lexical, namespace) = resolve_name_lexical(
                 raw,
                 token_attribute(node, "ns"),
@@ -802,7 +786,7 @@ fn xml_grammar_item(node: Node<'_, '_>, context: Context) -> Result<GrammarItem,
             reject_unknown_attributes(node, &["href"])?;
             Ok(GrammarItem::Include {
                 href: required_attribute(node, "href")?,
-                inherit_namespace: token_attribute(node, "ns"),
+                inherit_namespace: context.ns.clone(),
                 body: xml_grammar_item_seq(rng_children(node), &context)?,
                 context,
             })
@@ -833,15 +817,12 @@ struct CompactParser {
 }
 
 impl CompactParser {
-    /// `inherited_default_namespace`: seeds this file's starting `default
-    /// namespace` — the compact-syntax `include`/`externalRef` inheritance
-    /// fallback (see [`parse_with_inherited_ns`]'s doc comment). A `default
-    /// namespace = "..."` declaration later in *this* file's own text still
-    /// overrides it, same as any other declaration shadowing an inherited
-    /// default.
-    fn new(source: &SchemaSource, inherited_default_namespace: Option<String>) -> Self {
+    /// `inherited_ns` seeds this file's `default namespace` (see
+    /// [`parse_with_inherited_ns`]); a declaration in the file itself
+    /// overrides it.
+    fn new(source: &SchemaSource, inherited_ns: Option<String>) -> Self {
         let mut context = initial_context(source, None, None);
-        context.default_namespace = inherited_default_namespace;
+        context.default_namespace = inherited_ns;
         context
             .namespaces
             .insert("xml".into(), "http://www.w3.org/XML/1998/namespace".into());
@@ -909,7 +890,7 @@ impl CompactParser {
             // explicit `PREFIX:name` in the same file (MathML's
             // `mathml3-common.rnc`: `default namespace m = "..."`, then
             // `m:something` elsewhere) fails to resolve.
-            let prefix = if matches!(self.peek(), Token::Word(_)) {
+            let prefix = if self.peek_identifier() {
                 Some(self.identifier()?)
             } else {
                 None
@@ -968,6 +949,7 @@ impl CompactParser {
                 });
                 continue;
             }
+            let is_start = self.peek_word("start");
             let name = self.identifier()?;
             let combine = if self.peek_symbol('|') {
                 self.symbol('|')?;
@@ -982,7 +964,7 @@ impl CompactParser {
                 None
             };
             let body = vec![self.pattern()?];
-            if name == "start" {
+            if is_start {
                 items.push(GrammarItem::Start { combine, body });
             } else {
                 items.push(GrammarItem::Define {
@@ -1140,6 +1122,9 @@ impl CompactParser {
                 namespace: None,
                 context: Arc::new(self.context.clone()),
             });
+        }
+        if matches!(self.peek(), Token::Quoted(_)) {
+            return Ok(Pattern::Ref(self.identifier()?));
         }
         let name = self.identifier()?;
         if matches!(self.peek(), Token::String(_)) {
@@ -1314,14 +1299,17 @@ impl CompactParser {
     }
     /// `word` followed by a string literal `href` and an optional `inherit
     /// = prefix` — the pairing both `external`'s and `include`'s syntax
-    /// share.
+    /// share. Without the clause the referenced file inherits this file's
+    /// `default namespace`.
     fn href_and_inherit_namespace(
         &mut self,
         word: &str,
     ) -> Result<(String, Option<String>), ParseError> {
         self.word(word)?;
         let href = self.string()?;
-        let inherit_namespace = self.inherit_namespace()?;
+        let inherit_namespace = self
+            .inherit_namespace()?
+            .or_else(|| self.context.default_namespace.clone());
         Ok((href, inherit_namespace))
     }
     fn datatype_parts(&self, name: String) -> (String, Option<String>) {
@@ -1425,10 +1413,13 @@ impl CompactParser {
             None => Err(ParseError::new(format!("expected {description}"))),
         }
     }
+    fn peek_identifier(&self) -> bool {
+        matches!(self.peek(), Token::Word(_) | Token::Quoted(_))
+    }
     fn identifier(&mut self) -> Result<String, ParseError> {
         self.expect_token(
             |token| match token {
-                Token::Word(value) => Some(value.clone()),
+                Token::Word(value) | Token::Quoted(value) => Some(value.clone()),
                 _ => None,
             },
             "identifier",
@@ -1451,7 +1442,7 @@ impl CompactParser {
         }
     }
     fn looks_like_definition(&self) -> bool {
-        matches!(self.peek(), Token::Word(_))
+        self.peek_identifier()
             && matches!(
                 self.tokens.get(self.position + 1),
                 Some(Token::Symbol('=')) | Some(Token::Symbol('|')) | Some(Token::Symbol('&'))
@@ -1462,6 +1453,9 @@ impl CompactParser {
 #[derive(Clone, Debug)]
 enum Token {
     Word(String),
+    /// `\name` (`quotedIdentifier` in the compact syntax), without its
+    /// backslash: always an identifier, never a keyword.
+    Quoted(String),
     String(String),
     Symbol(char),
     End,
@@ -1473,7 +1467,7 @@ fn lex(input: &str) -> Result<Vec<Token>, String> {
     let mut chars = input.chars().peekable();
     while let Some(character) = chars.next() {
         match character {
-            whitespace if whitespace.is_whitespace() => {}
+            whitespace if whitespace.is_ascii_whitespace() => {}
             '#' => {
                 while matches!(chars.peek(), Some(value) if *value != '\n') {
                     chars.next();
@@ -1534,11 +1528,17 @@ fn lex(input: &str) -> Result<Vec<Token>, String> {
                 // is the standalone `except` operator token — this matches
                 // the Compact Syntax spec's longest-match tokenization rule.
                 let mut value = String::from(character);
-                while matches!(chars.peek(), Some(next) if !next.is_whitespace() && !"{}()[],|&?*+=\"'#".contains(*next))
+                while matches!(chars.peek(), Some(next) if !next.is_ascii_whitespace() && !"{}()[],|&?*+=\"'#".contains(*next))
                 {
                     value.push(chars.next().unwrap());
                 }
-                tokens.push(Token::Word(value));
+                tokens.push(match value.strip_prefix('\\') {
+                    Some(name) if is_valid_ncname(name) => Token::Quoted(name.to_owned()),
+                    Some(name) => {
+                        return Err(format!("expected a name after `\\`, found `{name}`"));
+                    }
+                    None => Token::Word(value),
+                });
             }
         }
     }
@@ -1644,6 +1644,50 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    /// `\name` is the name `name`, not a name with a backslash, and never a
+    /// keyword. Before, the backslash stayed in the name: `element \list`
+    /// (MathML 3's `mathml3-content.rnc`) matched no document, and a
+    /// `\start` definition was a pattern nobody could reference as `start`.
+    #[test]
+    fn compact_parser_reads_quoted_identifiers() {
+        let parsed = |text: &str| parse(&source(text, SchemaSyntax::Compact));
+        for (quoted, plain) in [
+            (
+                "start = a\na = element \\list { attribute \\text { text } }",
+                "start = a\na = element list { attribute text { text } }",
+            ),
+            (
+                "start = \\a\n\\a = element b { empty }",
+                "start = a\na = element b { empty }",
+            ),
+            (
+                "start = \\a\na = element b { empty }\n\\a |= element c { empty }",
+                "start = a\na = element b { empty }\na |= element c { empty }",
+            ),
+        ] {
+            assert_eq!(parsed(quoted).unwrap(), parsed(plain).unwrap(), "{quoted}");
+        }
+        let Root::Grammar(grammar) = parsed("start = \\start\n\\start = \\empty\n\\empty = empty")
+            .unwrap()
+            .root
+        else {
+            panic!("expected a grammar")
+        };
+        assert!(matches!(
+            &grammar.items[..],
+            [
+                GrammarItem::Start { .. },
+                GrammarItem::Define { name: start, .. },
+                GrammarItem::Define { name: empty, .. },
+            ] if start == "start" && empty == "empty"
+        ));
+        for invalid in ["\\ a", "\\", "\\m:a", "\\1"] {
+            let text =
+                format!("namespace m = \"urn:m\"\nstart = {invalid}\na = element a {{ empty }}");
+            assert!(parsed(&text).is_err(), "{invalid}");
+        }
     }
 
     #[test]
@@ -1783,6 +1827,31 @@ mod tests {
         };
         assert_eq!(lexical, "bar");
         assert_eq!(namespace.as_deref(), Some("urn:html"));
+    }
+
+    /// §4.2 trims XML's whitespace from names, and the compact syntax
+    /// separates tokens by it. A no-break space is neither.
+    #[test]
+    fn a_no_break_space_is_not_whitespace_in_a_schema() {
+        const RNG: &str = "xmlns=\"http://relaxng.org/ns/structure/1.0\"";
+        for (space, valid) in [(" ", true), ("\n", true), ("\u{a0}", false)] {
+            for (text, syntax) in [
+                (
+                    format!("<element {RNG} name=\"{space}a\"><empty/></element>"),
+                    SchemaSyntax::Xml,
+                ),
+                (
+                    format!("<element {RNG}><name>{space}a</name><empty/></element>"),
+                    SchemaSyntax::Xml,
+                ),
+                (
+                    format!("element{space}a {{ empty }}"),
+                    SchemaSyntax::Compact,
+                ),
+            ] {
+                assert_eq!(parse(&source(&text, syntax)).is_ok(), valid, "{text:?}");
+            }
+        }
     }
 
     #[test]

@@ -8,6 +8,13 @@ Reads a RELAX NG schema (compact and XML syntax), simplifies it and validates in
 Brzozowski derivatives. Norm: the RELAX NG Specification. The core contains no XML parser;
 instances come in through the `Element` trait (tree) or as events (`StreamValidator`).
 
+## Schemas in several files
+
+`include` and `external` (`externalRef` in the XML syntax) are read through the caller's
+`SchemaResolver`. A referenced file inherits the namespace in force at the reference: the one
+`inherit = prefix` names, else the `default namespace` (`ns` in the XML syntax). It applies to names
+the file gives no namespace of their own, and the two files may use different syntaxes.
+
 ## Streaming validation
 
 `StreamValidator` validates a document from events, without the caller building an `Element`
@@ -26,10 +33,10 @@ let findings = v.finish()?; // Vec<ValidationError<L>>, empty = valid
 
 | Event | Derivative step |
 |---|---|
-| `start_element(name, attributes, bindings, location)` | `startTagOpen` (derivative of the parent pattern by the name; determines the content of the child), then `attDeriv` per attribute (unordered); `startTagClose` is implicit: the child content starts with the remaining pattern |
+| `start_element(name, attributes, bindings, location)` | `startTagOpen` (every way the parent pattern allows a child of that name: its content and what may follow it), then `attDeriv` per attribute (unordered); `startTagClose` is implicit: the child content starts with the remaining pattern |
 | `text(&str)` | collected in the frame of the open element |
 | next `start_element` / `end_element` | the collected text is derived as **one** text node (`textDeriv`) |
-| `end_element` | derive remaining text, then the nullable check (`endTag`); otherwise `MissingContent` |
+| `end_element` | derive remaining text, then the nullable check (`endTag`); otherwise `MissingContent`. The parent moves on to what may follow the child |
 | `finish` | checks that exactly one root element was complete |
 
 Attributes arrive bundled with `start_element`, not as separate events: a pull parser delivers
@@ -44,19 +51,25 @@ them with the start tag anyway, and so there is no state "tag open, attributes i
 - Whitespace only (§6.2.7, weak match): next to other children it is not derived. "Next to other
   children" means that an earlier child existed or that a child starts right after it. This is
   the tree path's criterion `child count > 1`, only without looking ahead to the end of the
-  element. An element whose only child is a whitespace run is offered that run as before.
+  element. An element whose only child is a whitespace run is offered that run, and also matches
+  a pattern for no content.
+- Whitespace is ASCII whitespace, here as in datatypes and in schemas: XML's four characters and the
+  form feed, which no XML document can contain. A no-break space is text like any other.
 - Text that does not match is `UnexpectedText`, except for whitespace when nothing in the pattern
   asks for text (`wants_text`), identical to the tree path.
 
 ### State
 
-One frame per open element: remaining pattern (interned, `Id`), datatype context (namespace
-bindings), location, buffered text, child counter. In addition the path of element names, the
+One frame per open element: remaining patterns (interned, `Id`), datatype context (namespace
+bindings), location, buffered text, child counter. There is more than one remaining pattern only
+where the schema allows several elements of the same name with different followers: which of them
+a child is shows only in its attributes and content, so what may follow it is decided at its end
+tag. Their number is bounded by the schema, not by the nesting depth. In addition the path of element names, the
 list of findings and a counter for skipped subtrees. Memory grows with nesting depth, findings,
 the length of the longest undivided text run and the pattern interner of the schema, not with the
-size of the document. (The interner grows with the number of distinct patterns that occur; the
-memo of attribute derivatives keeps at most 1,024 distinct values per pattern and attribute name,
-so unique ids or URLs do not add up.)
+size of the document. (The interner grows with the number of distinct patterns that occur. An
+attribute whose content is `text` is derived once per name; for the others, the memo keeps at most
+1,024 distinct values per pattern and attribute name. So unique ids or URLs do not add up.)
 
 ### Measured
 
@@ -76,6 +89,9 @@ elements. (Before the attribute memo was capped, the same run peaked at 487 MiB 
 Moving the tree path onto the push core changed neither number: before and after, median of 10
 runs on one machine, the tree run took 0.35 s (building the tree included) and peaked at 185 MiB,
 the push run 0.25 s.
+
+Deriving an attribute whose content is `text` once per name halved the push run: before and after,
+median of 9 runs on one machine, it took 0.40 s and 0.20 s, and its peak fell below 0.1 MiB.
 
 ### Positions
 

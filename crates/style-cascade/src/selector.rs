@@ -8,8 +8,8 @@
 //! bundesregierung.de). auditmysite fragte dafür `querySelectorAll`; hier
 //! steht dieselbe Frage ohne Browser.
 //!
-//! Drei Antworten, nicht zwei: Was dieser Abgleich nicht versteht (`:has()`,
-//! Namensräume), ist [`Match::Unknown`]. Eine
+//! Drei Antworten, nicht zwei: Was dieser Abgleich nicht versteht (Namensräume,
+//! `:has()` in `:has()`), ist [`Match::Unknown`]. Eine
 //! Regel behandelt das wie einen Match — lieber ein Hinweis zu viel als
 //! eine stille Lücke.
 //!
@@ -17,7 +17,7 @@
 //! gelten als erfüllt: `.card:hover` trifft, wo `.card` steht. So rechnete
 //! auch auditmysite.
 
-use a11y_dom::{Document, Node, NodeId, NodeKind, self_and_descendants};
+use a11y_dom::{Document, Node, NodeId, NodeKind, descendants, self_and_descendants};
 
 /// Ergebnis eines Abgleichs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -139,6 +139,9 @@ enum Einfach {
         gross_klein_egal: bool,
     },
     Nicht(Vec<Komplex>),
+    /// `:has()`: relative Selektoren, jeder mit dem Kombinator, der ihn an das
+    /// Bezugselement bindet.
+    Hat(Vec<(Kombinator, Komplex)>),
     Eines(Vec<Komplex>),
     /// `:where()`: trifft wie `:is()`, zählt aber nichts zur Spezifität.
     Wo(Vec<Komplex>),
@@ -150,6 +153,7 @@ enum Einfach {
     ErstesKind,
     LetztesKind,
     EinzigesKind,
+    OnlyOfType,
     Leer,
     /// `:nth-child(an+b [of S])`, `:nth-last-child`, `:nth-of-type`,
     /// `:nth-last-of-type`.
@@ -168,6 +172,11 @@ enum Einfach {
     /// Tailwind v4 schreibt sein Theme als `:root, :host { … }`.
     Nie,
     Unbekannt,
+    /// Ein nicht lesbares `:where()`: unbestimmt, zählt aber sicher nichts.
+    UnknownWhere,
+    /// Ein nicht lesbares Argument, das die Spezifität bestimmt (`:is()`,
+    /// `:not()`, `:has()`, `of S`).
+    UnreadArgument,
 }
 
 type Zusammengesetzt = Vec<Einfach>;
@@ -180,6 +189,16 @@ struct Komplex {
 }
 
 /// Eine Selektorliste. `None`, wenn sie sich nicht lesen ließ.
+fn relative(text: &str) -> Option<Vec<(Kombinator, Komplex)>> {
+    let mut p = Leser {
+        z: text.chars().collect(),
+        i: 0,
+    };
+    let l = p.relative_liste()?;
+    p.leer();
+    (p.i == p.z.len()).then_some(l)
+}
+
 fn liste(text: &str) -> Option<Vec<Komplex>> {
     let mut p = Leser {
         z: text.chars().collect(),
@@ -256,6 +275,30 @@ impl Leser {
             if self.sieh() == Some(',') {
                 self.i += 1;
                 out.push(self.komplex()?);
+            } else {
+                return Some(out);
+            }
+        }
+    }
+
+    /// Eine Liste relativer Selektoren (`:has(> a, + b, c d)`).
+    fn relative_liste(&mut self) -> Option<Vec<(Kombinator, Komplex)>> {
+        let mut out = Vec::new();
+        loop {
+            self.leer();
+            let k = match self.sieh() {
+                Some('>') => Kombinator::Kind,
+                Some('+') => Kombinator::Nachbar,
+                Some('~') => Kombinator::Geschwister,
+                _ => Kombinator::Nachfahre,
+            };
+            if k != Kombinator::Nachfahre {
+                self.i += 1;
+            }
+            out.push((k, self.komplex()?));
+            self.leer();
+            if self.sieh() == Some(',') {
+                self.i += 1;
             } else {
                 return Some(out);
             }
@@ -403,11 +446,19 @@ impl Leser {
         let argument = if self.sieh() == Some('(') {
             self.i += 1;
             let start = self.i;
+            // Klammern in Zeichenketten, Attributklammern und Escapes
+            // schließen das Argument nicht.
             let mut tiefe = 1;
+            let mut anfuehrung = None;
             while let Some(c) = self.sieh() {
-                match c {
-                    '(' => tiefe += 1,
-                    ')' => {
+                match (anfuehrung, c) {
+                    (_, '\\') => self.i += 1,
+                    (Some(q), _) if c == q => anfuehrung = None,
+                    (Some(_), _) => {}
+                    (None, '"' | '\'') => anfuehrung = Some(c),
+                    (None, '(' | '[') => tiefe += 1,
+                    (None, ']') => tiefe -= 1,
+                    (None, ')') => {
                         tiefe -= 1;
                         if tiefe == 0 {
                             break;
@@ -417,7 +468,7 @@ impl Leser {
                 }
                 self.i += 1;
             }
-            let arg: String = self.z[start..self.i].iter().collect();
+            let arg: String = self.z[start..self.i.min(self.z.len())].iter().collect();
             self.i += 1;
             Some(arg)
         } else {
@@ -427,10 +478,15 @@ impl Leser {
             return Some(Einfach::PseudoElement);
         }
         Some(match (name.as_str(), argument) {
-            ("not", Some(a)) => liste(&a).map_or(Einfach::Unbekannt, Einfach::Nicht),
-            ("where", Some(a)) => liste(&a).map_or(Einfach::Unbekannt, Einfach::Wo),
+            ("not", Some(a)) => liste(&a).map_or(Einfach::UnreadArgument, Einfach::Nicht),
+            // `:has()` in `:has()` ist ungültig (Selectors 4 §4.5).
+            ("has", Some(a)) if !a.to_ascii_lowercase().contains(":has(") => {
+                relative(&a).map_or(Einfach::UnreadArgument, Einfach::Hat)
+            }
+            ("has", Some(_)) => Einfach::UnreadArgument,
+            ("where", Some(a)) => liste(&a).map_or(Einfach::UnknownWhere, Einfach::Wo),
             ("is" | "matches" | "-webkit-any" | "-moz-any", Some(a)) => {
-                liste(&a).map_or(Einfach::Unbekannt, Einfach::Eines)
+                liste(&a).map_or(Einfach::UnreadArgument, Einfach::Eines)
             }
             ("root", None) => Einfach::Wurzel,
             ("host", _) | ("host-context", Some(_)) => Einfach::Nie,
@@ -440,10 +496,7 @@ impl Leser {
             ("empty", None) => Einfach::Leer,
             ("first-of-type", None) => nth_typ(0, 1, false),
             ("last-of-type", None) => nth_typ(0, 1, true),
-            ("only-of-type", None) => Einfach::Eines(vec![Komplex {
-                subjekt: vec![nth_typ(0, 1, false), nth_typ(0, 1, true)],
-                davor: Vec::new(),
-            }]),
+            ("only-of-type", None) => Einfach::OnlyOfType,
             ("nth-child", Some(a)) => nth(&a, false, false, true),
             ("nth-last-child", Some(a)) => nth(&a, true, false, true),
             ("nth-of-type", Some(a)) => nth(&a, false, true, false),
@@ -518,7 +571,7 @@ fn nth(arg: &str, letzter: bool, typ: bool, von_erlaubt: bool) -> Einfach {
             typ,
             von: Some(l),
         },
-        Some(None) => Einfach::Unbekannt,
+        Some(None) => Einfach::UnreadArgument,
         None => Einfach::Nth {
             a,
             b,
@@ -582,6 +635,7 @@ fn einfach<'a, N: Node<'a>>(n: N, e: &Einfach, m: Mode) -> Match {
             })
         }
         Einfach::Nicht(l) => komplex_liste(n, l, m).nicht(),
+        Einfach::Hat(l) => hat(n, l, m),
         Einfach::Eines(l) | Einfach::Wo(l) => komplex_liste(n, l, m),
         Einfach::Wurzel => ja(n.parent().is_none_or(|p| p.kind() != NodeKind::Element)),
         Einfach::ErstesKind => ja(geschwister_davor(n).is_empty()),
@@ -590,6 +644,8 @@ fn einfach<'a, N: Node<'a>>(n: N, e: &Einfach, m: Mode) -> Match {
             .and_then(|p| elementkinder(p).last())
             .is_some_and(|l| l.id() == n.id())),
         Einfach::EinzigesKind => ja(n.parent().is_some_and(|p| elementkinder(p).count() == 1)),
+        Einfach::OnlyOfType => nth_abgleich(n, 0, 1, false, true, None, m)
+            .und(nth_abgleich(n, 0, 1, true, true, None, m)),
         Einfach::Leer => ja(n.children().all(|k| {
             k.kind() != NodeKind::Element && (k.kind() != NodeKind::Text || k.text().is_empty())
         })),
@@ -606,7 +662,7 @@ fn einfach<'a, N: Node<'a>>(n: N, e: &Einfach, m: Mode) -> Match {
         // nie das Ursprungselement – in jedem Modus.
         Einfach::PseudoElement => Match::No,
         Einfach::Zustand(z) => zustand(n, z, m),
-        Einfach::Unbekannt => Match::Unknown,
+        Einfach::Unbekannt | Einfach::UnknownWhere | Einfach::UnreadArgument => Match::Unknown,
     }
 }
 
@@ -936,15 +992,73 @@ fn zustand<'a, N: Node<'a>>(n: N, z: &str, m: Mode) -> Match {
     }
 }
 
+/// `:has()`. Das linke Ende jedes relativen Selektors hängt mit seinem
+/// Kombinator am Bezugselement (Selectors 4 §4.5).
+fn hat<'a, N: Node<'a>>(n: N, l: &[(Kombinator, Komplex)], m: Mode) -> Match {
+    l.iter()
+        .map(|(k, kx)| {
+            let kandidaten: Vec<N> = match k {
+                Kombinator::Kind if kx.davor.is_empty() => elementkinder(n).collect(),
+                Kombinator::Kind | Kombinator::Nachfahre => descendants(n)
+                    .filter(|d| d.kind() == NodeKind::Element)
+                    .collect(),
+                Kombinator::Nachbar | Kombinator::Geschwister => {
+                    let folgende = n
+                        .parent()
+                        .into_iter()
+                        .flat_map(elementkinder)
+                        .skip_while(|c| c.id() != n.id())
+                        .skip(1);
+                    if !kx.davor.is_empty() {
+                        folgende
+                            .flat_map(self_and_descendants)
+                            .filter(|d| d.kind() == NodeKind::Element)
+                            .collect()
+                    } else if *k == Kombinator::Nachbar {
+                        folgende.take(1).collect()
+                    } else {
+                        folgende.collect()
+                    }
+                }
+            };
+            let anker = Some((*k, n.id()));
+            kandidaten
+                .into_iter()
+                .map(|c| komplex_ab(c, kx, anker, m))
+                .fold(Match::No, Match::oder)
+        })
+        .fold(Match::No, Match::oder)
+}
+
 fn zusammen<'a, N: Node<'a>>(n: N, z: &Zusammengesetzt, m: Mode) -> Match {
     z.iter().fold(Match::Yes, |t, e| t.und(einfach(n, e, m)))
 }
 
+/// Steht `n` in der Beziehung `k` zum Element `anker` links von ihm?
+fn verwandt<'a, N: Node<'a>>(n: N, k: Kombinator, anker: NodeId) -> bool {
+    match k {
+        Kombinator::Kind => n.parent().is_some_and(|p| p.id() == anker),
+        Kombinator::Nachfahre => a11y_dom::ancestors(n).any(|p| p.id() == anker),
+        Kombinator::Nachbar => geschwister_davor(n).last().is_some_and(|g| g.id() == anker),
+        Kombinator::Geschwister => geschwister_davor(n).iter().any(|g| g.id() == anker),
+    }
+}
+
 /// Gleicht `rest` (von rechts nach links) ab, ausgehend von `n`, das schon
-/// zum zusammengesetzten Selektor rechts davon passt.
-fn kette<'a, N: Node<'a>>(n: N, rest: &[(Kombinator, Zusammengesetzt)], m: Mode) -> Match {
+/// zum zusammengesetzten Selektor rechts davon passt. Mit `anker` (`:has()`)
+/// muss das linke Ende in der genannten Beziehung zu ihm stehen.
+fn kette<'a, N: Node<'a>>(
+    n: N,
+    rest: &[(Kombinator, Zusammengesetzt)],
+    anker: Option<(Kombinator, NodeId)>,
+    m: Mode,
+) -> Match {
     let Some(((k, z), weiter)) = rest.split_first() else {
-        return Match::Yes;
+        return if anker.is_none_or(|(k, a)| verwandt(n, k, a)) {
+            Match::Yes
+        } else {
+            Match::No
+        };
     };
     let kandidaten: Vec<N> = match k {
         Kombinator::Kind => n
@@ -960,16 +1074,25 @@ fn kette<'a, N: Node<'a>>(n: N, rest: &[(Kombinator, Zusammengesetzt)], m: Mode)
     };
     kandidaten
         .into_iter()
-        .map(|c| zusammen(c, z, m).und(kette(c, weiter, m)))
+        .map(|c| zusammen(c, z, m).und(kette(c, weiter, anker, m)))
         .fold(Match::No, Match::oder)
 }
 
-fn komplex<'a, N: Node<'a>>(n: N, k: &Komplex, m: Mode) -> Match {
+fn komplex_ab<'a, N: Node<'a>>(
+    n: N,
+    k: &Komplex,
+    anker: Option<(Kombinator, NodeId)>,
+    m: Mode,
+) -> Match {
     let t = zusammen(n, &k.subjekt, m);
     if t == Match::No {
         return t;
     }
-    t.und(kette(n, &k.davor, m))
+    t.und(kette(n, &k.davor, anker, m))
+}
+
+fn komplex<'a, N: Node<'a>>(n: N, k: &Komplex, m: Mode) -> Match {
+    komplex_ab(n, k, None, m)
 }
 
 fn komplex_liste<'a, N: Node<'a>>(n: N, l: &[Komplex], m: Mode) -> Match {
@@ -1012,15 +1135,68 @@ fn spez_einfach(e: &Einfach) -> Specificity {
         | Einfach::LetztesKind
         | Einfach::EinzigesKind
         | Einfach::Leer
+        | Einfach::OnlyOfType
         | Einfach::Nie
-        | Einfach::Unbekannt => Specificity(0, 1, 0),
+        | Einfach::Unbekannt
+        | Einfach::UnreadArgument => Specificity(0, 1, 0),
         Einfach::Nth { von, .. } => {
             Specificity(0, 1, 0).plus(von.as_deref().map(spez_liste).unwrap_or_default())
         }
         Einfach::Typ(_) | Einfach::PseudoElement => Specificity(0, 0, 1),
         Einfach::Nicht(l) | Einfach::Eines(l) => spez_liste(l),
-        Einfach::Wo(_) | Einfach::Erfuellt => Specificity::default(),
+        Einfach::Hat(l) => l
+            .iter()
+            .map(|(_, k)| spez_komplex(k))
+            .max()
+            .unwrap_or_default(),
+        Einfach::Wo(_) | Einfach::UnknownWhere | Einfach::Erfuellt => Specificity::default(),
     }
+}
+
+/// Ob alle Argumente gelesen sind; `:where()` eingeschlossen.
+fn gelesen(k: &Komplex) -> bool {
+    all_compounds(k).all(|e| match e {
+        Einfach::UnknownWhere | Einfach::UnreadArgument => false,
+        Einfach::Nicht(l) | Einfach::Eines(l) | Einfach::Wo(l) => l.iter().all(gelesen),
+        Einfach::Hat(l) => l.iter().all(|(_, k)| gelesen(k)),
+        Einfach::Nth { von: Some(l), .. } => l.iter().all(gelesen),
+        _ => true,
+    })
+}
+
+/// Ob die Spezifität feststeht: Das Argument von `:where()` zählt nie.
+fn spez_sicher(k: &Komplex) -> bool {
+    all_compounds(k).all(|e| match e {
+        Einfach::UnreadArgument => false,
+        Einfach::Nicht(l) | Einfach::Eines(l) => l.iter().all(spez_sicher),
+        Einfach::Hat(l) => l.iter().all(|(_, k)| spez_sicher(k)),
+        Einfach::Nth { von: Some(l), .. } => l.iter().all(spez_sicher),
+        _ => true,
+    })
+}
+
+fn all_compounds(k: &Komplex) -> impl Iterator<Item = &Einfach> {
+    std::iter::once(&k.subjekt)
+        .chain(k.davor.iter().map(|(_, z)| z))
+        .flatten()
+}
+
+/// Ob ein Fokuszustand ein anderes Element als das Subjekt meint: links von
+/// einem Kombinator oder in `:has()`.
+fn focus_beyond(k: &Komplex, subject: bool) -> bool {
+    let compounds =
+        std::iter::once((&k.subjekt, subject)).chain(k.davor.iter().map(|(_, z)| (z, false)));
+    compounds
+        .flat_map(|(z, on_subject)| z.iter().map(move |e| (e, on_subject)))
+        .any(|(e, on_subject)| match e {
+            Einfach::Zustand(z) => !on_subject && z.starts_with("focus"),
+            Einfach::Nicht(l) | Einfach::Eines(l) | Einfach::Wo(l) => {
+                l.iter().any(|k| focus_beyond(k, on_subject))
+            }
+            Einfach::Hat(l) => l.iter().any(|(_, k)| focus_beyond(k, false)),
+            Einfach::Nth { von: Some(l), .. } => l.iter().any(|k| focus_beyond(k, false)),
+            _ => false,
+        })
 }
 
 /// Wonach sich ein Selektor indizieren lässt: das Auffälligste am Subjekt.
@@ -1058,6 +1234,21 @@ impl Selector {
     /// Die Spezifität; bei einer Liste die größte.
     pub fn specificity(&self) -> Specificity {
         self.0.as_deref().map(spez_liste).unwrap_or_default()
+    }
+
+    /// Ob die Spezifität feststeht. Bei einem unlesbaren Selektor oder
+    /// Argument ist [`Selector::specificity`] nur eine Untergrenze.
+    pub(crate) fn specificity_is_known(&self) -> bool {
+        self.0.as_deref().is_some_and(|l| l.iter().all(spez_sicher))
+    }
+
+    /// Ob ein Fokuszustand ein anderes Element als das Subjekt meint; `None`,
+    /// wenn ein Teil des Selektors nicht gelesen ist.
+    pub(crate) fn focus_beyond_subject(&self) -> Option<bool> {
+        let l = self.0.as_deref()?;
+        l.iter()
+            .all(gelesen)
+            .then(|| l.iter().any(|k| focus_beyond(k, true)))
     }
 
     /// Der Index-Schlüssel eines einzelnen Selektors; `None` bei einer Liste
@@ -1186,6 +1377,8 @@ mod tests {
         assert_eq!(s(":where(#a) b"), Specificity(0, 0, 1));
         assert_eq!(s(":is(#a, .b)"), Specificity(1, 0, 0));
         assert_eq!(s(":not(.x)"), Specificity(0, 1, 0));
+        assert_eq!(s("p:only-of-type"), Specificity(0, 1, 1));
+        assert_eq!(s("p:where(>)"), Specificity(0, 0, 1));
         assert!(Specificity(0, 2, 0) > Specificity(0, 1, 9));
     }
 
@@ -1241,8 +1434,27 @@ mod tests {
     }
 
     #[test]
+    fn has_prueft_nachfahren_kinder_und_geschwister() {
+        assert_eq!(t("article:has(a)"), Match::Yes);
+        assert_eq!(t("article:has(> a)"), Match::Yes);
+        assert_eq!(t("article:has(table)"), Match::No);
+        assert_eq!(t("main:has(> a)"), Match::No);
+        assert_eq!(t("main:has(a)"), Match::Yes);
+        assert_eq!(t("h2:has(+ a)"), Match::Yes);
+        assert_eq!(t("h2:has(~ a)"), Match::Yes);
+        assert_eq!(t("a:has(+ h2)"), Match::No);
+        assert_eq!(t("li:has(~ .aktiv)"), Match::Yes);
+        assert_eq!(t(".card:has(table, a[href])"), Match::Yes);
+        assert_eq!(t("main:has(article a)"), Match::Yes);
+        assert_eq!(t("main:has(> article a)"), Match::Yes);
+        assert_eq!(t("main:has(> a)"), Match::No);
+        assert_eq!(t("main:has(article table)"), Match::No);
+        assert_eq!(t(":not(:has(table))"), Match::Yes);
+    }
+
+    #[test]
     fn unbekanntes_ist_unbekannt() {
-        assert_eq!(t("article:has(a)"), Match::Unknown);
+        assert_eq!(t("article:has(a["), Match::Unknown);
         assert_eq!(t("li:nth-child(zwei)"), Match::Unknown);
         assert_eq!(t("svg|rect"), Match::Unknown);
         assert_eq!(t("a[href"), Match::Unknown);

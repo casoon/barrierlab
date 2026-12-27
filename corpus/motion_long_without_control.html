@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>A six second pulse without a control</title>
+    <style>
+        body { color: #111111; background: #ffffff; }
+        /* 3 runs of 2 s: ends by itself, but after more than five seconds */
+        .pulse { animation: pulse 2s ease-in-out 3; }
+        @keyframes pulse { from { opacity: 1; } to { opacity: 0.9; } }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>A six second pulse without a control</h1>
+        <p class="pulse">Sale ends today</p>
+    </main>
+</body>
+</html>

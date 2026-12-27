@@ -1,6 +1,6 @@
 [package]
 name = "pixel-diff"
-version = "0.1.0"
+version = "0.1.1"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -20,6 +20,11 @@ serde = ["dep:serde"]
 [dependencies]
 png = { version = "0.18", optional = true }
 serde = { workspace = true, optional = true }
+
+[[example]]
+name = "compare"
+required-features = ["png"]
+test = true
 
 [dev-dependencies]
 serde_json = { workspace = true }

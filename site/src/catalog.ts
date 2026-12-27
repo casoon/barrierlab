@@ -2,7 +2,7 @@
 //
 // Sentences follow the first paragraph of `docs/packages/<name>.md`; registries are the ones
 // the package is actually on (crates.io: every crate without `publish = false`; npm: the five
-// packages under `packages/`), checked 2026-12-11.
+// packages under `packages/`), checked 2026-12-27.
 
 import { url } from '@casoon/pages-theme/url';
 
@@ -222,8 +222,8 @@ const groups: Group[] = [
         name: 'web-checks',
         crate: true,
         purpose: {
-          en: 'robots.txt, meta lengths, Open Graph and Twitter Cards, structured data, hreflang.',
-          de: 'robots.txt, Meta-Längen, Open Graph und Twitter Cards, strukturierte Daten, hreflang.',
+          en: 'robots.txt and AI crawler policy, sitemaps, meta lengths, Open Graph and Twitter Cards, structured data, hreflang.',
+          de: 'robots.txt und KI-Crawler, Sitemaps, Meta-Längen, Open Graph und Twitter Cards, strukturierte Daten, hreflang.',
         },
       },
       {

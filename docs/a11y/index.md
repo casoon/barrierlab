@@ -22,9 +22,10 @@ rule set serves three surfaces with identical rule IDs and identical JSON:
 | [`accname`](https://docs.rs/accname) | WAI-ARIA accessible name and role computation |
 | [`a11y-rules`](https://docs.rs/a11y-rules) | The rules, generic over the document model |
 
-All four are on crates.io and are versioned in lockstep. Planned but not yet
-available is `a11y-conformance`: a shared fixture corpus that keeps the three surfaces from
-drifting apart.
+All four are on crates.io and are versioned in lockstep. A shared fixture corpus keeps the
+three surfaces from drifting apart:
+[`a11y-corpus`](https://github.com/casoon/barrierlab/tree/main/crates/a11y-corpus) in the
+repository, not published to crates.io.
 
 ## Where it stops
 

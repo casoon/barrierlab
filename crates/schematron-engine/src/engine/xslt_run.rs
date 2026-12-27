@@ -98,11 +98,14 @@ fn run<'n, N: Node<'n>>(
                     .iter()
                     .map(Atomic::to_xpath_string)
                     .collect();
-                out.push(Item::Atomic(Atomic::String(
+                // XSLT 2.0 makes a text node here, which atomizes to xs:untypedAtomic: a declared
+                // function or variable type then casts it (XPath 2.0 3.1.5.2), so a "true" from
+                // `<xsl:value-of>` in an `as="xs:boolean"` function becomes a boolean.
+                out.push(Item::Atomic(Atomic::Untyped(
                     parts.join(separator.as_deref().unwrap_or(" ")),
                 )));
             }
-            Instruction::Text(text) => out.push(Item::Atomic(Atomic::String(text.clone()))),
+            Instruction::Text(text) => out.push(Item::Atomic(Atomic::Untyped(text.clone()))),
             Instruction::If { test, body } => {
                 if test_of(env, test, scope, depth)? {
                     out.extend(run(env, body, &mut Scope::new(Some(scope)), depth)?);

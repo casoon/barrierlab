@@ -64,7 +64,7 @@
            compare the resolved count with the token count. -->
       <let name="tokens" value="normalize-space(@headers)"/>
       <assert id="tables.headers-ref-th" role="error"
-        test="count(id(@headers)[self::h:th and ancestor::h:table[1] = $table]) = string-length($tokens) - string-length(translate($tokens, ' ', '')) + 1">
+        test="count(id(@headers)[self::h:th and count(ancestor::h:table[1] | $table) = 1]) = string-length($tokens) - string-length(translate($tokens, ' ', '')) + 1">
         The "headers" attribute on the element refers to an ID, but there is no "th" element with that ID in the same table.
       </assert>
     </rule>
@@ -93,7 +93,7 @@
     empty.
   -->
   <pattern id="tables-row-width-vs-column-markup">
-    <rule context="h:tr[ancestor::h:table[1]/h:colgroup]">
+    <rule context="h:tr[ancestor::h:table[1]/h:colgroup and ancestor::*[self::h:table or self::h:template][1][self::h:table]]">
       <let name="table" value="ancestor::h:table[1]"/>
       <let name="row-width"
         value="count(h:td[not(@colspan)]) + count(h:th[not(@colspan)]) + sum(h:td/@colspan) + sum(h:th/@colspan)"/>
@@ -126,7 +126,7 @@
       (a parenthesized node-set expression's `[1]` IS whole-set
       position, unlike a bare location step's).
     -->
-    <rule context="h:tr[not(ancestor::h:table[1]/h:colgroup)]">
+    <rule context="h:tr[not(ancestor::h:table[1]/h:colgroup) and ancestor::*[self::h:table or self::h:template][1][self::h:table]]">
       <let name="table" value="ancestor::h:table[1]"/>
       <let name="first-row"
         value="($table/h:tr | $table/h:thead/h:tr | $table/h:tbody/h:tr | $table/h:tfoot/h:tr)[1]"/>

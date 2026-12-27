@@ -153,7 +153,7 @@ fn is_navigation<'a, N: Node<'a>>(n: N) -> bool {
 /// `REVIEW` statt auditmysites Verstoß: 2.4.8 lässt sich auch mit Titel,
 /// Überschriften oder einer Sitemap erfüllen, und auf einer Startseite ist der
 /// Ort selbsterklärend. Der Brotkrumenpfad wird wie in auditmysite am Wort
-/// „breadcrumb" im `aria-label` erkannt; `aria-current="true"` zählt nicht,
+/// für den Pfad im `aria-label` der Navigation erkannt; `aria-current="true"` zählt nicht,
 /// weil es auch Karussellpunkte markiert (t-online.de). Beleg: Die Startseiten
 /// von spiegel.de, zeit.de und tagesschau.de lösen den Hinweis aus, die
 /// Unterseiten von gov.uk und bundesregierung.de mit Brotkrumenpfad nicht.
@@ -163,8 +163,20 @@ pub(crate) fn location<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Findi
     let place_shown = elements(doc).any(|n| {
         n.attr("aria-current")
             .is_some_and(|v| v.trim().eq_ignore_ascii_case("page"))
-            || n.attr("aria-label")
-                .is_some_and(|l| l.to_ascii_lowercase().contains("breadcrumb"))
+            || n.attr("aria-label").is_some_and(|label| {
+                let name = label.trim().to_lowercase();
+                name.contains("breadcrumb")
+                    || (is_navigation(n)
+                        && matches!(
+                            name.as_str(),
+                            "brotkrumen"
+                                | "brotkrumennavigation"
+                                | "brotkrumen-navigation"
+                                | "fil d’ariane"
+                                | "fil d'ariane"
+                                | "migas de pan"
+                        ))
+            })
     });
     if with_navigation && !place_shown {
         out.push(

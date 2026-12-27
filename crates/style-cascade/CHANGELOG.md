@@ -5,6 +5,55 @@ Alle nennenswerten Änderungen an `style-cascade` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-26
+
+### Fixed
+
+- **Verläufe:** `gradient_stops` nimmt die dunkelste Stelle zwischen zwei deckenden Stufen auf, wenn sie dunkler ist als beide. Schwarzer Text auf `linear-gradient(red, cyan)` galt als bestanden (5,2:1 an den Stufen und in der Mitte), obwohl er dazwischen nur 4:1 erreicht; er ist jetzt ein Prüfhinweis. Umgekehrt gilt heller Text dort nicht mehr sicher als verfehlt. Nur für Verläufe, die in sRGB interpolieren (casoon/barrierlab#349).
+
+## [0.5.0] - 2026-12-25
+
+### Breaking
+
+- **Abhängigkeiten:** baut auf `stylesheet-parse` 0.2, `media-query-parse` 0.3 und `a11y-dom` 0.32, deren Typen in der öffentlichen API stehen.
+
+### Added
+
+- **Selektoren:** `:has()` wird abgeglichen (relative Selektoren mit Nachfahre, `>`, `+`, `~`; Spezifität des spezifischsten Arguments). In Ketten (`:has(> a b)`) hängt das linke Ende mit seinem Kombinator am Bezugselement. `:has()` in `:has()` ist unbestimmt (casoon/barrierlab#368).
+- **Herkunft bei Importen:** `expand_imports` schreibt die URL des `@import` als `StyleRule::source` an die eingesetzten Regeln, deren Positionen in der importierten Datei zählen.
+
+### Fixed
+
+- **Zweites Dokument:** Eine Kaskade, die nacheinander oder abwechselnd nach mehreren Dokumenten gefragt wird, liefert nicht mehr die Werte des ersten. Voraussetzung ist `Node::document_identity`; ohne sie gehört eine Kaskade weiter zu einem Dokument (casoon/barrierlab#375).
+- **Anfangswert:** `font-size: initial` ist `medium` (16 px) und `font-weight: initial` ist `normal` (400), nicht mehr der Elternwert; `specified` meldet dafür `Set` statt `Unset`.
+- **Kurzschreibweisen:** In `border` und `outline` ist eine Rechenfunktion wie `calc()` die Breite, nicht die Farbe.
+- **Fokus:** `focus_indicator` meldet `Unknown` statt `Removed`, wenn ein Fokuszustand in `:has()` steht oder in `:is()`/`:not()`/`:where()` ein anderes Element als das Subjekt meint, und ebenso, wenn statt des Elements ein Vorfahre mit `:focus-within` sein Aussehen ändert.
+- **SVG-Kontrast:** `defs`, `clipPath`, `mask`, `pattern`, `symbol`, `marker`, Verläufe, Filter und `display: none` machen Text nicht mehr unbestimmt. `image`, `use`, `foreignObject`, Formen eines äußeren `svg` und HTML-Text in einem `foreignObject` ohne deckende Fläche werden nicht mehr gegen den HTML-Hintergrund gemessen; `effective_background` und `backdrop_luminances` sind dann ebenfalls unbestimmt.
+- **SVG-Textfarbe:** `fill: initial` ist schwarz, `inherit`, `unset` und `revert` berücksichtigen Präsentationsattribute der Vorfahren, `fill-opacity` geht in das Alpha ein, und das Attribut `color` wird gelesen.
+- **Vererbung:** Tiefe Dokumente machen geerbte Werte nicht mehr unbestimmt und lassen den Stapel nicht überlaufen; die Tiefengrenze gilt nur für `var()`-Verweise.
+- **Kaskade:** Ein CSS-weites Schlüsselwort, das erst durch `var()` entsteht, wirkt als dieses. `revert` geht zum Browser-Stylesheet, sonst verhält es sich wie `unset`, statt den Anfangswert auch für geerbte Eigenschaften zu setzen; `revert-layer` ist unbestimmt.
+- **Selektoren:** Klammern in Zeichenketten beenden das Argument einer Pseudoklasse nicht mehr. Eine Regel mit unlesbarem Selektor verliert nur noch durch Wichtigkeit oder Ebene sicher, nicht durch Spezifität. `:only-of-type` zählt (0,1,0), ein unlesbares `:where()` nichts.
+- **Medienabfragen:** Absteigende Intervalle (`1400px >= width >= 1000px`) werden richtig herum ausgewertet; eine leere Liste (`@media {}`) gilt.
+- **Medienabfragen:** `any-pointer` und `any-hover` sagen nur zu, was das Hauptgerät belegt, sonst sind sie unbestimmt; `prefers-contrast: less` und `custom` gelten bei festgelegtem Kontrastwunsch nicht.
+- **`@supports`:** Eine eingeklammerte oder verschachtelte Verneinung (`(not (display: grid))`) gilt nicht.
+- **Kurzschreibweisen:** `inherit`, `initial`, `unset`, `revert` und `revert-layer` gelten für jede Einzeleigenschaft; `outline: revert` zählte als entfernter Fokusrahmen.
+- **Kurzschreibweise `font`:** Leerraum um `/` und eine Größe aus `calc()`, `min()`, `max()` oder `clamp()` werden gelesen.
+- **Farben:** `hwb()` liest Zahlen wie Prozentwerte (0 bis 100); die Verlaufsstufe `tomato` gilt nicht mehr als Richtungsangabe.
+
+## [0.4.5] - 2026-12-12
+
+### Added
+
+- **Kontrast:** `Cascade::visually_hidden` erkennt beschnittenen Screenreader-Text einschließlich seiner Nachkommen (#179 in astro-post-audit).
+
+### Fixed
+
+- **Kontrast:** Bei `background-clip: text` (auch `-webkit-`, auch als `text` in der Kurzschreibweise `background`) ist der Hintergrund die Füllung des Texts, nicht der Grund dahinter. `color_pairs` misst am Element des Texts bei durchsichtiger Füllung (`-webkit-text-fill-color: transparent`) je Stufe und Mitte des Verlaufs gegen den Grund der Vorfahren, bei deckender Füllung die Textfarbe; liegt der Text auf der Füllung eines Vorfahren, ist er nicht bestimmbar. Bisher galt der eigene Verlauf als Grund und Verlaufsüberschriften fielen mit 1,51:1 durch (casoon/barrierlab#342).
+- **Kontrast:** `background-clip` wirkt je Bildebene (die Liste wiederholt sich auf die Zahl der Ebenen). Mehrere Ebenen auf den Text beschnitten: alle Stufen zählen als Füllung. Teils Text, teils Kasten, abweichende `-webkit-`-Schreibweise oder durchsichtige Stufen: nicht bestimmbar. Verlaufstext über einem Verlauf-Grund: jede Textstufe gegen jede Stufe und Mitte des Grunds, weil die Lage unbekannt ist (casoon/barrierlab#342).
+- **Kontrast:** Text in einem Nachfahren eines Elements mit `background-clip: text` liegt auf dessen Füllung und wird wie der Text am Element selbst gemessen, wenn dazwischen keine eigene Fläche, kein `float`, `transform` oder `overflow` liegt; sonst bleibt er nicht bestimmbar (casoon/barrierlab#348).
+- **Kaskade:** `-webkit-background-clip` ist derselbe Eigenschaftsname wie `background-clip`; die spätere Deklaration gilt (casoon/barrierlab#350).
+- **Kaskade:** `-webkit-text-fill-color` erbt; die Kurzschreibweise `background` setzt `background-clip` mit.
+
 ## [0.4.4] - 2026-12-10
 
 ### Fixed

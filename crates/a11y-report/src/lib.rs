@@ -82,6 +82,8 @@ mod finding;
 mod identity;
 mod outcome;
 mod report;
+#[cfg(feature = "sarif")]
+pub mod sarif;
 
 pub use extra::Extra;
 pub use finding::{Evidence, Finding, Location, SourcePosition};

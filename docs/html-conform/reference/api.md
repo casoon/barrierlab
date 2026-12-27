@@ -78,7 +78,7 @@ prints the catalogue as JSON.
 
 | Field | Type |
 | --- | --- |
-| `rule_id` | `String`, see [Findings and rule IDs](../../guides/rule-ids/) |
+| `rule_id` | `String`, see [Findings and rule IDs](../guides/rule-ids.md) |
 | `severity` | `Severity` |
 | `message` | `String` |
 | `location` | `Option<SourceLocation>` |

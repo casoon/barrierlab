@@ -42,8 +42,9 @@
             <p>How was your visit?</p>
             <button type="button" id="survey-ok">Answer</button>
         </dialog>
-        <!-- inert/dialog-inert (review): custom dialog under an inert ancestor;
-             without styles it may as well be a closed one -->
+        <!-- inert/dialog-inert (pass): a role="dialog" under an inert ancestor
+             is the resting state of a scripted overlay; only <dialog open>
+             is known to be open (a11y-rules 0.31.8, astro-post-audit#149) -->
         <div inert>
             <div id="help-dlg" role="dialog" aria-modal="true" aria-label="Help">
                 <button type="button" id="help-close">Close</button>

@@ -5,6 +5,29 @@ Alle nennenswerten Änderungen an `web-checks` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-25
+
+### Added
+
+- **sitemap:** Modul `sitemap` hinter dem Feature `sitemap` (ohne Voreinstellung, zieht `quick-xml`): `parse` liest ein Sitemap-XML (URL-Menge oder Index) mit `loc`, `lastmod` und den Zahlen der Bild-, Video- und News-Erweiterungen und unterscheidet in `Error` „keine Sitemap“, fehlerhaftes und abgeschnittenes XML und einen Index ohne Einträge.
+- **robots:** `known_bots()` liefert die Bot-Liste mit ihrer Einordnung; Beispiel `ai_crawlers` und Abschnitt zur KI-Crawler-Regelung in README und Paketseite.
+
+### Fixed
+
+- **robots:** Leerzeilen beenden keine Regelgruppe mehr (RFC 9309 2.1); `User-agent`-Zeilen, die nur eine Leerzeile trennt, teilen sich die folgenden Regeln.
+- **robots:** `block_scope` meldet für `Disallow: /$` und für `Disallow: /` mit `Allow: /$` eine Teilsperre statt `Full` bzw. `None`.
+- **robots:** `disallows_all` und `wildcard_disallows_all` sind falsch, wenn ein gleich langes `Allow: /` die Sperre aufhebt, und zählen auch `Disallow: /*`; `wildcard_disallows_all` wertet alle `*`-Gruppen zusammen aus.
+- **structured_data:** `publishingPrinciples` auf `Person` ist kein `InvalidPropertyDomain` mehr; `WebDesignCompany`, kein schema.org-Typ, hat kein Feldinventar mehr.
+- **site_structure:** `Date::parse_w3c` liest keinen Wert mehr, dessen Uhrzeit nicht wohlgeformt ist.
+- **third_party:** Ein IPv6-Literal ohne schließende Klammer ist kein Host.
+
+## [0.13.1] - 2026-12-24
+
+### Fixed
+
+- **robots:** Ein mit `$` verankertes Muster trifft auch dann, wenn erst eine spätere Fundstelle das Pfadende erreicht (`/*.php$` sperrt `/a.php.php`).
+- **robots:** Bei „die längere Regel gewinnt“ zählt die ganze Regel einschließlich `*` und `$`, wie in RFC 9309 und Googles robotstxt-Parser. `Disallow: /a*b` schlägt damit `Allow: /ab`.
+
 ## [0.13.0] - 2026-12-11
 
 ### Added

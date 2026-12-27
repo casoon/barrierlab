@@ -33,13 +33,18 @@
 //! // Stylesheets, weil dieser Host weder Semantik noch Darstellung noch
 //! // Stylesheets liefert. Sie fehlen nicht im Bericht, sie stehen mit
 //! // `NotRun::CapabilityMissing` darin.
-//! assert_eq!(report.summary.rules_not_run, 70);
+//! assert_eq!(report.summary.rules_not_run, 71);
 //! ```
 //!
 //! Mit einem Host, der [`a11y_dom::Semantics`] erfüllt, laufen die
 //! über [`run_with_semantics`] mit.
 
 #![forbid(unsafe_code)]
+
+// Die Beispiele der README laufen als Doctests mit, damit sie nicht veralten.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
 
 mod aria;
 mod best_practice;
@@ -127,14 +132,18 @@ pub fn stylesheet_rules<D: Document>() -> Vec<StylesheetRule<D>> {
 fn record_runs(meta: &Meta, found: Vec<Finding>, report: &mut Report) {
     // Eine Regel, der die Messung des Hosts fehlt, meldet das als Vermerk
     // (`not_run::note`): kein Befund, sondern `NotRun::CapabilityMissing`.
+    // Hat sie trotzdem Befunde (`<marquee>`, `onclick`), ist sie gelaufen und
+    // trägt den Vermerk als Begründung.
     let (notes, found): (Vec<Finding>, Vec<Finding>) =
         found.into_iter().partition(not_run::is_note);
     for id in meta.ids {
+        let count = found.iter().filter(|f| f.rule_id == *id).count();
         let run = match notes.iter().find(|f| f.rule_id == *id) {
-            Some(note) => {
+            Some(note) if count == 0 => {
                 RuleRun::not_run(*id, NotRun::CapabilityMissing).with_reason(note.message.clone())
             }
-            None => RuleRun::ran(*id, found.iter().filter(|f| f.rule_id == *id).count()),
+            Some(note) => RuleRun::ran(*id, count).with_reason(note.message.clone()),
+            None => RuleRun::ran(*id, count),
         };
         report.record(run.with_wcag(meta.wcag.iter().copied()));
     }

@@ -11,7 +11,15 @@ pub const CONFIG_NAME: &str = "html-conform.toml";
 /// The first segment of every rule id the checker emits (docs/html-conform/
 /// guides/rule-ids.md). A selector with another first segment is a typo and
 /// would otherwise hide or keep nothing without a word.
-const RULE_FAMILIES: [&str; 6] = ["parser", "schema", "assertion", "scripts", "csp", "tables"];
+const RULE_FAMILIES: [&str; 7] = [
+    "parser",
+    "schema",
+    "assertion",
+    "scripts",
+    "csp",
+    "tables",
+    "text",
+];
 
 pub struct Settings {
     pub inputs: Vec<Input>,
@@ -229,6 +237,17 @@ fn list(value: &str) -> Result<Vec<String>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_rule_in_the_catalogue_is_a_valid_selector() {
+        for rule in html_conform::rules().expect("rules load") {
+            let selection = Selection {
+                only: vec![rule.id.clone()],
+                disable: vec![rule.id],
+            };
+            assert_eq!(selection.validate(), Ok(()));
+        }
+    }
 
     #[test]
     fn parses_scalars_lists_and_comments() {

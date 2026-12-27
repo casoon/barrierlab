@@ -527,21 +527,25 @@ fn match_pattern<'a, D: Document>(
     vars: &Scope<'_, D::N<'a>>,
     index: &mut Option<NodeIndex<D::N<'a>>>,
 ) -> Result<Vec<Vec<D::N<'a>>>, SchematronEvalError> {
-    let root = document.root();
+    // A rule context may read the variables in scope (`Party[$supplierCountry = 'NO']`) and, in
+    // XPath 2.0, call the functions of the schema.
+    with_context(document.root(), vars, env, |ctx| {
+        #[cfg(feature = "xpath2")]
+        if env.version == XPathVersion::V2 {
+            return match_pattern_v2(pattern, ctx);
+        }
+        match_pattern_v1(pattern, ctx, env.ns_lookup, index)
+    })
+}
 
-    // A rule context may read the variables in scope (`Party[$supplierCountry = 'NO']`) and call
-    // the functions of the schema.
-    #[cfg(feature = "xpath2")]
-    if env.version == XPathVersion::V2 {
-        return with_context(root, vars, env, |ctx| match_pattern_v2(pattern, ctx));
-    }
-
-    #[cfg(not(feature = "xpath2"))]
-    let _ = vars;
-    let mut ctx = EvaluationContext::new(root);
-    ctx.namespaces = Some(env.ns_lookup);
-    ctx.cache = Some(env.cache);
-
+/// [`match_pattern`] for XPath 1.0; `ctx` has the document root as its node.
+fn match_pattern_v1<'a, N: Node<'a>>(
+    pattern: &Pattern,
+    ctx: &EvaluationContext<'a, '_, N>,
+    ns_lookup: &dyn Fn(&str) -> Option<String>,
+    index: &mut Option<NodeIndex<N>>,
+) -> Result<Vec<Vec<N>>, SchematronEvalError> {
+    let root = ctx.node;
     let mut compiled = Vec::new();
     for rule in &pattern.rules {
         compiled.push(
@@ -552,7 +556,7 @@ fn match_pattern<'a, D: Document>(
     }
 
     let mut matched = Vec::with_capacity(pattern.rules.len());
-    let mut claimed: Vec<D::N<'a>> = Vec::new();
+    let mut claimed: Vec<N> = Vec::new();
     for (rule, alternatives) in pattern.rules.iter().zip(&compiled) {
         let mut nodes = Vec::new();
         for alternative in alternatives.iter() {
@@ -563,7 +567,7 @@ fn match_pattern<'a, D: Document>(
                     step,
                 } => {
                     let index = index.get_or_insert_with(|| NodeIndex::new(root));
-                    let matcher = NodeMatcher::new(test, predicates, step, env.ns_lookup);
+                    let matcher = NodeMatcher::new(test, predicates, step, ns_lookup);
                     let candidates = match &matcher {
                         NodeMatcher::Element {
                             name: Some((uri, local)),
@@ -575,7 +579,7 @@ fn match_pattern<'a, D: Document>(
                         _ => index.all.as_slice(),
                     };
                     for &node in candidates {
-                        let mut node_ctx = ctx;
+                        let mut node_ctx = *ctx;
                         node_ctx.node = node;
                         if matcher.matches(node, &node_ctx)? {
                             nodes.push(node);
@@ -583,7 +587,7 @@ fn match_pattern<'a, D: Document>(
                     }
                 }
                 Alternative::Set(expr) => {
-                    match xpath_eval::evaluate(expr, &ctx).map_err(SchematronEvalError::Eval)? {
+                    match xpath_eval::evaluate(expr, ctx).map_err(SchematronEvalError::Eval)? {
                         Value::NodeSet(set) => nodes.extend(set),
                         _ => {
                             return Err(SchematronEvalError::ContextNotNodeSet {
@@ -1259,6 +1263,34 @@ mod tests {
         TestDoc {
             arena: Arena { elements },
         }
+    }
+
+    /// ISO/IEC 19757-3, 5.4.5: a schema, phase or pattern `<let>` is in scope in
+    /// the rule contexts of its pattern, in XPath 1.0 too.
+    #[test]
+    fn xpath1_rule_context_reads_schema_and_pattern_lets() {
+        let doc = doc_with_nested_item();
+        let schema = schema(
+            r#"<schema xmlns="http://purl.oclc.org/dsdl/schematron">
+                <let name="yes" value="true()"/>
+                <pattern>
+                    <let name="first" value="1"/>
+                    <rule context="item[$yes = true()]">
+                        <report test="true()">predicate</report>
+                    </rule>
+                </pattern>
+                <pattern>
+                    <let name="first" value="1"/>
+                    <rule context="item[$first]">
+                        <report test="true()">positional</report>
+                    </rule>
+                </pattern>
+            </schema>"#,
+        );
+
+        let reports = evaluate(&schema, &doc).unwrap();
+        let messages: Vec<_> = reports.iter().map(|r| r.message.as_str()).collect();
+        assert_eq!(messages, ["predicate", "positional"]);
     }
 
     #[test]

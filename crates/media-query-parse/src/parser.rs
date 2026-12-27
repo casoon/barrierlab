@@ -48,6 +48,10 @@ pub enum ParseError {
     /// A `<media-query-list>` entry (or a `<media-in-parens>` block)
     /// had no tokens to parse.
     EmptyMediaQuery,
+    /// A `<general-enclosed>` block contains a token that `<any-value>`
+    /// excludes: `<bad-string>`, `<bad-url>` or an unmatched `)`, `]`
+    /// or `}`.
+    InvalidAnyValue(Token),
     /// Extra tokens remained after a production was fully parsed.
     TrailingTokens(Token),
     /// Expected a `<media-type>` (a plain `<ident>`).
@@ -332,6 +336,7 @@ fn media_in_parens(parser: &mut Parser) -> Result<MediaInParens, ParseError> {
             if let Ok(feature) = parse_fully(&inner, media_feature) {
                 return Ok(MediaInParens::Feature(feature));
             }
+            any_value(&inner)?;
             Ok(MediaInParens::GeneralEnclosed(GeneralEnclosed {
                 tokens: inner.into_iter().map(|(token, _)| token).collect(),
             }))
@@ -340,12 +345,30 @@ fn media_in_parens(parser: &mut Parser) -> Result<MediaInParens, ParseError> {
             // <general-enclosed> alternative: [ <function-token> <any-value>? ) ]
             let function_token = parser.tokens[parser.pos].0.clone();
             let inner = parser.consume_block()?;
+            any_value(&inner)?;
             let mut tokens = vec![function_token];
             tokens.extend(inner.into_iter().map(|(token, _)| token));
             Ok(MediaInParens::GeneralEnclosed(GeneralEnclosed { tokens }))
         }
         other => Err(ParseError::ExpectedMediaInParens(other.cloned())),
     }
+}
+
+/// Whether the content of a block is an `<any-value>` (CSS Syntax 3 §8.2):
+/// no `<bad-string>`, no `<bad-url>`, no unmatched closing token at any depth.
+fn any_value(tokens: &[PositionedToken]) -> Result<(), ParseError> {
+    let mut closers: Vec<Token> = Vec::new();
+    for (token, _) in tokens {
+        let unmatched = matches!(
+            token,
+            Token::CloseParen | Token::CloseSquare | Token::CloseCurly
+        ) && closers.last() != Some(token);
+        if unmatched || matches!(token, Token::BadString | Token::BadUrl) {
+            return Err(ParseError::InvalidAnyValue(token.clone()));
+        }
+        track_bracket_depth(token, &mut closers);
+    }
+    Ok(())
 }
 
 /// `<mf-name> = <ident>`
@@ -635,8 +658,14 @@ pub fn parse_media_query(input: &str) -> Result<MediaQuery, ParseError> {
 /// a `<media-query>`. Returns one `Result` per entry rather than a
 /// single `MediaQueryList`/error, since a single invalid entry must not
 /// invalidate the rest of the list (see the module doc comment).
+///
+/// Input without any token is the empty list: it has no entries and, per
+/// Media Queries Level 4 §2.1, matches every device.
 pub fn parse_media_query_list(input: &str) -> Vec<Result<MediaQuery, ParseError>> {
     let tokens = prepare_tokens(input);
+    if tokens.is_empty() {
+        return Vec::new();
+    }
     split_top_level_commas(&tokens)
         .into_iter()
         .map(|segment| parse_media_query_tokens(&segment))
@@ -669,6 +698,30 @@ mod tests {
             value,
             unit: unit.into(),
         }
+    }
+
+    #[test]
+    fn empty_media_query_list_has_no_entries() {
+        assert_eq!(parse_media_query_list(""), []);
+        assert_eq!(parse_media_query_list("  /* c */ "), []);
+        assert_eq!(parse_media_query_list(",").len(), 2);
+        assert_eq!(parse_media_query(""), Err(ParseError::EmptyMediaQuery));
+    }
+
+    #[test]
+    fn general_enclosed_rejects_what_any_value_excludes() {
+        for input in [
+            "(a ])",
+            "(a })",
+            "foo(])",
+            "([)])",
+            "({ ) })",
+            "(\"a\nb)",
+            "(url(a b))",
+        ] {
+            assert!(parse_media_query(input).is_err(), "{input:?}");
+        }
+        assert!(parse_media_query("(a [b] {c} (d))").is_ok());
     }
 
     #[test]

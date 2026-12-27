@@ -11,6 +11,7 @@
 //! | [`AXSnapshot`], [`FocusSnapshot`] | wie sah ein bestimmter Zeitpunkt aus |
 //! | [`AXTreeDiff`] | was hat eine Handlung wahrnehmbar verändert |
 //! | [`linearize`], [`ReadingItem`] | in welcher Reihenfolge fände ein Screenreader das vor |
+//! | [`reading_landmarks`], [`Landmark`] | in welchem Orientierungsbereich eine Leseeinheit steht |
 //! | [`announce`], [`Announcement`] | woraus die Ansage zu einer Leseeinheit besteht |
 //!
 //! # Grenzen
@@ -51,6 +52,6 @@ mod tree;
 pub use announcement::{AnnouncedRole, AnnouncedState, Announcement, announce};
 pub use diff::*;
 pub use linearizer::*;
-pub use reading::{IgnoredReadingNode, ReadingItem};
+pub use reading::{IgnoredReadingNode, Landmark, ReadingItem};
 pub use snapshot::{AXSnapshot, FocusIndicatorStatus, FocusSnapshot, Rect};
 pub use tree::*;

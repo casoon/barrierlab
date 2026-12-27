@@ -140,3 +140,28 @@ fn primary_wcag_and_level_cover_catalogue_consistently() {
     }
     assert_eq!(primary_wcag_of("no/such-rule"), None);
 }
+
+/// Der Schnellstart gibt sich als das Beispiel aus den Crate-Docs aus; seine
+/// Zahl kommt deshalb aus demselben Lauf.
+#[test]
+fn quickstart_states_the_current_number_of_rules_not_run() {
+    let doc = a11y_dom::Arena::builder()
+        .open("html")
+        .open("body")
+        .open("img")
+        .attr("src", "logo.png")
+        .close()
+        .close()
+        .close()
+        .build();
+    let expected = format!(
+        "assert_eq!(report.summary.rules_not_run, {});",
+        a11y_rules::run(&doc).summary.rules_not_run
+    );
+    let page = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../docs/a11y/getting-started/schnellstart.md"
+    ))
+    .unwrap();
+    assert!(page.contains(&expected), "{expected}");
+}

@@ -92,8 +92,8 @@ change introduces a real one).
 The same file also compares the reported parse errors against the corpus's
 `#errors`/`#new-errors` sections (presence of errors, and the WHATWG codes
 of tokenizer errors; see `tests/html5lib-tests/README.md` for what is gated
-and why) — 1,581 of 1,602 cases agree on presence and 1,560 on the codes;
-the 51 failing are listed, with reasons, in
+and why) — 1,591 of 1,602 cases agree on presence and 1,600 on the codes;
+the 11 failing are listed, with reasons, in
 `tests/html5lib_errors_known_failures.txt`. The html5lib *tokenizer* corpus
 (`tests/html5lib-tests/tokenizer/*.test`) runs from
 `src/tokenizer_conformance.rs`; its token streams all match, its `errors`
@@ -120,7 +120,7 @@ HTML input (string) → tokenizer (WHATWG tokenizer state machine)
 ## Origin
 
 This crate started as a staged, sibling-project effort: build only what
-[`html-conform`](https://github.com/casoon/html-conform) needed to
+[`html-conform`](https://github.com/casoon/barrierlab/tree/main/crates/html-conform) needed to
 replace its previous HTML5-parsing dependency, prove that against real
 usage, and only then decide on a public API and whether to publish
 standalone. In practice, full spec coverage and a first `crates.io`

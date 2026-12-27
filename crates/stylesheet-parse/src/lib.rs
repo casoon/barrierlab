@@ -11,6 +11,15 @@
 //! Dateiende, `<!--`/`-->` auf oberster Ebene zählen nicht. Keine Eingabe
 //! führt zu einem Panic.
 //!
+//! Stilregeln und Deklarationen tragen ihre Stelle im Quelltext
+//! ([`Position`]).
+//!
+//! # Gleichheit
+//!
+//! `==` vergleicht den Inhalt, nicht die Herkunft: `position` und `source`
+//! an [`Stylesheet`], [`StyleRule`], [`Declaration`] und [`Scoped`] zählen
+//! nicht. Dasselbe CSS an anderer Stelle oder von Hand gebaut ist gleich.
+//!
 //! # Beispiel
 //!
 //! ```
@@ -26,6 +35,8 @@
 //! assert!(rules[0].declarations[0].important);
 //! assert_eq!(rules[2].selectors, [".b:focus"]);
 //! assert_eq!(rules[2].declarations[0].value, "none");
+//! let at = rules[2].declarations[0].position.unwrap();
+//! assert_eq!((at.line, at.column), (2, 21));
 //! ```
 
 #![forbid(unsafe_code)]
@@ -35,17 +46,53 @@ mod parser;
 mod serialize;
 
 use std::ops::Range;
+use std::sync::Arc;
 
-use css_tokenize::{Token, tokenize};
+use css_tokenize::{Token, tokenize, tokenize_with_spans};
 
 use crate::parser::{Block, Parser, Raw, components, contains_bad_tokens};
 use crate::serialize::{Writer, serialize};
 
+/// Eine Stelle im Quelltext, wie er hereinkam (vor der Vorverarbeitung nach
+/// CSS Syntax §3.3): auf das erste Zeichen.
+///
+/// Dieselben Einheiten wie `a11y_report::SourcePosition`. Als Zeilenende
+/// zählen LF, CRLF, CR und Form Feed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Position {
+    /// Zeile, ab 1.
+    pub line: u32,
+    /// Spalte, ab 1, in Unicode-Skalarwerten.
+    pub column: u32,
+    /// Byte-Versatz im Quelltext, ab 0.
+    pub byte_offset: usize,
+}
+
 /// Ein geparstes Stylesheet.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, Default)]
+#[non_exhaustive]
 pub struct Stylesheet {
     /// Die Regeln der obersten Ebene, in Quellreihenfolge.
     pub rules: Vec<Rule>,
+    /// Wie der Host die Quelle nennt (Dateiname, URL). [`parse_stylesheet`]
+    /// lässt es leer.
+    pub source: Option<String>,
+}
+
+impl Stylesheet {
+    /// Ein Stylesheet aus Regeln, ohne Quellnamen.
+    pub fn new(rules: Vec<Rule>) -> Self {
+        Stylesheet {
+            rules,
+            source: None,
+        }
+    }
+}
+
+impl PartialEq for Stylesheet {
+    fn eq(&self, other: &Self) -> bool {
+        self.rules == other.rules
+    }
 }
 
 /// Eine Regel.
@@ -67,7 +114,8 @@ pub enum Rule {
 }
 
 /// Eine Stilregel.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct StyleRule {
     /// Die Selektoren, an Kommas der obersten Ebene getrennt. Verschachtelte
     /// Regeln tragen sie relativ (`&:hover`, `.kind`), aufgelöst werden sie
@@ -79,6 +127,34 @@ pub struct StyleRule {
     /// Gruppenregeln. Deklarationen direkt in einer solchen verschachtelten
     /// At-Regel stehen dort als Stilregel mit dem Selektor `&`.
     pub nested: Vec<Rule>,
+    /// Der Anfang des Präludiums; bei einer solchen `&`-Regel die erste
+    /// Deklaration. `None` bei von Hand gebauten Regeln.
+    pub position: Option<Position>,
+    /// Die Quelle, auf die sich die Positionen dieser Regel beziehen, wenn es
+    /// nicht die ihres Stylesheets ist — etwa nach dem Einsetzen eines
+    /// `@import`. [`parse_stylesheet`] lässt es leer.
+    pub source: Option<Arc<str>>,
+}
+
+impl StyleRule {
+    /// Eine Stilregel ohne Position.
+    pub fn new(selectors: Vec<String>, declarations: Vec<Declaration>, nested: Vec<Rule>) -> Self {
+        StyleRule {
+            selectors,
+            declarations,
+            nested,
+            position: None,
+            source: None,
+        }
+    }
+}
+
+impl PartialEq for StyleRule {
+    fn eq(&self, other: &Self) -> bool {
+        self.selectors == other.selectors
+            && self.declarations == other.declarations
+            && self.nested == other.nested
+    }
 }
 
 /// `@media`.
@@ -137,7 +213,8 @@ pub struct AtRule {
 }
 
 /// Eine Deklaration.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct Declaration {
     /// Der Eigenschaftsname, klein geschrieben; Custom Properties (`--x`)
     /// in der Schreibung der Quelle.
@@ -146,11 +223,32 @@ pub struct Declaration {
     pub value: String,
     /// Stand `!important` am Ende?
     pub important: bool,
+    /// Der Anfang des Namens. `None` bei von Hand gebauten Deklarationen.
+    pub position: Option<Position>,
+}
+
+impl Declaration {
+    /// Eine Deklaration ohne Position.
+    pub fn new(name: impl Into<String>, value: impl Into<String>, important: bool) -> Self {
+        Declaration {
+            name: name.into(),
+            value: value.into(),
+            important,
+            position: None,
+        }
+    }
+}
+
+impl PartialEq for Declaration {
+    fn eq(&self, other: &Self) -> bool {
+        self.name == other.name && self.value == other.value && self.important == other.important
+    }
 }
 
 /// Eine Stilregel mit aufgelösten Selektoren und ihrem Kontext, aus
 /// [`Stylesheet::style_rules`].
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct Scoped<'a> {
     /// Die Selektoren, Verschachtelung aufgelöst.
     pub selectors: Vec<String>,
@@ -158,6 +256,18 @@ pub struct Scoped<'a> {
     pub declarations: &'a [Declaration],
     /// Die umgebenden At-Regeln.
     pub context: Context<'a>,
+    /// [`StyleRule::position`].
+    pub position: Option<Position>,
+    /// [`StyleRule::source`].
+    pub source: Option<&'a str>,
+}
+
+impl PartialEq for Scoped<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        self.selectors == other.selectors
+            && self.declarations == other.declarations
+            && self.context == other.context
+    }
 }
 
 /// Die At-Regeln, in denen eine Regel steht, jeweils von außen nach innen.
@@ -173,11 +283,43 @@ pub struct Context<'a> {
 /// Scheitert nie; was nicht zu lesen ist, fällt nach den Regeln der
 /// Spezifikation weg.
 pub fn parse_stylesheet(css: &str) -> Stylesheet {
-    let toks = tokenize(css);
-    let raws = Parser::new(&toks).stylesheet();
-    Stylesheet {
-        rules: convert(&toks, raws, false),
+    let mut toks = Vec::new();
+    let mut positions = Vec::new();
+    let mut at = Position {
+        line: 1,
+        column: 1,
+        byte_offset: 0,
+    };
+    for (token, range) in tokenize_with_spans(css) {
+        advance(&mut at, css, range.start);
+        toks.push(token);
+        positions.push(at);
     }
+    let raws = Parser::new(&toks, &positions).stylesheet();
+    Stylesheet::new(convert(&toks, raws, false))
+}
+
+/// Rückt `at` bis zum Byte `to` von `css` vor. Zeilenenden wie in der
+/// Vorverarbeitung (CSS Syntax §3.3).
+fn advance(at: &mut Position, css: &str, to: usize) {
+    let bytes = css.as_bytes();
+    for i in at.byte_offset..to {
+        let newline = match bytes[i] {
+            b'\n' | 0x0C => true,
+            // Bei CRLF zählt das LF.
+            b'\r' => bytes.get(i + 1) != Some(&b'\n'),
+            // Folgebyte in UTF-8: kein neuer Skalarwert.
+            0x80..0xC0 => continue,
+            _ => false,
+        };
+        if newline {
+            at.line += 1;
+            at.column = 1;
+        } else {
+            at.column += 1;
+        }
+    }
+    at.byte_offset = to;
 }
 
 /// Block-At-Regeln, die Regeln enthalten.
@@ -209,7 +351,11 @@ fn convert(toks: &[Token], raws: Vec<Raw>, nested: bool) -> Vec<Rule> {
     let mut out = Vec::new();
     for raw in raws {
         match raw {
-            Raw::Qualified { prelude, block } => {
+            Raw::Qualified {
+                prelude,
+                position,
+                block,
+            } => {
                 let Some(selectors) = selector_list(toks, prelude, false) else {
                     continue;
                 };
@@ -217,6 +363,8 @@ fn convert(toks: &[Token], raws: Vec<Raw>, nested: bool) -> Vec<Rule> {
                     selectors,
                     declarations: block.declarations,
                     nested: convert(toks, block.rules, true),
+                    position: Some(position),
+                    source: None,
                 }));
             }
             Raw::At {
@@ -273,11 +421,10 @@ fn convert(toks: &[Token], raws: Vec<Raw>, nested: bool) -> Vec<Rule> {
 fn group_body(toks: &[Token], block: Block, nested: bool) -> Vec<Rule> {
     let mut rules = Vec::new();
     if nested && !block.declarations.is_empty() {
-        rules.push(Rule::Style(StyleRule {
-            selectors: vec!["&".to_owned()],
-            declarations: block.declarations,
-            nested: Vec::new(),
-        }));
+        let position = block.declarations[0].position;
+        let mut rule = StyleRule::new(vec!["&".to_owned()], block.declarations, Vec::new());
+        rule.position = position;
+        rules.push(Rule::Style(rule));
     }
     rules.extend(convert(toks, block.rules, nested));
     rules
@@ -298,7 +445,7 @@ fn keyframe_list(toks: &[Token], block: Block) -> Vec<Keyframe> {
         .rules
         .into_iter()
         .filter_map(|raw| match raw {
-            Raw::Qualified { prelude, block } => Some(Keyframe {
+            Raw::Qualified { prelude, block, .. } => Some(Keyframe {
                 selectors: selector_list(toks, prelude, true)?,
                 declarations: block.declarations,
             }),
@@ -339,8 +486,42 @@ fn selector_list(toks: &[Token], prelude: Range<usize>, lowercase: bool) -> Opti
 /// wächst exponentiell; was darüber liegt, fällt samt Nachkommen weg.
 const MAX_SELECTOR_LEN: usize = 64 * 1024;
 
+/// Ob nach `t` ein neuer zusammengesetzter Selektor beginnt.
+fn ends_compound(t: &Token) -> bool {
+    matches!(
+        t,
+        Token::Whitespace
+            | Token::Comma
+            | Token::OpenParen
+            | Token::Function(_)
+            | Token::Delim('>' | '+' | '~')
+    )
+}
+
+/// Länge des Typselektors, der direkt auf `&` folgt (`div`, `*`, `svg|a`),
+/// 0, wenn keiner folgt. `None`, wenn dort etwas steht, das kein Selektor
+/// sein kann (`&-1`, `&f(`).
+fn type_selector_len(rest: &[Token]) -> Option<usize> {
+    match rest.first() {
+        Some(Token::Ident(_) | Token::Delim('*' | '|')) => Some(
+            rest.iter()
+                .take_while(|t| matches!(t, Token::Ident(_) | Token::Delim('*' | '|')))
+                .count(),
+        ),
+        Some(
+            Token::Function(_)
+            | Token::Number { .. }
+            | Token::Percentage { .. }
+            | Token::Dimension { .. }
+            | Token::Delim('-'),
+        ) => None,
+        _ => Some(0),
+    }
+}
+
 /// Löst einen verschachtelten Selektor gegen die Selektoren der
 /// Elternregel auf (CSS Nesting §4). Ohne `&` gilt er als `& <selektor>`.
+/// Ein Typselektor hinter `&` (`&div`) wandert davor: `div:is(<eltern>)`.
 /// `&` am Anfang wird bei genau einem Elternselektor durch diesen ersetzt,
 /// sonst durch `:is(<eltern>)` — eine Textersetzung mitten im Selektor
 /// änderte, was er trifft (`.c &` mit `.a .b`).
@@ -357,19 +538,41 @@ fn resolve(selector: &str, parents: &[String]) -> Option<String> {
     let has_amp = toks.iter().any(|t| matches!(t, Token::Delim('&')));
     let resolved = if has_amp {
         let mut w = Writer::new();
-        let mut first = true;
-        for t in &toks {
-            if matches!(t, Token::Delim('&')) {
-                let text = if first { leading() } else { is_form() };
-                if text.len() > MAX_SELECTOR_LEN {
-                    return None;
-                }
-                w.raw(&text);
+        let mut i = 0;
+        while i < toks.len() {
+            if !matches!(toks[i], Token::Delim('&')) {
+                w.token(&toks[i]);
+                i += 1;
             } else {
-                w.token(t);
-            }
-            if !matches!(t, Token::Whitespace) {
-                first = false;
+                let run = toks[i..]
+                    .iter()
+                    .take_while(|t| matches!(t, Token::Delim('&')))
+                    .count();
+                let starts_compound = i == 0 || ends_compound(&toks[i - 1]);
+                let at_start = toks[..i].iter().all(|t| matches!(t, Token::Whitespace));
+                let type_len = type_selector_len(&toks[i + run..])?;
+                if type_len > 0 {
+                    // `&div`: der Typselektor gehört an den Anfang des
+                    // zusammengesetzten Selektors.
+                    if !starts_compound {
+                        return None;
+                    }
+                    for t in &toks[i + run..i + run + type_len] {
+                        w.token(t);
+                    }
+                }
+                for n in 0..run {
+                    let text = if at_start && n == 0 && type_len == 0 {
+                        leading()
+                    } else {
+                        is_form()
+                    };
+                    if text.len() > MAX_SELECTOR_LEN {
+                        return None;
+                    }
+                    w.raw(&text);
+                }
+                i += run + type_len;
             }
             if w.len() > MAX_SELECTOR_LEN {
                 return None;
@@ -439,6 +642,8 @@ impl<'a> Collect<'a> {
                         selectors: selectors.clone(),
                         declarations: &style.declarations,
                         context: ctx.clone(),
+                        position: style.position,
+                        source: style.source.as_deref(),
                     });
                     self.walk(&style.nested, Some(&selectors), ctx);
                 }

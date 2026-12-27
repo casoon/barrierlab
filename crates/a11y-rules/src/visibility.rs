@@ -67,8 +67,12 @@ pub(crate) const MODAL_NEEDS_BOX: &[&str] = &["keyboard/hidden-focusable"];
 /// Diese Regeln haben `Scope::Markup`; die Menge enthält nur die Medien.
 pub(crate) const DECIDED_BY_MEASUREMENT: &[&str] = &["media/audio-autoplay"];
 
-/// Regeln, für die Text in einer Ligatur-Symbolschrift kein sichtbarer Text
-/// ist. `<button aria-label="Find">search</button>` in `Material Icons` zeigt
+/// Regeln, für die Text in einer Ligatur-Symbolschrift und optisch
+/// verborgener Text (`Rendering::visually_hidden`, `.visually-hidden`) kein
+/// sichtbarer Text ist. gov.uk: `<button aria-label="Show search menu"><span
+/// class="govuk-visually-hidden">Search GOV.UK</span><svg/></button>` zeigt nur
+/// ein Symbol; 2.5.3 hat keine sichtbare Beschriftung zu vergleichen.
+/// Die Ligatur-Symbolschrift: `<button aria-label="Find">search</button>` in `Material Icons` zeigt
 /// eine Lupe, kein „search" (ACT 2ee8b8, „characters expressing non-text
 /// content"). Für andere Regeln bleibt der Text, was er ist: Er steht im
 /// Accessibility-Tree und wird vorgelesen.
@@ -120,6 +124,7 @@ impl Hidden {
                 doc.computed_style(n)
                     .and_then(|s| s.font_family)
                     .is_some_and(|f| ligature_icon_font(&f))
+                    || doc.visually_hidden(n) == Some(true)
             },
             |n| doc.media_playback(n).is_some(),
             |n| {
@@ -309,6 +314,10 @@ impl<'a, N: Node<'a>> Node<'a> for VisibilityNode<'a, N> {
         self.inner.tree_scope()
     }
 
+    fn document_identity(self) -> Option<u64> {
+        self.inner.document_identity()
+    }
+
     fn document_order(self, other: Self) -> std::cmp::Ordering {
         self.inner.document_order(other.inner)
     }
@@ -423,6 +432,11 @@ impl<D: Rendering> Rendering for Visibility<'_, D> {
         doc.box_transform(node.inner)
     }
 
+    fn finite_animation_s<'n>(&'n self, node: Self::N<'n>) -> Option<f64> {
+        let doc: &'n D = self.doc;
+        doc.finite_animation_s(node.inner)
+    }
+
     fn paste_probe<'n>(&'n self, node: Self::N<'n>) -> Option<a11y_dom::PasteProbe> {
         let doc: &'n D = self.doc;
         doc.paste_probe(node.inner)
@@ -522,6 +536,10 @@ mod tests {
             Some(a11y_dom::BoxTransform::default())
         }
 
+        fn finite_animation_s<'n>(&'n self, _: Self::N<'n>) -> Option<f64> {
+            Some(6.0)
+        }
+
         fn text_spacing_clip<'n>(&'n self, _: Self::N<'n>) -> Option<a11y_dom::SpacingClip> {
             Some(a11y_dom::SpacingClip {
                 before: false,
@@ -563,6 +581,7 @@ mod tests {
         assert!(visibility.sampled_backdrop(n).is_some());
         assert_eq!(visibility.frame_reachable(n), Some(false));
         assert!(visibility.box_transform(n).is_some());
+        assert_eq!(visibility.finite_animation_s(n), Some(6.0));
         assert_eq!(visibility.focus_cover(n).map(|c| c.covered), Some(3));
         assert_eq!(visibility.text_spacing_clip(n).map(|c| c.after), Some(true));
         assert_eq!(

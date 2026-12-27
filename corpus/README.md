@@ -40,4 +40,5 @@ das Korpus sagt, was gelten soll, die Baseline, was der Host noch nicht kann.
 Kennungen: `focus-visible`, `document-title`, `html-has-lang`, `video-caption`,
 `media-alt`, `keyboard-trap`, `html-content-model`, `modern-attribute-misuse`,
 `css-overflow-hidden`, `display/text-not-visible`, `display/text-media-visible`).
-Nicht übernommen: `audit_exclude_*` und `visual_reflow_*`.
+Nicht übernommen: `audit_exclude_*` und `visual_reflow_*`. Hier entstanden sind
+`contrast_dimmed_*` und `motion_long_*`.

@@ -52,6 +52,7 @@ flowchart LR
 | `AXSnapshot`, `FocusSnapshot`, `FocusIndicatorStatus`, `Rect` | one captured point in time including focus position |
 | `AXTreeDiff` | the difference between two snapshots |
 | `linearize`, `ReadingItem`, `IgnoredReadingNode` | the projection into reading order, with what it skips |
+| `reading_landmarks`, `Landmark` | the nearest landmark above each reading item, keyed by its node id; items outside every landmark have no entry, a landmark belongs to the one around it, `form` and `region` count only with a name |
 | `announce`, `Announcement`, `AnnouncedRole`, `AnnouncedState` | what the announcement of a reading unit consists of — named parts, not a string |
 
 ## Dependencies

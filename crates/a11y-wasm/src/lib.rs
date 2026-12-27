@@ -128,7 +128,9 @@ impl Scan {
     ///
     /// `flags`: Bit 0 = `display: none`, Bit 1 = `visibility: hidden`, Bit 2 =
     /// Stil erfasst, Bit 3 = optisch verborgen (`.sr-only`-Muster); Text darin
-    /// bekommt keinen Kontrastbefund.
+    /// bekommt keinen Kontrastbefund. Bit 4 = `display: inline`, Bit 5 =
+    /// `display: contents`; ohne die beiden gilt ein dargestelltes Element als
+    /// `block`.
     #[wasm_bindgen(js_name = withRendering)]
     pub fn with_rendering(
         &mut self,
@@ -493,6 +495,7 @@ mod tests {
             // als nicht gelaufen im Bericht.
             "order/visual-mismatch",
             "motion/infinite-animation",
+            "motion/long-animation",
             "reflow/min-width",
             "keyboard/pointer-only",
             "focus/obscured",
@@ -577,9 +580,9 @@ mod tests {
     }
 
     /// Die Felder eines `export interface <name> { … }` aus dem TypeScript-Text.
-    fn ts_felder(name: &str) -> BTreeSet<String> {
+    fn ts_felder(quelle: &str, name: &str) -> BTreeSet<String> {
         let kopf = format!("export interface {name} {{");
-        let rest = REPORT_TS.split(&kopf).nth(1).expect("Interface fehlt");
+        let rest = quelle.split(&kopf).nth(1).expect("Interface fehlt");
         rest.split("\n}")
             .next()
             .unwrap()
@@ -594,24 +597,45 @@ mod tests {
         v.as_object().unwrap().keys().cloned().collect()
     }
 
+    /// Die von Hand gepflegten Berichtstypen der Pakete.
+    const BERICHTSTYPEN: [(&str, &str); 4] = [
+        ("a11y-wasm", REPORT_TS),
+        (
+            "visual-wasm",
+            include_str!("../../visual-wasm/src/report.d.ts"),
+        ),
+        (
+            "html-conform-wasm",
+            include_str!("../../html-conform-wasm/src/report.d.ts"),
+        ),
+        (
+            "a11y-browser",
+            include_str!("../../../packages/a11y-browser/src/report.ts"),
+        ),
+    ];
+
     /// Die Typen driften nicht: ein vollständig gefüllter Bericht, wie
-    /// `a11y-report` ihn serialisiert, trägt genau die Felder des Interface.
+    /// `a11y-report` ihn serialisiert, trägt genau die Felder jedes Interface.
     #[test]
     fn typescript_interface_deckt_die_serialisierung_von_a11y_report() {
         use a11y_report::{
-            Evidence, Finding, InputKind, InputNote, Location, NotRun, Outcome, Report, RuleRun,
-            Severity, WcagLevel,
+            Basis, Evidence, Finding, InputKind, InputNote, Location, NotRun, Outcome, Report,
+            RuleRun, Severity, SourcePosition, WcagLevel,
         };
         let mut report = Report::new();
+        let mut befund = Finding::best_practice("r/x", "m");
+        befund.outcome = Outcome::Fail;
         report.push(
-            Finding::fail("r/x", "m")
+            befund
                 .with_rule_name("n")
                 .with_severity(Severity::High)
                 .at(Location::file("f")
                     .with_url("u")
                     .with_selector("s")
                     .with_source_hint("h")
-                    .with_node("n"))
+                    .with_node("n")
+                    .with_position(SourcePosition::new(1, 1, 0))
+                    .with_end(SourcePosition::new(1, 2, 1)))
                 .with_element(Some("button".into()), Some("Name".into()))
                 .with_wcag(["1.1.1"])
                 .with_wcag_level(WcagLevel::AA)
@@ -636,52 +660,61 @@ mod tests {
         );
         let json = serde_json::to_value(report.finish()).unwrap();
 
-        assert_eq!(json_felder(&json), ts_felder("Report"));
-        assert_eq!(json_felder(&json["inputs"][0]), ts_felder("InputNote"));
-        assert_eq!(json_felder(&json["summary"]), ts_felder("Summary"));
         let befund = &json["findings"][0];
-        assert_eq!(json_felder(befund), ts_felder("Finding"));
-        assert_eq!(json_felder(&befund["location"]), ts_felder("Location"));
-        assert_eq!(json_felder(&befund["evidence"][0]), ts_felder("Evidence"));
-        assert_eq!(json_felder(&json["rule_runs"][0]), ts_felder("RuleRun"));
+        for (paket, ts) in BERICHTSTYPEN {
+            for (name, wert) in [
+                ("Report", &json),
+                ("InputNote", &json["inputs"][0]),
+                ("Summary", &json["summary"]),
+                ("Finding", befund),
+                ("Location", &befund["location"]),
+                ("SourcePosition", &befund["location"]["position"]),
+                ("Evidence", &befund["evidence"][0]),
+                ("RuleRun", &json["rule_runs"][0]),
+            ] {
+                assert_eq!(json_felder(wert), ts_felder(ts, name), "{paket}: {name}");
+            }
 
-        // Aufzählungen: jede Variante steht als Literal im Typ.
-        for o in [
-            Outcome::Fail,
-            Outcome::Review,
-            Outcome::Pass,
-            Outcome::Untested,
-        ] {
-            assert!(REPORT_TS.contains(&format!("\"{}\"", o.as_str())), "{o:?}");
-        }
-        for s in [
-            Severity::Low,
-            Severity::Medium,
-            Severity::High,
-            Severity::Critical,
-        ] {
-            assert!(REPORT_TS.contains(&format!("\"{}\"", s.as_str())), "{s:?}");
-        }
-        for l in [WcagLevel::A, WcagLevel::AA, WcagLevel::AAA] {
-            assert!(REPORT_TS.contains(&format!("\"{}\"", l.as_str())), "{l:?}");
-        }
-        for k in [
-            InputKind::StylesheetUnavailable,
-            InputKind::StylesheetUnresolved,
-            InputKind::DocumentIncomplete,
-            InputKind::Other,
-        ] {
-            let lit = serde_json::to_string(&k).unwrap();
-            assert!(REPORT_TS.contains(&lit), "{k:?}");
-        }
-        for n in [
-            NotRun::CapabilityMissing,
-            NotRun::Disabled,
-            NotRun::NotApplicable,
-            NotRun::Errored,
-        ] {
-            let lit = serde_json::to_string(&n).unwrap();
-            assert!(REPORT_TS.contains(&lit), "{n:?}");
+            // Aufzählungen: jede Variante steht als Literal im Typ.
+            let steht = |lit: String| assert!(ts.contains(&lit), "{paket}: {lit}");
+            for o in [
+                Outcome::Fail,
+                Outcome::Review,
+                Outcome::Pass,
+                Outcome::Untested,
+            ] {
+                steht(format!("\"{}\"", o.as_str()));
+            }
+            for s in [
+                Severity::Low,
+                Severity::Medium,
+                Severity::High,
+                Severity::Critical,
+            ] {
+                steht(format!("\"{}\"", s.as_str()));
+            }
+            for l in [WcagLevel::A, WcagLevel::AA, WcagLevel::AAA] {
+                steht(format!("\"{}\"", l.as_str()));
+            }
+            for b in [Basis::Criterion, Basis::BestPractice] {
+                steht(serde_json::to_string(&b).unwrap());
+            }
+            for k in [
+                InputKind::StylesheetUnavailable,
+                InputKind::StylesheetUnresolved,
+                InputKind::DocumentIncomplete,
+                InputKind::Other,
+            ] {
+                steht(serde_json::to_string(&k).unwrap());
+            }
+            for n in [
+                NotRun::CapabilityMissing,
+                NotRun::Disabled,
+                NotRun::NotApplicable,
+                NotRun::Errored,
+            ] {
+                steht(serde_json::to_string(&n).unwrap());
+            }
         }
     }
 }

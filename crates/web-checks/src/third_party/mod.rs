@@ -213,7 +213,7 @@ pub(crate) fn split_url(url: &str) -> Option<(String, &str)> {
 fn normalize_host(host_port: &str) -> Option<String> {
     let host = if host_port.starts_with('[') {
         // IPv6-Literal: nie ein Anbieter, aber ein gültiger Host.
-        host_port.split(']').next().map(|h| format!("{h}]"))?
+        host_port.split_once(']').map(|(h, _)| format!("{h}]"))?
     } else {
         host_port.split(':').next()?.to_string()
     };

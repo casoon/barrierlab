@@ -217,10 +217,22 @@ pub(crate) fn check_language(value: &str) -> Result<(), String> {
             break;
         }
 
+        if !singleton.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return Err(format!(
+                "Invalid extension singleton '{singleton}': must be alphanumeric."
+            ));
+        }
+
         let singleton_pos = pos;
         pos += 1;
         let mut consumed = 0usize;
         while pos < subtags.len() && subtags[pos].len() != 1 {
+            let sub = subtags[pos];
+            if !sub.chars().all(|c| c.is_ascii_alphanumeric()) {
+                return Err(format!(
+                    "Invalid extension subtag '{sub}': must be alphanumeric."
+                ));
+            }
             pos += 1;
             consumed += 1;
         }

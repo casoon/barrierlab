@@ -4,7 +4,7 @@ description: "Which crates a tool needs and which Rust version they build with."
 order: 1
 ---
 
-The crates are on crates.io and require Rust 1.85 or newer. Which of them a project
+The crates are on crates.io and require Rust 1.88 or newer. Which of them a project
 includes depends on what it wants to do.
 
 ## Running rules
@@ -25,7 +25,7 @@ cargo add accname a11y-dom
 
 `accname` is generic over the document model from `a11y-dom` and can be used without the rules.
 A host that does not provide the role and name itself plugs it into its
-`Semantics` implementation, see [Quickstart](../schnellstart/).
+`Semantics` implementation, see [Quickstart](schnellstart.md).
 
 ## Just the report model
 

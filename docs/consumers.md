@@ -10,11 +10,12 @@ Paket hier liegt.
 
 | Werkzeug | Repository | benutzt heute | wird benutzen |
 |---|---|---|---|
-| auditmysite | `casoon/auditmysite` | `a11y-report`, `a11y-dom`, `a11y-rules`, `accname`, `a11y-perception`, `html-conform`, `web-checks`, `stylesheet-parse`, `style-cascade` | `pixel-diff` (mit `png`), `visual-audit`, `visual-evidence`, `audit-score` |
+| auditmysite | `casoon/auditmysite` | `a11y-report`, `a11y-dom`, `a11y-rules`, `accname`, `a11y-perception`, `html-conform`, `web-checks`, `stylesheet-parse`, `style-cascade`, `csp-parse`, `pixel-diff` (mit `png`), `visual-audit` | `visual-evidence`, `audit-score` |
 | astro-post-audit | `casoon/astro-post-audit` | `a11y-report`, `a11y-dom`, `a11y-rules`, `accname`, `html-conform`, `web-checks`, `stylesheet-parse`, `style-cascade` | — |
-| liveaudit | `casoon/liveaudit` | `a11y-wasm` als npm-Paket `@casoon/a11y-wasm` | `visual-wasm` als npm-Paket `@casoon/visual-wasm` |
+| liveaudit | `casoon/liveaudit` | die npm-Pakete `@casoon/a11y-wasm`, `@casoon/a11y-browser` und `@casoon/visual-wasm` | — |
 | Relief | `casoon/relief` | `a11y-perception`, `a11y-dom`, `accname`, `a11y-report`, `a11y-rules` | — |
-| barrierlab-cli | `casoon/barrierlab-cli` (noch nicht veröffentlicht) | `a11y-report`, `a11y-static` | `visual-audit`, `visual-evidence`, `audit-score` |
+| barrierlab-cli | `casoon/barrierlab-cli` | `a11y-report`, `a11y-dom`, `a11y-static`, `pixel-diff`, `visual-audit`, `visual-evidence`, `audit-score` | — |
+| html-conform-lsp | `casoon/html-conform-lsp` | `a11y-report`, `html-conform` | — |
 | auditmysite_studio | `casoon/auditmysite_studio` | `auditmysite` als Bibliothek | — |
 
 Regeln, die sich daraus ergeben:

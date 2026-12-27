@@ -295,3 +295,9 @@ fn storage_names_are_not_claimed_twice() {
         }
     }
 }
+
+#[test]
+fn an_unclosed_ipv6_literal_is_no_host() {
+    assert_eq!(host_of("https://[::1/path"), None);
+    assert_eq!(host_of("https://[::1]:8080/path").as_deref(), Some("[::1]"));
+}

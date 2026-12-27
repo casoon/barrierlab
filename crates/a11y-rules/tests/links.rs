@@ -201,6 +201,24 @@ fn breadcrumb_gov_uk_and_current_page_bundesregierung() {
 }
 
 #[test]
+fn localized_breadcrumb_without_a_list_marks_location() {
+    for label in [
+        "Brotkrumen",
+        "Brotkrumennavigation",
+        "Fil d’Ariane",
+        "Migas de pan",
+    ] {
+        let doc = page(&format!(
+            r#"<nav aria-label="{label}"><a href="/">Startseite</a> / <span>Kontakt</span></nav>"#
+        ));
+        assert!(
+            verdicts(&run(&doc), "navigation/location-missing").is_empty(),
+            "{label}"
+        );
+    }
+}
+
+#[test]
 fn carousel_dot_is_not_a_location_t_online() {
     let doc = page(
         r#"<body><nav><a href="/a">A</a></nav><main><ul><li aria-label="Navigation Reizartikel 1" aria-current="true">1</li></ul></main></body>"#,

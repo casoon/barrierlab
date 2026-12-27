@@ -42,9 +42,98 @@ Two rules keep it small:
   Shopify names), image/video/news counts, `lastmod` distribution, and a sample
   spread across sections (falling back to the first N URLs).
 
+- `sitemap` (feature `sitemap`, off by default) — sitemap XML: URL set or index,
+  entries with `loc`, `lastmod` and image/video/news counts, typed errors.
+
 More families follow one at a time, each checked first for whether it really
 asks the same question. "Security" looked like duplication by name; in fact one
 tool checks HTTP headers and the other checks HTML.
+
+## AI crawler policy
+
+`robots` answers what a robots.txt asks of AI crawlers: which class a bot belongs
+to and whether it is blocked fully, partially or not at all.
+
+A robots.txt is a request, not an enforcement: it is not a form of access
+authorization (RFC 9309), and a crawler that ignores it still gets the pages.
+Keeping a bot out takes server or CDN rules.
+
+| `BotClass` | What the registry means by it | Examples |
+|---|---|---|
+| `AiTraining` | collects training data | `GPTBot`, `ClaudeBot`, `CCBot` |
+| `AiCitation` | indexes for AI search answers that cite their sources; a block costs visibility there | `OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot` |
+| `UserFetch` | fetches a page because a user asked an assistant or agent for it | `ChatGPT-User`, `Claude-User`, `Perplexity-User` |
+| `SearchEngine` | search engine crawler | `Googlebot`, `Bingbot`, `Applebot` |
+| `Archive` | web archive | `ia_archiver`, `archive.org_bot` |
+| `AiMixed` | both training and answers or grounding | `Google-Extended`, `meta-externalagent` |
+| `UnknownAi` | unverified scrapers and SEO bots | `Timpibot`, `AhrefsBot` |
+| `General` | known bot without AI relation | `LinkedInBot`, `TwitterBot` |
+
+`classify_bot` also returns `Wildcard` for `*` and `Unknown` for a name the
+registry does not have. `robots::known_bots()` lists the registry.
+
+The group that applies to a bot comes from `RobotsTxt::effective_group`:
+
+- Names are compared case-insensitively. A group applies when its `User-agent`
+  value is a prefix of the bot's name; the longest such value wins. RFC 9309
+  2.2.1 speaks of matching the product token; with the prefix rule a group for
+  `Applebot` also applies to `Applebot-Extended` when that bot has no group of
+  its own.
+- All groups with that name are combined.
+- Without such a group the `*` groups apply, combined. A bot with its own group
+  does not inherit the `*` rules.
+- Without either, nothing is blocked.
+
+`Group::block_scope` then gives `Full` (`Disallow: /` without an `Allow`
+exception), `Partial(paths)` (some paths, or everything with exceptions) or
+`None`. `Content-Signal:` lines are kept as written in
+`RobotsTxt::content_signals`; they are not interpreted and not tied to a group.
+
+The registry is a snapshot, not a census. It follows the operators'
+documentation as of web-checks 0.9.0 (2026-11-28); `UserFetch` and `Archive`
+are separate classes since 0.10.0. Vendors rename and add crawlers.
+
+The example `ai_crawlers` reads a robots.txt from a path or stdin and prints one
+line per known bot:
+
+```sh
+cargo run -p web-checks --example ai_crawlers -- robots.txt
+```
+
+For this file
+
+```text
+User-agent: *
+Disallow: /admin/
+
+User-agent: GPTBot
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: Applebot
+Disallow: /private/
+
+Content-Signal: ai-train=no, search=yes, ai-input=yes
+```
+
+the output contains these lines (excerpt):
+
+```text
+bot                           class         blocked  rules of
+applebot                      SearchEngine  partial  Applebot (/private/)
+gptbot                        AiTraining    full     GPTBot
+claudebot                     AiTraining    full     ClaudeBot
+applebot-extended             AiTraining    partial  Applebot (/private/)
+ccbot                         AiTraining    partial  * (/admin/)
+oai-searchbot                 AiCitation    no       OAI-SearchBot
+chatgpt-user                  UserFetch     partial  * (/admin/)
+
+Content signals:
+  ai-train=no, search=yes, ai-input=yes
+```
 
 ## License
 

@@ -528,7 +528,7 @@ pub enum VocabIssue {
         #[serde(skip_serializing_if = "Option::is_none")]
         suggestion: Option<String>,
     },
-    /// Property gehört nicht zur Domain des angegebenen `@type` (z. B. `publishingPrinciples` auf `Person`).
+    /// Property gehört nicht zur Domain des angegebenen `@type` (z. B. `publishingPrinciples` auf `Product`).
     InvalidPropertyDomain {
         property: String,
         schema_type: String,
@@ -620,7 +620,7 @@ pub fn suggest_property(unknown: &str) -> Option<&'static str> {
 }
 
 /// Prüft einen JSON-LD-Knoten auf Vokabularfehler: unbekannter Typ, Tippfehler in
-/// Property-Namen, Domain-Verstöße (z. B. `publishingPrinciples` auf `Person`) und
+/// Property-Namen, Domain-Verstöße (z. B. `publishingPrinciples` auf `Product`) und
 /// grobe Range-Verstöße (`geo` als Text, `address` als Zahl, etc.).
 pub fn validate_vocabulary(schema_type: &str, content: &Value) -> Vec<VocabIssue> {
     let mut issues = Vec::new();
@@ -654,11 +654,12 @@ pub fn validate_vocabulary(schema_type: &str, content: &Value) -> Vec<VocabIssue
             && is_known_type(schema_type)
             && !is_subtype_of(schema_type, "CreativeWork")
             && !is_subtype_of(schema_type, "Organization")
+            && !is_subtype_of(schema_type, "Person")
         {
             issues.push(VocabIssue::InvalidPropertyDomain {
                 property: key.clone(),
                 schema_type: schema_type.to_string(),
-                expected_domain: "CreativeWork | Organization".to_string(),
+                expected_domain: "CreativeWork | Organization | Person".to_string(),
             });
         }
 
@@ -825,11 +826,9 @@ mod tests {
             VocabIssue::InvalidRange { property, .. } if property == "address"
         )));
 
-        let person_issues = validate_vocabulary(
-            "Person",
-            &json!({"name": "Ada", "publishingPrinciples": "https://example.com/policy"}),
-        );
-        assert!(person_issues.iter().any(|i| matches!(
+        let principles = json!({"name": "Ada", "publishingPrinciples": "https://example.com/p"});
+        assert!(validate_vocabulary("Person", &principles).is_empty());
+        assert!(validate_vocabulary("Product", &principles).iter().any(|i| matches!(
             i,
             VocabIssue::InvalidPropertyDomain { property, .. } if property == "publishingPrinciples"
         )));

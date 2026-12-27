@@ -319,10 +319,12 @@ fn charset_after_1024_findings(document: &Document) -> Vec<Finding> {
                             && attr.value.eq_ignore_ascii_case("content-type"))
                 });
             if has_charset {
-                let pos = node
-                    .position
-                    .and_then(|p| (p.byte_offset > 1024).then_some(p));
-                if let Some(pos) = pos {
+                // The whole declaration, not only its start, has to be within
+                // the first 1024 bytes.
+                let ends_late = node
+                    .end_position()
+                    .is_some_and(|end| end.byte_offset > 1024);
+                if ends_late && let Some(pos) = node.position {
                     findings.push(Finding {
                         rule_id: RULE_ID.to_owned(),
                         severity: Severity::Error,

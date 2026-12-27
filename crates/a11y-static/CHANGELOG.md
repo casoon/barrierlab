@@ -5,6 +5,22 @@ Alle nennenswerten Änderungen an `a11y-static` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-25
+
+### Breaking
+
+- **Abhängigkeiten:** baut auf den a11y-Crates 0.32, `style-cascade` 0.5 und `stylesheet-parse` 0.2; die öffentlichen Berichtstypen stammen aus `a11y-report` 0.32.
+
+### Added
+
+- **Animationsdauer:** `finite_animation_s` aus der Kaskade (Dauer mal Wiederholungen); `motion/long-animation` läuft damit auch hier (casoon/barrierlab#359).
+- **Stelle im Stylesheet:** Verlinkte Blätter heißen nach ihrem `href`, so nennen die Belege `declared_at` Datei, Zeile und Spalte.
+
+### Fixed
+
+- **Fehlende Stylesheets:** Von `appearance` wird nur noch `none` aus den bekannten Blättern behauptet; ohne ein solches sind die `contrast/control-*`-Regeln nicht gelaufen statt ohne Befund.
+- **Fokus:** Welche Elemente die Tabtaste erreicht, folgt `a11y-rules`: keine inaktiven Formularfelder (auch unter `fieldset disabled`), dafür `contenteditable` und `audio`/`video` mit `controls`.
+
 ## [0.6.2] - 2026-12-07
 
 ### Fixed

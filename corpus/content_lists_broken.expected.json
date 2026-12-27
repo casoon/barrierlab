@@ -101,8 +101,7 @@
     {
       "rule_id": "aria/required-children-missing",
       "selector": "div#branch-list",
-      "verdict": "violation",
-      "occurrences": 1,
+      "verdict": "pass",
       "requires": [
         "tier:semantics"
       ]

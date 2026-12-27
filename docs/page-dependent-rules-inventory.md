@@ -1,7 +1,7 @@
 ---
 title: "Seitenabhängige Regeln: Bestandsaufnahme"
 description: "Welche Regeln von auditmysite die laufende Seite brauchen, welche Daten ein Host dafür liefern müsste und welche davon nach a11y-rules wandern."
-order: 5
+order: 6
 ---
 
 Bestandsaufnahme zu [#130](https://github.com/casoon/barrierlab/issues/130), Voraussetzung 5 des

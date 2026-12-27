@@ -57,9 +57,7 @@ a `source-list`, quoted: `'sha256-...'`) and Subresource Integrity's
 unquoted `integrity=""` hash tokens (`sha256-...`, no quotes). It's
 exported as its own building block so callers that only need to
 validate/parse SRI hash expressions can use it directly, without
-depending on the rest of this crate's CSP-specific parsing (one such
-caller: [`html-conform`](https://github.com/casoon/html-conform)'s
-`w:integrity-metadata` datatype).
+depending on the rest of this crate's CSP-specific parsing.
 
 ## Status
 

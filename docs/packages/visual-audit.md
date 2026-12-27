@@ -13,9 +13,9 @@ clock, no browser types, `#![forbid(unsafe_code)]`, builds for
 
 ## Status
 
-New, not yet released. Hosts (`auditmysite`, `liveaudit`) call
-`sample_backdrop`, `run` and `compare_baseline`; see the host contract in the
-plan. A WASM boundary (`visual-wasm`) is not part of this package.
+On [crates.io](https://crates.io/crates/visual-audit). Hosts (`auditmysite`,
+`liveaudit`) call `sample_backdrop`, `run` and `compare_baseline`. A WASM
+boundary (`visual-wasm`) is not part of this package.
 The rules were calibrated on a corpus and on real pages (see Evidence); the
 dev tool `xtask/collect.mjs` renders a page in Chromium and writes the screenshot
 and boxes (`node collect.mjs <url|file> --out DIR --name STEM`, Node >= 22,
@@ -32,7 +32,7 @@ and boxes (`node collect.mjs <url|file> --out DIR --name STEM`, Node >= 22,
 - `boxes` holds only boxes that are rendered and visible. The rules do not
   re-check `inert`, `display: none`, `pointer-events: none` or off-screen
   targets; a host that filters them gets no false neighbours.
-- `VisualBox` carries the flags from the plan (`is_text`, `is_interactive`,
+- `VisualBox` carries the flags (`is_text`, `is_interactive`,
   `is_image`, `is_fixed_or_sticky`, `overflow_clips`, `text_color`, ...), the
   `two_dimensional` flag (data tables, maps and the like, exempt from 1.4.10
   scrolling) and `top_nodes`, the paint-order signal (below). All default to
@@ -94,9 +94,12 @@ test enforces it.
   severity High. Always Review: a box is a rectangle, the text in it is not.
 - **Viewport overflow:** 1.4.10 forbids horizontal scrolling at 320 CSS px, and
   allows it for two-dimensional content. Hence Fail only at <= 320 px and not
-  for images or `two_dimensional` boxes (data tables). Boxes inside a clipping container that ends inside the viewport,
-  fixed boxes and children of an already reported box are not reported.
+  for images or boxes that are, or lie inside, a `two_dimensional` box (data
+  tables). Boxes inside a clipping container that ends inside the viewport,
+  fixed boxes and descendants of an already reported box are not reported.
   1 px tolerance.
+- **Container clipped:** a text box is checked against every clipping ancestor,
+  not only the nearest; the finding names the nearest one that cuts it.
 - **Fixed elements:** a fixed or sticky box counts as covering a box only
   when that box's `top_nodes` show the fixed box (or one of its descendants)
   painted topmost at a sample point. Geometry alone cannot tell whether a pinned
@@ -124,8 +127,10 @@ test enforces it.
 `BaselineVerdict::{Match, Regressed { diff_ratio, ssim, clusters },
 DimensionChanged { baseline, current }, MissingBaseline}`; both types are
 serde-capable. The verdict regresses when `diff_ratio > max_diff_ratio` or
-`ssim < min_ssim`. Named `IgnoreRegion`s apply to both measures (for the
-SSIM they are painted black in copies of both images). Defaults (0.1% pixels,
+`ssim < min_ssim`. Named `IgnoreRegion`s apply to both measures: ignored
+pixels enter neither the ratio nor the SSIM (`pixel_diff::ssim_ignoring`).
+Regions that cover the whole image and a `NaN` tolerance are errors, not a
+match. Defaults (0.1% pixels,
 SSIM 0.99, colour threshold 0.1, cluster distance 8) are a starting point.
 `baseline_report` turns a verdict into a `Report`: Review finding for
 `Regressed` and `DimensionChanged`, `NotRun::CapabilityMissing` for a missing

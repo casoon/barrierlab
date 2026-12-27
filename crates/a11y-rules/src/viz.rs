@@ -17,7 +17,7 @@
 //!
 //! **Nur mit Opt-in.** Eine Seite, die die Konvention nicht benutzt, löst
 //! keine dieser Regeln aus: Alle hängen an `figure[data-viz]`,
-//! `display/init-missing` zusätzlich an einem `[data-display-toggle]`.
+//! `display/init-missing` stattdessen an einem `[data-display-toggle]`.
 //!
 //! Nicht aufgenommen: `viz/orphan-media` (`canvas`, `video` oder
 //! `svg[role=img]` außerhalb der Konvention). In Geographia steht jedes
@@ -57,6 +57,11 @@ fn kind<'a, N: Node<'a>>(n: N) -> String {
         .unwrap_or_default()
         .trim()
         .to_ascii_lowercase()
+}
+
+/// Bewegt oder bedienbar: `data-viz="3d"` oder `"interactive"`.
+fn operable<'a, N: Node<'a>>(n: N) -> bool {
+    matches!(kind(n).as_str(), "3d" | "interactive")
 }
 
 fn aria_hidden<'a, N: Node<'a>>(n: N) -> bool {
@@ -282,9 +287,7 @@ pub(crate) fn caption<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Findin
 pub(crate) fn static_layer<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
     for fig in visualisations(doc) {
         let kind = kind(fig);
-        if !matches!(kind.as_str(), "3d" | "interactive")
-            || descendants(fig).any(|n| n.has_attr("data-viz-static"))
-        {
+        if !operable(fig) || descendants(fig).any(|n| n.has_attr("data-viz-static")) {
             continue;
         }
         out.push(
@@ -346,7 +349,13 @@ pub(crate) fn table<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>
 
 // --- display/toggle-missing --------------------------------------------------
 
-/// 2.2.2: Die Seite hat Visualisierungen, aber kein `[data-display-toggle]`.
+/// 2.2.2: Die Seite hat Visualisierungen, zwischen deren Darstellungen
+/// umzuschalten wäre, aber kein `[data-display-toggle]`.
+///
+/// Gemeint sind bewegte oder bedienbare Visualisierungen und, wo
+/// `html[data-display]` gesetzt ist, alle. Ein `figure[data-viz]` mit einem
+/// ruhenden Diagramm ist allein kein Zeichen der Konvention: Chartlet schreibt
+/// `data-viz="chart"` an jede Figur (casoon/auditmysite#1412).
 ///
 /// Der Text sagt, dass der markierte Umschalter fehlt, nicht, dass sich der
 /// Modus nicht umschalten lässt (auditmysite#704): Ein Umschalter ohne Marke
@@ -356,7 +365,10 @@ pub(crate) fn table<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>
 /// `atmosphere/labor/klimasystem/` (`noindex`) zeigen Visualisierungen ohne
 /// diese Kopfzeile.
 pub(crate) fn toggle<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
-    let count = visualisations(doc).count();
+    let mode_set = doc.root().has_attr("data-display");
+    let count = visualisations(doc)
+        .filter(|fig| mode_set || operable(*fig))
+        .count();
     if count == 0 || elements(doc).any(|n| n.has_attr("data-display-toggle")) {
         return;
     }
@@ -395,7 +407,7 @@ fn blocked<'a, N: Node<'a>>(script: N) -> bool {
     classic && (!script.has_attr("src") || !(script.has_attr("async") || script.has_attr("defer")))
 }
 
-/// 2.2.2: Die Seite benutzt die Konvention, aber `html[data-display]` steht
+/// 2.2.2: Die Seite hat einen Umschalter, aber `html[data-display]` steht
 /// weder im Markup, noch läuft ein blockierendes Skript in `<head>`, das es
 /// vor dem ersten Zeichnen setzen könnte. Die Seite erscheint dann zuerst im
 /// falschen Modus, etwa mit Animation.
@@ -407,7 +419,7 @@ fn blocked<'a, N: Node<'a>>(script: N) -> bool {
 /// gebauten HTML noch kein `data-display`. Alle 371 Seiten erfüllen das, ein
 /// Befund kam dort nicht vor.
 pub(crate) fn init<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
-    let used = elements(doc).any(|n| is_viz(n) || n.has_attr("data-display-toggle"));
+    let used = elements(doc).any(|n| n.has_attr("data-display-toggle"));
     if !used || doc.root().has_attr("data-display") {
         return;
     }
@@ -422,10 +434,10 @@ pub(crate) fn init<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>)
             "display/init-missing",
             pick!(
                 locale,
-                "The page uses the display-mode convention, but html[data-display] is not in the \
+                "The page has a display-mode toggle, but html[data-display] is not in the \
                  markup and no blocking script in <head> could set it before the body renders. \
                  Check that the chosen mode applies from the first paint.",
-                "Die Seite benutzt die Darstellungskonvention, aber html[data-display] steht \
+                "Die Seite hat einen Umschalter für den Darstellungsmodus, aber html[data-display] steht \
                  nicht im Markup, und kein blockierendes Skript in <head> kann es vor dem \
                  Zeichnen des Inhalts setzen. Prüfen, ob der gewählte Modus ab dem ersten Bild \
                  gilt.",

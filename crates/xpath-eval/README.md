@@ -1,6 +1,7 @@
 # xpath-eval
 
-A pure-Rust implementation of [XPath 1.0](https://www.w3.org/TR/1999/REC-xpath-19991116/)
+A pure-Rust implementation of [XPath 1.0](https://www.w3.org/TR/1999/REC-xpath-19991116/),
+with an opt-in subset of XPath 2.0
 — parses an XPath expression and evaluates it against a document.
 
 Generic and standalone — not tied to HTML, XML parsing, Schematron, or any
@@ -12,7 +13,8 @@ the data model view over the caller's tree, and evaluation).
 
 Implemented: the lexer/parser, the full location-path/predicate evaluation
 core (§2), and the complete XPath 1.0 Core Function Library (§4, all 27
-functions, including `id()`). 190 tests pass (see [CONFORMANCE.md](CONFORMANCE.md) for the external XPath 1.0 corpus run), `clippy` and `fmt` are clean.
+functions, including `id()`), and a subset of XPath 2.0 (see below). See
+[CONFORMANCE.md](CONFORMANCE.md) for the external XPath 1.0 corpus run.
 
 ## Example
 

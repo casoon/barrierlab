@@ -1,21 +1,22 @@
-//! WAI-ARIA Accessible Name and Description Computation, generisch über das
-//! Dokumentmodell aus [`a11y_dom`].
+//! WAI-ARIA Accessible Name and Description Computation, generic over the
+//! document model from [`a11y_dom`].
 //!
-//! Umsetzung von
+//! An implementation of
 //! [Accessible Name and Description Computation 1.2](https://w3c.github.io/accname/)
-//! und den Namensregeln aus
-//! [HTML-AAM 1.0](https://www.w3.org/TR/html-aam-1.0/). Gegen die
-//! Spezifikation geschrieben, nicht gegen eine vorhandene Implementierung —
-//! die Schrittnummern im Quelltext entsprechen denen des Normtexts.
+//! and the naming rules of
+//! [HTML-AAM 1.0](https://www.w3.org/TR/html-aam-1.0/). Written against the
+//! specification, not against an existing implementation. The step numbers in the
+//! source (2A to 2I) follow the lettering of accname 1.1; 1.2 letters three of
+//! these steps differently: aria-label is 2C in the source and 2D in 1.2, the
+//! host language label 2D and 2E, the embedded control 2E and 2C.
 //!
-//! # Warum das nicht nebenbei geht
+//! # Why this cannot be done in passing
 //!
-//! Eine Näherung aus „Teilbaumtext plus `aria-label`" liegt in genau den
-//! Fällen falsch, in denen es darauf ankommt: `aria-labelledby` löst
-//! Verweisketten auf und kann Knoten heranziehen, die sonst versteckt sind;
-//! ein eingebettetes Steuerelement steuert innerhalb einer Rekursion seinen
-//! *Wert* bei, nicht seine Beschriftung; und für Rollen wie `generic` oder
-//! `paragraph` ist ein Name schlicht verboten.
+//! An approximation of "subtree text plus `aria-label`" is wrong in exactly the
+//! cases where it matters: `aria-labelledby` resolves chains of references and may
+//! pull in nodes that are otherwise hidden; an embedded control contributes its
+//! *value* within a recursion, not its label; and for roles such as `generic` or
+//! `paragraph` a name is simply forbidden.
 //!
 //! ```
 //! use a11y_dom::{elements, Arena, Document, Node};
@@ -33,18 +34,17 @@
 //! assert_eq!(name(feld, &ids).as_deref(), Some("Vorname"));
 //! ```
 //!
-//! # Grenze ohne Rendering
+//! # Limit without rendering
 //!
-//! Schritt 2A der Spezifikation schließt versteckte Knoten aus. Ohne
-//! Rendering-Daten sind nur `aria-hidden="true"` und das `hidden`-Attribut
-//! erkennbar — `display: none` und `visibility: hidden` nicht. Ebenso der
-//! Trenner im Inhaltsdurchlauf: Ohne Layout wird jedes Kind durch ein
-//! Leerzeichen abgesetzt, auch ein Inline-Element (`<abbr>EU</abbr>-Arktis`
-//! ergibt „EU -Arktis").
+//! Step 2A of the specification excludes hidden nodes. Without rendering data only
+//! `aria-hidden="true"` and the `hidden` attribute can be detected, not
+//! `display: none` or `visibility: hidden`. The same goes for the separator in the
+//! content walk: without layout every child is set apart by a space, an inline
+//! element too (`<abbr>EU</abbr>-Arktis` yields "EU -Arktis").
 //!
-//! Ein Host mit [`a11y_dom::Rendering`] ruft stattdessen [`name_rendered`]:
-//! Dort schließen Elemente mit `display: inline` direkt an, und per Stil
-//! versteckte Knoten fallen weg.
+//! A host with [`a11y_dom::Rendering`] calls [`name_rendered`] instead: there,
+//! elements with `display: inline` attach directly, and nodes hidden by style are
+//! dropped.
 
 #![forbid(unsafe_code)]
 
@@ -69,7 +69,7 @@ mod tests {
         elements(doc).find(|n| n.attr("id") == Some(id)).unwrap()
     }
 
-    // --- Schritt 2B: aria-labelledby ------------------------------------
+    // --- Step 2B: aria-labelledby ---------------------------------------
 
     #[test]
     fn labelledby_gewinnt_gegen_alles_andere() {
@@ -120,7 +120,7 @@ mod tests {
 
     #[test]
     fn labelledby_zieht_auch_versteckte_knoten_heran() {
-        // Schritt 2A macht eine Ausnahme fuer ausdrueckliche Verweise.
+        // Step 2A makes an exception for explicit references.
         let doc = Arena::builder()
             .open("div")
             .open("span")
@@ -155,7 +155,7 @@ mod tests {
             .close()
             .build();
         let ids = IdIndex::build(doc.root());
-        // Darf nicht in eine Endlosschleife laufen.
+        // Must not run into an endless loop.
         assert!(name(mit_id(&doc, "a"), &ids).is_none());
     }
 
@@ -174,7 +174,7 @@ mod tests {
         );
     }
 
-    // --- Schritt 2C: aria-label -----------------------------------------
+    // --- Step 2C: aria-label --------------------------------------------
 
     #[test]
     fn aria_label_gewinnt_gegen_inhalt() {
@@ -203,7 +203,7 @@ mod tests {
         assert_eq!(name(finde(&doc, "button"), &ids).as_deref(), Some("Senden"));
     }
 
-    // --- Schritt 2D: HTML-eigene Textalternativen ------------------------
+    // --- Step 2D: HTML text alternatives ---------------------------------
 
     #[test]
     fn bild_nutzt_alt() {
@@ -245,7 +245,7 @@ mod tests {
             .close()
             .build();
         let ids = IdIndex::build(doc.root());
-        // Der Wert des Feldes darf nicht in sein eigenes Label zurueckfliessen.
+        // The value of the field must not flow back into its own label.
         assert_eq!(name(finde(&doc, "input"), &ids).as_deref(), Some("Suche"));
     }
 
@@ -297,7 +297,7 @@ mod tests {
         assert_eq!(name(finde(&doc, "svg"), &ids).as_deref(), Some("Logo"));
     }
 
-    // --- Schritt 2F: Name aus dem Inhalt ---------------------------------
+    // --- Step 2F: name from content --------------------------------------
 
     #[test]
     fn inhalt_wird_verschachtelt_zusammengesetzt() {
@@ -321,9 +321,9 @@ mod tests {
 
     #[test]
     fn spans_bleiben_ohne_stile_getrennt() {
-        // Ohne berechnetes `display` wird jedes Kind abgesetzt: Auf echten
-        // Seiten sind solche `<span>` oft Block-Elemente (0.11.1 klebte sie
-        // zusammen — „Cloud & HostingEdge-Hosting").
+        // Without a computed `display` every child is set apart: on real pages
+        // such `<span>`s are often block elements (0.11.1 glued them
+        // together: "Cloud & HostingEdge-Hosting").
         let doc = Arena::builder()
             .open("a")
             .attr("href", "/")
@@ -343,7 +343,7 @@ mod tests {
 
     #[test]
     fn block_elemente_bleiben_getrennt() {
-        // WPT: „for each child (display:block)" ergibt „one two three".
+        // WPT: "for each child (display:block)" yields "one two three".
         let doc = Arena::builder()
             .open("a")
             .attr("href", "/")
@@ -419,7 +419,7 @@ mod tests {
 
     #[test]
     fn div_bekommt_keinen_namen_aus_seinem_inhalt() {
-        // generic erlaubt keinen Namen aus dem Inhalt.
+        // generic does not allow a name from content.
         let doc = Arena::builder()
             .open("div")
             .text("Nur Text")
@@ -431,9 +431,9 @@ mod tests {
 
     #[test]
     fn dt_bekommt_keinen_namen_aus_seinem_inhalt() {
-        // Rolle `term`: weder in ARIA 1.2 noch in 1.3 „name from content",
-        // in 1.3 ausdrücklich „name prohibited". Chrome benennt `<dt>` aus dem
-        // Inhalt — eine Chrome-Abweichung, kein Fehler hier.
+        // Role `term`: "name from content" neither in ARIA 1.2 nor in 1.3, and
+        // explicitly "name prohibited" in 1.3. Chrome names `<dt>` from its
+        // content: a Chrome deviation, not an error here.
         let doc = Arena::builder()
             .open("dl")
             .open("dt")
@@ -459,7 +459,7 @@ mod tests {
         assert!(name(finde(&doc, "p"), &ids).is_none());
     }
 
-    // --- Schritt 2E: eingebettete Steuerelemente ------------------------
+    // --- Step 2E: embedded controls --------------------------------------
 
     #[test]
     fn eingebettetes_textfeld_steuert_seinen_wert_bei() {
@@ -486,7 +486,7 @@ mod tests {
         );
     }
 
-    // --- Schritt 2I und Flattening --------------------------------------
+    // --- Step 2I and flattening -------------------------------------------
 
     #[test]
     fn title_ist_die_letzte_rueckfallebene() {
@@ -524,7 +524,7 @@ mod tests {
         assert!(name(finde(&doc, "button"), &ids).is_none());
     }
 
-    // --- Beschreibung ----------------------------------------------------
+    // --- Description -----------------------------------------------------
 
     #[test]
     fn beschreibung_ueber_describedby() {
@@ -568,16 +568,16 @@ mod tests {
             .close()
             .build();
         let ids = IdIndex::build(doc.root());
-        // Erster Link: title stellt den Namen, also keine Beschreibung.
+        // First link: title provides the name, so there is no description.
         assert!(description(mit_id(&doc, "eins"), &ids).is_none());
-        // Zweiter Link: der Name kommt aus aria-label, title wird Beschreibung.
+        // Second link: the name comes from aria-label, title becomes the description.
         assert_eq!(
             description(mit_id(&doc, "zwei"), &ids).as_deref(),
             Some("Zusatzinfo")
         );
     }
 
-    // --- Rollen -----------------------------------------------------------
+    // --- Roles -----------------------------------------------------------
 
     #[test]
     fn implizite_rollen() {
@@ -601,10 +601,10 @@ mod tests {
         let mut rollen = elements(&doc).map(role);
         assert_eq!(rollen.next(), Some(Some("generic"))); // div
         assert_eq!(rollen.next(), Some(Some("link"))); // a[href]
-        assert_eq!(rollen.next(), Some(Some("generic"))); // a ohne href
+        assert_eq!(rollen.next(), Some(Some("generic"))); // a without href
         assert_eq!(rollen.next(), Some(Some("heading"))); // h2
         assert_eq!(rollen.next(), Some(Some("presentation"))); // img alt=""
-        assert_eq!(rollen.next(), Some(Some("img"))); // img mit alt
+        assert_eq!(rollen.next(), Some(Some("img"))); // img with alt
     }
 
     #[test]
@@ -646,9 +646,9 @@ mod tests {
             .build();
         let mut r = elements(&doc).skip(1).map(role);
         assert_eq!(r.next(), Some(Some("button")));
-        // Ungueltig: faellt auf die implizite Rolle zurueck.
+        // Invalid: falls back to the implicit role.
         assert_eq!(r.next(), Some(Some("generic")));
-        // Fallback-Stapel: die erste gueltige gewinnt.
+        // Fallback list: the first valid one wins.
         assert_eq!(r.next(), Some(Some("button")));
     }
 
@@ -710,8 +710,8 @@ mod tests {
 
     #[test]
     fn labelledby_versteckte_wurzel_gilt_nicht_fuer_geschwister() {
-        // Das Flag gehoert zum Teilbaum des Ziels: das zweite Ziel ist
-        // sichtbar, aber sein verstecktes Kind bleibt draussen.
+        // The flag belongs to the subtree of the target: the second target is
+        // visible, but its hidden child stays out.
         let doc = Arena::builder()
             .open("div")
             .open("span")

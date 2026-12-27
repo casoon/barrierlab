@@ -5,6 +5,21 @@ Alle nennenswerten Änderungen an `a11y-perception` stehen hier. Das Format folg
 
 ## [Unreleased]
 
+### Fixed
+
+- **AXTree:** Die Knoten stehen in Dokumentreihenfolge, auch wenn der Browser sie Ebene für Ebene liefert; `headings()` gab eine tiefer verschachtelte Überschrift nach einer späteren aus (casoon/auditmysite#1393).
+
+## [0.3.0] - 2026-12-25
+
+### Added
+
+- **linearize:** `reading_landmarks` und `Landmark`: zu jeder Leseeinheit der nächste Orientierungsbereich darüber (Rolle und Knoten-ID), `form` und `region` nur mit Namen.
+
+### Fixed
+
+- **linearize:** Der Zustand `haspopup` erscheint in `ReadingItem::states`; CDP nennt die Eigenschaft `hasPopup`.
+- **AXTree:** `text_nodes` und `visible_text_len` zählen ignorierte Knoten nicht mehr.
+
 ## [0.2.1] - 2026-09-26
 
 ### Fixed

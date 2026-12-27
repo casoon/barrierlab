@@ -13,6 +13,21 @@ mod common;
 use common::{Doc, N, parse_xml};
 use xpath_eval::{Document, EvaluationContext, QName, Value, evaluate, parse};
 
+#[test]
+fn roots_of_two_documents_differ_and_a_cache_does_not_mix_them() {
+    let first = parse_xml("<a><b id='1'/><b id='2'/><b id='3'/></a>");
+    let second = parse_xml("<a/>");
+    assert_ne!(first.root(), second.root());
+
+    let cache = xpath_eval::DocumentCache::new();
+    let expr = parse("count(//b)").unwrap();
+    for (root, expected) in [(first.root(), 3.0), (second.root(), 0.0)] {
+        let mut ctx = EvaluationContext::new(root);
+        ctx.cache = Some(&cache);
+        assert_eq!(evaluate(&expr, &ctx).unwrap(), Value::Number(expected));
+    }
+}
+
 // ---------------------------------------------------------------------------
 // helpers
 

@@ -60,10 +60,12 @@ impl DatatypeLibrary for XsdLibrary {
             .iter()
             .filter(|(name, _)| *name == "pattern" || *name == "enumeration")
             .partition(|(name, _)| *name == "pattern");
-        let patterns_ok = patterns.is_empty()
-            || patterns
+        let patterns_ok = patterns.is_empty() || {
+            let normalized = kind.normalize_whitespace(value);
+            patterns
                 .iter()
-                .any(|(_, pattern)| compiled_pattern(pattern).is_match(value.trim()));
+                .any(|(_, pattern)| compiled_pattern(pattern).is_match(&normalized))
+        };
         let enumerations_ok = enumerations.is_empty()
             || enumerations.iter().any(|(_, literal)| {
                 kind.parse(literal, context)
@@ -228,7 +230,16 @@ impl TypeKind {
         })
     }
 
+    /// `value` after the `whiteSpace` facet of this type.
+    fn normalize_whitespace(self, value: &str) -> String {
+        match self {
+            TypeKind::StringLike(shape) => normalize_whitespace(value, shape),
+            _ => collapse_whitespace(value),
+        }
+    }
+
     fn parse(self, value: &str, context: &DatatypeContext) -> Option<Value> {
+        let trimmed = value.trim_ascii();
         match self {
             TypeKind::StringLike(shape) => {
                 let normalized = normalize_whitespace(value, shape);
@@ -242,15 +253,16 @@ impl TypeKind {
                     }
                     items.push(token.to_owned());
                 }
-                Some(Value::List(items))
+                // XSD Part 2 §3.3: the built-in list types have `minLength` 1.
+                (!items.is_empty()).then_some(Value::List(items))
             }
-            TypeKind::Boolean => parse_boolean(value).map(Value::Boolean),
+            TypeKind::Boolean => parse_boolean(trimmed).map(Value::Boolean),
             TypeKind::Decimal {
                 integer_only,
                 min,
                 max,
             } => {
-                let decimal = Decimal::parse(value.trim())?;
+                let decimal = Decimal::parse(trimmed)?;
                 if integer_only && !decimal.fraction_digits.is_empty() {
                     return None;
                 }
@@ -272,17 +284,17 @@ impl TypeKind {
                 }
                 Some(Value::Decimal(decimal))
             }
-            TypeKind::Float => parse_xsd_float(value.trim()).map(Value::Float),
-            TypeKind::Double => parse_xsd_float(value.trim()).map(Value::Float),
-            TypeKind::Duration => Duration::parse(value.trim()).map(Value::Duration),
-            TypeKind::Temporal(shape) => Temporal::parse(shape, value.trim()).map(Value::Temporal),
+            TypeKind::Float => parse_xsd_float(trimmed).map(Value::Float),
+            TypeKind::Double => parse_xsd_float(trimmed).map(Value::Float),
+            TypeKind::Duration => Duration::parse(trimmed).map(Value::Duration),
+            TypeKind::Temporal(shape) => Temporal::parse(shape, trimmed).map(Value::Temporal),
             TypeKind::Binary(BinaryShape::Hex) => {
-                is_hex_binary(value.trim()).then(|| Value::Text(normalize_case(value.trim())))
+                is_hex_binary(trimmed).then(|| Value::Text(normalize_case(trimmed)))
             }
             TypeKind::Binary(BinaryShape::Base64) => {
-                is_base64_binary(value.trim()).then(|| Value::Text(collapse_whitespace(value)))
+                is_base64_binary(trimmed).then(|| Value::Text(collapse_whitespace(value)))
             }
-            TypeKind::QNameLike => parse_qname(value.trim(), context).map(Value::QName),
+            TypeKind::QNameLike => parse_qname(trimmed, context).map(Value::QName),
         }
     }
 }
@@ -445,7 +457,7 @@ fn is_language_tag(value: &str) -> bool {
 // ---------------------------------------------------------------------
 
 fn parse_boolean(value: &str) -> Option<bool> {
-    match value.trim() {
+    match value {
         "true" | "1" => Some(true),
         "false" | "0" => Some(false),
         _ => None,
@@ -736,7 +748,8 @@ impl Temporal {
                 let body = body.strip_prefix("--")?;
                 let (month, day) = body.split_once('-')?;
                 temporal.month = Some(parse_component(month, 1, 12)?);
-                temporal.day = Some(parse_component(day, 1, 31)?);
+                let last = days_in_month(temporal.month?, None);
+                temporal.day = Some(parse_component(day, 1, last)?);
             }
             TemporalShape::GDay => {
                 let body = body.strip_prefix("---")?;
@@ -776,14 +789,14 @@ impl Temporal {
     }
 }
 
-fn days_since_epoch(year: i64, month: u32, day: u32) -> i64 {
+fn days_since_epoch(year: i64, month: u32, day: u32) -> i128 {
     // Days from a fixed epoch (0000-03-01) using the standard proleptic-
     // Gregorian day-count algorithm (Howard Hinnant's `days_from_civil`).
-    let year = if month <= 2 { year - 1 } else { year };
+    let year = i128::from(if month <= 2 { year - 1 } else { year });
     let era = if year >= 0 { year } else { year - 399 } / 400;
     let year_of_era = year - era * 400;
-    let month_index = if month > 2 { month - 3 } else { month + 9 } as i64;
-    let day_of_year = (153 * month_index + 2) / 5 + day as i64 - 1;
+    let month_index = i128::from(if month > 2 { month - 3 } else { month + 9 });
+    let day_of_year = (153 * month_index + 2) / 5 + i128::from(day) - 1;
     let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
     era * 146097 + day_of_era - 719468
 }
@@ -793,18 +806,17 @@ fn split_timezone(value: &str) -> Option<(&str, Option<i32>)> {
         return Some((body, Some(0)));
     }
     // A trailing `[+-]HH:MM`, but not the leading sign of the year itself.
-    if value.len() > 6 {
-        let tail = &value[value.len() - 6..];
-        if let Some(sign_char) = tail.chars().next()
-            && (sign_char == '+' || sign_char == '-')
-            && tail.as_bytes()[3] == b':'
-        {
-            let hours: i32 = tail[1..3].parse().ok()?;
-            let minutes: i32 = tail[4..6].parse().ok()?;
-            let offset = hours * 60 + minutes;
-            let offset = if sign_char == '-' { -offset } else { offset };
-            return Some((&value[..value.len() - 6], Some(offset)));
-        }
+    if value.len() > 6
+        && let Some((body, tail)) = value.split_at_checked(value.len() - 6)
+        && let Some(sign_char) = tail.chars().next()
+        && (sign_char == '+' || sign_char == '-')
+        && tail.as_bytes()[3] == b':'
+    {
+        let hours: i32 = tail[1..3].parse().ok()?;
+        let minutes: i32 = tail[4..6].parse().ok()?;
+        let offset = hours * 60 + minutes;
+        let offset = if sign_char == '-' { -offset } else { offset };
+        return Some((body, Some(offset)));
     }
     Some((value, None))
 }
@@ -831,7 +843,8 @@ fn parse_date_into(date: &str, temporal: &mut Temporal) -> Option<()> {
     };
     temporal.year = Some(parse_year(&year_str)?);
     temporal.month = Some(parse_component(&month_str, 1, 12)?);
-    temporal.day = Some(parse_component(&day_str, 1, 31)?);
+    let last = days_in_month(temporal.month?, temporal.year);
+    temporal.day = Some(parse_component(&day_str, 1, last)?);
     Some(())
 }
 
@@ -858,7 +871,22 @@ fn parse_year(value: &str) -> Option<i64> {
         return None;
     }
     let magnitude: i64 = digits.parse().ok()?;
+    // XSD 1.0 Part 2 §3.2.7.1: there is no year 0000.
+    if magnitude == 0 {
+        return None;
+    }
     Some(if negative { -magnitude } else { magnitude })
+}
+
+/// XSD Part 2 Appendix E `maximumDayInMonthFor`. Without a year (`gMonthDay`)
+/// February has 29 days.
+fn days_in_month(month: u32, year: Option<i64>) -> u32 {
+    match month {
+        4 | 6 | 9 | 11 => 30,
+        2 if year.is_some_and(|y| y % 4 != 0 || (y % 100 == 0 && y % 400 != 0)) => 28,
+        2 => 29,
+        _ => 31,
+    }
 }
 
 fn parse_component(value: &str, min: u32, max: u32) -> Option<u32> {
@@ -882,8 +910,7 @@ fn normalize_case(value: &str) -> String {
 }
 
 fn is_base64_binary(value: &str) -> bool {
-    let collapsed = collapse_whitespace(value);
-    let stripped: String = collapsed.chars().filter(|c| !c.is_whitespace()).collect();
+    let stripped: String = value.split_ascii_whitespace().collect();
     if stripped.is_empty() {
         return true;
     }
@@ -1035,7 +1062,9 @@ fn facet_satisfied(
             .parse()
             .is_ok_and(|max: usize| parsed.text_length().is_some_and(|len| len <= max)),
         "totalDigits" => match parsed {
-            Value::Decimal(decimal) => param.parse() == Ok(decimal.total_digits().max(1)),
+            Value::Decimal(decimal) => param
+                .parse()
+                .is_ok_and(|max: usize| decimal.total_digits() <= max),
             _ => true,
         },
         "fractionDigits" => match parsed {
@@ -1135,6 +1164,33 @@ mod tests {
         assert!(!equal("boolean", "true", "false"));
     }
 
+    /// Only ASCII whitespace is trimmed. The verdicts are those of jing.
+    #[test]
+    fn a_no_break_space_is_part_of_the_value() {
+        for (type_name, value) in [
+            ("boolean", "true"),
+            ("integer", "1"),
+            ("double", "1.5"),
+            ("duration", "P1D"),
+            ("date", "2026-01-02"),
+            ("hexBinary", "AB"),
+            ("base64Binary", "QUJD"),
+            ("QName", "a"),
+            ("NCName", "a"),
+        ] {
+            assert!(
+                matches(type_name, &[], &format!(" \t\r\n{value} ")),
+                "{type_name}"
+            );
+            assert!(
+                !matches(type_name, &[], &format!("\u{a0}{value}")),
+                "{type_name}"
+            );
+        }
+        assert!(matches("base64Binary", &[], "QU JD"));
+        assert!(!matches("base64Binary", &[], "QU\u{a0}JD"));
+    }
+
     #[test]
     fn decimal_equality_ignores_lexical_spelling() {
         assert!(equal("decimal", "1.50", "01.5"));
@@ -1163,6 +1219,99 @@ mod tests {
         assert!(!matches("decimal", &[("totalDigits", "3")], "1.234"));
         assert!(matches("decimal", &[("fractionDigits", "2")], "1.2"));
         assert!(!matches("decimal", &[("fractionDigits", "2")], "1.234"));
+    }
+
+    // XSD Part 2 §4.3.11: `totalDigits` is an upper bound.
+    #[test]
+    fn total_digits_is_a_maximum() {
+        assert!(matches("decimal", &[("totalDigits", "3")], "1.2"));
+        assert!(matches("integer", &[("totalDigits", "3")], "7"));
+        assert!(matches("decimal", &[("totalDigits", "3")], "0"));
+        assert!(!matches("integer", &[("totalDigits", "3")], "1000"));
+    }
+
+    // XSD Part 2 §4.3.6: the lexical space is checked after whitespace
+    // normalisation, which is `preserve` for `string`.
+    #[test]
+    fn pattern_facet_applies_after_the_whitespace_facet_of_the_type() {
+        let pattern = [("pattern", "a b")];
+        assert!(!matches("string", &pattern, " a b "));
+        assert!(matches("string", &[("pattern", " a b ")], " a b "));
+        assert!(matches(
+            "normalizedString",
+            &[("pattern", " a b ")],
+            "\ta b\n"
+        ));
+        assert!(matches("token", &pattern, "  a \n b "));
+        assert!(matches("NMTOKENS", &pattern, "  a   b "));
+    }
+
+    // XSD Part 2 §3.3: NMTOKENS, IDREFS and ENTITIES have `minLength` 1.
+    #[test]
+    fn list_types_need_at_least_one_item() {
+        for type_name in ["NMTOKENS", "IDREFS", "ENTITIES"] {
+            assert!(!matches(type_name, &[], ""), "{type_name}");
+            assert!(!matches(type_name, &[], " \n "), "{type_name}");
+        }
+    }
+
+    // XSD 1.0 Part 2 §3.2.7 and Appendix E: the day must exist in the month,
+    // and there is no year 0000.
+    #[test]
+    fn dates_that_do_not_exist_are_rejected() {
+        assert!(!matches("date", &[], "2026-02-31"));
+        assert!(!matches("date", &[], "2026-02-29"));
+        assert!(matches("date", &[], "2024-02-29"));
+        assert!(matches("date", &[], "2000-02-29"));
+        assert!(!matches("date", &[], "1900-02-29"));
+        assert!(!matches("dateTime", &[], "2026-04-31T00:00:00"));
+        assert!(!matches("gMonthDay", &[], "--02-30"));
+        assert!(matches("gMonthDay", &[], "--02-29"));
+        assert!(!matches("date", &[], "0000-01-01"));
+        assert!(!matches("gYear", &[], "-0000"));
+    }
+
+    /// The time zone is looked for in the last six bytes, which need not start
+    /// at a character. This used to panic.
+    #[test]
+    fn non_ascii_dates_are_rejected_without_a_panic() {
+        for type_name in [
+            "dateTime",
+            "time",
+            "date",
+            "gYearMonth",
+            "gYear",
+            "gMonthDay",
+            "gDay",
+            "gMonth",
+        ] {
+            for value in [
+                "\u{feff}2026",
+                "2026-01-0\u{4e2d}1",
+                "\u{e4}+01:00",
+                "2026+\u{e4}:00",
+            ] {
+                assert!(!matches(type_name, &[], value), "{type_name} {value:?}");
+            }
+        }
+    }
+
+    /// The number of days of such a year does not fit into 64 bits. This used
+    /// to panic, or to compare wrongly in a release build.
+    #[test]
+    fn far_years_are_compared_without_an_overflow() {
+        for far in ["9223372036854775807", "99999999999999999"] {
+            assert!(matches("gYear", &[("minInclusive", "2026")], far));
+            assert!(!matches("gYear", &[("maxInclusive", "2026")], far));
+            let before = format!("-{far}");
+            assert!(matches("gYear", &[("maxInclusive", "2026")], &before));
+            assert!(!matches("gYear", &[("minInclusive", "2026")], &before));
+        }
+        assert!(equal(
+            "gYearMonth",
+            "9223372036854775807-02",
+            "9223372036854775807-02"
+        ));
     }
 
     #[test]

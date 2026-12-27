@@ -1,4 +1,5 @@
-use crate::{PixelError, RgbaView};
+use crate::pixelmatch::build_mask;
+use crate::{PixelError, PixelRect, RgbaView};
 
 /// Window edge length in pixels.
 const WINDOW: usize = 8;
@@ -43,6 +44,25 @@ fn positions(len: usize, win: usize) -> Vec<usize> {
 ///
 /// [`PixelError::DimensionMismatch`] and the validation errors of [`RgbaView::new`].
 pub fn ssim(a: RgbaView<'_>, b: RgbaView<'_>) -> Result<f64, PixelError> {
+    // Without ignore regions every window counts, so there is always a mean.
+    Ok(ssim_ignoring(a, b, &[])?.unwrap_or(1.0))
+}
+
+/// [`ssim`] over the pixels outside `ignore_regions`.
+///
+/// Ignored pixels enter no statistic. A window that lies entirely in ignored
+/// pixels is left out of the mean; a window that overlaps them partly counts
+/// with its remaining pixels, so no compared pixel is lost. `None` if every
+/// pixel is ignored: nothing was compared.
+///
+/// # Errors
+///
+/// As [`ssim`].
+pub fn ssim_ignoring(
+    a: RgbaView<'_>,
+    b: RgbaView<'_>,
+    ignore_regions: &[PixelRect],
+) -> Result<Option<f64>, PixelError> {
     a.validate()?;
     b.validate()?;
     if (a.width, a.height) != (b.width, b.height) {
@@ -51,20 +71,28 @@ pub fn ssim(a: RgbaView<'_>, b: RgbaView<'_>) -> Result<f64, PixelError> {
             b: (b.width, b.height),
         });
     }
+    let (mask, ignored) = build_mask(ignore_regions, a.width, a.height);
+    if ignored == u64::from(a.width) * u64::from(a.height) {
+        return Ok(None);
+    }
     if a.data == b.data {
-        return Ok(1.0);
+        return Ok(Some(1.0));
     }
     let (w, h) = (a.width as usize, a.height as usize);
     let (la, lb) = (luminance(a.data), luminance(b.data));
     let (ww, wh) = (WINDOW.min(w), WINDOW.min(h));
-    let n = (ww * wh) as f64;
 
     let (mut sum, mut count) = (0.0_f64, 0_u64);
     for &y0 in &positions(h, wh) {
         for &x0 in &positions(w, ww) {
             let (mut sa, mut sb, mut saa, mut sbb, mut sab) = (0.0, 0.0, 0.0, 0.0, 0.0);
+            let mut n = 0.0;
             for y in y0..y0 + wh {
                 for x in x0..x0 + ww {
+                    if mask.as_ref().is_some_and(|m| m[y * w + x]) {
+                        continue;
+                    }
+                    n += 1.0;
                     let (p, q) = (la[y * w + x], lb[y * w + x]);
                     sa += p;
                     sb += q;
@@ -72,6 +100,9 @@ pub fn ssim(a: RgbaView<'_>, b: RgbaView<'_>) -> Result<f64, PixelError> {
                     sbb += q * q;
                     sab += p * q;
                 }
+            }
+            if n == 0.0 {
+                continue;
             }
             let (ma, mb) = (sa / n, sb / n);
             let va = (saa / n - ma * ma).max(0.0);
@@ -83,5 +114,5 @@ pub fn ssim(a: RgbaView<'_>, b: RgbaView<'_>) -> Result<f64, PixelError> {
             count += 1;
         }
     }
-    Ok((sum / count as f64).clamp(0.0, 1.0))
+    Ok(Some((sum / count as f64).clamp(0.0, 1.0)))
 }

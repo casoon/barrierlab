@@ -77,6 +77,18 @@ impl Hash for Leaf<'_> {
     }
 }
 
+/// What a pattern asks of an attribute with a given name. Ordered: a pattern
+/// asks as much as the strictest of its parts.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum AttributeUse {
+    /// No `attribute` has a name class matching the name.
+    NotAllowed,
+    /// The content of each that has one is `text`: the value is not looked at.
+    AnyValue,
+    /// The value decides whether at least one of them matches.
+    CheckedValue,
+}
+
 /// Facts about one node, each computed the first time it is asked for.
 #[derive(Clone, Copy, Default)]
 struct Facts {
@@ -87,14 +99,20 @@ struct Facts {
     closed: Option<Id>,
 }
 
-/// One event a pattern is derived by. `group` is sequential for child
-/// elements and text, unordered for attributes.
+/// One way a child element can match: its content, and what may follow it in
+/// its parent. The two belong together: several `element` patterns of one
+/// name can only be told apart by the attributes and content of the child,
+/// and which of them it was decides what may come next.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct Start {
+    pub(crate) content: Id,
+    pub(crate) after: Id,
+}
+
+/// One event a pattern is derived by. `group` is sequential for text,
+/// unordered for attributes.
 #[derive(Clone, Copy)]
 enum Event<'e> {
-    Element {
-        name: &'e ExpandedName,
-        name_id: u32,
-    },
     Attribute {
         name: &'e ExpandedName,
         name_id: u32,
@@ -260,12 +278,14 @@ pub(crate) struct Interner<'s> {
     ref_targets: Vec<Option<Id>>,
     names: KeyedMap<ExpandedName, u32>,
     contexts: KeyedMap<Vec<(String, String)>, u32>,
-    element_derivs: IdMap<(Id, u32), Id>,
-    element_contents: IdMap<(Id, u32), Option<Id>>,
-    attribute_known: IdMap<(Id, u32), bool>,
+    starts: IdMap<(Id, u32), Rc<[Start]>>,
+    attribute_uses: IdMap<(Id, u32), AttributeUse>,
     /// Seeds the hashes of attribute values, shared by all value maps.
     value_state: RandomState,
     attribute_derivs: IdMap<(Id, u32, u32), KeyedMap<Box<str>, Id>>,
+    /// The attribute derivatives that are the same for every value
+    /// ([`AttributeUse::AnyValue`]).
+    any_value_derivs: IdMap<(Id, u32), Id>,
     /// Recovery only ([`Self::recovery_contents`]): every `element` pattern
     /// of the schema, collected on first use.
     all_elements: Option<Vec<&'s Pattern>>,
@@ -284,11 +304,11 @@ impl<'s> Interner<'s> {
             ref_targets: vec![None; definitions.len()],
             names: KeyedMap::new(),
             contexts: KeyedMap::new(),
-            element_derivs: IdMap::default(),
-            element_contents: IdMap::default(),
-            attribute_known: IdMap::default(),
+            starts: IdMap::default(),
+            attribute_uses: IdMap::default(),
             value_state: RandomState::new(),
             attribute_derivs: IdMap::default(),
+            any_value_derivs: IdMap::default(),
             all_elements: None,
             recovery_contents: IdMap::default(),
         };
@@ -407,7 +427,10 @@ impl<'s> Interner<'s> {
     /// `choice` without `notAllowed` branches, nested choices flattened and
     /// duplicates dropped (first occurrence kept); a single branch stands
     /// for itself.
-    fn choice(&mut self, values: Vec<Id>) -> Id {
+    pub(crate) fn choice(&mut self, values: Vec<Id>) -> Id {
+        if let [only] = values[..] {
+            return only;
+        }
         // Short lists are checked linearly; HTML's content-model choices
         // run to over a hundred branches, so longer ones use a set.
         const LINEAR: usize = 16;
@@ -674,18 +697,84 @@ impl<'s> Interner<'s> {
         result
     }
 
-    /// The derivative of `id` by a child element named `name` (just the
-    /// name: the child's own content is validated separately).
+    /// Every way a child element named `name` can match in `id`; none if no
+    /// position allows it. Ways with the same rest are one, whose content is
+    /// the `choice` of theirs.
+    pub(crate) fn starts(&mut self, id: Id, name: &ExpandedName, name_id: u32) -> Rc<[Start]> {
+        if let Some(known) = self.starts.get(&(id, name_id)) {
+            return Rc::clone(known);
+        }
+        let mut found = Vec::new();
+        let node = self.node(id);
+        let sequential = matches!(node, Node::Group(_));
+        match node {
+            Node::Leaf(Leaf(Pattern::Element {
+                name: name_class,
+                body,
+                ..
+            })) => {
+                if name_class_matches(name_class, &name.namespace, &name.local) {
+                    found.push(Start {
+                        content: self.intern(&body[0]),
+                        after: EMPTY,
+                    });
+                }
+            }
+            Node::Choice(values) => {
+                for &value in values.iter() {
+                    found.extend_from_slice(&self.starts(value, name, name_id));
+                }
+            }
+            Node::Group(values) | Node::Interleave(values) => {
+                for (index, &value) in values.iter().enumerate() {
+                    for &Start { content, after } in self.starts(value, name, name_id).iter() {
+                        let after =
+                            self.replace_position(&values, index, after, sequential, !sequential);
+                        found.push(Start { content, after });
+                    }
+                    if sequential && !self.structurally_nullable(value) {
+                        break;
+                    }
+                }
+            }
+            // Consume one occurrence now, then either continue or stop.
+            Node::OneOrMore(inner) => {
+                let rest = self.choice(vec![id, EMPTY]);
+                for &Start { content, after } in self.starts(inner, name, name_id).iter() {
+                    let after = self.group(vec![after, rest]);
+                    found.push(Start { content, after });
+                }
+            }
+            Node::Ref(position) if self.definitions.may_reach_element_at(position, &name.local) => {
+                let target = self.ref_target(position);
+                found.extend_from_slice(&self.starts(target, name, name_id));
+            }
+            _ => {}
+        }
+        let mut contents_by_rest: Vec<(Id, Vec<Id>)> = Vec::new();
+        for Start { content, after } in found {
+            match contents_by_rest.iter_mut().find(|(rest, _)| *rest == after) {
+                Some((_, contents)) => contents.push(content),
+                None => contents_by_rest.push((after, vec![content])),
+            }
+        }
+        let starts: Rc<[Start]> = contents_by_rest
+            .into_iter()
+            .map(|(after, contents)| Start {
+                content: self.choice(contents),
+                after,
+            })
+            .collect();
+        self.starts.insert((id, name_id), Rc::clone(&starts));
+        starts
+    }
+
+    /// What may follow a child element named `name`, whatever it contains.
     #[cfg(test)]
     pub(crate) fn deriv_element(&mut self, id: Id, name: &ExpandedName) -> Id {
         let name_id = self.name_id(name);
-        self.deriv_element_by_id(id, name, name_id)
-    }
-
-    /// [`Self::deriv_element`] for a name already interned with
-    /// [`Self::name_id`], so the caller hashes each document name once.
-    pub(crate) fn deriv_element_by_id(&mut self, id: Id, name: &ExpandedName, name_id: u32) -> Id {
-        self.deriv(id, Event::Element { name, name_id })
+        let starts = self.starts(id, name, name_id);
+        self.choice(starts.iter().map(|start| start.after).collect())
     }
 
     /// The derivative of `id` by an attribute. `context_id` must be
@@ -734,20 +823,25 @@ impl<'s> Interner<'s> {
 
     fn deriv(&mut self, id: Id, event: Event<'_>) -> Id {
         match event {
-            Event::Element { name_id, .. } => {
-                if let Some(&known) = self.element_derivs.get(&(id, name_id)) {
-                    return known;
-                }
-                let result = self.deriv_uncached(id, event);
-                self.element_derivs.insert((id, name_id), result);
-                result
-            }
             Event::Attribute {
+                name,
                 name_id,
                 value,
                 context_id,
                 ..
             } => {
+                match self.attribute_use(id, name, name_id) {
+                    AttributeUse::NotAllowed => return NOT_ALLOWED,
+                    AttributeUse::AnyValue => {
+                        if let Some(&known) = self.any_value_derivs.get(&(id, name_id)) {
+                            return known;
+                        }
+                        let result = self.deriv_uncached(id, event);
+                        self.any_value_derivs.insert((id, name_id), result);
+                        return result;
+                    }
+                    AttributeUse::CheckedValue => {}
+                }
                 let key = (id, name_id, context_id);
                 let hash = self.value_state.hash_one(value);
                 if let Some(&known) = self
@@ -809,9 +903,6 @@ impl<'s> Interner<'s> {
             }
             Node::Ref(position) => {
                 let may_match = match event {
-                    Event::Element { name, .. } => {
-                        self.definitions.may_reach_element_at(position, &name.local)
-                    }
                     Event::Attribute { name, .. } => self
                         .definitions
                         .may_reach_attribute_at(position, &name.local),
@@ -843,18 +934,8 @@ impl<'s> Interner<'s> {
         for (index, &value) in values.iter().enumerate() {
             let derived = self.deriv(value, event);
             if derived != NOT_ALLOWED {
-                let mut branch = values.to_vec();
-                if sequential {
-                    for earlier in branch.iter_mut().take(index) {
-                        *earlier = self.closed(*earlier);
-                    }
-                }
-                branch[index] = derived;
-                alternatives.push(if interleave {
-                    self.interleave(branch)
-                } else {
-                    self.group(branch)
-                });
+                alternatives
+                    .push(self.replace_position(values, index, derived, sequential, interleave));
             }
             if sequential && !self.structurally_nullable(value) {
                 break;
@@ -863,14 +944,32 @@ impl<'s> Interner<'s> {
         self.choice(alternatives)
     }
 
+    /// The container `values` with `derived` in place of the operand at
+    /// `index`; `sequential` and `interleave` as in [`Self::deriv_positions`].
+    fn replace_position(
+        &mut self,
+        values: &[Id],
+        index: usize,
+        derived: Id,
+        sequential: bool,
+        interleave: bool,
+    ) -> Id {
+        let mut operands = values.to_vec();
+        if sequential {
+            for earlier in operands.iter_mut().take(index) {
+                *earlier = self.closed(*earlier);
+            }
+        }
+        operands[index] = derived;
+        if interleave {
+            self.interleave(operands)
+        } else {
+            self.group(operands)
+        }
+    }
+
     fn deriv_leaf(&mut self, pattern: &'s Pattern, event: Event<'_>) -> Id {
         let matched = match (pattern, event) {
-            (
-                Pattern::Element {
-                    name: name_class, ..
-                },
-                Event::Element { name, .. },
-            ) => name_class_matches(name_class, &name.namespace, &name.local),
             (
                 Pattern::Attribute {
                     name: name_class,
@@ -1006,7 +1105,7 @@ impl<'s> Interner<'s> {
         if derived != NOT_ALLOWED && self.structurally_nullable(derived) {
             return true;
         }
-        value.trim().is_empty() && !self.wants_text(id)
+        value.trim_ascii().is_empty() && !self.wants_text(id)
     }
 
     /// Whether some `attribute` reachable in `id` (through the same
@@ -1027,86 +1126,58 @@ impl<'s> Interner<'s> {
         name: &ExpandedName,
         name_id: u32,
     ) -> bool {
-        if let Some(&known) = self.attribute_known.get(&(id, name_id)) {
+        self.attribute_use(id, name, name_id) != AttributeUse::NotAllowed
+    }
+
+    /// What `id` asks of an attribute `name`, over every `attribute` in reach
+    /// whose name class matches.
+    fn attribute_use(&mut self, id: Id, name: &ExpandedName, name_id: u32) -> AttributeUse {
+        if let Some(&known) = self.attribute_uses.get(&(id, name_id)) {
             return known;
         }
         let result = match self.node(id) {
             Node::Leaf(Leaf(Pattern::Attribute {
-                name: name_class, ..
-            })) => name_class_matches(name_class, &name.namespace, &name.local),
-            Node::Group(values) | Node::Interleave(values) | Node::Choice(values) => values
-                .iter()
-                .any(|&value| self.attribute_known_by_id(value, name, name_id)),
-            Node::OneOrMore(inner) => self.attribute_known_by_id(inner, name, name_id),
-            Node::Ref(position) => {
-                self.definitions
-                    .may_reach_attribute_at(position, &name.local)
-                    && {
-                        let target = self.ref_target(position);
-                        self.attribute_known_by_id(target, name, name_id)
-                    }
-            }
-            _ => false,
-        };
-        self.attribute_known.insert((id, name_id), result);
-        result
-    }
-
-    /// The union (a `choice`) of the content of every `element` reachable
-    /// in `id` whose name class matches `name` — through the same positions
-    /// an element derivative looks at — or `None` if there is none.
-    pub(crate) fn element_contents(&mut self, id: Id, name: &ExpandedName) -> Option<Id> {
-        let name_id = self.name_id(name);
-        self.element_contents_by_id(id, name, name_id)
-    }
-
-    /// [`Self::element_contents`] for a name already interned with
-    /// [`Self::name_id`].
-    pub(crate) fn element_contents_by_id(
-        &mut self,
-        id: Id,
-        name: &ExpandedName,
-        name_id: u32,
-    ) -> Option<Id> {
-        if let Some(&known) = self.element_contents.get(&(id, name_id)) {
-            return known;
-        }
-        let mut found = Vec::new();
-        match self.node(id) {
-            Node::Leaf(Leaf(Pattern::Element {
                 name: name_class,
                 body,
                 ..
-            })) => {
-                if name_class_matches(name_class, &name.namespace, &name.local) {
-                    found.push(self.intern(&body[0]));
+            })) if name_class_matches(name_class, &name.namespace, &name.local) => {
+                let body = self.intern(&body[0]);
+                if self.is_text(body) {
+                    AttributeUse::AnyValue
+                } else {
+                    AttributeUse::CheckedValue
                 }
             }
-            Node::Choice(values) | Node::Interleave(values) => {
-                for &value in values.iter() {
-                    found.extend(self.element_contents_by_id(value, name, name_id));
-                }
-            }
-            Node::Group(values) => {
-                for &value in values.iter() {
-                    found.extend(self.element_contents_by_id(value, name, name_id));
-                    if !self.structurally_nullable(value) {
-                        break;
-                    }
-                }
-            }
-            Node::OneOrMore(inner) => {
-                found.extend(self.element_contents_by_id(inner, name, name_id));
-            }
-            Node::Ref(position) if self.definitions.may_reach_element_at(position, &name.local) => {
+            Node::Group(values) | Node::Interleave(values) | Node::Choice(values) => values
+                .iter()
+                .map(|&value| self.attribute_use(value, name, name_id))
+                .max()
+                .unwrap_or(AttributeUse::NotAllowed),
+            Node::OneOrMore(inner) => self.attribute_use(inner, name, name_id),
+            Node::Ref(position)
+                if self
+                    .definitions
+                    .may_reach_attribute_at(position, &name.local) =>
+            {
                 let target = self.ref_target(position);
-                found.extend(self.element_contents_by_id(target, name, name_id));
+                self.attribute_use(target, name, name_id)
             }
-            _ => {}
-        }
-        let result = (!found.is_empty()).then(|| self.choice(found));
-        self.element_contents.insert((id, name_id), result);
+            _ => AttributeUse::NotAllowed,
+        };
+        self.attribute_uses.insert((id, name_id), result);
         result
+    }
+
+    /// Whether `id` is `text`, directly or through `ref`s.
+    fn is_text(&mut self, id: Id) -> bool {
+        match self.node(id) {
+            Node::Text => true,
+            Node::Ref(position) => {
+                let target = self.ref_target(position);
+                self.is_text(target)
+            }
+            _ => false,
+        }
     }
 
     /// Error recovery after an element no position allowed: the union (a

@@ -134,18 +134,19 @@ impl Decimal {
         }
     }
 
-    pub(crate) fn negated(self) -> Decimal {
-        Decimal {
-            mantissa: -self.mantissa,
+    /// `None` for the one mantissa without a positive counterpart, `i128::MIN`.
+    pub(crate) fn negated(self) -> Option<Decimal> {
+        Some(Decimal {
+            mantissa: self.mantissa.checked_neg()?,
             scale: self.scale,
-        }
+        })
     }
 
-    pub(crate) fn abs(self) -> Decimal {
-        Decimal {
-            mantissa: self.mantissa.abs(),
+    pub(crate) fn abs(self) -> Option<Decimal> {
+        Some(Decimal {
+            mantissa: self.mantissa.checked_abs()?,
             scale: self.scale,
-        }
+        })
     }
 
     pub(crate) fn floor(self) -> Decimal {
@@ -169,14 +170,14 @@ impl Decimal {
     /// `fn:round` (F&O §6.4.4): nearest whole number, ties toward positive
     /// infinity.
     pub(crate) fn round(self) -> Decimal {
-        let half = Decimal {
-            mantissa: 5,
-            scale: 1,
-        };
-        match self.checked_add(half) {
-            Some(shifted) => shifted.floor(),
-            None => self,
+        if self.scale == 0 {
+            return self;
         }
+        // Compared without adding 0.5, which does not fit at 38 fraction digits.
+        let unit = 10i128.pow(self.scale);
+        let quotient = self.mantissa.div_euclid(unit);
+        let remainder = self.mantissa.rem_euclid(unit);
+        Decimal::from_i128(quotient + i128::from(remainder >= unit - remainder))
     }
 
     fn aligned(self, other: Decimal) -> Option<(i128, i128, u32)> {
@@ -215,7 +216,7 @@ impl Decimal {
         let mut k = (DIVISION_DIGITS + other.scale).saturating_sub(self.scale);
         loop {
             if let Some(numerator) = pow10(k).and_then(|p| self.mantissa.checked_mul(p)) {
-                let quotient = numerator / other.mantissa;
+                let quotient = numerator.checked_div(other.mantissa)?;
                 let scale = self.scale + k;
                 // value = quotient / 10^(scale - other.scale)
                 let result_scale = scale.checked_sub(other.scale)?;
@@ -234,7 +235,7 @@ impl Decimal {
             return None;
         }
         let (a, b, _) = self.aligned(other)?;
-        Some(Decimal::normalized(a / b, 0))
+        Some(Decimal::normalized(a.checked_div(b)?, 0))
     }
 
     /// `mod`: `self - other * trunc(self / other)`, the sign of the dividend.
@@ -243,7 +244,8 @@ impl Decimal {
             return None;
         }
         let (a, b, scale) = self.aligned(other)?;
-        Some(Decimal::normalized(a % b, scale))
+        // `MIN % -1` has the representable result 0.
+        Some(Decimal::normalized(a.wrapping_rem(b), scale))
     }
 }
 

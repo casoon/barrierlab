@@ -22,7 +22,7 @@
 //! [`ComputedStyle::background_color`]: a11y_dom::ComputedStyle::background_color
 
 use a11y_dom::{
-    Color, ComputedStyle, Node, NodeId, NodeKind, Rendering, Tier, ancestors, elements,
+    Color, ComputedStyle, Node, NodeId, NodeKind, Rendering, Tier, ancestors, elements, scoped_id,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -127,7 +127,7 @@ fn disabled_labels<D: Rendering>(doc: &D) -> HashSet<NodeId> {
     let mut ids = HashMap::new();
     for n in &all {
         if let Some(id) = n.attr("id") {
-            ids.entry(id).or_insert(*n);
+            ids.entry(scoped_id(*n, id)).or_insert(*n);
         }
     }
     let mut out = HashSet::new();
@@ -137,7 +137,7 @@ fn disabled_labels<D: Rendering>(doc: &D) -> HashSet<NodeId> {
             out.extend(
                 referenced
                     .split_whitespace()
-                    .filter_map(|r| ids.get(r).map(|t| t.id())),
+                    .filter_map(|r| ids.get(&scoped_id(*n, r)).map(|t| t.id())),
             );
             out.extend(
                 ancestors(*n)
@@ -147,7 +147,7 @@ fn disabled_labels<D: Rendering>(doc: &D) -> HashSet<NodeId> {
         }
         if n.is_element("label")
             && n.attr("for")
-                .and_then(|f| ids.get(f))
+                .and_then(|f| ids.get(&scoped_id(*n, f)))
                 .is_some_and(|c| disabled_widget(*c))
         {
             out.insert(n.id());
@@ -590,13 +590,92 @@ fn illustration(value: f64, threshold: f64, locale: Locale, m: &Measurement, n: 
     .at(at(n))
 }
 
+/// Ob am Text oder einem Vorfahren beim Messen noch eine endliche Animation
+/// lief: Farben und Deckkraft sind dann nicht die endgültigen (auditmysite#706).
+fn animating<'d, D: Rendering>(doc: &'d D, n: D::N<'d>) -> bool {
+    doc.layout(n).and_then(|l| l.animating) == Some(true)
+}
+
+/// Die Deckkraft eines Textes unter `aria-hidden="true"`, wenn sie unter 1
+/// liegt, etwa eine abgedunkelte Karussellfolie (casoon/barrierlab#363). Der
+/// gemessene Zustand ist dann womöglich nicht der, in dem der Text gezeigt
+/// wird. Eine Ausnahme von 1.4.3 ist das nicht: ohne eines von beidem wird
+/// geurteilt.
+fn dimmed_while_hidden<'a, N: Node<'a>>(n: N, m: &Measurement) -> Option<f64> {
+    let (opacity, _) = opacity_of(m)?;
+    let hidden = std::iter::once(n)
+        .chain(ancestors(n))
+        .any(|a| a.attr("aria-hidden").is_some_and(|v| v.trim() == "true"));
+    (hidden && opacity < 1.0).then_some(opacity)
+}
+
+fn dimmed(
+    id: &str,
+    value: f64,
+    threshold: f64,
+    opacity: f64,
+    wcag: &str,
+    locale: Locale,
+    n: NodeId,
+) -> Finding {
+    let (value_s, threshold_s) = (number(locale, value, 2), number(locale, threshold, 1));
+    let opacity_s = number(locale, opacity, 2);
+    Finding::untested(
+        id,
+        tr!(
+            locale,
+            "The text is inside an aria-hidden subtree and was measured at opacity \
+             {opacity_s}: {value_s}:1 ({threshold_s}:1 required). This may be an inactive or \
+             transient state, such as a dimmed carousel slide; its contrast was not judged. \
+             Check it by hand in the state in which it is presented.",
+            "Der Text liegt in einem aria-hidden-Teilbaum und wurde bei Deckkraft \
+             {opacity_s} gemessen: {value_s}:1 (gefordert {threshold_s}:1). Das kann ein \
+             inaktiver oder vorübergehender Zustand sein, etwa eine abgedunkelte \
+             Karussellfolie; sein Kontrast wurde nicht beurteilt. Von Hand in dem Zustand \
+             prüfen, in dem er gezeigt wird."
+        ),
+    )
+    .with_severity(Severity::Medium)
+    .with_wcag([wcag])
+    .with_evidence(
+        evidences(value, threshold)
+            .into_iter()
+            .chain([Evidence::computed("opacity", format!("{opacity:.2}"))]),
+    )
+    .at(at(n))
+}
+
 /// 1.4.3 (AA): 4,5:1, bei großem Text 3:1.
+///
+/// Ein Text, der beim Messen noch animiert, bleibt ungemessen und wird als
+/// Prüfhinweis gemeldet: Ein Bild mitten in einer Blende ist nicht der
+/// Zustand, den der Nutzer danach sieht.
 fn text_contrast<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
     let labels = disabled_labels(doc);
+    let mut coverage = Coverage::default();
     for n in elements(doc) {
         let Some(measurement) = measure(doc, n, &labels) else {
             continue;
         };
+        coverage.add(&measurement);
+        if animating(doc, n) {
+            out.push(
+                Finding::untested(
+                    "contrast/text-undetermined",
+                    pick!(
+                        locale,
+                        "The text was still animating when measured; its contrast was not \
+                         judged. Check it by hand once the animation is over.",
+                        "Der Text war beim Messen noch in Bewegung; sein Kontrast wurde nicht \
+                         beurteilt. Nach dem Ende der Animation von Hand prüfen.",
+                    ),
+                )
+                .with_severity(Severity::Medium)
+                .with_wcag(["1.4.3"])
+                .at(at(n.id())),
+            );
+            continue;
+        }
         if let Measurement::Undetermined(reason) = measurement {
             // Rule 3: Nicht prüfbar ist nicht bestanden.
             out.push(
@@ -642,8 +721,17 @@ fn text_contrast<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) 
             Verdict::Fails(value) if in_hidden_svg(n) => {
                 out.push(illustration(value, threshold, locale, &measurement, n.id()));
             }
-            Verdict::Fails(value) => out.push(
-                Finding::fail(
+            Verdict::Fails(value) => out.push(match dimmed_while_hidden(n, &measurement) {
+                Some(opacity) => dimmed(
+                    "contrast/text-undetermined",
+                    value,
+                    threshold,
+                    opacity,
+                    "1.4.3",
+                    locale,
+                    n.id(),
+                ),
+                None => Finding::fail(
                     "contrast/text-insufficient",
                     tr!(
                         locale,
@@ -665,7 +753,7 @@ fn text_contrast<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) 
                         .chain(opacity_evidence(&measurement)),
                 )
                 .at(at(n.id())),
-            ),
+            }),
             Verdict::Borderline { median, p40 } => out.push(borderline(
                 "contrast/text-undetermined",
                 median,
@@ -686,17 +774,53 @@ fn text_contrast<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) 
             )),
         }
     }
+    coverage.note("contrast/text-insufficient", locale, out);
+}
+
+/// Ob es Text zu beurteilen gab und ob wenigstens ein Farbpaar bestimmbar war.
+#[derive(Default)]
+struct Coverage {
+    text: bool,
+    judged: bool,
+}
+
+impl Coverage {
+    fn add(&mut self, measurement: &Measurement) {
+        self.text = true;
+        self.judged |= !matches!(measurement, Measurement::Undetermined(_));
+    }
+
+    /// Text da, aber kein einziges Paar bestimmbar (etwa ohne Stylesheets):
+    /// nicht gelaufen, nicht „ohne Befund".
+    fn note(&self, id: &str, locale: Locale, out: &mut Vec<Finding>) {
+        if self.text && !self.judged {
+            out.push(not_run::note(
+                id,
+                pick!(
+                    locale,
+                    "The contrast of no text could be determined; text contrast was not checked.",
+                    "Der Kontrast keines Textes war bestimmbar; der Textkontrast wurde nicht \
+                     geprüft.",
+                ),
+            ));
+        }
+    }
 }
 
 /// 1.4.6 (AAA): 7:1, bei großem Text 4,5:1. Gemeldet wird nur, was AA
 /// besteht — was schon 1.4.3 verfehlt oder dort offen ist, steht dort und
-/// nicht doppelt.
+/// nicht doppelt. Ein noch animierender Text ist unter 1.4.3 offen.
 fn text_contrast_enhanced<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
     let labels = disabled_labels(doc);
+    let mut coverage = Coverage::default();
     for n in elements(doc) {
         let Some(measurement) = measure(doc, n, &labels) else {
             continue;
         };
+        coverage.add(&measurement);
+        if animating(doc, n) {
+            continue;
+        }
         let Some((verdict, aaa, large)) = verdicts(&measurement, 7.0, 4.5) else {
             continue;
         };
@@ -724,8 +848,17 @@ fn text_contrast_enhanced<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<F
                 locale,
                 n.id(),
             )),
-            Verdict::Fails(value) => out.push(
-                Finding::fail(
+            Verdict::Fails(value) => out.push(match dimmed_while_hidden(n, &measurement) {
+                Some(opacity) => dimmed(
+                    "contrast/text-enhanced",
+                    value,
+                    aaa,
+                    opacity,
+                    "1.4.6",
+                    locale,
+                    n.id(),
+                ),
+                None => Finding::fail(
                     "contrast/text-enhanced",
                     tr!(
                         locale,
@@ -742,7 +875,7 @@ fn text_contrast_enhanced<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<F
                 .with_wcag(["1.4.6"])
                 .with_evidence(evidences(value, aaa))
                 .at(at(n.id())),
-            ),
+            }),
             Verdict::Borderline { median, p40 } => out.push(borderline(
                 "contrast/text-enhanced",
                 median,
@@ -763,6 +896,7 @@ fn text_contrast_enhanced<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<F
             )),
         }
     }
+    coverage.note("contrast/text-enhanced", locale, out);
 }
 
 /// Ob das Element ein Kontrollkästchen, Optionsfeld, Schalter oder
@@ -819,6 +953,15 @@ fn control_contrast<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding
         if !is_rendered(&style) || style.appearance.as_deref() != Some("none") {
             continue;
         }
+        // `opacity: 0` (auch von einem Vorfahren): Das Bedienelement malt
+        // nichts, sichtbar ist sein Stellvertreter, etwa das Label daneben.
+        if doc
+            .color_pairs(n)
+            .and_then(|p| p.opacity)
+            .is_some_and(|o| o <= 0.0)
+        {
+            continue;
+        }
         let frame = style.border_top_width_px.is_some_and(|w| w > 0.0)
             && !matches!(style.border_top_style.as_deref(), Some("none" | "hidden"));
         let limit = if frame {
@@ -826,24 +969,26 @@ fn control_contrast<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding
         } else {
             style.own_background_color
         };
-        let Some(limit) = limit.filter(|c| c.a > 0) else {
+        // Durchsichtig heißt: keine Grenze zu messen. Unbekannt heißt: offen.
+        if limit.is_some_and(|c| c.a == 0) {
             continue;
-        };
+        }
         let back = n
             .parent()
             .and_then(|p| doc.computed_style(p))
             .and_then(|s| s.background_color);
-        let Some(back) = back else {
+        let (Some(limit), Some(back)) = (limit, back) else {
             out.push(
                 Finding::untested(
                     "contrast/control-undetermined",
                     pick!(
                         locale,
                         "The contrast of this custom control cannot be determined — the host \
-                         could not resolve the background behind it. Check it by hand.",
+                         could not resolve its boundary or the background behind it. Check it \
+                         by hand.",
                         "Der Kontrast dieses selbst gezeichneten Bedienelements ist nicht \
-                         bestimmbar — der Host konnte den Hintergrund dahinter nicht auflösen. \
-                         Von Hand prüfen.",
+                         bestimmbar — der Host konnte seine Grenze oder den Hintergrund dahinter \
+                         nicht auflösen. Von Hand prüfen.",
                     ),
                 )
                 .with_severity(Severity::Medium)

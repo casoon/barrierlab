@@ -110,10 +110,6 @@ impl Tree {
         Tree { parent }
     }
 
-    pub(crate) fn parent(&self, i: usize) -> Option<usize> {
-        self.parent[i]
-    }
-
     /// Die Vorfahren von `i`, nächster zuerst. Zyklen enden nach `n` Schritten.
     pub(crate) fn ancestors(&self, i: usize) -> impl Iterator<Item = usize> + '_ {
         std::iter::successors(self.parent[i], |&p| self.parent[p]).take(self.parent.len())

@@ -569,3 +569,56 @@ fn builtin_profile_numbers_are_pinned() {
     assert_eq!(b.review_penalties, weights(2.0, 1.0, 0.5, 0.0));
     assert_eq!(b.max_penalty_per_rule, Some(15.0));
 }
+
+#[test]
+fn nan_threshold_does_not_pass() {
+    let ok = res(100.0, 1.0, SeverityCounts::default());
+    let off = GatePolicy {
+        min_score: None,
+        warn_score: None,
+        min_coverage: None,
+        warn_coverage: None,
+        max_blocking_fails: None,
+        ..GatePolicy::default()
+    };
+    let nan = Some(f64::NAN);
+    for (policy, check, level) in [
+        (
+            GatePolicy {
+                min_score: nan,
+                ..off.clone()
+            },
+            GateCheck::Score,
+            GateDecision::Fail,
+        ),
+        (
+            GatePolicy {
+                warn_score: nan,
+                ..off.clone()
+            },
+            GateCheck::Score,
+            GateDecision::Warn,
+        ),
+        (
+            GatePolicy {
+                min_coverage: nan,
+                ..off.clone()
+            },
+            GateCheck::Coverage,
+            GateDecision::Fail,
+        ),
+        (
+            GatePolicy {
+                warn_coverage: nan,
+                ..off.clone()
+            },
+            GateCheck::Coverage,
+            GateDecision::Warn,
+        ),
+    ] {
+        let g = policy.decide(&ok);
+        assert_eq!(g.decision, level);
+        assert_eq!(g.reasons.len(), 1);
+        assert_eq!(g.reasons[0].check, check);
+    }
+}

@@ -35,6 +35,10 @@ const KURZSCHREIBWEISEN: &[&str] = &[
     "inset",
 ];
 
+/// CSS Cascade 5 §7: gelten für die ganze Kurzschreibweise, also für jede
+/// ihrer Einzeleigenschaften.
+const CSS_WEIT: &[&str] = &["inherit", "initial", "unset", "revert", "revert-layer"];
+
 const ZEITFUNKTIONEN: &[&str] = &[
     "linear",
     "ease",
@@ -127,6 +131,16 @@ fn set(v: impl Into<String>) -> Expanded {
     Expanded::Set(v.into())
 }
 
+/// Eine Rechenfunktion (CSS Values 4 §10), die eine Länge ergeben kann; in
+/// einer Rahmen-Kurzschreibweise ist sie die Breite. `t` ist klein geschrieben.
+fn ist_rechnung(t: &str) -> bool {
+    [
+        "calc(", "min(", "max(", "clamp(", "round(", "mod(", "rem(", "abs(", "hypot(",
+    ]
+    .iter()
+    .any(|f| t.starts_with(f))
+}
+
 fn ist_farbe(t: &str) -> bool {
     t.eq_ignore_ascii_case("currentcolor") || parse_color(t, false).is_some()
 }
@@ -160,11 +174,19 @@ pub(crate) fn expand(name: &str, value: &str) -> Vec<(String, Expanded)> {
             })
             .collect();
     }
+    if KURZSCHREIBWEISEN.contains(&name)
+        && let Some(wort) = CSS_WEIT.iter().find(|w| v.eq_ignore_ascii_case(w))
+    {
+        return expand(name, "")
+            .into_iter()
+            .map(|(p, _)| (p, set(*wort)))
+            .collect();
+    }
     match name {
         "background" => {
             if hat_var {
                 return alle(
-                    &["background-color", "background-image"],
+                    &["background-color", "background-image", "background-clip"],
                     &Expanded::Unknown,
                 );
             }
@@ -183,7 +205,21 @@ pub(crate) fn expand(name: &str, value: &str) -> Vec<(String, Expanded)> {
                 .last()
                 .and_then(|s| tokens(s).into_iter().find(|t| ist_farbe(t)))
                 .unwrap_or("transparent");
+            // `text` ist als einziges Kästchenwort nur der Zuschnitt
+            // (CSS Backgrounds 3 §2.9; Compositing mit `background-clip`).
+            let zuschnitt = schichten
+                .iter()
+                .map(|s| {
+                    if tokens(s).iter().any(|t| t.eq_ignore_ascii_case("text")) {
+                        "text"
+                    } else {
+                        "border-box"
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
             vec![
+                ("background-clip".into(), set(zuschnitt)),
                 ("background-color".into(), set(farbe)),
                 (
                     "background-image".into(),
@@ -217,7 +253,12 @@ pub(crate) fn expand(name: &str, value: &str) -> Vec<(String, Expanded)> {
             while i < t.len() {
                 let k = t[i].to_ascii_lowercase();
                 let groesse = k.split('/').next().unwrap_or("");
-                if font_size_px(groesse, 16.0, 16.0).is_some() && !k.starts_with("normal") {
+                let rechnung = ["calc(", "min(", "max(", "clamp("]
+                    .iter()
+                    .any(|f| k.starts_with(f));
+                if rechnung
+                    || font_size_px(groesse, 16.0, 16.0).is_some() && !k.starts_with("normal")
+                {
                     break;
                 }
                 match k.as_str() {
@@ -231,11 +272,23 @@ pub(crate) fn expand(name: &str, value: &str) -> Vec<(String, Expanded)> {
             let Some(groesse_zeile) = t.get(i) else {
                 return alle(&props, &Expanded::Unknown);
             };
-            let (groesse, zeilenhoehe) = match groesse_zeile.split_once('/') {
-                Some((g, l)) => (g, l),
-                None => (*groesse_zeile, "normal"),
+            // `/` darf mit und ohne Leerraum stehen; eines in Klammern teilt nicht.
+            let teile = teile_oberste_ebene(groesse_zeile, '/');
+            let groesse = teile[0];
+            let mut rest = t[i + 1..].iter().copied().peekable();
+            let zeilenhoehe = match teile.get(1) {
+                Some(&"") => rest.next(),
+                Some(&l) => Some(l),
+                None => match rest.next_if(|n| n.starts_with('/')) {
+                    Some("/") => rest.next(),
+                    Some(n) => Some(&n[1..]),
+                    None => Some("normal"),
+                },
             };
-            let familie = t[i + 1..].join(" ");
+            let Some(zeilenhoehe) = zeilenhoehe else {
+                return alle(&props, &Expanded::Unknown);
+            };
+            let familie = rest.collect::<Vec<_>>().join(" ");
             if familie.is_empty() {
                 return alle(&props, &Expanded::Unknown);
             }
@@ -267,6 +320,7 @@ pub(crate) fn expand(name: &str, value: &str) -> Vec<(String, Expanded)> {
                         stil = t;
                     } else if matches!(l.as_str(), "thin" | "medium" | "thick")
                         || l.starts_with(|c: char| c.is_ascii_digit() || c == '.')
+                        || ist_rechnung(&l)
                     {
                         breite = t;
                     } else {
@@ -313,6 +367,7 @@ pub(crate) fn expand(name: &str, value: &str) -> Vec<(String, Expanded)> {
                     stil = t;
                 } else if matches!(l.as_str(), "thin" | "medium" | "thick")
                     || l.starts_with(|c: char| c.is_ascii_digit() || c == '.')
+                    || ist_rechnung(&l)
                 {
                     breite = t;
                 } else {
@@ -430,7 +485,11 @@ mod tests {
         let p = expand("background", "linear-gradient(red, blue)");
         assert_eq!(get(&p, "background-color"), "transparent");
         assert_ne!(get(&p, "background-image"), "none");
+        assert_eq!(get(&p, "background-clip"), "border-box");
+        let p = expand("background", "linear-gradient(red, blue) text");
+        assert_eq!(get(&p, "background-clip"), "text");
         let p = expand("background", "var(--bg)");
+        assert_eq!(get(&p, "background-clip"), "<pending>");
         assert_eq!(get(&p, "background-color"), "<pending>");
         assert_eq!(get(&p, "background-image"), "<pending>");
     }

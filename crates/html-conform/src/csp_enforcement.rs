@@ -16,7 +16,12 @@
 //! **Deliberately narrow, evidence-scoped model**, not a general CSP
 //! enforcement engine:
 //! - Only `<meta http-equiv>` CSP (no HTTP header — this checker only
-//!   ever sees a single HTML document, no response headers).
+//!   ever sees a single HTML document, no response headers). A policy
+//!   counts only as a child of `head` and applies to what follows it
+//!   (HTML 4.2.5.3).
+//! - Only scripts the user agent runs are checked: data blocks and
+//!   `nomodule` classic scripts return before the CSP step of HTML
+//!   "prepare the script element".
 //! - Inline `<script>`/`<style>` follow CSP3 "Does a source list allow all
 //!   inline behavior" and the nonce/hash checks: a `'nonce-…'` source
 //!   equal to the element's `nonce` attribute allows it; `'unsafe-inline'`
@@ -34,57 +39,78 @@
 use csp_parse::{
     Keyword, PolicyList, SourceExpression, SourceList, parse_policy_list, parse_source_list,
 };
-use html5_parser::{Document, NodeId, NodeKind};
+use html5_parser::{Attribute, Document, NodeId, NodeKind};
 
+use crate::datatypes::structural::JAVASCRIPT_MIME_TYPES;
 use crate::{Finding, Severity, SourceLocation};
 
 pub(crate) const RULE_ID: &str = "csp.meta-enforcement";
 
-/// Collects every `Content-Security-Policy` `<meta http-equiv>` value in
-/// the document, then flags inline scripts/styles/event handlers/style
-/// attributes that a resulting policy would block.
+/// Walks the document in order, collecting `Content-Security-Policy`
+/// `<meta http-equiv>` policies and flagging the inline scripts/styles/event
+/// handlers/style attributes after them that they would block.
 pub(crate) fn findings(document: &Document) -> Vec<Finding> {
-    let policies: Vec<PolicyList> = collect_meta_csp_contents(document, document.root())
-        .iter()
-        .map(|content| parse_policy_list(content))
-        .collect();
-    if policies.is_empty() {
-        return Vec::new();
-    }
     let mut findings = Vec::new();
-    collect_violations(document, document.root(), &policies, &mut findings);
+    collect_violations(document, document.root(), &mut Vec::new(), &mut findings);
     findings
 }
 
-fn collect_meta_csp_contents(document: &Document, id: NodeId) -> Vec<String> {
-    let mut contents = Vec::new();
-    collect_meta_csp_contents_into(document, id, &mut contents);
-    contents
+/// The policy a `meta` element enforces, if it does.
+fn meta_policy(document: &Document, id: NodeId) -> Option<PolicyList> {
+    let NodeKind::Element {
+        name, attributes, ..
+    } = &document.node(id).kind
+    else {
+        return None;
+    };
+    let in_head = document.parent(id).is_some_and(|parent| {
+        matches!(&document.node(parent).kind, NodeKind::Element { name, .. } if name == "head")
+    });
+    let attribute = |wanted: &str| {
+        attributes
+            .iter()
+            .find(|attribute| attribute.name.eq_ignore_ascii_case(wanted))
+            .map(|attribute| attribute.value.as_str())
+    };
+    let enforces = name.eq_ignore_ascii_case("meta")
+        && in_head
+        && attribute("http-equiv")
+            .is_some_and(|value| value.eq_ignore_ascii_case("content-security-policy"));
+    enforces
+        .then(|| attribute("content"))
+        .flatten()
+        .map(parse_policy_list)
 }
 
-fn collect_meta_csp_contents_into(document: &Document, id: NodeId, out: &mut Vec<String>) {
-    let node = document.node(id);
-    if let NodeKind::Element {
-        name, attributes, ..
-    } = &node.kind
-        && name.eq_ignore_ascii_case("meta")
+/// The kind of inline script a `script` element is, or `None` when the user
+/// agent does not run it (HTML "prepare the script element", which returns
+/// for data blocks and `nomodule` classic scripts before the CSP check).
+fn script_kind(attributes: &[Attribute]) -> Option<Kind> {
+    let attribute = |wanted: &str| {
+        attributes
+            .iter()
+            .find(|attribute| attribute.name.eq_ignore_ascii_case(wanted))
+            .map(|attribute| attribute.value.as_str())
+    };
+    let type_string = match (attribute("type"), attribute("language")) {
+        (Some(""), _) | (None, None | Some("")) => "text/javascript".to_owned(),
+        (Some(value), _) => value.to_owned(),
+        (None, Some(language)) => format!("text/{language}"),
+    };
+    let essence = type_string.trim_matches(|c: char| c.is_ascii_whitespace());
+    if JAVASCRIPT_MIME_TYPES
+        .iter()
+        .any(|mime| mime.eq_ignore_ascii_case(essence))
     {
-        let is_csp = attributes.iter().any(|attribute| {
-            attribute.name.eq_ignore_ascii_case("http-equiv")
-                && attribute
-                    .value
-                    .eq_ignore_ascii_case("content-security-policy")
-        });
-        if is_csp
-            && let Some(content) = attributes
-                .iter()
-                .find(|attribute| attribute.name.eq_ignore_ascii_case("content"))
-        {
-            out.push(content.value.clone());
-        }
-    }
-    for child in document.children(id) {
-        collect_meta_csp_contents_into(document, child, out);
+        attribute("nomodule").is_none().then_some(SCRIPT_ELEM)
+    } else if type_string.eq_ignore_ascii_case("module")
+        || type_string.eq_ignore_ascii_case("importmap")
+    {
+        Some(SCRIPT_ELEM)
+    } else if type_string.eq_ignore_ascii_case("speculationrules") {
+        Some(SPECULATION_RULES)
+    } else {
+        None
     }
 }
 
@@ -103,23 +129,33 @@ enum Verdict {
 struct Kind {
     chain: [&'static str; 3],
     strict_dynamic_counts: bool,
+    /// Whether `'inline-speculation-rules'` allows it.
+    speculation_rules: bool,
 }
 
 const SCRIPT_ELEM: Kind = Kind {
     chain: ["script-src-elem", "script-src", "default-src"],
     strict_dynamic_counts: true,
+    speculation_rules: false,
+};
+const SPECULATION_RULES: Kind = Kind {
+    speculation_rules: true,
+    ..SCRIPT_ELEM
 };
 const SCRIPT_ATTR: Kind = Kind {
     chain: ["script-src-attr", "script-src", "default-src"],
     strict_dynamic_counts: true,
+    speculation_rules: false,
 };
 const STYLE_ELEM: Kind = Kind {
     chain: ["style-src-elem", "style-src", "default-src"],
     strict_dynamic_counts: false,
+    speculation_rules: false,
 };
 const STYLE_ATTR: Kind = Kind {
     chain: ["style-src-attr", "style-src", "default-src"],
     strict_dynamic_counts: false,
+    speculation_rules: false,
 };
 
 /// Combines the verdicts of all declared policies for one inline
@@ -158,6 +194,13 @@ fn source_list_verdict(source_list: &SourceList, kind: Kind, nonce: Option<&str>
     let mut has_hash = false;
     let mut unsafe_inline = false;
     let mut strict_dynamic = false;
+    if kind.speculation_rules
+        && entries
+            .iter()
+            .any(|entry| entry.raw.eq_ignore_ascii_case("'inline-speculation-rules'"))
+    {
+        return Verdict::Allowed;
+    }
     for expression in entries.iter().filter_map(|entry| entry.expression.as_ref()) {
         match expression {
             SourceExpression::Nonce(value) => {
@@ -190,9 +233,10 @@ fn source_list_verdict(source_list: &SourceList, kind: Kind, nonce: Option<&str>
 fn collect_violations(
     document: &Document,
     id: NodeId,
-    policies: &[PolicyList],
+    policies: &mut Vec<PolicyList>,
     findings: &mut Vec<Finding>,
 ) {
+    policies.extend(meta_policy(document, id));
     let node = document.node(id);
     if let NodeKind::Element {
         name, attributes, ..
@@ -212,9 +256,10 @@ fn collect_violations(
             && !attributes
                 .iter()
                 .any(|attribute| attribute.name.eq_ignore_ascii_case("src"))
+            && let Some(kind) = script_kind(attributes)
         {
             report(
-                verdict(policies, SCRIPT_ELEM, nonce),
+                verdict(policies, kind, nonce),
                 "Inline script violates Content Security Policy (meta tag): blocked by \
                  \"script-src\" directive (missing \"'unsafe-inline'\" or nonce/hash)."
                     .to_owned(),
@@ -470,5 +515,67 @@ mod tests {
         );
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].severity, crate::Severity::Info);
+    }
+    #[test]
+    fn data_blocks_are_not_executed_and_not_flagged() {
+        let meta = "<!doctype html><title>t</title>\
+             <meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'self'\">";
+        for script in [
+            "<script type=\"application/ld+json\">{}</script>",
+            "<script type=\"text/template\">x</script>",
+            "<script nomodule>a()</script>",
+        ] {
+            assert!(
+                csp_findings(&format!("{meta}{script}")).is_empty(),
+                "{script}"
+            );
+        }
+        for script in [
+            "<script type=module>a()</script>",
+            "<script type=\"Text/JavaScript\">a()</script>",
+            "<script type=importmap>{}</script>",
+            "<script type=speculationrules>{}</script>",
+        ] {
+            assert_eq!(
+                csp_findings(&format!("{meta}{script}")).len(),
+                1,
+                "{script}"
+            );
+        }
+    }
+
+    #[test]
+    fn inline_speculation_rules_source_allows_speculation_rules() {
+        assert!(
+            csp_findings(
+                "<!doctype html><title>t</title>\
+                 <meta http-equiv=\"Content-Security-Policy\" \
+                 content=\"script-src 'inline-speculation-rules'\">\
+                 <script type=speculationrules>{}</script>"
+            )
+            .is_empty()
+        );
+    }
+
+    #[test]
+    fn a_meta_policy_outside_head_is_not_enforced() {
+        let meta = "<meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'self'\">";
+        for html in [
+            format!("<!doctype html><title>t</title><body>{meta}<script>a()</script>"),
+            format!(
+                "<!doctype html><title>t</title><template>{meta}</template><script>a()</script>"
+            ),
+        ] {
+            assert!(csp_findings(&html).is_empty(), "{html}");
+        }
+    }
+
+    #[test]
+    fn a_meta_policy_does_not_apply_to_content_before_it() {
+        let findings = csp_findings(
+            "<!doctype html><title>t</title><script>before()</script>\
+             <meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'self'\">",
+        );
+        assert!(findings.is_empty(), "{findings:?}");
     }
 }

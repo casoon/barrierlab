@@ -67,6 +67,15 @@ test = "korpus"
 expect = "killed"
 
 [[mutation]]
+id = "contrast/text-undetermined"
+file = "src/rendering.rs"
+kind = "drop-condition"
+find = '''    (hidden && opacity < 1.0).then_some(opacity)'''
+replace = '''    (hidden && opacity < 0.0).then_some(opacity)'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
 id = "contrast/text-enhanced"
 file = "src/rendering.rs"
 kind = "threshold"
@@ -106,8 +115,8 @@ expect = "killed"
 id = "contrast/control-undetermined"
 file = "src/rendering.rs"
 kind = "drop-finding"
-find = '''        let Some(back) = back else {'''
-replace = '''        let Some(back) = back.or(Some(Color { r: 255, g: 255, b: 255, a: 255 })) else {'''
+find = '''        let (Some(limit), Some(back)) = (limit, back) else {'''
+replace = '''        let (Some(limit), Some(back)) = (limit, back.or(Some(Color { r: 255, g: 255, b: 255, a: 255 }))) else {'''
 test = "korpus"
 expect = "killed"
 
@@ -133,12 +142,27 @@ expect = "killed"
 id = "motion/infinite-animation"
 file = "src/heuristics.rs"
 kind = "invert"
-find = '''    if has_pause {
-        return;
-    }'''
-replace = '''    if !has_pause {
-        return;
-    }'''
+find = '''    if (endless_hits.is_empty() && long_hits.is_empty()) || has_pause_control(doc) {'''
+replace = '''    if (endless_hits.is_empty() && long_hits.is_empty()) || !has_pause_control(doc) {'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "motion/long-animation"
+file = "src/heuristics.rs"
+kind = "threshold"
+find = '''                .is_some_and(|s| s > PAUSE_REQUIRED_S)'''
+replace = '''                .is_some_and(|s| s >= PAUSE_REQUIRED_S)'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "motion/long-animation"
+file = "src/heuristics.rs"
+kind = "drop-condition"
+find = '''        !endless(n)
+            && doc'''
+replace = '''        doc'''
 test = "korpus"
 expect = "killed"
 

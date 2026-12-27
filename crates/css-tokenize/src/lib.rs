@@ -18,6 +18,8 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+use std::ops::Range;
+
 /// Numeric type flag, as used by [`Token::Number`] and
 /// [`Token::Dimension`] (spec §4.3.12, "Consume a number").
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -694,6 +696,55 @@ impl Iterator for Tokenizer {
 /// callers that don't need streaming/lazy tokenization.
 pub fn tokenize(input: &str) -> Vec<Token> {
     Tokenizer::new(input).collect()
+}
+
+/// Tokenizes `input` like [`tokenize`] and yields each token with the byte
+/// range it covers in `input` as given, i.e. before the preprocessing of
+/// spec §3.3: `&input[range]` is the source text of the token.
+///
+/// Comments belong to no token, so the ranges leave a gap where one stood.
+/// The final [`Token::Eof`] has the empty range `input.len()..input.len()`.
+///
+/// ```
+/// use css_tokenize::{Token, tokenize_with_spans};
+///
+/// let css = "a\r\n/* note */\\62 ";
+/// let spans: Vec<_> = tokenize_with_spans(css).collect();
+/// assert_eq!(spans[0], (Token::Ident("a".into()), 0..1));
+/// assert_eq!(spans[1], (Token::Whitespace, 1..3));
+/// assert_eq!(spans[2], (Token::Ident("b".into()), 13..17));
+/// assert_eq!(&css[13..17], "\\62 ");
+/// ```
+pub fn tokenize_with_spans(input: &str) -> impl Iterator<Item = (Token, Range<usize>)> {
+    let mut tokenizer = Tokenizer::new(input);
+    // The place in `input` that `tokenizer.pos` stands for, moved along.
+    let (mut pos, mut byte) = (0, 0);
+    let bytes = input.as_bytes();
+    let mut offset_of = move |to: usize| {
+        while pos < to {
+            byte += match bytes[byte] {
+                // CR LF is the one case where preprocessing merges code points.
+                b'\r' if bytes.get(byte + 1) == Some(&b'\n') => 2,
+                // Otherwise the UTF-8 length, read off the first byte.
+                0x00..0x80 => 1,
+                0x80..0xE0 => 2,
+                0xE0..0xF0 => 3,
+                _ => 4,
+            };
+            pos += 1;
+        }
+        byte
+    };
+    std::iter::from_fn(move || {
+        if tokenizer.done {
+            return None;
+        }
+        // Skipped here so that a token does not start at the comment before it.
+        tokenizer.consume_comments();
+        let start = offset_of(tokenizer.pos);
+        let token = tokenizer.next()?;
+        Some((token, start..offset_of(tokenizer.pos)))
+    })
 }
 
 #[cfg(test)]

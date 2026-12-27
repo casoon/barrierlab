@@ -5,6 +5,29 @@ Alle nennenswerten Änderungen an `stylesheet-parse` stehen hier. Das Format fol
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
+### Breaking
+
+- **Strukturen:** `Stylesheet`, `StyleRule`, `Declaration` und `Scoped` haben neue Felder und sind `#[non_exhaustive]`; wer sie als Literal baut, nimmt die Konstruktoren.
+
+### Added
+
+- **Quellpositionen:** Stilregeln und Deklarationen tragen `position` (Zeile, Spalte, Byte-Versatz), `Scoped` reicht die der Regel durch; `Stylesheet::source` und `StyleRule::source` benennen die Quelle. `parse_stylesheet` braucht dafür etwa 15 % länger.
+- **Konstruktoren:** `Stylesheet::new`, `StyleRule::new` und `Declaration::new`.
+
+### Changed
+
+- **Gleichheit:** `==` vergleicht den Inhalt; `position` und `source` zählen nicht.
+
+### Fixed
+
+- **Verschachtelung:** Ein Typselektor hinter `&` wird nicht mehr an den Elternselektor angehängt
+  (`.foo { &div {} }` ergab `.foodiv`), sondern ergibt `div:is(.foo)`; Zahlen oder Funktionen
+  direkt hinter `&` (`&-1`) verwerfen den Selektor.
+- **Deklarationen:** Ein Wert mit einer schließenden Klammer ohne passende öffnende wird auch
+  innerhalb von Klammern verworfen (`rgb(1 ] 2)`).
+
 ## [0.1.1] - 2026-11-06
 
 ### Changed

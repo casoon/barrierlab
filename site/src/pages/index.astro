@@ -39,18 +39,17 @@ const alternates = [
       ]}
     />
     <Terminal slot="output" title="page.html → a11y-static" ansi={heroScene('en')} />
-    <p slot="caption">Real output of a11y-static 0.6.1 for the seven lines of HTML in the scene. No browser involved.</p>
+    <p slot="caption">Real output of a11y-static 0.7.0 for the seven lines of HTML in the scene. No browser involved.</p>
   </Hero>
 
   <StatBand
     items={[
-      { value: '182', label: 'accessibility rule IDs, mapped to WCAG 2.2' },
+      { value: '183', label: 'accessibility rule IDs, mapped to WCAG 2.2' },
       { value: '25', label: 'Rust crates on crates.io' },
-      { value: '5', label: 'packages on npm, four of them WebAssembly' },
+      { value: '5', label: 'npm packages' },
       { value: '4,976', label: 'of 4,977 Nu Html Checker test files decided as vnu does' },
     ]}
   />
-
 
   <AudienceList
     heading="Who it is for"
@@ -111,7 +110,7 @@ for f in &report.findings {
     title="Never mistake “not checked” for “passed”"
     lead="A rule that lacks its input is not silently green. It is listed with the reason, so a clean report means clean — and a gap in coverage stays visible."
     points={[
-      'Page source alone: five rules need layout or focus and say so',
+      'Page source alone: seven rules need layout or focus and say so',
       'Hand over rendering data from a browser and they run',
       'Six checks only a person can make are listed as `untested`, not dropped',
     ]}
@@ -174,7 +173,7 @@ const { outcome } = scan.diffAgainst(
   <Split
     index="05"
     title="One finding format for every check"
-    lead="Accessibility, conformance, visual and web checks all report through `a11y-report`: stable JSON with rule ID, outcome, severity, position, WCAG criteria and a link to the rule's documentation. Merge reports from different tools without translating."
+    lead="Accessibility, conformance, visual and web checks all report through `a11y-report`: stable JSON with rule ID, outcome, severity, position, WCAG criteria and a link to the rule's documentation, with SARIF export for code scanning. Merge reports from different tools without translating."
     links={[{ label: 'The finding model', href: url('docs/a11y/concepts/befunde/') }]}
   >
     <CodeBlock
@@ -224,9 +223,11 @@ const { outcome } = scan.diffAgainst(
       ]}
     />
     <p class="note">
-      Measured 12 and 13 November 2026. The rule set finds what an established engine finds,
-      without a browser — and no automated tool on the bench found more than 10 of the 22. Bench
-      and tool come from the same maintainer.
+      Measured 12 and 13 November 2026 with axe-core 4.13.0 and barrierlab-cli 0.1.0. The 22
+      are the barriers in the bench’s web pages, chosen by its authors, who also maintain
+      BarrierLab; they are not a sample of the web. No tool in that run reported more than 10.
+      The bench has published later runs since: barrierlab-cli 10 (23 November), auditmysite
+      2.3.0 11 (17 December).
     </p>
   </Section>
 
@@ -237,7 +238,7 @@ const { outcome } = scan.diffAgainst(
   >
     <div class="bench">
       <table>
-        <caption>Results of 14 November 2026</caption>
+        <caption>Results of 14 November 2026; the ACT row names its own dates</caption>
         <thead>
           <tr>
             <th scope="col">Suite</th>
@@ -269,7 +270,12 @@ const { outcome } = scan.diffAgainst(
           <tr>
             <th scope="row">ACT Rules test cases</th>
             <td>W3C ACT Rules CG</td>
-            <td>580 of 611 right and none wrong in a browser; 563 right and 3 wrong from page source</td>
+            <td>
+              In Chrome: 580 of 611 right, 31 undecided, 0 wrong (auditmysite 2.0.2, a11y-rules
+              0.30.10, 17 November 2026). From page source: 563 right, 45 undecided, 3 wrong
+              (a11y-static 0.6.1, a11y-rules 0.31.2, 26 November 2026). The 611 are the cases of
+              the 43 ACT rules BarrierLab maps, of 1,134 in all. Own runs.
+            </td>
           </tr>
         </tbody>
       </table>

@@ -101,6 +101,20 @@ pub trait Node<'a>: Copy + Eq + 'a {
         TreeScope::default()
     }
 
+    /// Welchem Dokument der Knoten angehört, als prozessweit eindeutige Zahl,
+    /// die nie ein zweites Mal vergeben wird (die Adresse eines freigegebenen
+    /// Dokuments kann wiederkehren). Wer Werte je [`NodeId`] zwischenspeichert,
+    /// erkennt daran ein anderes Dokument. Alle Knoten eines Dokuments nennen
+    /// dieselbe Zahl; solange die Zahl gilt, ändern sich Inhalt und Kennungen
+    /// nicht.
+    ///
+    /// Vorgabe `None`: der Host macht keine Angabe. Ein Host mit eigener
+    /// Baumdarstellung nimmt Zahlen ab `1 << 63` aus einem eigenen Zähler; die
+    /// darunter vergeben [`crate::Arena`] und der Adapter für `html5-parser`.
+    fn document_identity(self) -> Option<u64> {
+        None
+    }
+
     /// Dokumentreihenfolge. Wird für Regeln gebraucht, die auf Abfolge prüfen —
     /// etwa übersprungene Überschriftenebenen.
     fn document_order(self, other: Self) -> Ordering {

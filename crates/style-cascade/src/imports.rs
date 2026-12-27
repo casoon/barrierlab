@@ -9,6 +9,8 @@
 //! `@import`-Regel stehen und die Kaskade antwortet `Unknown`
 //! ([`Cascade::unresolved_imports`](crate::Cascade::unresolved_imports)).
 
+use std::sync::Arc;
+
 use stylesheet_parse::{AtRule, GroupRule, MediaRule, Rule, Stylesheet, parse_stylesheet};
 
 /// Die Ebene, in die ein Import seine Regeln legt (Cascade 5 §6.4.1).
@@ -239,8 +241,9 @@ fn expand(
             continue;
         }
         chain.push(import.url.clone());
-        let inner = expand(&text, resolve, chain, failures);
+        let mut inner = expand(&text, resolve, chain, failures);
         chain.pop();
+        stamp(&mut inner, &Arc::from(import.url.as_str()));
         // Layer, `supports()` and media of the import become the matching
         // wrapper rules (Cascade 5 §6.4.1); the cascade ranks them.
         out.extend(import.wrap(inner));
@@ -267,14 +270,31 @@ pub fn imports_in(css: &str) -> Vec<Import> {
 /// sucht. Ohne Bedingung bleiben die Regeln, wie sie sind.
 pub fn wrap_media(rules: Vec<Rule>, media: Option<&str>) -> Stylesheet {
     let Some(condition) = media else {
-        return Stylesheet { rules };
+        return Stylesheet::new(rules);
     };
     let (mut rules, inner): (Vec<_>, Vec<_>) = rules.into_iter().partition(is_import);
     rules.push(Rule::Media(MediaRule {
         condition: condition.to_string(),
         rules: inner,
     }));
-    Stylesheet { rules }
+    Stylesheet::new(rules)
+}
+
+/// Schreibt den Regeln eines importierten Blatts dessen URL als Quelle zu:
+/// Ihre Positionen zählen dort, nicht im Blatt mit dem `@import`. Regeln aus
+/// tieferen Importen behalten ihre.
+fn stamp(rules: &mut [Rule], source: &Arc<str>) {
+    for rule in rules {
+        match rule {
+            Rule::Style(s) => {
+                s.source.get_or_insert_with(|| source.clone());
+                stamp(&mut s.nested, source);
+            }
+            Rule::Media(m) => stamp(&mut m.rules, source),
+            Rule::Group(g) => stamp(&mut g.rules, source),
+            Rule::Keyframes(_) | Rule::Other(_) => {}
+        }
+    }
 }
 
 fn is_import(r: &Rule) -> bool {

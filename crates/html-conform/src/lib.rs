@@ -1,6 +1,6 @@
 //! HTML5 conformance checking with browser-style error recovery.
 //!
-//! `check`/`check_with_options` combine six finding sources, in order:
+//! `check`/`check_with_options` combine seven finding sources, in order:
 //! HTML parser diagnostics, RELAX NG schema (content-model) validation,
 //! Schematron-style assertion (co-constraint) checking,
 //! `<script type="importmap"|"speculationrules">` JSON content validation
@@ -10,10 +10,11 @@
 //! inline script/style content elsewhere in the document
 //! (`src/csp_enforcement.rs` — a genuine cross-element check needing a
 //! real CSP source-list parser, not expressible as a `rules/*.sch` rule
-//! or a `w:*` datatype), and table cell-grid integrity
+//! or a `w:*` datatype), table cell-grid integrity
 //! (`src/table_integrity.rs` — laying a table out over its
 //! `colspan`/`rowspan` values needs mutable state carried forward across
-//! cells, which XPath 1.0 has no way to express).
+//! cells, which XPath 1.0 has no way to express), and Unicode
+//! Normalization Form C of text runs (`src/normalization.rs`).
 
 // The old finding types are deprecated for hosts; the crate itself still builds them.
 #![forbid(unsafe_code)]

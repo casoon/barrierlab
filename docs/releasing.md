@@ -77,8 +77,9 @@ Nur für Pakete unter `packages/`. Veröffentlicht werden `@casoon/a11y-wasm`,
 `packages/visual-wasm/build.mjs`) und `@casoon/structured-data-wasm` (Tag-Präfix
 `structured-data-wasm-npm-v`, Größenbudget 76 KiB gzip in
 `packages/structured-data-wasm/build.mjs`) und `@casoon/a11y-browser` (Tag-Präfix
-`a11y-browser-npm-v`; reines TypeScript ohne WASM, `build.mjs` ruft `tsc` auf, der
-Workflow installiert dafür per pnpm und lässt vorher die Tests laufen), sonst derselbe Ablauf, über
+`a11y-browser-npm-v`; reines TypeScript ohne eigenes WASM, `build.mjs` ruft `tsc` auf, der
+Workflow installiert dafür per pnpm, baut `a11y-wasm` und `visual-wasm` und lässt vorher die
+Tests laufen), sonst derselbe Ablauf, über
 **npm Trusted Publishing** (GitHub OIDC, Provenance, kein Token) aus
 `.github/workflows/release-npm.yml`:
 
@@ -88,9 +89,14 @@ Workflow installiert dafür per pnpm und lässt vorher die Tests laufen), sonst 
    zur Version in `package.json` passen. Ein eigenes Präfix, weil release-plz
    `a11y-wasm-vX.Y.Z` für das Crate mit dem Workflow-Token setzt und ein solcher
    Tag keinen Workflow startet.
-3. Der Job `build` baut das WASM-Artefakt, packt das Tarball und prüft, dass
+3. Der Job `build` baut das WASM-Artefakt, lässt die Tests des Pakets laufen, packt das Tarball und prüft, dass
    LICENSE, README und `pkg/` (bei `a11y-browser`: `dist/`) darin liegen. Der Job `publish-npm` wartet auf die
    Freigabe in der GitHub-Umgebung `npm` und veröffentlicht genau dieses Tarball.
+
+Im Workspace bindet `a11y-browser` die wasm-Pakete aus `packages/` ein
+(`linkWorkspacePackages` in `pnpm-workspace.yaml`), solange deren Version in den Bereich in
+`package.json` passt; sonst nimmt pnpm die Registry. Das Tarball behält die Bereiche.
+Braucht `a11y-browser` eine Änderung eines wasm-Pakets, wird zuerst dieses veröffentlicht.
 
 Auf npmjs.com trägt **jedes Paket** einmalig einen Trusted Publisher ein
 (*Settings → Trusted Publisher*): Organisation `casoon`, Repository `barrierlab`,

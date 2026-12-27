@@ -81,9 +81,8 @@
     },
     {
       "rule_id": "inert/dialog-inert",
-      "verdict": "needs_review",
-      "selector": "div#help-dlg",
-      "occurrences": 1
+      "verdict": "pass",
+      "selector": "div#help-dlg"
     },
     {
       "rule_id": "keyboard/skip-link-missing",

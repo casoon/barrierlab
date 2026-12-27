@@ -46,9 +46,11 @@ pub enum BlockScope {
 }
 
 impl Group {
-    /// `Disallow: /` — die Gruppe sperrt alles.
+    /// `Disallow: /` — die Gruppe sperrt alles. Ein gleich langes oder längeres
+    /// `Allow`, das ebenfalls jeden Pfad trifft, hebt die Sperre auf; Ausnahmen
+    /// für einzelne Pfade ändern die Antwort nicht.
     pub fn disallows_all(&self) -> bool {
-        self.disallows.iter().any(|d| d == "/")
+        disallows_every_path(&self.disallows, &self.allows)
     }
 
     /// Ist dieser Pfad für diese Gruppe gesperrt?
@@ -65,33 +67,51 @@ impl Group {
 
 /// Berechnet den Sperrumfang einer Regelgruppe (`None`, `Partial(paths)`, `Full`).
 pub fn block_scope(group: &Group) -> BlockScope {
+    // Eine Sperre, die ein `Allow` für jeden Pfad aufhebt, wirkt nirgends.
     let active_disallows: Vec<String> = group
         .disallows
         .iter()
         .filter(|d| !d.is_empty())
+        .filter(|d| !(matches_every_path(d) && lifted(d, &group.allows)))
         .cloned()
         .collect();
     if active_disallows.is_empty() {
         return BlockScope::None;
     }
 
-    let root_blocked = path_is_disallowed(&active_disallows, &group.allows, "/");
-    if root_blocked {
-        // Gibt es spezifische Allow-Ausnahmen unterhalb von `/`?
-        let has_subpath_allow = group.allows.iter().any(|a| !a.is_empty() && a != "/");
-        if has_subpath_allow {
-            return BlockScope::Partial(active_disallows);
-        }
-        return BlockScope::Full;
-    }
-
-    // Root selbst ist nicht gesperrt (entweder nur Teilpfade oder `Allow: /` hebt `Disallow: /` auf).
-    let non_root: Vec<String> = active_disallows.into_iter().filter(|d| d != "/").collect();
-    if non_root.is_empty() {
-        BlockScope::None
+    let has_exception = group
+        .allows
+        .iter()
+        .any(|a| !a.is_empty() && !matches_every_path(a));
+    if !has_exception && active_disallows.iter().any(|d| matches_every_path(d)) {
+        BlockScope::Full
     } else {
-        BlockScope::Partial(non_root)
+        BlockScope::Partial(active_disallows)
     }
+}
+
+/// Trifft die Regel jeden Pfad (`/`, `/*`, `*`, aber nicht `/$`)?
+fn matches_every_path(rule: &str) -> bool {
+    let (pattern, anchored) = match rule.strip_suffix('$') {
+        Some(pattern) => (pattern, true),
+        None => (rule, false),
+    };
+    !rule.is_empty()
+        && (!anchored || pattern.ends_with('*'))
+        && matches!(pattern.trim_end_matches('*'), "" | "/")
+}
+
+/// Hebt ein `Allow` die Sperre `rule` auf jedem Pfad auf?
+fn lifted(rule: &str, allows: &[String]) -> bool {
+    allows
+        .iter()
+        .any(|a| matches_every_path(a) && a.len() >= rule.len())
+}
+
+fn disallows_every_path(disallows: &[String], allows: &[String]) -> bool {
+    disallows
+        .iter()
+        .any(|d| matches_every_path(d) && !lifted(d, allows))
 }
 
 /// Die Art eines Bots. **Daten, keine Wertung** — ob eine Sperre sinnvoll ist,
@@ -224,6 +244,25 @@ const UNKNOWN_AI_BOTS: &[&str] = &[
 
 const GENERAL_BOTS: &[&str] = &["linkedinbot", "twitterbot"];
 
+const REGISTRY: [(&[&str], BotClass); 8] = [
+    (SEARCH_BOTS, BotClass::SearchEngine),
+    (AI_TRAINING_BOTS, BotClass::AiTraining),
+    (AI_CITATION_BOTS, BotClass::AiCitation),
+    (USER_FETCH_BOTS, BotClass::UserFetch),
+    (AI_MIXED_BOTS, BotClass::AiMixed),
+    (ARCHIVE_BOTS, BotClass::Archive),
+    (UNKNOWN_AI_BOTS, BotClass::UnknownAi),
+    (GENERAL_BOTS, BotClass::General),
+];
+
+/// The bots of the registry [`classify_bot`] uses, as lowercase names with
+/// their class, grouped by class.
+pub fn known_bots() -> impl Iterator<Item = (&'static str, BotClass)> {
+    REGISTRY
+        .into_iter()
+        .flat_map(|(names, class)| names.iter().map(move |name| (*name, class)))
+}
+
 /// Ordnet einen `User-agent` ein.
 ///
 /// Die längere Kennung gewinnt: `claude-searchbot` wird als Citation erkannt,
@@ -237,25 +276,12 @@ pub fn classify_bot(user_agent: &str) -> BotClass {
     }
     let ua = user_agent.to_lowercase();
 
-    let register = [
-        (SEARCH_BOTS, BotClass::SearchEngine),
-        (AI_TRAINING_BOTS, BotClass::AiTraining),
-        (AI_CITATION_BOTS, BotClass::AiCitation),
-        (USER_FETCH_BOTS, BotClass::UserFetch),
-        (AI_MIXED_BOTS, BotClass::AiMixed),
-        (ARCHIVE_BOTS, BotClass::Archive),
-        (UNKNOWN_AI_BOTS, BotClass::UnknownAi),
-        (GENERAL_BOTS, BotClass::General),
-    ];
-
     let mut best: Option<(usize, BotClass)> = None;
-    for (patterns, class) in register {
-        for pat in patterns {
-            if ua.contains(pat) {
-                let laenge = pat.len();
-                if best.is_none_or(|(bisher, _)| laenge > bisher) {
-                    best = Some((laenge, class));
-                }
+    for (pat, class) in known_bots() {
+        if ua.contains(pat) {
+            let laenge = pat.len();
+            if best.is_none_or(|(bisher, _)| laenge > bisher) {
+                best = Some((laenge, class));
             }
         }
     }
@@ -265,7 +291,8 @@ pub fn classify_bot(user_agent: &str) -> BotClass {
 /// Parst eine robots.txt.
 ///
 /// Unbekannte Direktiven werden übergangen, `Crawl-delay` gilt für die Agenten
-/// des laufenden Blocks. Eine Leerzeile beendet einen Block.
+/// des laufenden Blocks. Ein Block endet erst mit dem `User-agent`, der auf
+/// eine Regel folgt; Leerzeilen beenden ihn nicht.
 pub fn parse(text: &str) -> RobotsTxt {
     let mut robots = RobotsTxt::default();
     let mut agents: Vec<String> = Vec::new();
@@ -297,21 +324,8 @@ pub fn parse(text: &str) -> RobotsTxt {
 
     for raw_line in text.lines() {
         let trimmed = raw_line.trim();
-        if trimmed.is_empty() {
-            if !agents.is_empty() {
-                abschliessen(
-                    &mut agents,
-                    &mut allows,
-                    &mut disallows,
-                    &mut delay,
-                    &mut saw_rule,
-                    &mut robots.groups,
-                );
-            }
-            continue;
-        }
-        // Reine Kommentarzeilen beenden keinen Block (RFC 9309).
-        if trimmed.starts_with('#') {
+        // Weder Leer- noch Kommentarzeilen beenden eine Gruppe (RFC 9309 2.1).
+        if trimmed.is_empty() || trimmed.starts_with('#') {
             continue;
         }
         // Inline-Kommentare abschneiden.
@@ -384,7 +398,8 @@ impl RobotsTxt {
 
     /// Sperrt `User-agent: *` die ganze Seite?
     pub fn wildcard_disallows_all(&self) -> bool {
-        self.wildcard().is_some_and(Group::disallows_all)
+        let (allows, disallows) = self.wildcard_rules();
+        disallows_every_path(&disallows, &allows)
     }
 
     /// Ist der Pfad für einen Bot ohne eigene Gruppe gesperrt?
@@ -394,6 +409,12 @@ impl RobotsTxt {
     /// zusammengebaut — astro-post-audit als `wildcard_rules`, auditmysite über
     /// die Gruppenliste.
     pub fn wildcard_disallows_path(&self, path: &str) -> bool {
+        let (allows, disallows) = self.wildcard_rules();
+        path_is_disallowed(&disallows, &allows, path)
+    }
+
+    /// `(Allow, Disallow)` aller `*`-Gruppen zusammen.
+    fn wildcard_rules(&self) -> (Vec<String>, Vec<String>) {
         let mut allows: Vec<String> = Vec::new();
         let mut disallows: Vec<String> = Vec::new();
         for gruppe in self
@@ -404,7 +425,7 @@ impl RobotsTxt {
             allows.extend(gruppe.allows.iter().cloned());
             disallows.extend(gruppe.disallows.iter().cloned());
         }
-        path_is_disallowed(&disallows, &allows, path)
+        (allows, disallows)
     }
 
     /// Wird mindestens ein Bot dieser Art gesperrt?
@@ -497,43 +518,42 @@ pub fn path_is_disallowed(disallows: &[String], allows: &[String], path: &str) -
     }
 }
 
-/// Passt das Muster auf den Pfad? Dann seine Trennschärfe: die Zahl der
-/// festen Zeichen. `*` und `$` werden unterstützt; ein leeres Muster
-/// (`Disallow:`) passt auf nichts und erlaubt damit alles.
+/// Passt das Muster auf den Pfad? Dann seine Spezifität: die Länge der
+/// ganzen Regel in Bytes, `*` und `$` eingerechnet. RFC 9309 2.2.2 nimmt den
+/// Treffer mit den meisten Oktetten; Googles Referenzparser zählt ebenso
+/// (`pattern.length()` in `LongestMatchRobotsMatchStrategy`, `robots.cc`,
+/// <https://github.com/google/robotstxt>).
+///
+/// `*` steht für beliebig viele Zeichen, ein `$` am Ende verankert am
+/// Pfadende; ein leeres Muster (`Disallow:`) passt auf nichts und erlaubt
+/// damit alles.
 fn rule_match_len(pattern: &str, path: &str) -> Option<usize> {
     if pattern.is_empty() {
         return None;
     }
-    let verankert = pattern.ends_with('$');
-    let pat = if verankert {
-        &pattern[..pattern.len() - 1]
-    } else {
-        pattern
+    let (pat, verankert) = match pattern.strip_suffix('$') {
+        Some(ohne_anker) => (ohne_anker, true),
+        None => (pattern, false),
     };
 
-    let mut pos = 0usize;
-    for (i, teil) in pat.split('*').enumerate() {
-        if teil.is_empty() {
-            continue;
-        }
-        if i == 0 {
-            if !path[pos..].starts_with(teil) {
-                return None;
+    let mut teile = pat.split('*');
+    let mut rest = path.strip_prefix(teile.next()?)?;
+    let passt = match teile.next_back() {
+        None => !verankert || rest.is_empty(),
+        Some(letzter) => {
+            // Früheste Fundstelle je Teil lässt den längsten Rest übrig.
+            for teil in teile {
+                rest = &rest[rest.find(teil)? + teil.len()..];
             }
-            pos += teil.len();
-        } else {
-            let idx = path[pos..].find(teil)?;
-            pos += idx + teil.len();
+            if verankert {
+                rest.ends_with(letzter)
+            } else {
+                rest.contains(letzter)
+            }
         }
-    }
+    };
 
-    // Mit `$` muss der Pfad ganz aufgebraucht sein — außer das Muster endet
-    // auf `*`, dann darf ein Rest folgen.
-    if verankert && !pat.ends_with('*') && pos != path.len() {
-        return None;
-    }
-
-    Some(pat.chars().filter(|&c| c != '*').count())
+    passt.then_some(pattern.len())
 }
 
 #[cfg(test)]
@@ -584,6 +604,13 @@ mod tests {
         assert_eq!(classify_bot("ClaudeBot"), BotClass::AiTraining);
         assert_eq!(classify_bot("Claude-SearchBot"), BotClass::AiCitation);
         assert_eq!(classify_bot("Claude-User"), BotClass::UserFetch);
+    }
+
+    #[test]
+    fn known_bots_are_classified_as_listed() {
+        for (name, class) in known_bots() {
+            assert_eq!(classify_bot(name), class, "{name}");
+        }
     }
 
     #[test]
@@ -697,6 +724,38 @@ mod tests {
         assert!(!path_is_disallowed(&d, &a, "/kram/datei.pdf.html"));
     }
 
+    /// RFC 9309 2.2.3: `$` meint das Ende des Pfads, nicht das Ende der
+    /// frühesten Fundstelle.
+    #[test]
+    fn endanker_gilt_auch_fuer_spaetere_fundstellen() {
+        let a: Vec<String> = Vec::new();
+        let d = vec!["/*.php$".to_string()];
+        assert!(path_is_disallowed(&d, &a, "/a.php.php"));
+        assert!(!path_is_disallowed(&d, &a, "/a.php.html"));
+
+        let d = vec!["/*ab*ab$".to_string()];
+        assert!(path_is_disallowed(&d, &a, "/abxabab"));
+        // Die Teile dürfen sich nicht überlappen.
+        assert!(!path_is_disallowed(&d, &a, "/ab"));
+
+        let d = vec!["/a$".to_string()];
+        assert!(path_is_disallowed(&d, &a, "/a"));
+        assert!(!path_is_disallowed(&d, &a, "/a/a"));
+    }
+
+    /// RFC 9309 2.2.2 und Googles `robots.cc`: die Länge der ganzen Regel
+    /// entscheidet, `*` und `$` zählen mit.
+    #[test]
+    fn spezifitaet_zaehlt_platzhalter_und_anker_mit() {
+        let regel = |r: &str| vec![r.to_string()];
+        // Länger als die Erlaubnis nur durch `*` bzw. `$`: gesperrt.
+        assert!(path_is_disallowed(&regel("/a*b"), &regel("/ab"), "/ab"));
+        assert!(path_is_disallowed(&regel("/a$"), &regel("/a"), "/a"));
+        assert!(!path_is_disallowed(&regel("/a"), &regel("/*a"), "/a"));
+        // Gleich lang: `Allow` gewinnt.
+        assert!(!path_is_disallowed(&regel("/a*"), &regel("/ab"), "/ab"));
+    }
+
     #[test]
     fn mehrere_wildcard_gruppen_gelten_zusammen() {
         let robots = parse(
@@ -712,6 +771,51 @@ mod tests {
     fn ohne_wildcard_gruppe_ist_nichts_gesperrt() {
         let robots = parse("User-agent: GPTBot\nDisallow: /\n");
         assert!(!robots.wildcard_disallows_path("/start"));
+    }
+
+    /// RFC 9309 2.1: Leerzeilen gehören zur Gruppe und beenden sie nicht.
+    #[test]
+    fn leerzeilen_beenden_keine_gruppe() {
+        let robots = parse("User-agent: GPTBot\n\nUser-agent: ClaudeBot\n\nDisallow: /\n");
+        assert_eq!(robots.groups.len(), 2);
+        assert!(robots.groups.iter().all(Group::disallows_all));
+
+        let robots = parse("User-agent: *\nDisallow: /a\n\nDisallow: /b\n");
+        assert!(robots.wildcard_disallows_path("/b"));
+    }
+
+    #[test]
+    fn umfang_einer_sperre() {
+        let scope = |text: &str| parse(text).groups[0].block_scope();
+        let paths = |p: &[&str]| BlockScope::Partial(p.iter().map(ToString::to_string).collect());
+
+        assert_eq!(scope("User-agent: *\nDisallow: /$\n"), paths(&["/$"]));
+        assert_eq!(scope("User-agent: *\nDisallow: /*\n"), BlockScope::Full);
+        assert_eq!(
+            scope("User-agent: *\nDisallow: /\nAllow: /\n"),
+            BlockScope::None
+        );
+        // Nur die Startseite ist erlaubt.
+        assert_eq!(
+            scope("User-agent: *\nDisallow: /\nAllow: /$\n"),
+            paths(&["/"])
+        );
+    }
+
+    #[test]
+    fn allow_gleicher_laenge_hebt_die_vollsperre_auf() {
+        let robots = parse("User-agent: *\nDisallow: /\nAllow: /\n");
+        assert!(!robots.groups[0].disallows_all());
+        assert!(!robots.wildcard_disallows_all());
+        // Die Regeln mehrerer `*`-Gruppen gelten zusammen.
+        let robots = parse("User-agent: *\nDisallow: /\n\nUser-agent: *\nAllow: /\n");
+        assert!(!robots.wildcard_disallows_all());
+    }
+
+    #[test]
+    fn endanker_findet_die_letzte_fundstelle() {
+        let d = vec!["/*.pdf$".to_string()];
+        assert!(path_is_disallowed(&d, &[], "/docs/v1.pdf/report.pdf"));
     }
 
     #[test]

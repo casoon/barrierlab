@@ -10,6 +10,63 @@ abweichen, steht je Schritt in
 
 ## [Unreleased]
 
+### Fixed
+
+- **Darstellungskonvention:** `display/toggle-missing` meldet nur bei bewegten oder bedienbaren Visualisierungen oder gesetztem `html[data-display]`, `display/init-missing` nur mit einem Umschalter; ein ruhendes Diagramm mit `data-viz` allein gilt nicht mehr als Nutzung der Konvention (casoon/auditmysite#1412).
+- **Fokus:** `focus/outline-removed` erkennt einen Fokusrahmen an, den ein Container unter `:focus-within` zeichnet (casoon/auditmysite#1404).
+
+## [0.32.0] - 2026-12-25
+
+### Breaking
+
+- **Abhängigkeiten:** baut auf `style-cascade` 0.5 und `stylesheet-parse` 0.2, deren Typen in der öffentlichen API stehen.
+
+### Added
+
+- **Bewegung:** `motion/long-animation` meldet als Prüfhinweis eine endliche Animation von mehr als fünf Sekunden ohne Bedienelement zum Anhalten (WCAG 2.2.2); ohne gemessene Dauer (`Rendering::finite_animation_s`) ist die Regel nicht gelaufen (casoon/barrierlab#359).
+- **Stelle im Stylesheet:** Befunde der Stylesheet-Regeln nennen die auslösende Deklaration als Beleg `declared_at` (`Quelle:Zeile:Spalte`); Meldung und `Finding::id` bleiben gleich.
+
+### Changed
+
+- **Kontrast abgedunkelter Folien:** Text unter `aria-hidden="true"`, der bei Deckkraft unter 1 die Schwelle verfehlt, ist `contrast/text-undetermined` statt `contrast/text-insufficient`, und `contrast/text-enhanced` ist dort ungeprüft statt verfehlt (casoon/barrierlab#363).
+
+### Fixed
+
+- **Zielgrößen:** `targets/size` und `targets/size-enhanced` stehen als `not_run: capability_missing` im Bericht, wenn es Zeigerziele gibt, der Host aber an keinem Element `bounds` misst; vorher galten sie dort als gelaufen ohne Befund.
+- **Textkontrast:** Gibt es Text und lässt sich für keinen ein Farbpaar bestimmen, sind `contrast/text-insufficient` und `contrast/text-enhanced` nicht gelaufen (`capability_missing`); die Befunde `contrast/text-undetermined` bleiben.
+- **Bedienelementkontrast:** Ist die Farbe der Grenze eines selbst gezeichneten Bedienelements unbekannt, meldet `contrast/control-undetermined` das, statt das Element zu übergehen.
+- **Kontrast:** `label for` und `aria-labelledby` eines inaktiven Bedienelements gelten nur im eigenen Baumbereich; eine gleiche ID in einer Shadow Root nimmt keine Beschriftung mehr aus.
+- **Vermerke:** Eine Regel, der eine Messung fehlt und die trotzdem Befunde hat (`<marquee>`, `onclick`), steht als gelaufen mit ihrer Zahl und dem Vermerk als Begründung im Bericht, nicht als nicht gelaufen mit null Befunden.
+- **Tastatur:** Ein inaktives Formularfeld ist auch mit `tabindex` nicht per Tab erreichbar, ebenso unter `fieldset disabled` außerhalb der ersten `legend`; Elemente mit `contenteditable` und `audio`/`video` mit `controls` sind es.
+- **Links:** `links/ambiguous-name` meldet in Dokumentreihenfolge.
+- **Tabellen:** Kopfzellen und Zeilen verschachtelter Tabellen zählen nicht zur äußeren.
+
+## [0.31.12] - 2026-12-16
+
+### Fixed
+
+- **Names:** a name made only of icon-font glyphs falls back to a non-empty `title` attribute (accname 1.2 step 2I, axe `link-name`) instead of leaving the link unnamed; `<a title="Follow us on LinkedIn"><i class="wxp-icon--linkedin"></i></a>` (basf.com) is named again. A glyph-only link without `title`, or with a `title` of only whitespace or glyphs, stays unnamed.
+
+## [0.31.11] - 2026-12-15
+
+### Fixed
+
+- **Namen:** `links/name-missing`, `buttons/name-missing` und die übrigen Namensregeln zählen einen Namen aus nur Leerraum und Private-Use-Zeichen nicht als Namen. Chromium rechnet den `::before`-Glyph eines Icon-Fonts ein (`<a href="#"><i class="fa fa-search"></i></a>` heißt U+F002); lesbar ist das nicht (ostseecamp-ferienpark.de).
+- **`label-in-name/mismatch`:** Text, den der Host als optisch verborgen meldet (`Rendering::visually_hidden`, `.visually-hidden`/`.sr-only`), ist keine sichtbare Beschriftung. gov.uk: `<button aria-label="Show search menu"><span class="govuk-visually-hidden">Search GOV.UK</span><svg/></button>` zeigt nur ein Symbol. Ohne diese Messung zählt der Text weiter.
+
+## [0.31.10] - 2026-12-14
+
+### Fixed
+
+- **Kontrast:** Ein Text, an dem oder an dessen Vorfahren beim Messen noch eine endliche Animation läuft (`Layout::animating`), wird nicht mehr nach einem beliebigen Bild der Animation beurteilt: `contrast/text-undetermined` meldet ihn als nicht beurteilt, `contrast/text-insufficient` und `contrast/text-enhanced` melden nichts. Ein Hinweis mit `opacity`-Puls fiel in auditmysite je nach Zeitpunkt der Messung durch oder bestand (auditmysite#706).
+
+## [0.31.9] - 2026-12-12
+
+### Fixed
+
+- **Navigation:** Deutsch, französisch und spanisch beschriftete Brotkrumen-Navigationen werden auch ohne Liste erkannt (casoon/astro-post-audit#180).
+- **Kontrast:** `contrast/control-insufficient` überspringt Bedienelemente mit `opacity: 0` am Element oder einem Vorfahren. Sie malen nichts; sichtbar ist ihr Stellvertreter, etwa das Label bei Segment-Schaltern aus Radiobuttons (casoon/barrierlab#343).
+
 ## [0.31.8] - 2026-12-10
 
 ### Fixed

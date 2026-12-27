@@ -42,7 +42,11 @@
   </pattern>
 
   <pattern id="headings-skip-level">
-    <rule context="h:h3[preceding::h:h1 and not(preceding::h:h2)]">
+    <!-- Computed heading levels (HTML 4.3.11.1): the headingoffsets of the
+         ancestors-or-self add up, up to the nearest headingreset. Level 1 is
+         an h1 without offset, level 2 an h2 without offset or an h1 with an
+         offset of exactly 1, level 3 here an h3 without offset. -->
+    <rule context="h:h3[not(ancestor-or-self::*[@headingoffset &gt; 0 or @headingreset][1][@headingoffset &gt; 0]) and preceding::h:h1[not(ancestor-or-self::*[@headingoffset &gt; 0 or @headingreset][1][@headingoffset &gt; 0])] and not(preceding::h:h2[not(ancestor-or-self::*[@headingoffset &gt; 0 or @headingreset][1][@headingoffset &gt; 0])] or preceding::h:h1[ancestor-or-self::*[@headingoffset &gt; 0 or @headingreset][1][@headingoffset = 1][@headingreset or not(ancestor::*[@headingoffset &gt; 0 or @headingreset][1][@headingoffset &gt; 0])]])]">
       <report id="headings.skip-level-h1-to-h3" role="error" test="true()">
         The heading "h3" (with computed level 3) follows the heading "h1" (with computed level 1), skipping 1 heading level.
       </report>

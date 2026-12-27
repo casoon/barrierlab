@@ -67,6 +67,14 @@ impl Rendering for Host<'_> {
         })
     }
 
+    /// `data-seconds`: längste endliche Animation. Ohne `layout` nicht gemessen.
+    fn finite_animation_s<'n>(&'n self, node: Self::N<'n>) -> Option<f64> {
+        self.layout.then(|| {
+            node.attr("data-seconds")
+                .map_or(0.0, |s| s.parse().unwrap())
+        })
+    }
+
     /// `data-size="BxH"` oder `"BxH@X,Y"`; ohne Position bei (0, 0).
     fn bounds<'n>(&'n self, node: Self::N<'n>) -> Option<Rect> {
         let value = node.attr("data-size")?;
@@ -414,6 +422,7 @@ fn without_layout_the_heuristics_report_unchecked() {
     for id in [
         "order/visual-mismatch",
         "motion/infinite-animation",
+        "motion/long-animation",
         "reflow/min-width",
         "keyboard/pointer-only",
     ] {
@@ -829,4 +838,151 @@ fn carousel_dots_with_roving_tabindex_bundesregierung_de() {
             "slick-slide-control02"
         ]
     );
+}
+
+/// Ohne eine einzige gemessene Box sind die Zielgrößen ungeprüft; ohne
+/// Zeigerziele gibt es nichts zu messen.
+#[test]
+fn target_size_without_any_box_did_not_run() {
+    let links = page()
+        .open("a")
+        .attr("href", "/a")
+        .text("A")
+        .close()
+        .close()
+        .close()
+        .build();
+    let r = run_full(&Host::new(&links));
+    for id in ["targets/size", "targets/size-enhanced"] {
+        assert!(not_run_reason(&r, id).is_some(), "{id}");
+        assert!(findings(&r, id).is_empty(), "{id}");
+    }
+    let text = page()
+        .open("p")
+        .text("Text")
+        .close()
+        .close()
+        .close()
+        .build();
+    let r = run_full(&Host::new(&text));
+    for id in ["targets/size", "targets/size-enhanced"] {
+        assert!(not_run_reason(&r, id).is_none(), "{id}");
+    }
+}
+
+/// `<marquee>` und `onclick` werden auch ohne Layout gemeldet: Die Regel ist
+/// dann gelaufen und trägt den Vermerk als Begründung.
+#[test]
+fn findings_without_layout_keep_the_run_as_ran() {
+    let arena = page()
+        .open("marquee")
+        .text("Ticker")
+        .close()
+        .open("img")
+        .attr("alt", "Suchen")
+        .attr("onclick", "s()")
+        .close()
+        .close()
+        .close()
+        .build();
+    let mut host = Host::new(&arena);
+    host.layout = false;
+    let r = run_full(&host);
+    for id in ["motion/infinite-animation", "keyboard/pointer-only"] {
+        let run = r.rule_runs.iter().find(|x| x.rule_id == id).unwrap();
+        assert_eq!(run.not_run, None, "{id}");
+        assert_eq!(run.findings, 1, "{id}");
+        assert!(run.reason.is_some(), "{id}");
+    }
+}
+
+/// casoon/barrierlab#359: mehr als fünf Sekunden, nicht endlos; genau fünf
+/// genügen nicht.
+#[test]
+fn long_animation_over_five_seconds_is_reviewed_once_per_group() {
+    let arena = page()
+        .open("div")
+        .attr("id", "gruppe")
+        .open("span")
+        .attr("data-seconds", "6")
+        .text("a")
+        .close()
+        .open("span")
+        .attr("data-seconds", "60")
+        .text("b")
+        .close()
+        .close()
+        .open("div")
+        .open("p")
+        .attr("data-seconds", "5")
+        .text("c")
+        .close()
+        .close()
+        .close()
+        .close()
+        .build();
+    let r = run_full(&Host::new(&arena));
+    assert_eq!(only_review(&r, "motion/long-animation"), 1);
+    assert_eq!(
+        findings_at_with(&arena, &r, "motion/long-animation", Outcome::Review),
+        ["gruppe"]
+    );
+    assert_eq!(only_review(&r, "motion/infinite-animation"), 0);
+}
+
+/// Ein Element steht unter höchstens einer der beiden Kennungen, endlos geht
+/// vor.
+#[test]
+fn long_and_endless_animation_report_an_element_once() {
+    let arena = page()
+        .open("div")
+        .open("p")
+        .attr("id", "beides")
+        .attr("data-endlos", "")
+        .attr("data-seconds", "30")
+        .text("a")
+        .close()
+        .close()
+        .open("div")
+        .attr("id", "gruppe")
+        .open("span")
+        .attr("data-endlos", "")
+        .text("b")
+        .close()
+        .open("span")
+        .attr("data-endlos", "")
+        .text("c")
+        .close()
+        .open("span")
+        .attr("data-seconds", "30")
+        .text("d")
+        .close()
+        .open("span")
+        .attr("data-seconds", "30")
+        .text("e")
+        .close()
+        .close()
+        .close()
+        .close()
+        .build();
+    let r = run_full(&Host::new(&arena));
+    assert_eq!(only_review(&r, "motion/infinite-animation"), 2);
+    assert_eq!(only_review(&r, "motion/long-animation"), 0);
+}
+
+#[test]
+fn long_animation_with_pause_switch_is_quiet() {
+    let arena = page()
+        .open("p")
+        .attr("data-seconds", "60")
+        .text("Pulsing")
+        .close()
+        .open("button")
+        .text("Pause animation")
+        .close()
+        .close()
+        .close()
+        .build();
+    let r = run_full(&Host::new(&arena));
+    assert_eq!(only_review(&r, "motion/long-animation"), 0);
 }

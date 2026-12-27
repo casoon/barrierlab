@@ -12,12 +12,10 @@
  * wird, entscheidet der Aufrufer — hier zählt nur, ob die Tabtaste es erreicht.
  */
 
-import { perTabErreichbar } from "./rendering.ts";
+import { perTabErreichbar, tabindexWert } from "./rendering.ts";
 
 function tabindexOf(el: Element): number {
-  const raw = el.getAttribute("tabindex");
-  const wert = raw === null ? Number.NaN : Number(raw);
-  return Number.isNaN(wert) ? 0 : wert;
+  return tabindexWert(el) ?? 0;
 }
 
 export function tabOrder(idToElement: ReadonlyMap<number, Element>): Element[] {

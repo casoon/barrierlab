@@ -12,7 +12,7 @@
 //! Tier-Traits in `a11y-dom` (`&'n self` an `Self::N<'n>`): Der Host *leiht* die
 //! Arena aus und hält den daraus abgeleiteten Index daneben.
 
-use a11y_dom::{Document, NameSource, Semantics};
+use a11y_dom::{Document, NameSource, Node, Semantics, ancestors};
 use accname::IdIndex;
 
 use crate::arena::{Arena, ArenaNode};
@@ -62,6 +62,24 @@ impl Semantics for SemanticArena<'_> {
     /// stammt. `None` ist hier die ehrliche Antwort, nicht eine Lücke.
     fn name_source<'n>(&'n self, _node: Self::N<'n>) -> Option<NameSource> {
         None
+    }
+
+    /// `inert` am Element oder an einem Vorfahren. Ein offener `<dialog>` ohne
+    /// eigenes `inert` beendet die Suche: Als modaler Dialog entgeht er der
+    /// Inertness darüber (HTML, „Modal dialogs and inert subtrees"), und ob er
+    /// modal ist, steht nicht im Markup — geprüft ist dann besser als
+    /// ausgelassen.
+    fn is_ignored<'n>(&'n self, node: Self::N<'n>) -> bool {
+        std::iter::once(node)
+            .chain(ancestors(node))
+            .find_map(|n| {
+                if n.has_attr("inert") {
+                    Some(true)
+                } else {
+                    (n.is_element("dialog") && n.has_attr("open")).then_some(false)
+                }
+            })
+            .unwrap_or(false)
     }
 }
 

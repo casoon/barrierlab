@@ -37,8 +37,18 @@ fn adopt(doc: &html5_parser::Document, id: html5_parser::NodeId, b: ArenaBuilder
             for a in attributes {
                 b = b.attr(&a.name, &a.value);
             }
-            for k in doc.children(id) {
-                b = adopt(doc, k, b);
+            // Der Inhalt eines `template` ist inert, wie im `html5`-Adapter von
+            // `a11y-dom`, außer bei einer deklarativen Shadow Root.
+            let inert = name == "template"
+                && !attributes.iter().any(|a| {
+                    a.name == "shadowrootmode"
+                        && (a.value.eq_ignore_ascii_case("open")
+                            || a.value.eq_ignore_ascii_case("closed"))
+                });
+            if !inert {
+                for k in doc.children(id) {
+                    b = adopt(doc, k, b);
+                }
             }
             b.close()
         }

@@ -14,6 +14,17 @@ assert!(matches!(tokens[0], Token::Ident(_)));
 Extracted from [`media-query-parse`](https://crates.io/crates/media-query-parse), which still
 re-exports it as `media_query_parse::tokenizer`. Used by `media-query-parse` and `stylesheet-parse`.
 
+`tokenize_with_spans` yields each token with its byte range in the input as given:
+
+```rust
+use css_tokenize::{Token, tokenize_with_spans};
+
+let css = "a\r\nb";
+let (token, range) = tokenize_with_spans(css).nth(2).unwrap();
+assert_eq!(token, Token::Ident("b".into()));
+assert_eq!(&css[range], "b");
+```
+
 ## License
 
 MIT

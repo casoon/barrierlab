@@ -7,9 +7,25 @@ use crate::locale::{Locale, pick};
 
 use super::at;
 
-/// Ob im Teilbaum eine Kopfzelle steckt — als `<th>` oder per Rolle.
+/// Die Nachfahren, die zu dieser Tabelle gehören: Eine verschachtelte Tabelle
+/// selbst ja, ihr Inhalt nicht.
+fn own_descendants<'a, N: Node<'a>>(table: N) -> impl Iterator<Item = N> {
+    let mut stack: Vec<N> = table.children().collect();
+    stack.reverse();
+    std::iter::from_fn(move || {
+        let n = stack.pop()?;
+        if !n.is_element("table") && !matches!(n.attr("role"), Some("table" | "grid")) {
+            let at = stack.len();
+            stack.extend(n.children());
+            stack[at..].reverse();
+        }
+        Some(n)
+    })
+}
+
+/// Ob die Tabelle eine Kopfzelle hat — als `<th>` oder per Rolle.
 pub(super) fn has_header_cell<'a, N: Node<'a>>(n: N) -> bool {
-    a11y_dom::descendants(n).any(|d| {
+    own_descendants(n).any(|d| {
         d.is_element("th") || matches!(d.attr("role"), Some("columnheader") | Some("rowheader"))
     })
 }
@@ -39,7 +55,7 @@ pub(super) fn bold_only_cell<'a, N: Node<'a>>(cell: N) -> bool {
 /// Text, es gibt weitere Zeilen und nirgends ein `<th>`: Köpfe, die nur so
 /// aussehen. Das Markup zeigt es — kein Raten, ob es Köpfe gibt.
 pub(super) fn bold_header_row<'a, N: Node<'a>>(table: N) -> bool {
-    let mut rows = a11y_dom::descendants(table).filter(|d| d.is_element("tr"));
+    let mut rows = own_descendants(table).filter(|d| d.is_element("tr"));
     let (Some(first), Some(_)) = (rows.next(), rows.next()) else {
         return false;
     };

@@ -8,12 +8,25 @@ export type WcagLevel = "A" | "AA" | "AAA";
 /** Warum eine Regel nicht gelaufen ist. */
 export type NotRun = "capability_missing" | "disabled" | "not_applicable" | "errored";
 
+/** Kriterium oder Empfehlung ohne Erfolgskriterium. */
+export type Basis = "criterion" | "best_practice";
+
 export interface Location {
   file?: string;
   url?: string;
   selector?: string;
   node?: string;
   source_hint?: string;
+  /** Stelle im geprüften Quelltext: Zeile und Spalte ab 1, Byte-Versatz ab 0. */
+  position?: SourcePosition;
+  /** Ende der Stelle, exklusiv; nur wo die Prüfschicht eines kennt. */
+  end?: SourcePosition;
+}
+
+export interface SourcePosition {
+  line: number;
+  column: number;
+  byte_offset: number;
 }
 
 export interface Evidence {
@@ -27,6 +40,8 @@ export interface Finding {
   rule_name?: string;
   outcome: Outcome;
   severity: Severity;
+  /** Fehlt, wenn es ein Kriterium ist. */
+  basis?: Basis;
   message: string;
   location?: Location;
   role?: string;

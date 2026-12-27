@@ -1,7 +1,7 @@
 # a11y-report
 
 Shared finding and report model for accessibility tools. Part of
-[a11y-core](https://github.com/casoon/a11y-core).
+[barrierlab](https://github.com/casoon/barrierlab).
 
 ## Two axes, not three
 
@@ -56,6 +56,36 @@ assert_eq!(f.extra.get::<Screenshot>().map(|s| s.0.len()), Some(2));
 The role and accessible name of the affected element are **not** an extra but
 part of the contract: whoever reads a report wants to know what the element was
 to assistive technology — a selector alone does not say that.
+
+## SARIF
+
+The cargo feature `sarif` adds `a11y_report::sarif`, a SARIF 2.1.0 export (and the
+dependency `serde_json`). `Fail` and `Review` findings become results; what was not
+evaluated or did not run becomes a tool execution notification, never a result.
+
+```rust
+use a11y_report::sarif::{Level, SarifBuilder};
+use a11y_report::{Finding, Location, Report, Severity};
+
+let mut report = Report::new();
+report.push(
+    Finding::fail("images/alt-missing", "The image has no alt attribute.")
+        .with_severity(Severity::Low)
+        .at(Location::file("about/index.html").with_selector("main > img")),
+);
+
+let mut sarif = SarifBuilder::new("my-tool")
+    .version("1.0.0")
+    .level(|f| Level::from_severity(f.severity))
+    .fingerprint("myTool/v1");
+sarif.report(&report);
+let log = sarif.build();
+assert_eq!(log["runs"][0]["results"][0]["level"], "note");
+println!("{log:#}");
+```
+
+Levels, rule metadata, artifact URIs and fingerprints can be replaced by the host; see the
+[package page](https://casoon.github.io/barrierlab/docs/packages/a11y-report/).
 
 ## "Did not run" is not "passed"
 

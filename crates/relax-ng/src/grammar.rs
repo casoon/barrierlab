@@ -36,6 +36,8 @@ pub(crate) enum GrammarItem {
     Div(Vec<GrammarItem>),
     Include {
         href: String,
+        /// §4.6/§4.7: the namespace of names in the referenced file that have
+        /// none of their own; `None` if nothing here sets one.
         inherit_namespace: Option<String>,
         body: Vec<GrammarItem>,
         context: Context,
@@ -93,6 +95,7 @@ pub(crate) enum Pattern {
     ParentRef(String),
     ExternalRef {
         href: String,
+        /// As for [`GrammarItem::Include`].
         inherit_namespace: Option<String>,
         context: Context,
     },

@@ -45,12 +45,11 @@ traits and the `EvaluationContext` hooks (namespaces, variables).
 - **The mode is a value, not a feature flag.** `parse_versioned` returns an
   `Expression` that remembers its version, so one binary evaluates 1.0 and 2.0
   rule sets side by side. A 2.0-only construct in 1.0 mode is a parse error.
-- **`schematron-engine` keeps using XPath only through `xpath-eval`** and
-  chooses the mode from the schema: `XPathVersion::from_query_binding` maps
+- **`schematron-engine` uses XPath only through `xpath-eval`** and chooses the
+  mode from the schema: `XPathVersion::from_query_binding` maps
   `xslt`/`xpath`/absent to `V1`, `xslt2`/`xpath2` to `V2` and everything else to
-  `None` (stays `UnsupportedQueryBinding`). Wiring that into the engine is a
-  follow-up (it also needs `Expression` in `Rule`/`LetBinding` and the SVRL
-  path), not part of the first slice.
+  `None` (`UnsupportedQueryBinding`). The `V2` mode of the engine is its Cargo
+  feature `xpath2`, on by default.
 
 ### Value model
 
@@ -80,7 +79,8 @@ Anything valid XPath 2.0 that is not implemented fails with
 where the syntax is recognised (`instance of`, `treat as`, `element()` tests,
 `*:name`, the namespace axis, unsupported atomic types) and at evaluation time
 for functions and values (a regex back-reference, `xs:dateTime(...)`, date arithmetic).
-`schematron-engine` reports such a check as `NotRun` with that reason. Genuine
+`schematron-engine` ends the evaluation with `SchematronEvalError::Query`
+carrying that reason, for which `is_unsupported()` is `true`. Genuine
 errors (`XPTY0004`, ...) are errors, not "false".
 
 `VersionedError` is the one error type of the versioned entry points for both
@@ -254,11 +254,9 @@ date/duration arithmetic, regex flags. Remaining 1.0 functions (`not`, `count`,
 `normalize-space`, `sum`, `round`, ...) behave differently in 2.0 only in their
 argument and result types, which is why they are part of the 2.0 library too.
 
-The inventory covers one of the three rule sets named in issue #62. XRechnung
-(KoSIT) and Peppol BIS Billing 3.0 are not inventoried yet; they are expected
-to add `matches()` and `replace()`/`tokenize()` and string-to-codepoints for
-check digits, and possibly `xsl:function` helpers (a `schematron-engine`
-matter).
+This table covers EN 16931 only; the other two rule sets named in issue #62,
+XRechnung (KoSIT) and Peppol BIS Billing 3.0, are listed under
+"Inventory: Peppol and XRechnung".
 
 ### Slices
 

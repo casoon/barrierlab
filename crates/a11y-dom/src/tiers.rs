@@ -592,6 +592,19 @@ pub trait Rendering: Document {
         None
     }
 
+    /// Gesamte aktive Dauer in Sekunden der längsten *endlichen* Animation,
+    /// die auf dem Element von selbst anläuft: Dauer mal Wiederholungen ohne
+    /// `animation-delay` (`getComputedTiming().activeDuration`). `Some(0.0)`
+    /// heißt gemessen, keine. Endlose Animationen stehen in
+    /// [`Layout::infinite_animation`]; Übergänge und was erst `:hover` oder
+    /// `:focus` auslösen, zählen nicht. Vorgabe `None`: nicht gemessen.
+    ///
+    /// Eine eigene Methode statt eines Felds an [`Layout`]: Das Struct ist
+    /// nicht `non_exhaustive` und wird als Literal gebaut.
+    fn finite_animation_s<'n>(&'n self, _node: Self::N<'n>) -> Option<f64> {
+        None
+    }
+
     /// Wiedergabezustand eines `<audio>` oder `<video>` (siehe
     /// [`MediaPlayback`]). Vorgabe `None`: nicht gemessen.
     fn media_playback<'n>(&'n self, _node: Self::N<'n>) -> Option<MediaPlayback> {

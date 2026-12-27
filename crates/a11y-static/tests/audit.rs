@@ -461,7 +461,73 @@ fn untested(r: &Report, id: &str) -> bool {
         .any(|run| run.rule_id == id && run.not_run.is_some())
 }
 
-const LAYOUT_RULES: [&str; 3] = [
+/// casoon/barrierlab#359: the duration comes from the cascade, duration times
+/// iteration count, the delay not counted; shorter lists repeat as in CSS.
+#[test]
+fn long_animation_from_the_cascade() {
+    let count = |css: &str, extra: &str| {
+        let r = audit(
+            &doc(
+                &format!("<style>p{{{css}}}@keyframes pulse{{to{{opacity:.6}}}}</style>"),
+                &format!("<p>Notice</p>{extra}"),
+            ),
+            &[],
+            Environment::default(),
+        );
+        assert!(!untested(&r, "motion/long-animation"), "{css}");
+        r.findings
+            .iter()
+            .filter(|f| f.rule_id == "motion/long-animation" && f.outcome == Outcome::Review)
+            .count()
+    };
+    assert_eq!(count("animation:pulse 2s ease-in-out 30", ""), 1);
+    assert_eq!(count("animation:pulse 6000ms", ""), 1);
+    assert_eq!(count("animation:pulse 4s", ""), 0);
+    assert_eq!(count("animation:pulse 5s", ""), 0);
+    assert_eq!(count("animation:pulse 4s 10s", ""), 0);
+    assert_eq!(count("animation:pulse 3s 2 paused", ""), 0);
+    assert_eq!(count("animation:none 60s", ""), 0);
+    // Two names, one duration and count: both take 3s twice.
+    assert_eq!(
+        count(
+            "animation-name:a,b;animation-duration:3s;animation-iteration-count:1,2",
+            ""
+        ),
+        1
+    );
+    // A third duration without a name is not used.
+    assert_eq!(count("animation-name:a;animation-duration:1s,60s", ""), 0);
+    assert_eq!(
+        count("animation:pulse 60s", "<button>Pause animation</button>"),
+        0
+    );
+}
+
+/// casoon/barrierlab#363: dimmed text in an `aria-hidden` slide is left to a
+/// person, the same text in plain sight fails.
+#[test]
+fn dimmed_hidden_slide_is_not_a_failure() {
+    let css = "<style>.dim{opacity:.36}</style>";
+    let slide = |attr: &str| {
+        audit(
+            &doc(css, &format!("<div class=dim {attr}><p>Drama</p></div>")),
+            &[],
+            Environment::default(),
+        )
+    };
+    let hidden = slide("aria-hidden=true");
+    assert!(!failed(&hidden, "contrast/text-insufficient"));
+    assert!(
+        hidden
+            .findings
+            .iter()
+            .any(|f| f.rule_id == "contrast/text-undetermined")
+    );
+    assert!(failed(&slide(""), "contrast/text-insufficient"));
+}
+
+const LAYOUT_RULES: [&str; 4] = [
+    "motion/long-animation",
     "order/visual-mismatch",
     "keyboard/pointer-only",
     "motion/infinite-animation",
@@ -474,12 +540,14 @@ const LAYOUT_RULES: [&str; 3] = [
 fn layout_from_the_cascade() {
     let css = ".row{display:flex}.order-1{order:1}.order-2{order:2}\
                .btn{cursor:pointer}\
-               .ticker-run{animation:tb-ticker 16s linear infinite}";
+               .ticker-run{animation:tb-ticker 16s linear infinite}\
+               .fade{animation:fade 2s 4}";
     let body = "<form class=row>\
                 <label class=order-2>Name <input></label>\
                 <label class=order-1>Mail <input></label></form>\
                 <div class=btn>Send</div>\
-                <div class=ticker><p class=ticker-run>News</p></div>";
+                <div class=ticker><p class=ticker-run>News</p></div>\
+                <div><p class=fade>Sale</p></div>";
     let r = audit(
         &doc(&format!("<style>{css}</style>"), body),
         &[],
@@ -721,4 +789,369 @@ fn without_a_covering_backdrop_contrast_is_measured_as_before() {
     // Covering, but without a background of its own (a stretched link).
     let r = backdrop_band("<a class=\"absolute inset-0\" href=\"/vor-ort\">Mehr</a>");
     assert!(failed(&r, "contrast/text-insufficient"), "{:?}", r.findings);
+}
+
+fn count(r: &Report, id: &str, outcome: Outcome) -> usize {
+    r.findings
+        .iter()
+        .filter(|f| f.rule_id == id && f.outcome == outcome)
+        .count()
+}
+
+/// casoon/barrierlab#342: Verlaufstext mit `background-clip: text` wird nicht
+/// gegen sich selbst gemessen, sondern Stufe für Stufe gegen den Grund.
+#[test]
+fn gradient_text_is_measured_against_the_backdrop() {
+    let page = |stops: &str| {
+        doc(
+            &format!(
+                "<style>body{{background:#fafafa;color:#0c0d14}}\
+                 .g{{color:#028baa;background:linear-gradient(45deg,{stops});\
+                 -webkit-background-clip:text;background-clip:text;\
+                 -webkit-text-fill-color:transparent}}h2{{font-size:48px}}</style>"
+            ),
+            "<main><h1>Gradient text</h1><h2>Plain <span class=\"g\">gradient text</span></h2></main>",
+        )
+    };
+    // 9,0:1 und 4,1:1 gegen #fafafa: bestanden für großen Text.
+    let r = audit(
+        &page("#024e63 0%,#028baa 100%"),
+        &[],
+        Environment::default(),
+    );
+    assert_eq!(count(&r, "contrast/text-insufficient", Outcome::Fail), 0);
+    assert_eq!(
+        count(&r, "contrast/text-undetermined", Outcome::Untested),
+        0
+    );
+    // Reichen die Stufen von bestanden bis durchgefallen, ist es ein Hinweis.
+    let r = audit(
+        &page("#024e63 0%,#d0d0d0 100%"),
+        &[],
+        Environment::default(),
+    );
+    assert_eq!(count(&r, "contrast/text-insufficient", Outcome::Fail), 0);
+    assert!(contrast(&r, Outcome::Review));
+    // Fällt jede Stufe durch, ist es ein Fehler: die Prüfung läuft wirklich.
+    let r = audit(
+        &page("#e0e0e0 0%,#d0d0d0 100%"),
+        &[],
+        Environment::default(),
+    );
+    assert_eq!(count(&r, "contrast/text-insufficient", Outcome::Fail), 1);
+}
+
+/// casoon/barrierlab#349: Zwischen zwei Stufen kann ein Verlauf dunkler sein
+/// als an beiden. Schwarz auf `red` → `cyan` erreicht an den Stufen und in
+/// der Mitte 5,2:1, dazwischen 4:1: ein Hinweis, kein bestandener Text.
+#[test]
+fn a_gradient_is_measured_at_its_darkest_point() {
+    let page = |gradient: &str| {
+        doc(
+            &format!("<style>.g{{color:#000;background:linear-gradient({gradient})}}</style>"),
+            "<main><h1>Title</h1><p class=\"g\">Text over a gradient</p></main>",
+        )
+    };
+    let r = audit(&page("red, cyan"), &[], Environment::default());
+    assert_eq!(count(&r, "contrast/text-insufficient", Outcome::Fail), 0);
+    assert!(contrast(&r, Outcome::Review));
+    let r = audit(&page("yellow, cyan"), &[], Environment::default());
+    assert_eq!(count(&r, "contrast/text-insufficient", Outcome::Fail), 0);
+    assert!(!contrast(&r, Outcome::Review));
+}
+
+/// casoon/barrierlab#348: Text in einem Nachfahren liegt auf der Füllung des
+/// Vorfahren mit `background-clip: text`.
+#[test]
+fn text_on_an_ancestors_clipped_fill_is_measured() {
+    let page = |stops: &str| {
+        doc(
+            &format!(
+                "<style>body{{background:#fafafa}}h2{{font-size:48px;\
+                 -webkit-text-fill-color:transparent;\
+                 background:linear-gradient(45deg,{stops});\
+                 -webkit-background-clip:text}}</style>"
+            ),
+            "<main><h1>t</h1><h2>Plain <em>gradient</em> text</h2></main>",
+        )
+    };
+    let r = audit(&page("#024e63,#028baa"), &[], Environment::default());
+    assert_eq!(count(&r, "contrast/text-insufficient", Outcome::Fail), 0);
+    assert_eq!(
+        count(&r, "contrast/text-undetermined", Outcome::Untested),
+        0
+    );
+    let r = audit(&page("#e0e0e0,#d0d0d0"), &[], Environment::default());
+    assert!(count(&r, "contrast/text-insufficient", Outcome::Fail) >= 1);
+}
+
+/// casoon/barrierlab#343: Ein unsichtbar über das Label gelegter Radiobutton
+/// wird nicht als selbst gezeichnetes Bedienelement gemessen.
+#[test]
+fn invisible_radio_over_label_is_not_measured() {
+    let html = doc(
+        "<style>body{background:#fafafa;color:#0c0d14}\
+         fieldset{display:inline-flex;border:1px solid #6b7280;padding:3px;margin:0}\
+         label{position:relative}\
+         input{appearance:none;position:absolute;inset:0;margin:0;opacity:0}\
+         span{display:block;padding:.4rem .95rem}</style>",
+        "<main><h1>Switch</h1><fieldset><legend>Payment</legend>\
+         <label><input type=\"radio\" name=\"p\" value=\"once\" checked><span>Once</span></label>\
+         <label><input type=\"radio\" name=\"p\" value=\"monthly\"><span>Monthly</span></label>\
+         </fieldset></main>",
+    );
+    let r = audit(&html, &[], Environment::default());
+    assert_eq!(count(&r, "contrast/control-insufficient", Outcome::Fail), 0);
+}
+
+const SR_ONLY: &str = ".sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;\
+overflow:hidden;clip-path:inset(50%);white-space:nowrap;border-width:0}";
+
+fn untested_contrast(css: &str, body: &str) -> bool {
+    let html = doc(
+        &format!("<style>body{{background:#fff;color:#000}}{css}</style>"),
+        body,
+    );
+    contrast(
+        &audit(&html, &[], Environment::default()),
+        Outcome::Untested,
+    )
+}
+
+#[test]
+fn visually_hidden_text_is_not_contrast_tested() {
+    // Text colour from an unresolvable value: undetermined when visible.
+    let bad = ".x{color:color-mix(in hsl, red, blue)}";
+    let body = "<p class=\"x\">Seen</p>";
+    assert!(untested_contrast(bad, body));
+    let hidden = "<p><span class=\"sr-only x\">Only for screen readers</span></p>";
+    assert!(!untested_contrast(&format!("{SR_ONLY}{bad}"), hidden));
+    // Text inside the clipped box is hidden with it.
+    let nested = "<p class=\"sr-only\"><b class=\"x\">inner</b></p>";
+    assert!(!untested_contrast(&format!("{SR_ONLY}{bad}"), nested));
+    // Other known patterns.
+    for css in [
+        ".h{position:absolute;clip:rect(0 0 0 0)}",
+        ".h{width:1px;height:1px;overflow:hidden}",
+        ".h{clip-path:inset(100%)}",
+    ] {
+        let body = "<p class=\"h x\">hidden</p>";
+        assert!(!untested_contrast(&format!("{css}{bad}"), body), "{css}");
+    }
+    // A 1 px box without overflow:hidden still shows its text.
+    assert!(untested_contrast(
+        &format!(".h{{width:1px;height:1px}}{bad}"),
+        "<p class=\"h x\">t</p>"
+    ));
+}
+
+#[test]
+fn color_mix_with_calc_percentage_is_decided() {
+    let css = ".l{--l:#000;--d:#fff;color:color-mix(in srgb, var(--d) calc(var(--on-dark,0) * 100%), var(--l))}";
+    let body = "<p class=\"l\">Logo</p>";
+    assert!(!untested_contrast(css, body));
+    let html = doc(
+        &format!("<style>body{{background:#fff}}{css}</style>"),
+        body,
+    );
+    // on-dark 0 → black on white: passes. on-dark 1 → white on white: not visible.
+    let r = audit(&html, &[], Environment::default());
+    assert!(!failed(&r, "contrast/text-insufficient"));
+    let low = css.replace("--l:#000", "--l:#bbb");
+    let html = doc(
+        &format!("<style>body{{background:#fff}}{low}</style>"),
+        body,
+    );
+    assert!(failed(
+        &audit(&html, &[], Environment::default()),
+        "contrast/text-insufficient"
+    ));
+}
+
+#[test]
+fn svg_text_is_measured_by_fill_not_color() {
+    // Dark ground, inherited `color` dark, but the text is painted white.
+    let css = "body{background:#0b1020;color:#152019}.l{fill:#fff}";
+    let page = |text: &str| {
+        doc(
+            &format!("<style>{css}</style>"),
+            &format!("<svg viewBox=\"0 0 100 20\" role=\"img\" aria-label=\"x\">{text}</svg>"),
+        )
+    };
+    let white = audit(
+        &page("<text class=\"l\" x=\"0\" y=\"10\">Label</text>"),
+        &[],
+        Environment::default(),
+    );
+    assert!(!failed(&white, "contrast/text-insufficient"));
+    // `fill: currentColor` takes `color`: dark on dark fails.
+    let current = audit(
+        &page("<text style=\"fill:currentColor\" x=\"0\" y=\"10\">Label</text>"),
+        &[],
+        Environment::default(),
+    );
+    assert!(failed(&current, "contrast/text-insufficient"));
+    // No fill: the initial value is black.
+    let black = audit(
+        &page("<text x=\"0\" y=\"10\">Label</text>"),
+        &[],
+        Environment::default(),
+    );
+    assert!(failed(&black, "contrast/text-insufficient"));
+}
+
+#[test]
+fn svg_text_fill_attribute_on_a_dark_panel_inside_a_white_figure() {
+    // Astro/Svelte write `fill` as a presentation attribute; the dark ground
+    // is a class on a wrapper between the figure and the svg.
+    let css = "body{background:#fff;color:#111}figure{background:#fff}.bg-space{background-color:var(--c)}\
+               .on-dark{--c:#080b12;color:#e8eefc}";
+    let page = |svg: &str| {
+        doc(
+            &format!("<style>{css}</style>"),
+            &format!(
+                "<figure><div class=\"on-dark bg-space\"><svg viewBox=\"0 0 100 20\" role=\"img\" aria-label=\"x\">{svg}</svg></div></figure>"
+            ),
+        )
+    };
+    let light = audit(
+        &page(
+            "<g fill=\"#e8eefc\"><text x=\"0\" y=\"10\">Earth</text></g><text fill=\"#fff\" x=\"0\" y=\"10\">Mars</text>",
+        ),
+        &[],
+        Environment::default(),
+    );
+    assert!(
+        !contrast(&light, Outcome::Fail) && !contrast(&light, Outcome::Untested),
+        "{:?}",
+        light.findings
+    );
+    // The same text without any fill is black on the dark panel.
+    let black = audit(
+        &page("<text x=\"0\" y=\"10\">Earth</text>"),
+        &[],
+        Environment::default(),
+    );
+    assert!(failed(&black, "contrast/text-insufficient"));
+    // A CSS `fill` beats the attribute.
+    let css_wins = audit(
+        &page(
+            "<style>.t{fill:#000}</style><text class=\"t\" fill=\"#fff\" x=\"0\" y=\"10\">Earth</text>",
+        ),
+        &[],
+        Environment::default(),
+    );
+    assert!(failed(&css_wins, "contrast/text-insufficient"));
+}
+
+#[test]
+fn svg_text_after_a_filled_shape_is_untested_not_guessed() {
+    // The label may sit on the bar, which the cascade cannot place: the HTML
+    // ground (white) is not its background.
+    let css = "body{background:#fff;color:#111}";
+    let page = |svg: &str| {
+        doc(
+            &format!("<style>{css}</style>"),
+            &format!("<svg viewBox=\"0 0 100 20\" role=\"img\" aria-label=\"x\">{svg}</svg>"),
+        )
+    };
+    let over = audit(
+        &page(
+            "<rect width=\"50\" height=\"20\" fill=\"#123\"/><text fill=\"#fff\" x=\"1\" y=\"10\">Bar</text>",
+        ),
+        &[],
+        Environment::default(),
+    );
+    assert!(!failed(&over, "contrast/text-insufficient"));
+    assert!(contrast(&over, Outcome::Untested), "{:?}", over.findings);
+    // A rect without fill, or one after the text, does not matter.
+    let clear = audit(
+        &page(
+            "<rect width=\"50\" height=\"20\" fill=\"none\"/><text fill=\"#000\" x=\"1\" y=\"10\">Bar</text><rect width=\"5\" height=\"5\" fill=\"#123\"/>",
+        ),
+        &[],
+        Environment::default(),
+    );
+    assert!(!contrast(&clear, Outcome::Untested) && !failed(&clear, "contrast/text-insufficient"));
+}
+
+#[test]
+fn target_size_without_layout_did_not_run() {
+    let r = audit(&doc("", "<a href=/a>A</a>"), &[], Environment::default());
+    assert!(untested(&r, "targets/size"));
+    assert!(untested(&r, "targets/size-enhanced"));
+}
+
+/// Ohne Stylesheets ist kein Farbpaar bestimmbar: Der Textkontrast ist nicht
+/// gelaufen, die offenen Texte bleiben als Befunde stehen.
+#[test]
+fn text_contrast_did_not_run_without_any_colour() {
+    let html = doc("<link rel=stylesheet href=a.css>", LOW);
+    let r = audit(&html, &[], Environment::default());
+    assert!(untested(&r, "contrast/text-insufficient"));
+    assert!(untested(&r, "contrast/text-enhanced"));
+    assert!(!untested(&r, "contrast/text-undetermined"));
+    assert!(contrast(&r, Outcome::Untested));
+}
+
+#[test]
+fn custom_control_with_missing_sheet_is_undetermined() {
+    let body = "<input type=checkbox aria-label=x>";
+    let head = "<style>input{appearance:none;border:1px solid #ccc}</style>\
+                <link rel=stylesheet href=a.css>";
+    let r = audit(&doc(head, body), &[], Environment::default());
+    assert!(
+        r.findings
+            .iter()
+            .any(|f| f.rule_id == "contrast/control-undetermined" && f.outcome == Outcome::Untested),
+        "{:?}",
+        r.findings
+    );
+    // Ob das fehlende Blatt `appearance: none` setzt, ist offen.
+    let r = audit(
+        &doc("<link rel=stylesheet href=a.css>", body),
+        &[],
+        Environment::default(),
+    );
+    assert!(untested(&r, "contrast/control-insufficient"));
+}
+
+#[test]
+fn focus_rules_follow_what_tab_reaches() {
+    let css = "<style>:focus{outline:none}</style>";
+    let disabled = doc(css, "<fieldset disabled><button>x</button></fieldset>");
+    let r = audit(&disabled, &[], Environment::default());
+    assert_eq!(failed_at(&r, "focus/indicator-missing"), 0);
+    let editable = doc(css, "<div contenteditable>x</div>");
+    let r = audit(&editable, &[], Environment::default());
+    assert_eq!(failed_at(&r, "focus/indicator-missing"), 1);
+}
+
+#[test]
+fn stylesheet_findings_name_sheet_line_and_column() {
+    let places = |r: &Report| -> Vec<String> {
+        r.findings
+            .iter()
+            .filter(|f| f.rule_id == "focus/outline-removed")
+            .flat_map(|f| &f.evidence)
+            .filter(|e| e.field.as_deref() == Some("declared_at"))
+            .filter_map(|e| e.value.clone())
+            .collect()
+    };
+    let env = Environment::default;
+    let link = doc("<link rel=stylesheet href=css/a.css>", "<a href=#>x</a>");
+    let linked = audit(
+        &link,
+        &[sheet("css/a.css", "\n a:focus { outline: none }")],
+        env(),
+    );
+    assert_eq!(places(&linked), ["css/a.css:2:12"]);
+    let imported = sheet("css/a.css", "@import url(b.css);")
+        .with_imports(vec![sheet("b.css", "a:focus { outline: none }")]);
+    assert_eq!(places(&audit(&link, &[imported], env())), ["b.css:1:11"]);
+    let inline = doc(
+        "<style>a:focus { outline: none }</style>",
+        "<a href=#>x</a>",
+    );
+    assert_eq!(places(&audit(&inline, &[], env())), ["stylesheet 1:1:11"]);
 }

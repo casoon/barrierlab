@@ -9,8 +9,8 @@ use std::ops::Range;
 
 use css_tokenize::Token;
 
-use crate::Declaration;
 use crate::serialize::{Closer, closes, opens, serialize};
+use crate::{Declaration, Position};
 
 /// Tiefe, ab der ein Block übersprungen und seine Regel verworfen wird.
 /// Schützt den Stapel vor Eingaben wie `@media{` hunderttausendfach; echte
@@ -26,7 +26,11 @@ pub(crate) enum Raw {
         block: Option<Block>,
     },
     /// Qualifizierte Regel (Stilregel, Keyframe).
-    Qualified { prelude: Range<usize>, block: Block },
+    Qualified {
+        prelude: Range<usize>,
+        position: Position,
+        block: Block,
+    },
 }
 
 /// Inhalt eines `{}`-Blocks: Deklarationen und Regeln (§5.4.4).
@@ -49,6 +53,8 @@ enum Decl {
 
 pub(crate) struct Parser<'t> {
     pub(crate) toks: &'t [Token],
+    /// Die Stelle jedes Tokens, parallel zu `toks`.
+    positions: &'t [Position],
     pos: usize,
     depth: usize,
 }
@@ -91,9 +97,10 @@ pub(crate) fn components(toks: &[Token], range: Range<usize>) -> Vec<Range<usize
 }
 
 impl<'t> Parser<'t> {
-    pub(crate) fn new(toks: &'t [Token]) -> Self {
+    pub(crate) fn new(toks: &'t [Token], positions: &'t [Position]) -> Self {
         Self {
             toks,
+            positions,
             pos: 0,
             depth: 0,
         }
@@ -217,7 +224,11 @@ impl<'t> Parser<'t> {
                         return None;
                     }
                     let block = self.block()?;
-                    return Some(Raw::Qualified { prelude, block });
+                    return Some(Raw::Qualified {
+                        prelude,
+                        position: self.positions[start],
+                        block,
+                    });
                 }
                 _ => self.skip_component(),
             }
@@ -289,6 +300,7 @@ impl<'t> Parser<'t> {
             Token::Ident(n) => n.clone(),
             _ => return Decl::NotADeclaration,
         };
+        let position = self.positions[self.pos];
         self.pos += 1;
         self.skip_whitespace();
         if !matches!(self.peek(), Token::Colon) {
@@ -358,6 +370,7 @@ impl<'t> Parser<'t> {
             name,
             value: serialize(value_toks),
             important,
+            position: Some(position),
         })
     }
 
@@ -378,7 +391,7 @@ impl<'t> Parser<'t> {
 }
 
 /// `<bad-string-token>`, `<bad-url-token>` oder ein schließendes Token ohne
-/// öffnendes auf oberster Ebene.
+/// passendes öffnendes, in jeder Tiefe (`<any-value>`, CSS Syntax 3 §8.2).
 pub(crate) fn contains_bad_tokens(toks: &[Token]) -> bool {
     let mut stack: Vec<Closer> = Vec::new();
     for t in toks {
@@ -387,12 +400,10 @@ pub(crate) fn contains_bad_tokens(toks: &[Token]) -> bool {
         }
         if let Some(c) = opens(t) {
             stack.push(c);
-        } else if let Some(c) = closes(t) {
-            if stack.last() == Some(&c) {
-                stack.pop();
-            } else if stack.is_empty() {
-                return true;
-            }
+        } else if let Some(c) = closes(t)
+            && stack.pop() != Some(c)
+        {
+            return true;
         }
     }
     false

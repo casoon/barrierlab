@@ -50,6 +50,41 @@ impl Semantics for WithSemantics<'_> {
     }
 }
 
+/// Ein Dokument aus HTML-Text in einer `Arena`.
+fn html5_arena(body: &str) -> Arena {
+    fn adopt(
+        doc: &html5_parser::Document,
+        id: html5_parser::NodeId,
+        mut b: a11y_dom::ArenaBuilder,
+    ) -> a11y_dom::ArenaBuilder {
+        match &doc.node(id).kind {
+            html5_parser::NodeKind::Element {
+                name, attributes, ..
+            } => {
+                b = b.open(name);
+                for a in attributes {
+                    b = b.attr(&a.name, &a.value);
+                }
+                for k in doc.children(id) {
+                    b = adopt(doc, k, b);
+                }
+                b.close()
+            }
+            html5_parser::NodeKind::Text { content } => b.text(content),
+            _ => b,
+        }
+    }
+    let doc = html5_parser::parse(&format!(
+        "<!DOCTYPE html><html lang=\"en\"><head><title>T</title></head><body><main>{body}</main></body></html>"
+    ))
+    .document;
+    let root = doc
+        .children(doc.root())
+        .find(|&c| matches!(doc.node(c).kind, html5_parser::NodeKind::Element { .. }))
+        .unwrap();
+    adopt(&doc, root, Arena::builder()).build()
+}
+
 /// Wie viele Befund-Kennungen diese Deklarationen zusammen tragen.
 fn ids_in(metas: &'static [a11y_rules::Meta]) -> usize {
     metas.iter().map(|m| m.ids.len()).sum()
@@ -2690,4 +2725,83 @@ fn start_is_not_a_generic_link_name_astro_post_audit_156() {
     let r = run_with_semantics(&WithSemantics::new(&arena));
     assert!(findings(&r, "links/generic-name").is_empty());
     assert!(findings(&r, "links/purpose-link-only").is_empty());
+}
+
+#[test]
+fn ambiguous_links_are_reported_in_document_order() {
+    let mut b = Arena::builder().open("html").open("body");
+    for target in ["a", "b"] {
+        for name in ["eins", "zwei", "drei", "vier", "fuenf", "sechs"] {
+            b = b
+                .open("a")
+                .attr("href", &format!("/{target}/{name}"))
+                .text(name)
+                .close();
+        }
+    }
+    let arena = b.close().close().build();
+    let r = run_with_semantics(&WithSemantics::new(&arena));
+    let nodes: Vec<String> = r
+        .findings
+        .iter()
+        .filter(|f| f.rule_id == "links/ambiguous-name")
+        .map(|f| f.location.node.clone().unwrap())
+        .collect();
+    let in_document: Vec<String> = a11y_dom::elements(&arena)
+        .filter(|n| a11y_dom::Node::is_element(*n, "a"))
+        .map(|n| a11y_dom::Node::id(n).to_string())
+        .collect();
+    assert_eq!(nodes, in_document);
+}
+
+/// Ein inaktives Formularfeld ist auch mit `tabindex` nicht fokussierbar;
+/// ein editierbares Element und ein Medium mit `controls` sind es.
+#[test]
+fn hidden_focusable_follows_what_tab_reaches() {
+    let hidden = |content: &str| {
+        let doc = html5_arena(&format!("<div aria-hidden=\"true\">{content}</div>"));
+        has(&run(&doc), "keyboard/hidden-focusable")
+    };
+    for unreachable in [
+        "<button disabled tabindex=\"0\">x</button>",
+        "<fieldset disabled><button>x</button></fieldset>",
+        "<fieldset disabled><legend>a</legend><legend><input></legend></fieldset>",
+        "<div contenteditable=\"false\">x</div>",
+        "<video src=\"a.mp4\"></video>",
+    ] {
+        assert!(!hidden(unreachable), "{unreachable}");
+    }
+    for reachable in [
+        "<fieldset disabled><legend><button>x</button></legend></fieldset>",
+        "<fieldset disabled><a href=\"/a\">x</a></fieldset>",
+        "<div contenteditable>x</div>",
+        "<div contenteditable=\"plaintext-only\">x</div>",
+        "<video controls src=\"a.mp4\"></video>",
+        "<audio controls src=\"a.mp3\"></audio>",
+    ] {
+        assert!(hidden(reachable), "{reachable}");
+    }
+}
+
+/// Die Kopfzellen einer verschachtelten Tabelle gehören nicht der äußeren.
+#[test]
+fn header_cells_of_a_nested_table_do_not_count_for_the_outer_one() {
+    let inner = "<table><caption>i</caption><tr><th>k</th></tr><tr><td>1</td></tr></table>";
+    let outer = html5_arena(&format!(
+        "<table><caption>o</caption><tr><td><b>Kopf</b></td></tr><tr><td>{inner}</td></tr></table>"
+    ));
+    assert!(has(&run(&outer), "tables/header-missing"));
+    let layout = html5_arena(&format!(
+        "<table role=\"presentation\"><tr><td>{inner}</td></tr></table>"
+    ));
+    assert!(!has(&run(&layout), "tables/presentational-with-headers"));
+    // Die Zeilen der inneren Tabelle machen die äußere nicht mehrzeilig.
+    let one_row = html5_arena(&format!(
+        "<table><caption>o</caption><tr><td><b>{inner}</b></td></tr></table>"
+    ));
+    assert!(
+        !run(&one_row).findings.iter().any(
+            |f| f.rule_id == "tables/header-missing" && f.outcome == a11y_report::Outcome::Fail
+        )
+    );
 }

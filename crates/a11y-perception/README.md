@@ -13,6 +13,7 @@ focus state; this crate answers what follows from it:
 | `AXSnapshot`, `FocusSnapshot` | what a given moment looked like |
 | `AXTreeDiff` | what an interaction changed *perceivably* |
 | `linearize`, `ReadingItem` | in which order a screen reader would encounter it |
+| `reading_landmarks`, `Landmark` | which landmark a reading item stands in |
 
 ## Limits
 

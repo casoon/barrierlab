@@ -166,21 +166,21 @@
           "name": "html-conform",
           "rules": [
             {
-              "helpUri": "https://casoon.github.io/html-conform/docs/guides/rule-ids/",
+              "helpUri": "https://casoon.github.io/barrierlab/docs/html-conform/guides/rule-ids/",
               "id": "assertion.elements.html-missing-lang",
               "shortDescription": {
                 "text": "Consider adding a \"lang\" attribute to the \"html\" start tag to declare the language of this document."
               }
             },
             {
-              "helpUri": "https://casoon.github.io/html-conform/docs/guides/rule-ids/",
+              "helpUri": "https://casoon.github.io/barrierlab/docs/html-conform/guides/rule-ids/",
               "id": "assertion.elements.img-missing-alt",
               "shortDescription": {
                 "text": "An \"img\" element must have an \"alt\" attribute, except under certain conditions. For details, consult guidance on providing text alternatives for images."
               }
             },
             {
-              "helpUri": "https://casoon.github.io/html-conform/docs/guides/rule-ids/",
+              "helpUri": "https://casoon.github.io/barrierlab/docs/html-conform/guides/rule-ids/",
               "id": "parser.html5",
               "shortDescription": {
                 "text": "HTML5 tokenizer or tree-construction parse error"

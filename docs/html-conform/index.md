@@ -11,7 +11,7 @@ no subprocess and no network requests.
 
 ## What it checks
 
-One call to `check()` combines six finding sources:
+One call to `check()` combines seven finding sources:
 
 1. **HTML5 parser diagnostics** from [`html5-parser`](https://crates.io/crates/html5-parser),
    with browser-style error recovery.
@@ -26,22 +26,24 @@ One call to `check()` combines six finding sources:
    `<meta http-equiv="Content-Security-Policy">` against inline scripts and styles.
 6. **The table cell grid**: overlapping cells, cells spanning past their row group, and
    columns no cell begins in.
+7. **Text normalization**: a warning for a text run that is not in Unicode Normalization
+   Form C.
 
 ## How it is measured
 
 The repository vendors 4,977 fixtures from vnu's own test suite. A differential test runs
 each of them through `check()` and compares the result with vnu's expectation. The current
 result is 0 false positives and 1 false negative; CI fails if either number rises. The
-[comparison with vnu](guides/vnu-comparison/) explains exactly what that measures and what it
+[comparison with vnu](guides/vnu-comparison.md) explains exactly what that measures and what it
 does not.
 
 ## Where to go next
 
-- [Installation](getting-started/installation/) and [Quickstart](getting-started/quickstart/)
+- [Installation](getting-started/installation.md) and [Quickstart](getting-started/quickstart.md)
   get a first report on screen.
-- [Using html-conform as a dependency](guides/dependency/) covers options, errors and
+- [Using html-conform as a dependency](guides/dependency.md) covers options, errors and
   typical integrations.
-- [Command line](guides/cli/) checks files and directories and writes text, JSON, SARIF or
+- [Command line](guides/cli.md) checks files and directories and writes text, JSON, SARIF or
   JUnit.
-- [Findings and rule IDs](guides/rule-ids/) lists what each layer reports.
-- The [API overview](reference/api/) links to the item-level documentation on docs.rs.
+- [Findings and rule IDs](guides/rule-ids.md) lists what each layer reports.
+- The [API overview](reference/api.md) links to the item-level documentation on docs.rs.

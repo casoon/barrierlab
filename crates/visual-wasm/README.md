@@ -25,7 +25,7 @@ const scan = new VisualScan(width, height, dpr, rgba);   // throws on a wrong bu
 
 scan.sampleBackdrops(rectsXywh, canvas?)   // (number[] | null)[]   luminance per rect
 scan.runAudit(vx, vy, vw, vh, nodeIds, parentIdx, rectsXywh, flags,
-              textColors, topNodeCounts, topNodeIdx, locale?)   // Report
+              textColors, topNodeCounts, topNodeIdx, locale?, fontSizes?)   // Report
 scan.diffAgainst(baselineRgba, bw, bh, threshold, ignoreRectsXywh, locale?)
                                                         // { outcome, report }
 scan.renderOverlay(annotationsJson)        // Uint8Array, screenshot + marks (RGBA)
@@ -62,6 +62,7 @@ to the `Rendering` backdrop of `@casoon/a11y-wasm` as soon as that takes them.
 | `rectsXywh` | `Float32Array` | 4 values per box: x, y, width, height (CSS px) |
 | `flags` | `Uint16Array` | bit mask, below |
 | `textColors` | `Int32Array` | `0xRRGGBB` per box, `-1` unknown; empty = all unknown |
+| `fontSizes` | `Float32Array`, optional | font size per box in CSS px, `0` unknown; passed after `locale` (`undefined` for the default) |
 | `topNodeCounts` | `Int32Array` | per box: number of entries in `topNodeIdx`, `-1` = no hit test for this box; empty = none |
 | `topNodeIdx` | `Int32Array` | the topmost nodes per box, concatenated in box order, each an index into `nodeIds` |
 
@@ -76,7 +77,7 @@ to the `Rendering` backdrop of `@casoon/a11y-wasm` as soon as that takes them.
 
 `VisualBox` also has `in_running_text`, `inline_level`, `native_control`, `essential` and
 `destination`, but no rule of `visual-audit` reads them any more (`visual/target-size-minimum` is
-gone), so they have no bit and no column here. The package is unreleased; they come back together
+gone), so they have no bit and no column here; they come back together
 with a rule that needs them. Likewise `textColors` is accepted but currently read by no rule.
 
 ### Paint order (`topNodeCounts`, `topNodeIdx`)

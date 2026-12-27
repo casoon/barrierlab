@@ -35,11 +35,11 @@ pub const PAGEWIDE_SELECTOR: &str = "__pagewide__";
 /// Ziffern werden zu `#` (Listenpositionen, generierte IDs und Klassen wie
 /// `item-12` unterscheiden sich von Seite zu Seite), Großbuchstaben klein,
 /// Leerraum zu einem Leerzeichen; Folgen von `#` bzw. Leerzeichen fallen zu
-/// einem Zeichen zusammen. Leere Eingabe und `document` stehen für die ganze
-/// Seite ([`PAGEWIDE_SELECTOR`]).
+/// einem Zeichen zusammen. Leere Eingabe und `document` (in jeder
+/// Schreibweise) stehen für die ganze Seite ([`PAGEWIDE_SELECTOR`]).
 pub fn normalize_selector(selector: &str) -> String {
     let trimmed = selector.trim();
-    if trimmed.is_empty() || trimmed == "document" {
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("document") {
         return PAGEWIDE_SELECTOR.to_string();
     }
     let mut out = String::with_capacity(trimmed.len());
@@ -238,6 +238,15 @@ mod tests {
         );
         assert_eq!(normalize_selector("document"), PAGEWIDE_SELECTOR);
         assert_eq!(normalize_selector(""), PAGEWIDE_SELECTOR);
+    }
+
+    #[test]
+    fn normalize_selector_is_idempotent() {
+        for input in [" DOCUMENT ", "Document", "", "#12 > A##1", "a\u{a0}\u{a0}b"] {
+            let once = normalize_selector(input);
+            assert_eq!(normalize_selector(&once), once, "{input:?}");
+        }
+        assert_eq!(normalize_selector("DOCUMENT"), PAGEWIDE_SELECTOR);
     }
 
     #[test]

@@ -1,13 +1,13 @@
 [package]
 name = "html-conform"
-version = "0.9.2"
+version = "0.10.1"
 edition = "2024"
 license = "MIT"
 description = "HTML5 conformance checking as a Rust dependency (vnu-comparable, no JVM runtime)."
 repository.workspace = true
 homepage.workspace = true
 readme = "README.md"
-rust-version = "1.88.0"
+rust-version = "1.88"
 keywords = ["html", "html5", "validator", "conformance", "vnu"]
 categories = ["web-programming", "parser-implementations", "development-tools"]
 exclude = ["/tests/corpus", "/xtask", "/fuzz", "/benches", "/site", "/docs", "/examples"]
@@ -20,7 +20,7 @@ runtime-compile = []
 # the crate tarball either way; without the feature it is not compiled in.
 rdfa-lite = []
 # Builds the `html-conform` command-line binary. Adds no dependency.
-cli = []
+cli = ["a11y-report/sarif"]
 
 [dependencies]
 a11y-report = { workspace = true }

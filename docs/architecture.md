@@ -57,7 +57,7 @@ flowchart BT
   end
 
   sch --> xp
-  xa --> rng & xp
+  xa -.->|"Features relax-ng, xpath"| rng & xp
   hc --> h5 & csp & mq & xp & rng & sch & rep
   cssp --> tok
   mq --> tok
@@ -69,9 +69,9 @@ flowchart BT
   ev --> pd
   va --> dom & rep & pd & rules
   sc --> rep
-  wasm --> rules & acc
+  wasm --> rules & acc & dom & rep
   hcwasm --> hc & rep
-  vwasm --> va & ev
+  vwasm --> va & ev & dom & rep & pd
   sdwasm --> wc
   ams --> rules & hc & perc & wc
   apa --> rules & hc & wc
@@ -80,7 +80,7 @@ flowchart BT
 ```
 
 Das Diagramm zeigt die produktiven `[dependencies]` aus `crates/*/Cargo.toml`; Dev-Abhängigkeiten
-fehlen. Gestrichelt ist eine optionale Abhängigkeit (Feature). Ein Pfeil `a11y-rules → accname`
+fehlen. Gestrichelt sind optionale Abhängigkeiten (Features). Ein Pfeil `a11y-rules → accname`
 gibt es bewusst nicht: `accname` ist dort nur `dev-dependency`, produktiv kommt der Name über
 `a11y-dom::Semantics`. `a11y-perception` und `web-checks` haben keine Pfeile nach `a11y-report`:
 Sie sind **Prädikat- und Projektions-Crates**. Sie liefern Daten und Auswertungen (Schnappschuss,

@@ -10,10 +10,13 @@
 //!   Spezifikation, etwa `foreignObject`), Attribute mit ihrem gespeicherten
 //!   Namen. Kommentare, Processing Instructions und Doctype fehlen, wie
 //!   [`NodeKind`] es vorsieht.
-//! - **`<template>`**: Der Parser hängt den Inhalt unter ein
-//!   `DocumentFragment`. Das Fragment wird übersprungen, der Inhalt erscheint
-//!   als Kinder des `<template>`-Elements. Ein `shadowrootmode` wird nicht als
-//!   Shadow Root gedeutet; jeder Knoten liegt im Bereich des Dokuments.
+//! - **`<template>`**: Der Inhalt liegt in einem inerten `DocumentFragment`
+//!   außerhalb des Dokumentbaums (WHATWG HTML 4.12.3) und erscheint nicht:
+//!   `<template>` hat keine Kinder. Ausnahme ist `shadowrootmode="open"` oder
+//!   `"closed"` (deklarative Shadow Root): Dann wird das Fragment übersprungen
+//!   und der Inhalt erscheint als Kinder des `<template>`-Elements. Ein eigener
+//!   Baumbereich entsteht daraus nicht; jeder Knoten liegt im Bereich des
+//!   Dokuments.
 //! - **[`Node::id`]** ist der Arena-Index des Parsers. Er folgt der
 //!   Anlegereihenfolge, nicht der Dokumentreihenfolge; [`Node::document_order`]
 //!   ist deshalb überschrieben und läuft über den Baum.
@@ -43,15 +46,25 @@ fn is_visible(doc: &Html5Document, id: Html5Id) -> bool {
     matches!(doc.node(id).kind, H::Element { .. } | H::Text { .. })
 }
 
-/// Die sichtbaren Kinder von `id`: Fragmente aufgelöst, nur Elemente und Text.
+/// Ob `id` eine deklarative Shadow Root ist (`<template shadowrootmode>`).
+fn is_shadow_root_template(doc: &Html5Document, id: Html5Id) -> bool {
+    matches!(&doc.node(id).kind, H::Element { attributes, .. } if attributes.iter().any(|a| {
+        a.name == "shadowrootmode"
+            && (a.value.eq_ignore_ascii_case("open") || a.value.eq_ignore_ascii_case("closed"))
+    }))
+}
+
+/// Die sichtbaren Kinder von `id`: nur Elemente und Text, das Fragment einer
+/// deklarativen Shadow Root aufgelöst, jedes andere ausgelassen.
 fn visible_children<'a>(doc: &'a Html5Document, id: Html5Id) -> impl Iterator<Item = Html5Id> + 'a {
     doc.children(id)
         .flat_map(move |c| {
             let fragment = matches!(doc.node(c).kind, H::DocumentFragment);
             let single = (!fragment).then_some(c);
+            let shadow = fragment && is_shadow_root_template(doc, id);
             single
                 .into_iter()
-                .chain(fragment.then(|| doc.children(c)).into_iter().flatten())
+                .chain(shadow.then(|| doc.children(c)).into_iter().flatten())
         })
         .filter(move |&c| is_visible(doc, c))
 }
@@ -122,6 +135,11 @@ impl<'a> Node<'a> for Html5Node<'a> {
         }
     }
 
+    fn document_identity(self) -> Option<u64> {
+        // Ungerade: die geraden vergibt die [`crate::Arena`].
+        Some(self.doc.identity() * 2 + 1)
+    }
+
     fn document_order(self, other: Self) -> Ordering {
         let (a, b) = (self.path(), other.path());
         let common = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
@@ -165,7 +183,7 @@ mod tests {
     const SRC: &str = "<!DOCTYPE html><html lang=\"de\"><head><title>Seite</title></head>\
         <body><!-- Kommentar --><main><h1>Titel</h1>\
         <p>Ein <a href=\"/x\" class=\"l\">Link</a>.</p>\
-        <template><b>inert</b></template></main></body></html>";
+        <template shadowrootmode=\"open\"><b>Schatten</b></template></main></body></html>";
 
     /// `Document::root`; auf dem Parser-Typ verdeckt `html5_parser::Document::root`
     /// (Dokumentknoten) die Trait-Methode.
@@ -206,7 +224,7 @@ mod tests {
     }
 
     #[test]
-    fn kommentare_und_doctype_fehlen_template_inhalt_ist_kind() {
+    fn kommentare_und_doctype_fehlen_shadow_inhalt_ist_kind() {
         let doc = html5_parser::parse(SRC).document;
         let body = elements(&doc).find(|n| n.local_name() == "body").unwrap();
         assert!(body.children().all(|c| c.kind() == NodeKind::Element));
@@ -218,11 +236,11 @@ mod tests {
         assert_eq!(kids.len(), 1);
         let b = template.children().next().unwrap();
         assert_eq!(b.parent(), Some(template));
-        assert_eq!(subtree_text(b), "inert");
+        assert_eq!(subtree_text(b), "Schatten");
     }
 
     /// Die Kopie, wie ein Host sie bisher schreibt (Korpus-Host): Elemente,
-    /// Attribute und Text in eine Arena, das Template-Fragment aufgelöst.
+    /// Attribute und Text in eine Arena, das Fragment der Shadow Root aufgelöst.
     fn kopieren(doc: &Html5Document, id: Html5Id, b: ArenaBuilder) -> ArenaBuilder {
         match &doc.node(id).kind {
             H::Element {
@@ -279,6 +297,51 @@ mod tests {
             .unwrap();
         let arena: Arena = kopieren(&doc, wurzel, Arena::builder()).build();
         assert_eq!(zeichen(&doc), zeichen(&arena));
+    }
+
+    #[test]
+    fn every_parsed_document_has_its_own_identity() {
+        let a = html5_parser::parse(SRC).document;
+        let b = html5_parser::parse(SRC).document;
+        let arena = Arena::builder().leaf("p").build();
+        let id = |doc| trait_root(doc).document_identity().unwrap();
+        assert_eq!(id(&a), id(&a));
+        assert_ne!(id(&a), id(&b));
+        let arena_id = arena.root().document_identity().unwrap();
+        assert!(arena_id != id(&a) && arena_id != id(&b));
+    }
+
+    #[test]
+    fn inert_template_content_is_not_part_of_the_tree() {
+        let doc = html5_parser::parse(
+            "<div><template><span id=\"x\">inert</span></template><span id=\"x\">live</span></div>",
+        )
+        .document;
+        let template = elements(&doc)
+            .find(|n| n.local_name() == "template")
+            .unwrap();
+        assert_eq!(template.children().count(), 0);
+        assert_eq!(subtree_text(trait_root(&doc)), "live");
+        assert_eq!(
+            elements(&doc).filter(|n| n.attr("id") == Some("x")).count(),
+            1
+        );
+    }
+
+    #[test]
+    fn declarative_shadow_root_content_stays_visible() {
+        for mode in ["open", "closed", "OPEN"] {
+            let src =
+                format!("<div><template shadowrootmode=\"{mode}\"><b>in</b></template></div>");
+            let doc = html5_parser::parse(&src).document;
+            let b = elements(&doc).find(|n| n.local_name() == "b").unwrap();
+            assert_eq!(b.parent().unwrap().local_name(), "template", "{mode}");
+            assert_eq!(b.document_order(b.parent().unwrap()), Ordering::Greater);
+        }
+        let doc =
+            html5_parser::parse("<div><template shadowrootmode=\"x\"><b></b></template></div>")
+                .document;
+        assert!(elements(&doc).all(|n| n.local_name() != "b"));
     }
 
     #[test]

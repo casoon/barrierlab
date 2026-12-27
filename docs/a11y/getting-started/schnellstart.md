@@ -30,7 +30,7 @@ assert!(report.findings.iter().any(|f| f.rule_id == "document/lang-missing"));
 // Not assessed: the tier 2 and tier 3 rules and the stylesheet rules, because this
 // host supplies neither semantics nor rendering nor stylesheets. They are not missing
 // from the report, they appear in it with `NotRun::CapabilityMissing`.
-assert_eq!(report.summary.rules_not_run, 66);
+assert_eq!(report.summary.rules_not_run, 71);
 ```
 
 The example is the doctest from `a11y-rules` and runs with `cargo test`.
@@ -96,4 +96,4 @@ this page's examples (`examples/a11y/src/main.rs`).
 `Report` is serializable with `serde`. What the JSON looks like is shown by
 the examples in [`examples/a11y/`](https://github.com/casoon/barrierlab/tree/main/examples/a11y): a teaser document checked once with structure only and once with
 semantics. What the fields mean is described under
-[Findings and Reports](../../concepts/befunde/).
+[Findings and Reports](../concepts/befunde.md).

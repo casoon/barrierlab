@@ -584,6 +584,26 @@ fn take_mime_token(chars: &mut std::iter::Peekable<std::str::Chars>) -> String {
     token
 }
 
+/// The JavaScript MIME type essences (MIME Sniffing Standard).
+pub(crate) const JAVASCRIPT_MIME_TYPES: &[&str] = &[
+    "application/ecmascript",
+    "application/javascript",
+    "application/x-ecmascript",
+    "application/x-javascript",
+    "text/ecmascript",
+    "text/javascript",
+    "text/javascript1.0",
+    "text/javascript1.1",
+    "text/javascript1.2",
+    "text/javascript1.3",
+    "text/javascript1.4",
+    "text/javascript1.5",
+    "text/jscript",
+    "text/livescript",
+    "text/x-ecmascript",
+    "text/x-javascript",
+];
+
 /// `w:script-type` (`ScriptType.java extends MimeType.java`).
 ///
 /// Implements the `type "/" subtype *( ";" parameter )` MIME grammar itself
@@ -592,25 +612,6 @@ fn take_mime_token(chars: &mut std::iter::Peekable<std::str::Chars>) -> String {
 /// special case: for the fixed set of JS type/subtype pairs, no trailing
 /// parameters are allowed at all.
 pub(crate) fn check_script_type(value: &str) -> Result<(), String> {
-    const JS_MIME_TYPES: &[&str] = &[
-        "application/ecmascript",
-        "application/javascript",
-        "application/x-ecmascript",
-        "application/x-javascript",
-        "text/ecmascript",
-        "text/javascript",
-        "text/javascript1.0",
-        "text/javascript1.1",
-        "text/javascript1.2",
-        "text/javascript1.3",
-        "text/javascript1.4",
-        "text/javascript1.5",
-        "text/jscript",
-        "text/livescript",
-        "text/x-ecmascript",
-        "text/x-javascript",
-    ];
-
     let mut chars = value.chars().peekable();
 
     let media_type = take_mime_token(&mut chars);
@@ -626,7 +627,7 @@ pub(crate) fn check_script_type(value: &str) -> Result<(), String> {
     }
 
     let full_type = format!("{media_type}/{subtype}");
-    let is_js_type = JS_MIME_TYPES.contains(&full_type.as_str());
+    let is_js_type = JAVASCRIPT_MIME_TYPES.contains(&full_type.as_str());
 
     if chars.peek().is_none() {
         return Ok(());

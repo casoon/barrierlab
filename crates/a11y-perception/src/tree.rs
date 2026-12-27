@@ -4,7 +4,7 @@
 //! The AXTree provides semantic information about page elements.
 
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// The complete Accessibility Tree for a page
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -22,10 +22,13 @@ pub struct AXTree {
     /// disagreed with themselves: two consecutive audits of the same URL, one
     /// reported a heading skip, the next did not (plan 49).
     ///
-    /// CDP's `getFullAXTree` returns nodes in document order, so preserving
-    /// the order they arrived in *is* document order. Hand-built trees in
-    /// tests keep the order the test wrote them in, which is what their
-    /// author means by it.
+    /// CDP's `getFullAXTree` returns the nodes level by level, so the order
+    /// they arrive in is not document order: a heading inside an `article`
+    /// came after a later one outside of it (casoon/auditmysite#1393). The
+    /// order is a depth-first walk along `child_ids`. Nodes no other node
+    /// names as its child start a walk of their own, in the order they
+    /// arrived; hand-built trees without `child_ids` so keep the order the
+    /// test wrote them in.
     #[serde(default)]
     order: Vec<String>,
 }
@@ -43,6 +46,7 @@ impl AXTree {
     /// Build tree from a list of nodes
     pub fn from_nodes(nodes: Vec<AXNode>) -> Self {
         let mut tree = Self::new();
+        let mut arrival = Vec::with_capacity(nodes.len());
 
         for node in nodes {
             // First node is typically the root
@@ -54,11 +58,46 @@ impl AXTree {
                 .insert(node.node_id.clone(), node.clone())
                 .is_none()
             {
-                tree.order.push(node.node_id);
+                arrival.push(node.node_id);
             }
         }
 
+        tree.order = tree
+            .document_order(arrival.iter().map(String::as_str))
+            .into_iter()
+            .map(|node| node.node_id.clone())
+            .collect();
         tree
+    }
+
+    /// The nodes depth-first along `child_ids`. `arrival` names every node once;
+    /// a walk starts at each of them that is nobody's child, then at whatever
+    /// is still missing (`child_ids` in a circle).
+    fn document_order<'a>(&'a self, arrival: impl Iterator<Item = &'a str>) -> Vec<&'a AXNode> {
+        let children: HashSet<&str> = self
+            .nodes
+            .values()
+            .flat_map(|n| n.child_ids.iter().map(String::as_str))
+            .collect();
+        let (nested, tops): (Vec<&str>, Vec<&str>) = arrival.partition(|id| children.contains(id));
+
+        let mut out = Vec::with_capacity(self.nodes.len());
+        let mut seen = HashSet::new();
+        for start in tops.into_iter().chain(nested) {
+            let mut stack = vec![start];
+            while let Some(id) = stack.pop() {
+                let Some(node) = self.nodes.get(id) else {
+                    continue;
+                };
+                if !seen.insert(id) {
+                    continue;
+                }
+                out.push(node);
+                // Reversed, so the first child is visited first.
+                stack.extend(node.child_ids.iter().rev().map(String::as_str));
+            }
+        }
+        out
     }
 
     /// All nodes in document order, browser-generated artifacts included.
@@ -66,9 +105,8 @@ impl AXTree {
     /// Normally this is just `order`. It falls back to reconstructing the
     /// order from the tree structure when `order` does not cover `nodes` —
     /// a snapshot cached before this field existed, or a direct write to the
-    /// public `nodes` map. The fallback walks `child_ids` depth-first from
-    /// the root and appends whatever that does not reach, sorted by id, so it
-    /// is at least deterministic.
+    /// public `nodes` map. The fallback starts its walks at the root and then
+    /// at the ids in sorted order, so it is at least deterministic.
     fn ordered_nodes(&self) -> Vec<&AXNode> {
         if self.order.len() == self.nodes.len() {
             return self
@@ -81,34 +119,9 @@ impl AXTree {
     }
 
     fn reconstruct_order(&self) -> Vec<&AXNode> {
-        let mut out: Vec<&AXNode> = Vec::with_capacity(self.nodes.len());
-        let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
-
-        if let Some(root) = self.root_id.as_deref() {
-            let mut stack = vec![root];
-            while let Some(id) = stack.pop() {
-                if !seen.insert(id) {
-                    continue;
-                }
-                let Some(node) = self.nodes.get(id) else {
-                    continue;
-                };
-                out.push(node);
-                // Reversed, so the first child is visited first.
-                for child in node.child_ids.iter().rev() {
-                    stack.push(child.as_str());
-                }
-            }
-        }
-
-        let mut rest: Vec<&AXNode> = self
-            .nodes
-            .values()
-            .filter(|n| !seen.contains(n.node_id.as_str()))
-            .collect();
-        rest.sort_by(|a, b| a.node_id.cmp(&b.node_id));
-        out.extend(rest);
-        out
+        let mut ids: Vec<&str> = self.nodes.keys().map(String::as_str).collect();
+        ids.sort_unstable_by_key(|id| (Some(*id) != self.root_id.as_deref(), *id));
+        self.document_order(ids.into_iter())
     }
 
     /// Get a node by ID
@@ -201,7 +214,8 @@ impl AXTree {
         self.ordered_nodes().into_iter()
     }
 
-    /// The page's visible text, each run counted once.
+    /// The page's visible text, each run counted once. Ignored nodes are left
+    /// out.
     ///
     /// Chrome puts a text run's characters on a `StaticText` node and repeats
     /// them on that node's `InlineTextBox` children, one per line box. The
@@ -220,7 +234,9 @@ impl AXTree {
     /// must not report a finding against a node the author never wrote.
     /// Anything *measuring* text wants this instead.
     pub fn text_nodes(&self) -> impl Iterator<Item = &AXNode> {
-        self.ordered_nodes().into_iter().filter(|n| n.is_text())
+        self.ordered_nodes()
+            .into_iter()
+            .filter(|n| !n.ignored && n.is_text())
     }
 
     /// Total length of the page's visible text. See [`text_nodes`](Self::text_nodes).
@@ -637,6 +653,35 @@ mod tests {
         assert_eq!(seq(&first), seq(&first), "one tree must agree with itself");
     }
 
+    /// casoon/auditmysite#1393: Chrome returns the nodes level by level, so
+    /// the H2 inside the article arrives after the H3 that follows it.
+    #[test]
+    fn nodes_returned_level_by_level_come_out_in_document_order() {
+        let with_children = |id: &str, role: &str, children: &[&str]| {
+            let mut node = create_test_node(id, role, Some("x"));
+            node.child_ids = children.iter().map(|c| c.to_string()).collect();
+            node
+        };
+        let tree = AXTree::from_nodes(vec![
+            with_children("root", "RootWebArea", &["main"]),
+            with_children("main", "main", &["h1", "article", "h3"]),
+            with_children("h1", "heading", &[]),
+            with_children("article", "article", &["h2"]),
+            with_children("h3", "heading", &[]),
+            with_children("h2", "heading", &[]),
+            // A second tree without a parent keeps its place after the first.
+            with_children("frame", "RootWebArea", &["loop"]),
+            with_children("loop", "group", &["loop"]),
+        ]);
+        let headings: Vec<_> = tree.headings().iter().map(|n| n.node_id.as_str()).collect();
+        assert_eq!(headings, ["h1", "h2", "h3"]);
+        let all: Vec<_> = tree.iter_all().map(|n| n.node_id.as_str()).collect();
+        assert_eq!(
+            all,
+            ["root", "main", "h1", "article", "h2", "h3", "frame", "loop"]
+        );
+    }
+
     /// A tree that lost its order — an artifact cached before the field
     /// existed, or a direct write to the public `nodes` map — is rebuilt from
     /// `child_ids` rather than falling back to hash order.
@@ -950,6 +995,18 @@ mod tests {
             create_test_node("b", "StaticText", Some("Welt")),
         ]);
         assert_eq!(tree.visible_text_len(), "Grüße".len() + "Welt".len());
+    }
+
+    #[test]
+    fn ignored_text_is_not_visible_text() {
+        let mut hidden = create_test_node("b", "StaticText", Some("verborgen"));
+        hidden.ignored = true;
+        let tree = AXTree::from_nodes(vec![
+            create_test_node("a", "StaticText", Some("Welt")),
+            hidden,
+        ]);
+        assert_eq!(tree.text_nodes().count(), 1);
+        assert_eq!(tree.visible_text_len(), "Welt".len());
     }
 
     #[test]

@@ -5,11 +5,7 @@
 use stylesheet_parse::{Declaration, parse_stylesheet};
 
 fn decl(name: &str, value: &str, important: bool) -> Declaration {
-    Declaration {
-        name: name.into(),
-        value: value.into(),
-        important,
-    }
+    Declaration::new(name, value, important)
 }
 
 /// https://www.yahoo.com — Nesting im ausgelieferten CSS: `@media` direkt in

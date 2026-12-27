@@ -23,8 +23,34 @@ fn at(id: NodeId) -> Location {
     Location::node(id.to_string())
 }
 
+/// Ob ein Zeichen im Private Use Area liegt. Symbolschriften (Font Awesome,
+/// Glyphicons, Icomoon) legen ihre Glyphen dorthin und setzen sie per
+/// `content: "\f002"` auf `::before`.
+fn private_use(c: char) -> bool {
+    matches!(c, '\u{E000}'..='\u{F8FF}' | '\u{F0000}'..='\u{FFFFD}' | '\u{100000}'..='\u{10FFFD}')
+}
+
+/// Ob der Host dem Knoten einen Namen gibt, den jemand lesen oder sprechen
+/// kann. Ein Name, der nur aus Leerraum und Private-Use-Zeichen besteht, ist
+/// keiner: Chromium rechnet den `::before`-Inhalt eines Icon-Fonts in den Namen
+/// ein (`<a href="#"><i class="fa fa-search"></i></a>` heißt dort U+F002),
+/// vorgelesen wird aber nichts Verständliches. Beleg: ostseecamp-ferienpark.de,
+/// Suchsymbol der Kopfzeile (axe: `link-name`).
+///
+/// Fällt der Name so weg, geht die Berechnung weiter: accname 1.2 Schritt 2I
+/// nimmt das `title`-Attribut als Name, wenn der Inhalt keinen hergibt (axe
+/// `link-name` nimmt es ebenfalls). Chromium führt `title` dann nur als
+/// Beschreibung, der Name bleibt der Glyph (`<a title="Follow us on
+/// LinkedIn"><i class="wxp-icon--linkedin"></i></a>`, basf.com). Ein `title`
+/// aus nur Leerraum oder Private-Use-Zeichen zählt nicht.
 pub(crate) fn named<'n, D: Semantics>(doc: &'n D, n: D::N<'n>) -> bool {
-    doc.accessible_name(n).is_some_and(|s| !s.trim().is_empty())
+    let readable = |s: &str| s.chars().any(|c| !c.is_whitespace() && !private_use(c));
+    match doc.accessible_name(n) {
+        Some(s) if readable(&s) => true,
+        Some(s) if s.trim().is_empty() => false,
+        Some(_) => n.attr("title").is_some_and(readable),
+        None => false,
+    }
 }
 
 fn link_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
@@ -685,8 +711,10 @@ fn purpose_link_only<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Findin
 }
 
 fn ambiguous_link_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
-    use std::collections::HashMap;
-    let mut by_name: HashMap<String, Vec<(NodeId, String)>> = HashMap::new();
+    use std::collections::{HashMap, HashSet};
+    // In Dokumentreihenfolge: Die Reihenfolge der Befunde darf nicht von der
+    // Hashfunktion abhängen.
+    let mut links: Vec<(NodeId, String, String)> = Vec::new();
 
     for n in elements(doc) {
         if !n.is_element("a") || doc.is_ignored(n) {
@@ -699,36 +727,31 @@ fn ambiguous_link_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Fin
         if key.is_empty() {
             continue;
         }
-        by_name
-            .entry(key)
-            .or_default()
-            .push((n.id(), href.to_string()));
+        links.push((n.id(), key, href.to_string()));
     }
 
-    for (name, hit) in by_name {
-        if hit.len() < 2 {
+    let mut targets: HashMap<&str, HashSet<&str>> = HashMap::new();
+    for (_, name, href) in &links {
+        targets.entry(name).or_default().insert(href);
+    }
+    for (id, name, _) in &links {
+        // gleicher Text, gleiches Ziel: unproblematisch
+        if targets[name.as_str()].len() < 2 {
             continue;
         }
-        let targets: std::collections::HashSet<&str> =
-            hit.iter().map(|(_, h)| h.as_str()).collect();
-        if targets.len() < 2 {
-            continue; // gleicher Text, gleiches Ziel: unproblematisch
-        }
-        for (id, _) in &hit {
-            out.push(
-                Finding::review(
-                    "links/ambiguous-name",
-                    tr!(
-                        locale,
-                        "Several links are named \"{name}\" but point to different targets.",
-                        "Mehrere Links heißen \"{name}\", zeigen aber auf verschiedene Ziele."
-                    ),
-                )
-                .with_severity(Severity::Medium)
-                .with_wcag(["2.4.4"])
-                .at(at(*id)),
-            );
-        }
+        out.push(
+            Finding::review(
+                "links/ambiguous-name",
+                tr!(
+                    locale,
+                    "Several links are named \"{name}\" but point to different targets.",
+                    "Mehrere Links heißen \"{name}\", zeigen aber auf verschiedene Ziele."
+                ),
+            )
+            .with_severity(Severity::Medium)
+            .with_wcag(["2.4.4"])
+            .at(at(*id)),
+        );
     }
 }
 

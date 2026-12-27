@@ -37,6 +37,13 @@ SPDX-License-Identifier = "BSD-3-Clause"
 # Vendorte css-parsing-tests (SimonSapin, CC0-1.0); Herkunft in
 # crates/css-tokenize/tests/corpus/css-parsing-tests/UPSTREAM.md.
 [[annotations]]
-path = ["crates/css-tokenize/tests/corpus/css-parsing-tests/**"]
+path = ["crates/css-tokenize/tests/corpus/css-parsing-tests/component_value_list.json", "crates/css-tokenize/tests/corpus/css-parsing-tests/README.rst", "crates/css-tokenize/tests/corpus/css-parsing-tests/LICENSE"]
 SPDX-FileCopyrightText = "2013 Simon Sapin"
 SPDX-License-Identifier = "CC0-1.0"
+
+# Vendorte Schematron-Konformanzsuite (David Maus, MIT); Herkunft in
+# crates/schematron-engine/tests/corpus/schxslt-testsuite/UPSTREAM.md.
+[[annotations]]
+path = ["crates/schematron-engine/tests/corpus/schxslt-testsuite/LICENSE", "crates/schematron-engine/tests/corpus/schxslt-testsuite/testsuite.xml", "crates/schematron-engine/tests/corpus/schxslt-testsuite/tests/**"]
+SPDX-FileCopyrightText = "2019, 2020 David Maus"
+SPDX-License-Identifier = "MIT"

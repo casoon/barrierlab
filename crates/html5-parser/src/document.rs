@@ -10,6 +10,7 @@
 // modest changes.
 
 use std::num::NonZeroU32;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::tokenizer::{Attribute as TokenAttribute, Position};
 
@@ -167,11 +168,23 @@ impl Node {
 /// `tree_builder`'s job to build the tree in the first place, following
 /// the spec-level insertion algorithms ("insert a comment", "insert an
 /// HTML element", table foster parenting, ...).
-#[derive(Debug)]
 pub struct Document {
     nodes: Vec<Node>,
     root: NodeId,
+    identity: u64,
 }
+
+impl std::fmt::Debug for Document {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Document")
+            .field("nodes", &self.nodes)
+            .field("root", &self.root)
+            .finish()
+    }
+}
+
+/// Counts the documents created by this process.
+static NEXT_IDENTITY: AtomicU64 = AtomicU64::new(0);
 
 impl Document {
     /// Creates a new document containing only its own [`Document`] node
@@ -183,7 +196,15 @@ impl Document {
         Document {
             nodes: vec![placeholder, root_node],
             root: NodeId::from_index(1),
+            identity: NEXT_IDENTITY.fetch_add(1, Ordering::Relaxed),
         }
+    }
+
+    /// A number no other `Document` of this process has, so that data cached
+    /// per [`NodeId`] can be told apart between documents. Unlike an address
+    /// it is never reused.
+    pub fn identity(&self) -> u64 {
+        self.identity
     }
 
     /// Returns the id of the document's own root node (the [`NodeKind::Document`] node).

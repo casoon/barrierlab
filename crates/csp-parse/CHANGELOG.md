@@ -7,6 +7,14 @@ git history only.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-25
+
+### Fixed
+
+- **Source lists:** The path of a host source follows RFC 3986 `path-absolute`, as CSP3 requires.
+  A token with a query, a fragment, a second leading slash or other foreign characters is no longer
+  recognised as a host source.
+
 ## [0.1.1] - 2026-11-06
 
 ### Fixed

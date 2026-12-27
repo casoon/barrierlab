@@ -106,8 +106,17 @@ impl Checker {
             _ => None,
         };
 
+        // A template's content is not part of the surrounding table's grid,
+        // but tables inside it are still checked.
+        let outer_tables =
+            (name.as_deref() == Some("template")).then(|| std::mem::take(&mut self.tables));
+
         for child in document.children(id) {
             self.walk(document, child);
+        }
+
+        if let Some(tables) = outer_tables {
+            self.tables = tables;
         }
 
         if let Some(name) = name {

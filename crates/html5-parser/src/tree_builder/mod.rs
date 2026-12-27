@@ -42,16 +42,8 @@ pub(crate) const SVG_NAMESPACE: &str = "http://www.w3.org/2000/svg";
 pub(crate) const MATHML_NAMESPACE: &str = "http://www.w3.org/1998/Math/MathML";
 
 /// The insertion mode (§13.2.4.1): determines how the tree-construction
-/// dispatcher processes each token. Only the modes this crate's scope
-/// decision actually needs are listed
-/// — no `InFrameset`/`AfterFrameset`/`AfterAfterFrameset` (frameset
-/// documents can never validate against `html-conform`'s schema, so
-/// there's nothing to build them for) and no `InTemplate` (`<template>`
-/// is treated as a plain element, not given its own inert-content
-/// insertion mode). Each mode's actual token-processing rules are a
-/// separate, not-yet-implemented step — this enum only tracks *which*
-/// mode is active, needed by algorithms like this one (§13.2.6.2) that
-/// read/switch it before any mode's rules exist yet.
+/// dispatcher processes each token. This enum only tracks *which* mode is
+/// active; each mode's rules are the `process_token_*` handlers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum InsertionMode {
     #[default]

@@ -7,6 +7,49 @@ in the git history only.
 
 ## [Unreleased]
 
+### Changed
+
+- **Validator:** an attribute whose content is `text` is derived once per name, not once per value.
+  Ids and URLs rarely repeat, so documents with many of them validate in about half the time.
+
+## [0.2.9] - 2026-12-26
+
+### Fixed
+
+- **Compact syntax:** `include "…" inherit = prefix` and `external "…" inherit = prefix` hand that
+  namespace to the referenced file. The clause was parsed and then ignored, so unprefixed names
+  there ended up in the including file's `default namespace`, or in none.
+- **Composition:** the inherited namespace also crosses from one syntax to the other: a `default
+  namespace` reaches a referenced file in the XML syntax, and `ns` one in the compact syntax.
+- **Compact syntax:** a quoted identifier (`\list`, `\start`) is the name without its backslash and
+  never a keyword. The backslash used to stay in the name, so `element \list { … }` matched no
+  document.
+- **Whitespace:** a no-break space or another Unicode space is no longer taken for whitespace.
+  Between elements, or inside an element whose content is `empty`, it was ignored; it is now
+  reported as unexpected text. XSD values and the names in a schema are trimmed the same way.
+- **Dates:** a date or time value with a non-ASCII character near its end, such as U+FEFF before
+  `2026`, no longer panics. Years far beyond the usual range compare correctly; they overflowed.
+
+## [0.2.8] - 2026-12-26
+
+### Fixed
+
+- **Validation:** several elements of the same name in one content model, told apart by their
+  attributes or content, now keep their order and number. `a*, b?` with both an `element s` also
+  accepted `b` before `a` and `b` twice: a child was matched against the content of all candidates
+  at once and the parent moved on as if it had been each of them.
+- **Validation:** an element that contains only whitespace also matches a pattern for no content
+  (specification 6.2.7) when another branch accepts the text but needs more after it.
+
+## [0.2.7] - 2026-12-25
+
+### Fixed
+
+- **totalDigits:** the facet is a maximum, not the exact number of digits.
+- **pattern:** the value is matched after the whitespace handling of its type; for `string` surrounding white space is no longer trimmed.
+- **List types:** empty `NMTOKENS`, `IDREFS` and `ENTITIES` are rejected.
+- **Dates:** days that do not exist in their month (`2026-02-31`) and the year `0000` (XSD 1.0) are rejected.
+
 ## [0.2.6] - 2026-11-11
 
 ### Changed

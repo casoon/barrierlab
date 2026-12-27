@@ -126,11 +126,8 @@ pub(crate) fn check_media_condition_only(value: &str) -> Result<(), String> {
 pub(crate) fn check_media_query(value: &str) -> Result<(), String> {
     let results = parse_media_query_list(value);
     if results.is_empty() {
-        // `parse_media_query_list("")` still yields one (invalid) entry
-        // for the empty string in practice — this branch only guards the
-        // degenerate case of a list-splitting change upstream ever
-        // producing zero entries for a non-empty input, not a real
-        // observed behavior today.
+        // An empty list is a valid media query list in CSS and matches
+        // everything; as an attribute value it says nothing.
         return Err("media query list must not be empty".to_string());
     }
     for (index, result) in results.into_iter().enumerate() {
@@ -153,7 +150,7 @@ const MEDIA_TYPES: &[&str] = &["all", "screen", "print"];
 
 /// CSS `<resolution>` units (MQ4 §5.1's `<resolution>` value, plus the
 /// `infinite` keyword MQ4 added alongside it).
-const RESOLUTION_UNITS: &[&str] = &["dpi", "dpcm", "dppx"];
+const RESOLUTION_UNITS: &[&str] = &["dpi", "dpcm", "dppx", "x"];
 
 /// A media feature's declared value domain, per its MQ4/MQ5 definition
 /// table (see this module's header for the exact sections/URLs).
@@ -498,6 +495,12 @@ fn check_range(range: &MfRange) -> Result<(), String> {
     };
     let spec = lookup_feature(&name.0)
         .ok_or_else(|| format!("unrecognized media feature \"{}\"", name.0))?;
+    if lookup_feature_exact(&name.0).is_none() {
+        return Err(format!(
+            "\"{}\" must not be used in range syntax: \"min-\" and \"max-\" prefixes are not allowed there",
+            name.0
+        ));
+    }
     if !spec.is_range {
         return Err(format!("\"{}\" does not support range syntax", name.0));
     }

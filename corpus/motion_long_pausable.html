@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>A one minute pulse with a pause button</title>
+    <style>
+        body { color: #111111; background: #ffffff; }
+        .pulse { animation: pulse 2s ease-in-out 30; }
+        .pulse.paused { animation-play-state: paused; }
+        @keyframes pulse { from { opacity: 1; } to { opacity: 0.9; } }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>A one minute pulse with a pause button</h1>
+        <p class="pulse" id="notice">Sale ends today</p>
+        <button type="button" onclick="document.getElementById('notice').classList.toggle('paused')">Pause animation</button>
+    </main>
+</body>
+</html>

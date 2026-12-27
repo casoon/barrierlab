@@ -60,10 +60,11 @@ text. HTML requires UTF-8, though, so the declaration itself is reported as
 
 ## Selecting rules and the config file
 
-Findings carry stable rule IDs ([Findings and rule IDs](../rule-ids/)). A selector is an ID or a
+Findings carry stable rule IDs ([Findings and rule IDs](rule-ids.md)). A selector is an ID or a
 prefix that ends at a dot: `parser.html5` is one rule, `assertion.elements` every
 `assertion.elements.*`, `assertion` every Schematron rule. A selector whose first part is not a
-known layer (`parser`, `schema`, `assertion`, `scripts`, `csp`, `tables`) is a usage error
+known layer (`parser`, `schema`, `assertion`, `scripts`, `csp`, `tables`,
+`text`) is a usage error
 rather than a rule that silently matches nothing.
 
 `--disable` removes the findings it matches, `--only` keeps only those it matches; with both,
@@ -113,7 +114,7 @@ fully checked, then a summary.
 **json**: the serialised [`a11y_report::Report`](https://docs.rs/a11y-report) of all files.
 Every finding carries `location.file`, `location.position` and a `help_url` to its rule layer in the rule ID guide; a finding whose layer knows where it
 ends also carries `location.end` (`line`, `column`, `byte_offset`, exclusive). The range is always the element's start tag, also for a finding about the element's content. Units: see
-[Positions and ranges](../../reference/api/#positions-and-ranges). A class that was not checked,
+[Positions and ranges](../reference/api.md#positions-and-ranges). A class that was not checked,
 and a file that could not be checked, are entries of `inputs` with kind `document_incomplete`
 and the file as `subject`.
 

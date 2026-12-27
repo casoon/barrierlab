@@ -51,7 +51,22 @@ for (keyframes, context) in sheet.keyframes() {
   change what `.c &` matches), a selector without `&` is treated as
   `& selector`, and a selector that is just `&` stands for the parent list
   itself. Declarations directly inside a nested `@media`/group rule apply
-  to the parent selector.
+  to the parent selector. A type selector directly after `&` moves to the
+  front of the compound (`&div` → `div:is(parent)`).
+
+## Source positions
+
+Style rules and declarations carry a `Position` (line and column from 1,
+column in Unicode scalar values, byte offset in the text as given), and a
+`Stylesheet` can be given a `source` name. `==` ignores both.
+
+```rust
+use stylesheet_parse::parse_stylesheet;
+
+let sheet = parse_stylesheet("p {\n  color: red\n}");
+let at = sheet.style_rules()[0].declarations[0].position.unwrap();
+assert_eq!((at.line, at.column), (2, 3));
+```
 
 ## Error recovery
 

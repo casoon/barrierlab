@@ -21,7 +21,8 @@ Stand und offene Punkte: GitHub-Issues (kein lokales `plan/`), Überblick in
   Trait herein, nicht über einen eingebauten Parser für HTML oder XML.
 - **Intern `path` + `version`** über `workspace.dependencies` — dasselbe
   Manifest baut lokal und lässt sich veröffentlichen.
-- **Ein Befundmodell**: `a11y-report`. Kein Paket definiert ein eigenes.
+- **Ein Befundmodell**: `a11y-report`. Kein Paket definiert ein eigenes
+  (Altbestand: `CheckReport` in `html-conform`, überführt durch `to_report()`).
 - **„Lief nicht" ist nicht „bestanden".** Fehlt einer Prüfung ihre
   Voraussetzung, entsteht `NotRun` mit Grund, niemals ein stiller Erfolg.
 - **Kein `unsafe`** ohne Grund und Kommentar; wo möglich `#![forbid(unsafe_code)]`.
@@ -46,7 +47,7 @@ Norm — Abweichungen werden als solche ausgewiesen.
 | `html5-parser` | WHATWG HTML, Tokenizer und Tree Construction |
 | `csp-parse` | Content Security Policy Level 3 |
 | `media-query-parse` | CSS Syntax Level 3 (Tokenisierung), Media Queries Level 4 (Grammatik, inkl. Range-Syntax) |
-| `xpath-eval` | XPath 1.0 |
+| `xpath-eval` | XPath 1.0; Teilmenge von XPath 2.0 nur auf ausdrückliche Wahl (`XPathVersion::V2`) |
 | `relax-ng` | RELAX NG Specification (relaxng.org) |
 | `schematron-engine` | ISO/IEC 19757-3; XPath ausschließlich über `xpath-eval` |
 | `stylesheet-parse` | CSS Syntax Level 3 (Parsing), CSS Nesting |
