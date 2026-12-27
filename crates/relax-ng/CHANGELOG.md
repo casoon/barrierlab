@@ -7,6 +7,12 @@ in the git history only.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Memory:** it no longer grows with the document when elements keep bringing new mixes of
+  optional attributes, new attribute names or new namespace declarations. Once the validator's
+  tables take roughly 16 MB, it drops the patterns no open element needs.
+
 ## [0.2.10] - 2026-12-27
 
 ### Changed
