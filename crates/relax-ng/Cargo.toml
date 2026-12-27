@@ -1,6 +1,6 @@
 [package]
 name = "relax-ng"
-version = "0.2.9"
+version = "0.2.10"
 edition = "2024"
 rust-version = "1.88"
 description = "A pure-Rust RELAX NG schema parser and validator"

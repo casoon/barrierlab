@@ -7,6 +7,11 @@ All notable changes to this crate are listed here. The format follows
 
 ## [0.5.1] - 2026-12-27
 
+### Changed
+
+- **Speed:** built on `relax-ng` 0.2.10, which checks attributes with free text, such as ids and URLs,
+  once per name (casoon/barrierlab#395).
+
 ### Fixed
 
 - **Checks:** built on `html-conform` 0.10.1. Content MathML such as `<plus/>` or `<list>` is no longer

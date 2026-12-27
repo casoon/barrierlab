@@ -10,6 +10,8 @@ abweichen, steht je Schritt in
 
 ## [Unreleased]
 
+## [0.32.1] - 2026-12-27
+
 ### Fixed
 
 - **Darstellungskonvention:** `display/toggle-missing` meldet nur bei bewegten oder bedienbaren Visualisierungen oder gesetztem `html[data-display]`, `display/init-missing` nur mit einem Umschalter; ein ruhendes Diagramm mit `data-viz` allein gilt nicht mehr als Nutzung der Konvention (casoon/auditmysite#1412).

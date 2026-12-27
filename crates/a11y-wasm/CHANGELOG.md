@@ -4,6 +4,12 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-27
+
+### Changed
+
+- **Regeln:** Stand von `a11y-rules` 0.32.1. Ein ruhendes Diagramm mit `data-viz` allein löst `display/toggle-missing` und `display/init-missing` nicht mehr aus (casoon/auditmysite#1412).
+
 ## [0.19.0] - 2026-12-25
 
 ### Added

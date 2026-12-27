@@ -7,6 +7,8 @@ in the git history only.
 
 ## [Unreleased]
 
+## [0.2.10] - 2026-12-27
+
 ### Changed
 
 - **Validator:** an attribute whose content is `text` is derived once per name, not once per value.
