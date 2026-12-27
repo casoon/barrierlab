@@ -179,6 +179,13 @@ impl Hasher for IdHasher {
 /// Most distinct attribute values memoised per (pattern, name, bindings).
 const MAX_MEMOISED_VALUES: usize = 1024;
 
+/// Roughly how many bytes the tables of an [`Interner`] may take before the
+/// patterns no open element needs are dropped ([`Interner::trim`]).
+const MAX_HELD: usize = 16 << 20;
+
+/// Roughly what one table entry takes without the data it points to.
+const ENTRY: usize = 128;
+
 type IdMap<K, V> = HashMap<K, V, BuildHasherDefault<IdHasher>>;
 
 /// A map for keys that come from the document (names, attribute values,
@@ -290,6 +297,10 @@ pub(crate) struct Interner<'s> {
     /// of the schema, collected on first use.
     all_elements: Option<Vec<&'s Pattern>>,
     recovery_contents: IdMap<u32, Option<Id>>,
+    /// Roughly how many bytes the tables take, and from when on
+    /// [`Self::trim`] acts.
+    pub(crate) held: usize,
+    pub(crate) max_held: usize,
 }
 
 impl<'s> Interner<'s> {
@@ -311,6 +322,8 @@ impl<'s> Interner<'s> {
             any_value_derivs: IdMap::default(),
             all_elements: None,
             recovery_contents: IdMap::default(),
+            held: 0,
+            max_held: MAX_HELD,
         };
         for node in [Node::Empty, Node::NotAllowed, Node::Text] {
             interner.node_id(node);
@@ -323,10 +336,66 @@ impl<'s> Interner<'s> {
             return id;
         }
         let id = Id::try_from(self.nodes.len()).expect("fewer than 2^32 distinct patterns");
+        self.hold(match &node {
+            Node::Choice(values) | Node::Group(values) | Node::Interleave(values) => {
+                size_of_val::<[Id]>(values)
+            }
+            _ => 0,
+        });
         self.nodes.push(node.clone());
         self.facts.push(Facts::default());
         self.ids.insert(node, id);
         id
+    }
+
+    /// Counts a new table entry that points to `bytes` of data.
+    fn hold(&mut self, bytes: usize) {
+        self.held += ENTRY + bytes;
+    }
+
+    /// Once the tables hold too much, forgets everything but the patterns in
+    /// `live`, which get new ids; any other id becomes invalid.
+    ///
+    /// Each distinct combination of attributes is a pattern of its own, so a
+    /// document can force as many of them as it has elements. What is
+    /// forgotten is derived again when it is needed.
+    pub(crate) fn trim<'i>(&mut self, live: impl Iterator<Item = &'i mut Id>) {
+        if self.held <= self.max_held {
+            return;
+        }
+        let mut fresh = Self::new(self.definitions, self.registry);
+        let mut moved = IdMap::default();
+        for id in live {
+            *id = self.copy_into(&mut fresh, &mut moved, *id);
+        }
+        // Many open elements can need more than the limit by themselves.
+        // Doubling it then keeps the time for copying them linear.
+        fresh.max_held = self.max_held.max(2 * fresh.held);
+        *self = fresh;
+    }
+
+    fn copy_into(&self, fresh: &mut Self, moved: &mut IdMap<Id, Id>, id: Id) -> Id {
+        if let Some(&known) = moved.get(&id) {
+            return known;
+        }
+        let mut copy_all = |values: &[Id]| {
+            values
+                .iter()
+                .map(|&value| self.copy_into(fresh, moved, value))
+                .collect()
+        };
+        let node = match self.node(id) {
+            Node::Choice(values) => Node::Choice(copy_all(&values)),
+            Node::Group(values) => Node::Group(copy_all(&values)),
+            Node::Interleave(values) => Node::Interleave(copy_all(&values)),
+            Node::OneOrMore(inner) => Node::OneOrMore(self.copy_into(fresh, moved, inner)),
+            node @ (Node::Empty | Node::NotAllowed | Node::Text | Node::Leaf(_) | Node::Ref(_)) => {
+                node
+            }
+        };
+        let copy = fresh.node_id(node);
+        moved.insert(id, copy);
+        copy
     }
 
     fn node(&self, id: Id) -> Node<'s> {
@@ -340,6 +409,7 @@ impl<'s> Interner<'s> {
             return id;
         }
         let id = u32::try_from(self.names.len()).expect("fewer than 2^32 distinct names");
+        self.hold(name.local.len() + name.namespace.as_ref().map_or(0, String::len));
         self.names.insert_hashed(hash, name.clone(), id);
         id
     }
@@ -353,6 +423,9 @@ impl<'s> Interner<'s> {
             return id;
         }
         let id = u32::try_from(self.contexts.len()).expect("fewer than 2^32 contexts");
+        for (prefix, namespace) in bindings {
+            self.hold(prefix.len() + namespace.len());
+        }
         self.contexts.insert_hashed(hash, bindings.to_vec(), id);
         id
     }
@@ -765,6 +838,7 @@ impl<'s> Interner<'s> {
                 after,
             })
             .collect();
+        self.hold(size_of_val::<[Start]>(&starts));
         self.starts.insert((id, name_id), Rc::clone(&starts));
         starts
     }
@@ -837,6 +911,7 @@ impl<'s> Interner<'s> {
                             return known;
                         }
                         let result = self.deriv_uncached(id, event);
+                        self.hold(0);
                         self.any_value_derivs.insert((id, name_id), result);
                         return result;
                     }
@@ -864,6 +939,7 @@ impl<'s> Interner<'s> {
                 // the same either way, a full table only recomputes.
                 if values.len() < MAX_MEMOISED_VALUES {
                     values.insert_hashed(hash, value.into(), result);
+                    self.hold(value.len());
                 }
                 result
             }
@@ -1164,6 +1240,7 @@ impl<'s> Interner<'s> {
             }
             _ => AttributeUse::NotAllowed,
         };
+        self.hold(0);
         self.attribute_uses.insert((id, name_id), result);
         result
     }

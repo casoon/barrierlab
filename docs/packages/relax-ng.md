@@ -67,9 +67,12 @@ a child is shows only in its attributes and content, so what may follow it is de
 tag. Their number is bounded by the schema, not by the nesting depth. In addition the path of element names, the
 list of findings and a counter for skipped subtrees. Memory grows with nesting depth, findings,
 the length of the longest undivided text run and the pattern interner of the schema, not with the
-size of the document. (The interner grows with the number of distinct patterns that occur. An
-attribute whose content is `text` is derived once per name; for the others, the memo keeps at most
-1,024 distinct values per pattern and attribute name. So unique ids or URLs do not add up.)
+size of the document. (The interner keeps the distinct patterns that occur and what
+was derived from them. An attribute whose content is `text` is derived once per name; for the
+others, the memo keeps at most 1,024 distinct values per pattern and attribute name. Mixes of
+optional attributes, names under a wildcard and namespace declarations can still be new with every
+element. So once the tables take roughly 16 MB, only the patterns the open elements need are kept;
+the others are derived again if they come back.)
 
 ### Measured
 

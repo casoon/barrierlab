@@ -191,6 +191,9 @@ impl<'s, L: Clone> StreamValidator<'s, L> {
             self.skipping += 1;
             return Ok(());
         }
+        // Between two events these are the only ids in use.
+        let after = self.links.iter_mut().map(|link| &mut link.after);
+        self.interner.trim(self.states.ids.iter_mut().chain(after));
         let name_id = self.interner.name_id(&name);
         self.flush(true);
         let (first_parent, mut recovered) = match self.stack.last_mut() {
@@ -579,6 +582,61 @@ mod tests {
             validator.start_element(name("a"), [], [], None),
             Err(StreamError::SecondRoot)
         );
+    }
+
+    /// Dropping the patterns no open element needs changes no finding: every
+    /// open one keeps what may follow it in its parent, and its own states,
+    /// which go on after a child that only error recovery allowed.
+    #[test]
+    fn trimming_changes_no_finding() {
+        let schema = schema(
+            r#"start = item
+               item = element item {
+                 attribute n { xsd:integer },
+                 ((item, element x { empty }) |
+                  (element item { attribute n { xsd:integer }, attribute k { text } },
+                   element y { empty }))*
+               }"#,
+        );
+        let registry = DatatypeRegistry::new();
+        let leaf = |v: &mut StreamValidator<_>, local| {
+            v.start_element(name(local), [], [], None).unwrap();
+            v.end_element().unwrap();
+        };
+        let run = |max_held| {
+            let mut v = StreamValidator::<usize>::with_recovery(&schema, &registry, true).unwrap();
+            v.interner.max_held = max_held;
+            let mut most_held = 0;
+            // Of every three items the first stays open. Where the `x` after
+            // the second is left out, the next item is unexpected.
+            for i in 0..600 {
+                let k = (i % 3 == 2).then(|| (name("k"), String::new()));
+                let attributes = [(name("n"), i.to_string())].into_iter().chain(k);
+                v.start_element(name("item"), attributes, [], Some(i))
+                    .unwrap();
+                most_held = most_held.max(v.interner.held);
+                if i % 3 == 2 {
+                    v.end_element().unwrap();
+                    leaf(&mut v, "y");
+                    v.end_element().unwrap();
+                    if i % 4 != 0 {
+                        leaf(&mut v, "x");
+                    }
+                }
+            }
+            for _ in 1..200 {
+                v.end_element().unwrap();
+                leaf(&mut v, "x");
+            }
+            v.end_element().unwrap();
+            (v.finish().unwrap(), most_held)
+        };
+        let (expected, unbounded) = run(usize::MAX);
+        // Trimming starts late, so that it really changes the ids.
+        let (findings, bounded) = run(1 << 14);
+        assert!(expected.iter().any(ValidationError::is_recovered));
+        assert_eq!(findings, expected);
+        assert!(bounded < unbounded / 2, "{bounded} of {unbounded}");
     }
 
     /// Values share a derivative only where no pattern looks at them: here
