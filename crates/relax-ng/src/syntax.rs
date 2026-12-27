@@ -1124,10 +1124,9 @@ impl CompactParser {
                 return Ok(pattern);
             }
         }
-        if let Token::String(value) = self.peek().clone() {
-            self.position += 1;
+        if matches!(self.peek(), Token::String(_)) {
             return Ok(Pattern::Value {
-                value,
+                value: self.string()?,
                 datatype: None,
                 datatype_library: None,
                 namespace: None,
@@ -1404,7 +1403,7 @@ impl CompactParser {
     }
     /// Advances past and returns the current token's payload if `extract`
     /// matches it, else fails with `` expected <description> `` — shared by
-    /// `identifier` and `string`.
+    /// `identifier` and `string_segment`.
     fn expect_token(
         &mut self,
         extract: impl FnOnce(&Token) -> Option<String>,
@@ -1430,7 +1429,16 @@ impl CompactParser {
             "identifier",
         )
     }
+    /// `literal ::= literalSegment ("~" literalSegment)*`, joined.
     fn string(&mut self) -> Result<String, ParseError> {
+        let mut value = self.string_segment()?;
+        while self.peek_symbol('~') {
+            self.symbol('~')?;
+            value.push_str(&self.string_segment()?);
+        }
+        Ok(value)
+    }
+    fn string_segment(&mut self) -> Result<String, ParseError> {
         self.expect_token(
             |token| match token {
                 Token::String(value) => Some(value.clone()),
@@ -1521,9 +1529,8 @@ fn lex(input: &str) -> Result<Vec<Token>, String> {
                 }
                 tokens.push(Token::String(value));
             }
-            '{' | '}' | '(' | ')' | '[' | ']' | ',' | '|' | '&' | '?' | '*' | '+' | '-' | '=' => {
-                tokens.push(Token::Symbol(character))
-            }
+            '{' | '}' | '(' | ')' | '[' | ']' | ',' | '|' | '&' | '?' | '*' | '+' | '-' | '='
+            | '~' => tokens.push(Token::Symbol(character)),
             _ => {
                 // `-` is a valid NCName character (used e.g. in
                 // `common.elem.flow` schemas' hyphenated names like
@@ -1533,7 +1540,7 @@ fn lex(input: &str) -> Result<Vec<Token>, String> {
                 // is the standalone `except` operator token — this matches
                 // the Compact Syntax spec's longest-match tokenization rule.
                 let mut value = String::from(character);
-                while matches!(chars.peek(), Some(next) if !next.is_ascii_whitespace() && !"{}()[],|&?*+=\"'#".contains(*next))
+                while matches!(chars.peek(), Some(next) if !next.is_ascii_whitespace() && !"{}()[],|&?*+=~\"'#".contains(*next))
                 {
                     value.push(chars.next().unwrap());
                 }
@@ -1934,6 +1941,23 @@ mod tests {
         ))
         .expect("hyphenated identifiers parse");
         assert!(matches!(document.root, Root::Grammar(_)));
+    }
+
+    #[test]
+    fn compact_parser_joins_literal_segments() {
+        let schema = r#"namespace eg = "urn:"~"eg" element eg:a { "it's" ~ ' "x"' ~ "" }"#;
+        let document = parse(&source(schema, SchemaSyntax::Compact)).unwrap();
+        let Root::Pattern(Pattern::Element { name, body, .. }) = document.root else {
+            panic!("expected an element pattern");
+        };
+        assert!(
+            matches!(&*name, NameClass::Name { namespace: Some(ns), .. } if ns == "urn:eg"),
+            "{name:?}"
+        );
+        assert!(
+            matches!(&body[..], [Pattern::Value { value, .. }] if value == r#"it's "x""#),
+            "{body:?}"
+        );
     }
 
     #[test]

@@ -11,10 +11,6 @@
 # - `"""…"""` and `'''…'''`
 1710
 2103
-# - `~` between string literals
-1767
-1779
-1792
 # - annotation elements without a prefix between definitions: `foo []`
 2184
 2211

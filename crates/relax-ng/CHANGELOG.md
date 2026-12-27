@@ -10,7 +10,7 @@ in the git history only.
 ### Added
 
 - **Tests:** the official test suite for the compact syntax (`compacttest.xml` from jing-trang) runs
-  next to the one for validation. 62 of its 87 cases pass; the others are listed in
+  next to the one for validation. 65 of its 87 cases pass; the others are listed in
   `tests/compacttest_known_failures.txt`.
 
 ### Changed
@@ -27,6 +27,8 @@ in the git history only.
   `xsd:token - "x"`. That was a syntax error; it only worked after `{ … }`. An exception mixed with
   another operator without parentheses, as in `string { … } - "x" | "y"`, is now the syntax error
   the specification asks for.
+- **Compact syntax:** `~` joins strings, as in `"it's" ~ ' "x"'`. That was a syntax error outside of
+  annotations.
 
 ## [0.2.10] - 2026-12-27
 
