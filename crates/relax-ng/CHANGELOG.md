@@ -7,6 +7,11 @@ in the git history only.
 
 ## [Unreleased]
 
+### Changed
+
+- **Validator:** a text is derived once per pattern where no `data`, `value` or `list` compares it,
+  not once per text. HTML pages validate about 10% faster.
+
 ### Fixed
 
 - **Memory:** it no longer grows with the document when elements keep bringing new mixes of

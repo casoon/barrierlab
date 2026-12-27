@@ -667,6 +667,28 @@ mod tests {
         assert_eq!(findings(["y", "x"]), 1);
     }
 
+    /// The same for texts: `sub` may only be missing after the text "x".
+    #[test]
+    fn a_checked_text_counts_beside_an_unchecked_one() {
+        let schema =
+            schema(r#"element list { element item { "x" | (text, element sub { empty }) }* }"#);
+        let registry = DatatypeRegistry::new();
+        let findings = |texts: [&str; 2]| {
+            let mut v = StreamValidator::<()>::new(&schema, &registry).unwrap();
+            v.start_element(name("list"), [], [], None).unwrap();
+            for text in texts {
+                v.start_element(name("item"), [], [], None).unwrap();
+                v.text(text).unwrap();
+                v.end_element().unwrap();
+            }
+            v.end_element().unwrap();
+            v.finish().unwrap().len()
+        };
+        assert_eq!(findings(["x", "x"]), 0);
+        assert_eq!(findings(["x", "y"]), 1);
+        assert_eq!(findings(["y", "x"]), 1);
+    }
+
     #[test]
     fn many_distinct_attribute_values_past_the_memo_cap_still_validate() {
         // More distinct values than the derivative memo keeps: the findings

@@ -77,15 +77,15 @@ impl Hash for Leaf<'_> {
     }
 }
 
-/// What a pattern asks of an attribute with a given name. Ordered: a pattern
-/// asks as much as the strictest of its parts.
+/// What a pattern asks of an attribute with a given name, or of a text.
+/// Ordered: a pattern asks as much as the strictest of its parts.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum AttributeUse {
-    /// No `attribute` has a name class matching the name.
+enum ValueRequirement {
+    /// No part matches such an attribute, or any text.
     NotAllowed,
-    /// The content of each that has one is `text`: the value is not looked at.
+    /// Each part that does takes `text`: the value is not looked at.
     AnyValue,
-    /// The value decides whether at least one of them matches.
+    /// The value decides whether at least one part matches.
     CheckedValue,
 }
 
@@ -95,7 +95,9 @@ struct Facts {
     nullable: Option<bool>,
     structurally_nullable: Option<bool>,
     wants_text: Option<bool>,
-    accepts_text: Option<bool>,
+    text_requirement: Option<ValueRequirement>,
+    /// The derivative by a text, where it is the same for every text.
+    any_text_deriv: Option<Id>,
     closed: Option<Id>,
 }
 
@@ -286,12 +288,12 @@ pub(crate) struct Interner<'s> {
     names: KeyedMap<ExpandedName, u32>,
     contexts: KeyedMap<Vec<(String, String)>, u32>,
     starts: IdMap<(Id, u32), Rc<[Start]>>,
-    attribute_uses: IdMap<(Id, u32), AttributeUse>,
+    attribute_requirements: IdMap<(Id, u32), ValueRequirement>,
     /// Seeds the hashes of attribute values, shared by all value maps.
     value_state: RandomState,
     attribute_derivs: IdMap<(Id, u32, u32), KeyedMap<Box<str>, Id>>,
     /// The attribute derivatives that are the same for every value
-    /// ([`AttributeUse::AnyValue`]).
+    /// ([`ValueRequirement::AnyValue`]).
     any_value_derivs: IdMap<(Id, u32), Id>,
     /// Recovery only ([`Self::recovery_contents`]): every `element` pattern
     /// of the schema, collected on first use.
@@ -316,7 +318,7 @@ impl<'s> Interner<'s> {
             names: KeyedMap::new(),
             contexts: KeyedMap::new(),
             starts: IdMap::default(),
-            attribute_uses: IdMap::default(),
+            attribute_requirements: IdMap::default(),
             value_state: RandomState::new(),
             attribute_derivs: IdMap::default(),
             any_value_derivs: IdMap::default(),
@@ -708,30 +710,29 @@ impl<'s> Interner<'s> {
         result
     }
 
-    /// Whether a text event could match anywhere in `id` without crossing
-    /// an `element`. If not, every text derivative of `id` is `notAllowed`
-    /// and need not be computed.
-    fn accepts_text(&mut self, id: Id) -> bool {
-        if let Some(known) = self.facts[id as usize].accepts_text {
+    /// What `id` asks of a text, without crossing an `element`.
+    fn text_requirement(&mut self, id: Id) -> ValueRequirement {
+        if let Some(known) = self.facts[id as usize].text_requirement {
             return known;
         }
         let result = match self.node(id) {
-            Node::Text => true,
-            Node::Empty | Node::NotAllowed => false,
-            Node::Leaf(Leaf(pattern)) => matches!(
-                pattern,
-                Pattern::Data { .. } | Pattern::Value { .. } | Pattern::List(_)
-            ),
-            Node::Choice(values) | Node::Group(values) | Node::Interleave(values) => {
-                values.iter().any(|&value| self.accepts_text(value))
+            Node::Text => ValueRequirement::AnyValue,
+            Node::Leaf(Leaf(Pattern::Data { .. } | Pattern::Value { .. } | Pattern::List(_))) => {
+                ValueRequirement::CheckedValue
             }
-            Node::OneOrMore(inner) => self.accepts_text(inner),
+            Node::Empty | Node::NotAllowed | Node::Leaf(_) => ValueRequirement::NotAllowed,
+            Node::Choice(values) | Node::Group(values) | Node::Interleave(values) => values
+                .iter()
+                .map(|&value| self.text_requirement(value))
+                .max()
+                .unwrap_or(ValueRequirement::NotAllowed),
+            Node::OneOrMore(inner) => self.text_requirement(inner),
             Node::Ref(position) => {
                 let target = self.ref_target(position);
-                self.accepts_text(target)
+                self.text_requirement(target)
             }
         };
-        self.facts[id as usize].accepts_text = Some(result);
+        self.facts[id as usize].text_requirement = Some(result);
         result
     }
 
@@ -904,9 +905,9 @@ impl<'s> Interner<'s> {
                 context_id,
                 ..
             } => {
-                match self.attribute_use(id, name, name_id) {
-                    AttributeUse::NotAllowed => return NOT_ALLOWED,
-                    AttributeUse::AnyValue => {
+                match self.attribute_requirement(id, name, name_id) {
+                    ValueRequirement::NotAllowed => return NOT_ALLOWED,
+                    ValueRequirement::AnyValue => {
                         if let Some(&known) = self.any_value_derivs.get(&(id, name_id)) {
                             return known;
                         }
@@ -915,7 +916,7 @@ impl<'s> Interner<'s> {
                         self.any_value_derivs.insert((id, name_id), result);
                         return result;
                     }
-                    AttributeUse::CheckedValue => {}
+                    ValueRequirement::CheckedValue => {}
                 }
                 let key = (id, name_id, context_id);
                 let hash = self.value_state.hash_one(value);
@@ -943,12 +944,18 @@ impl<'s> Interner<'s> {
                 }
                 result
             }
-            Event::Text { .. } => {
-                if !self.accepts_text(id) {
-                    return NOT_ALLOWED;
+            Event::Text { .. } => match self.text_requirement(id) {
+                ValueRequirement::NotAllowed => NOT_ALLOWED,
+                ValueRequirement::AnyValue => {
+                    if let Some(known) = self.facts[id as usize].any_text_deriv {
+                        return known;
+                    }
+                    let result = self.deriv_uncached(id, event);
+                    self.facts[id as usize].any_text_deriv = Some(result);
+                    result
                 }
-                self.deriv_uncached(id, event)
-            }
+                ValueRequirement::CheckedValue => self.deriv_uncached(id, event),
+            },
         }
     }
 
@@ -1202,13 +1209,18 @@ impl<'s> Interner<'s> {
         name: &ExpandedName,
         name_id: u32,
     ) -> bool {
-        self.attribute_use(id, name, name_id) != AttributeUse::NotAllowed
+        self.attribute_requirement(id, name, name_id) != ValueRequirement::NotAllowed
     }
 
     /// What `id` asks of an attribute `name`, over every `attribute` in reach
     /// whose name class matches.
-    fn attribute_use(&mut self, id: Id, name: &ExpandedName, name_id: u32) -> AttributeUse {
-        if let Some(&known) = self.attribute_uses.get(&(id, name_id)) {
+    fn attribute_requirement(
+        &mut self,
+        id: Id,
+        name: &ExpandedName,
+        name_id: u32,
+    ) -> ValueRequirement {
+        if let Some(&known) = self.attribute_requirements.get(&(id, name_id)) {
             return known;
         }
         let result = match self.node(id) {
@@ -1219,29 +1231,29 @@ impl<'s> Interner<'s> {
             })) if name_class_matches(name_class, &name.namespace, &name.local) => {
                 let body = self.intern(&body[0]);
                 if self.is_text(body) {
-                    AttributeUse::AnyValue
+                    ValueRequirement::AnyValue
                 } else {
-                    AttributeUse::CheckedValue
+                    ValueRequirement::CheckedValue
                 }
             }
             Node::Group(values) | Node::Interleave(values) | Node::Choice(values) => values
                 .iter()
-                .map(|&value| self.attribute_use(value, name, name_id))
+                .map(|&value| self.attribute_requirement(value, name, name_id))
                 .max()
-                .unwrap_or(AttributeUse::NotAllowed),
-            Node::OneOrMore(inner) => self.attribute_use(inner, name, name_id),
+                .unwrap_or(ValueRequirement::NotAllowed),
+            Node::OneOrMore(inner) => self.attribute_requirement(inner, name, name_id),
             Node::Ref(position)
                 if self
                     .definitions
                     .may_reach_attribute_at(position, &name.local) =>
             {
                 let target = self.ref_target(position);
-                self.attribute_use(target, name, name_id)
+                self.attribute_requirement(target, name, name_id)
             }
-            _ => AttributeUse::NotAllowed,
+            _ => ValueRequirement::NotAllowed,
         };
         self.hold(0);
-        self.attribute_uses.insert((id, name_id), result);
+        self.attribute_requirements.insert((id, name_id), result);
         result
     }
 
