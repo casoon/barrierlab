@@ -981,7 +981,18 @@ impl CompactParser {
     }
 
     fn pattern(&mut self) -> Result<Pattern, ParseError> {
-        self.choice()
+        let parenthesized = self.peek_symbol('(');
+        let mut pattern = self.choice()?;
+        // Here and not in `primary`, because `-` must not be mixed with other
+        // operators: `string - "a" | "b"` is an error without parentheses.
+        if !parenthesized
+            && let Pattern::Data { except, .. } = &mut pattern
+            && self.peek_symbol('-')
+        {
+            self.symbol('-')?;
+            *except = Arc::from([self.primary()?]);
+        }
+        Ok(pattern)
     }
     /// Parses a left-associative `separator`-delimited sequence of
     /// `parse_one`, collapsing a single value to itself and wrapping two or
@@ -1152,17 +1163,11 @@ impl CompactParser {
             }
             self.symbol('}')?;
             let (datatype, datatype_library) = self.datatype_parts(name);
-            let except = if self.peek_symbol('-') {
-                self.symbol('-')?;
-                vec![self.pattern()?]
-            } else {
-                Vec::new()
-            };
             return Ok(Pattern::Data {
                 datatype,
                 datatype_library,
                 params,
-                except: except.into(),
+                except: Arc::from([]),
                 context: Arc::new(self.context.clone()),
             });
         }
@@ -1929,6 +1934,39 @@ mod tests {
         ))
         .expect("hyphenated identifiers parse");
         assert!(matches!(document.root, Root::Grammar(_)));
+    }
+
+    #[test]
+    fn compact_parser_reads_an_except_after_any_datatype() {
+        for datatype in ["x:t", r#"x:t { p = "1" }"#, "string", "token"] {
+            let schema =
+                format!(r#"datatypes x = "urn:types" element a {{ {datatype} - ("b" | "c") }}"#);
+            let document = parse(&source(&schema, SchemaSyntax::Compact)).expect(datatype);
+            let Root::Pattern(Pattern::Element { body, .. }) = document.root else {
+                panic!("expected an element pattern");
+            };
+            assert!(
+                matches!(&body[0], Pattern::Data { except, .. } if except.len() == 1),
+                "{datatype}"
+            );
+        }
+    }
+
+    #[test]
+    fn compact_parser_rejects_an_except_mixed_with_other_operators() {
+        // The first three are from jing-trang's `compacttest.xml`.
+        for schema in [
+            r#"string - "foo"*"#,
+            r#"string - "foo" | string - "bar""#,
+            r#"string - string - "foo""#,
+            r#"string { length = "3" } - "foo" | "bar""#,
+            r#"(string) - "foo""#,
+        ] {
+            assert!(
+                parse(&source(schema, SchemaSyntax::Compact)).is_err(),
+                "{schema}"
+            );
+        }
     }
 
     #[test]
