@@ -95,7 +95,9 @@ struct Facts {
     nullable: Option<bool>,
     structurally_nullable: Option<bool>,
     wants_text: Option<bool>,
-    accepts_text: Option<bool>,
+    text_requirement: Option<ValueRequirement>,
+    /// The derivative by a text, where it is the same for every text.
+    any_text_deriv: Option<Id>,
     closed: Option<Id>,
 }
 
@@ -708,30 +710,29 @@ impl<'s> Interner<'s> {
         result
     }
 
-    /// Whether a text event could match anywhere in `id` without crossing
-    /// an `element`. If not, every text derivative of `id` is `notAllowed`
-    /// and need not be computed.
-    fn accepts_text(&mut self, id: Id) -> bool {
-        if let Some(known) = self.facts[id as usize].accepts_text {
+    /// What `id` asks of a text, without crossing an `element`.
+    fn text_requirement(&mut self, id: Id) -> ValueRequirement {
+        if let Some(known) = self.facts[id as usize].text_requirement {
             return known;
         }
         let result = match self.node(id) {
-            Node::Text => true,
-            Node::Empty | Node::NotAllowed => false,
-            Node::Leaf(Leaf(pattern)) => matches!(
-                pattern,
-                Pattern::Data { .. } | Pattern::Value { .. } | Pattern::List(_)
-            ),
-            Node::Choice(values) | Node::Group(values) | Node::Interleave(values) => {
-                values.iter().any(|&value| self.accepts_text(value))
+            Node::Text => ValueRequirement::AnyValue,
+            Node::Leaf(Leaf(Pattern::Data { .. } | Pattern::Value { .. } | Pattern::List(_))) => {
+                ValueRequirement::CheckedValue
             }
-            Node::OneOrMore(inner) => self.accepts_text(inner),
+            Node::Empty | Node::NotAllowed | Node::Leaf(_) => ValueRequirement::NotAllowed,
+            Node::Choice(values) | Node::Group(values) | Node::Interleave(values) => values
+                .iter()
+                .map(|&value| self.text_requirement(value))
+                .max()
+                .unwrap_or(ValueRequirement::NotAllowed),
+            Node::OneOrMore(inner) => self.text_requirement(inner),
             Node::Ref(position) => {
                 let target = self.ref_target(position);
-                self.accepts_text(target)
+                self.text_requirement(target)
             }
         };
-        self.facts[id as usize].accepts_text = Some(result);
+        self.facts[id as usize].text_requirement = Some(result);
         result
     }
 
@@ -943,12 +944,18 @@ impl<'s> Interner<'s> {
                 }
                 result
             }
-            Event::Text { .. } => {
-                if !self.accepts_text(id) {
-                    return NOT_ALLOWED;
+            Event::Text { .. } => match self.text_requirement(id) {
+                ValueRequirement::NotAllowed => NOT_ALLOWED,
+                ValueRequirement::AnyValue => {
+                    if let Some(known) = self.facts[id as usize].any_text_deriv {
+                        return known;
+                    }
+                    let result = self.deriv_uncached(id, event);
+                    self.facts[id as usize].any_text_deriv = Some(result);
+                    result
                 }
-                self.deriv_uncached(id, event)
-            }
+                ValueRequirement::CheckedValue => self.deriv_uncached(id, event),
+            },
         }
     }
 
