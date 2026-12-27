@@ -12,6 +12,10 @@ in the git history only.
 - **Memory:** it no longer grows with the document when elements keep bringing new mixes of
   optional attributes, new attribute names or new namespace declarations. Once the validator's
   tables take roughly 16 MB, it drops the patterns no open element needs.
+- **Compact syntax:** a datatype without parameters can have an exception, as in
+  `xsd:token - "x"`. That was a syntax error; it only worked after `{ … }`. An exception mixed with
+  another operator without parentheses, as in `string { … } - "x" | "y"`, is now the syntax error
+  the specification asks for.
 
 ## [0.2.10] - 2026-12-27
 
