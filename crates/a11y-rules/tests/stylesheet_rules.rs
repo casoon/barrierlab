@@ -208,6 +208,43 @@ fn corpus_reduced_motion_override() {
     assert!(verdicts(&check(CARD_BODY, &css), "motion/reduced-motion-ignored").is_empty());
 }
 
+/// Ein Wächter mit `*` schaltet ab, was er trifft — nicht die ganze Seite.
+#[test]
+fn star_in_a_guard_covers_only_what_it_matches() {
+    let body = r#"<main class="page"><div class="card">Card</div></main>
+                  <footer class="footer"><p>Text</p></footer>"#;
+    let count = |moving: &str, guard: &str| {
+        let css = format!(
+            "{moving} {{ animation: drift 1s infinite }}
+             @keyframes drift {{ to {{ transform: translateX(9px) }} }}
+             @media (prefers-reduced-motion: reduce) {{ {guard} {{ animation: none }} }}"
+        );
+        verdicts(&check(body, &css), "motion/reduced-motion-ignored").len()
+    };
+    for (moving, guard) in [
+        (".card", ".footer *"),
+        (".card", r#"[class*="foot"]"#),
+        (".card", "*::before"),
+        (".card::after", ".page *::before"),
+    ] {
+        assert_eq!(count(moving, guard), 1, "{moving} / {guard}");
+    }
+    for (moving, guard) in [
+        (".card", "*"),
+        (".card", ".page *"),
+        (".card", "body *"),
+        (".card", "*:not(.keep)"),
+        (".card", r#"[class*="car"]"#),
+        (".card:hover", ".page *"),
+        (".card::after", "*"),
+        (".card::after", "*::after"),
+        (".card::after", ".page *::after"),
+        (".card:after", ".page *::after"),
+    ] {
+        assert_eq!(count(moving, guard), 0, "{moving} / {guard}");
+    }
+}
+
 #[test]
 fn display_none_under_reduced_motion_switches_the_animation_off() {
     let css = format!(

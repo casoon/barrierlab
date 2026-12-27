@@ -22,7 +22,7 @@ use crate::visibility::Scope;
 
 pub(crate) use aria::VALID_ROLES;
 pub(crate) use document::is_plausible_lang;
-pub(crate) use focus::per_tab_reachable;
+pub use focus::per_tab_reachable;
 pub(crate) use headings::{Naming, labelledby};
 pub(crate) use landmarks::is_document_wide;
 

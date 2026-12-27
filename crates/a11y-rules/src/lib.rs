@@ -76,6 +76,7 @@ pub use catalogue::{catalogue, meta_for, primary_wcag_of, wcag_level_of};
 pub use locale::Locale;
 use locale::pick;
 pub use registry::{Meta, RenderingRule, SemanticsRule, StructureRule, StylesheetRule};
+pub use structure::per_tab_reachable;
 pub use visibility::Scope;
 use visibility::{Hidden, Visibility};
 

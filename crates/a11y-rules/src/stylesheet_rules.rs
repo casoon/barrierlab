@@ -551,14 +551,7 @@ const NEUTRALISED_UNTIL_MS: f64 = 50.0;
 /// Dokument kein Element (`style-cascade`).
 fn originating_element(s: &str) -> String {
     let t = s.trim();
-    let lower = t.to_ascii_lowercase();
-    let cut = lower.find("::").or_else(|| {
-        [":before", ":after", ":first-line", ":first-letter"]
-            .iter()
-            .filter_map(|p| lower.rfind(p))
-            .min()
-    });
-    match cut {
+    match pseudo_element_at(t) {
         Some(i) => {
             let base = t[..i].trim_end();
             if base.is_empty() || base.ends_with(['>', '+', '~']) {
@@ -569,6 +562,22 @@ fn originating_element(s: &str) -> String {
         }
         None => t.to_string(),
     }
+}
+
+/// Wo in einem Selektor das Pseudo-Element beginnt.
+fn pseudo_element_at(s: &str) -> Option<usize> {
+    let lower = s.to_ascii_lowercase();
+    lower.find("::").or_else(|| {
+        [":before", ":after", ":first-line", ":first-letter"]
+            .iter()
+            .filter_map(|p| lower.rfind(p))
+            .min()
+    })
+}
+
+/// Der Name des Pseudo-Elements (`before`), auf das ein Selektor zielt.
+fn pseudo_element(s: &str) -> Option<String> {
+    pseudo_element_at(s).map(|i| s[i..].trim_start_matches(':').trim().to_ascii_lowercase())
 }
 
 fn selector_parts(s: &str) -> String {
@@ -654,7 +663,18 @@ pub(crate) fn reduced_motion_ignored<D: Document>(
             .filter(|(_, a, u)| if animation { *a } else { *u })
             .flat_map(|(sel, _, _)| sel)
             .collect();
-        if guards.iter().any(|x| x.contains('*') || **x == s) {
+        // Ein Wächter mit `*` gilt für das, was er trifft: `*` für die ganze
+        // Seite, `.footer *` oder `[class*="foot"]` nur für ihren Teil. Einer
+        // auf ein Pseudo-Element (`*::before`) schaltet nur dieses ab.
+        let pseudo = pseudo_element(selector);
+        let (wide, plain): (Vec<&String>, Vec<&String>) =
+            guards.into_iter().partition(|g| g.contains('*'));
+        let wide: Vec<String> = wide
+            .into_iter()
+            .filter(|g| pseudo_element(g).is_none_or(|p| Some(p) == pseudo))
+            .map(|g| originating_element(g))
+            .collect();
+        if plain.iter().any(|g| **g == s) || wide.iter().any(|g| g == "*") {
             return true;
         }
         // Ein Wächter, der das Element über eine andere seiner Klassen trifft
@@ -662,25 +682,30 @@ pub(crate) fn reduced_motion_ignored<D: Document>(
         // nach Selektortext (casoon/astro-post-audit#151). Jedes getroffene
         // Element muss einen Wächter haben, sonst bleibt es bei der Meldung.
         let moving = Selector::parse(&originating_element(selector));
-        let guards: Vec<Selector> = guards
+        let guards: Vec<Selector> = wide
             .iter()
-            .filter(|g| !g.contains(':'))
+            .chain(plain.into_iter().filter(|g| !g.contains(':')))
             .map(|g| Selector::parse(g))
             .collect();
-        let mut any = false;
-        for n in elements(doc) {
-            if moving.matches(n, Mode::Resting) != Match::Yes {
-                continue;
+        let guarded = |guards: &[Selector], mode: Mode| {
+            let mut any = false;
+            for n in elements(doc) {
+                if moving.matches(n, mode) != Match::Yes {
+                    continue;
+                }
+                any = true;
+                if !guards
+                    .iter()
+                    .any(|g| g.matches(n, Mode::Resting) == Match::Yes)
+                {
+                    return false;
+                }
             }
-            any = true;
-            if !guards
-                .iter()
-                .any(|g| g.matches(n, Mode::Resting) == Match::Yes)
-            {
-                return false;
-            }
-        }
-        any
+            any
+        };
+        // Bewegung in einem Zustand (`.card:hover`) deckt nur ein Wächter
+        // mit `*` ab, der das Element ohnehin trifft.
+        guarded(&guards, Mode::Resting) || guarded(&guards[..wide.len()], Mode::Possible)
     };
 
     let mut evidences: Vec<(String, Option<String>)> = Vec::new();

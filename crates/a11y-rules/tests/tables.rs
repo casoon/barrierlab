@@ -107,6 +107,39 @@ fn corpus_table_headers_no_data() {
     );
 }
 
+/// HTML, „algorithm for ending a row group": Ein `rowspan`, das über den
+/// `<thead>` hinausragt, verschiebt die Zellen des `<tbody>` nicht.
+#[test]
+fn rowspan_past_its_row_group_does_not_shift_the_next_group() {
+    for head in [
+        r#"<tr><th scope="col" rowspan="2">A</th><th scope="col">B</th><th scope="col">C</th></tr>"#,
+        r#"<tr><th scope="col" rowspan="65534">A</th><th scope="colgroup" colspan="2">G</th></tr>
+           <tr><th scope="col">B</th><th scope="col">C</th></tr>"#,
+    ] {
+        let doc = body(&format!(
+            "<table><thead>{head}</thead>\
+             <tbody><tr><td>1</td><td>2</td><td>3</td></tr></tbody></table>"
+        ));
+        let r = run(&doc);
+        assert!(
+            findings_at(&doc, &r, "tables/header-without-data").is_empty(),
+            "{head}"
+        );
+    }
+}
+
+/// Die größten Spannen, die HTML zulässt, belegen nur die vorhandenen Zeilen:
+/// Ohne die Begrenzung bräuchte diese Tabelle rund 50 GB.
+#[test]
+fn largest_spans_only_cover_existing_rows() {
+    let cells = r#"<td rowspan="65534" colspan="1000">1</td>"#.repeat(50);
+    let doc = body(&format!(
+        r#"<table><tr><th id="a" scope="row">A</th>{cells}</tr></table>"#
+    ));
+    let r = run(&doc);
+    assert!(findings_at(&doc, &r, "tables/header-without-data").is_empty());
+}
+
 /// auditmysite#654 und Korpus `table_grid_rows_unrendered`: Der Zeilenvorrat
 /// eines virtualisierten Grids steht im DOM, ist aber noch nicht dargestellt.
 /// Hier mit `hidden` statt `display: none` — Tier 1 kennt nur das Attribut;

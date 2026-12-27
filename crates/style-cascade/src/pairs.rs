@@ -232,15 +232,7 @@ pub fn compose_color_pairs(
             }
             if let Some(st) = &s.gradient {
                 let farben: Vec<Color> = st.iter().map(|s| s.composite_over(c)).collect();
-                let mitte = |a: u8, b: u8| ((u16::from(a) + u16::from(b)) / 2) as u8;
-                let mut proben = farben.clone();
-                proben.extend(farben.windows(2).map(|w| Color {
-                    r: mitte(w[0].r, w[1].r),
-                    g: mitte(w[0].g, w[1].g),
-                    b: mitte(w[0].b, w[1].b),
-                    a: 255,
-                }));
-                c = *proben.get(v)?;
+                c = *mit_mitten(farben).get(v)?;
             }
         }
         let (mut t, mut b) = (text.composite_over(c), c);
@@ -258,6 +250,23 @@ pub fn compose_color_pairs(
         halo,
         opacity: Some(opacity),
     })
+}
+
+/// Die deckenden Stufen eines Verlaufs, dahinter die Mitte je zweier
+/// benachbarter.
+pub(crate) fn mit_mitten(mut farben: Vec<Color>) -> Vec<Color> {
+    let mitte = |a: u8, b: u8| ((u16::from(a) + u16::from(b)) / 2) as u8;
+    let mitten: Vec<Color> = farben
+        .windows(2)
+        .map(|w| Color {
+            r: mitte(w[0].r, w[1].r),
+            g: mitte(w[0].g, w[1].g),
+            b: mitte(w[0].b, w[1].b),
+            a: 255,
+        })
+        .collect();
+    farben.extend(mitten);
+    farben
 }
 
 #[cfg(test)]

@@ -5,6 +5,10 @@ Alle nennenswerten Änderungen an `style-cascade` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Changed
+
+- **Kaskade:** Die Selektoren einer Stilregel teilen sich ihre Deklarationen, statt je eine Kopie zu halten.
+
 ## [0.5.1] - 2026-12-26
 
 ### Fixed

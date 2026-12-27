@@ -5,6 +5,7 @@ use a11y_dom::{
     ColorPairs, ComputedStyle, Document, GeneratedImage, Layout, Node, NodeKind, Rect, Rendering,
     Semantics, ancestors,
 };
+use a11y_rules::per_tab_reachable;
 use accname::IdIndex;
 use html5_parser::Document as Html5Document;
 use style_cascade::{Cascade, Environment, FocusIndicator, Specified};
@@ -259,7 +260,7 @@ impl Rendering for Host<'_> {
             .map(|c| c.as_deref() == Some("pointer"));
         // Nur wo die Tabtaste hinkommt: die Kaskade wird dafür je Element ein
         // zweites Mal gerechnet.
-        let (focus_visible, focus_outline_removed) = if reachable_by_tab(node) {
+        let (focus_visible, focus_outline_removed) = if per_tab_reachable(node) {
             match self.cascade.focus_indicator(node) {
                 FocusIndicator::Shown => (Some(true), Some(false)),
                 FocusIndicator::Removed => (Some(false), Some(true)),
@@ -278,62 +279,4 @@ impl Rendering for Host<'_> {
             ..Layout::default()
         })
     }
-}
-
-/// Per Tab erreichbar, wie `a11y-rules` es für die Fokusregeln zählt: ein
-/// `tabindex` ab 0, sonst ein Link mit `href`, ein Feld, eine Schaltfläche,
-/// `summary`, `iframe`, `audio`/`video` mit `controls` oder ein editierbares
-/// Element; nie ein inaktives Formularfeld.
-fn reachable_by_tab<'a, N: Node<'a>>(n: N) -> bool {
-    if disabled_control(n) {
-        return false;
-    }
-    if let Some(t) = n
-        .attr("tabindex")
-        .and_then(|t| t.trim().parse::<i32>().ok())
-    {
-        return t >= 0;
-    }
-    let native = match n.local_name() {
-        "a" | "area" => n.has_attr("href"),
-        "input" => !n
-            .attr("type")
-            .is_some_and(|t| t.trim().eq_ignore_ascii_case("hidden")),
-        "button" | "select" | "textarea" | "summary" | "iframe" => true,
-        "audio" | "video" => n.has_attr("controls"),
-        _ => false,
-    };
-    native
-        || n.attr("contenteditable").is_some_and(|v| {
-            ["", "true", "plaintext-only"]
-                .iter()
-                .any(|s| v.eq_ignore_ascii_case(s))
-        })
-}
-
-/// HTML „actually disabled": `disabled` am Formularelement selbst oder an einem
-/// `fieldset` darüber, außer in dessen erster `legend`.
-fn disabled_control<'a, N: Node<'a>>(n: N) -> bool {
-    if !matches!(
-        n.local_name(),
-        "button" | "input" | "select" | "textarea" | "fieldset"
-    ) {
-        return false;
-    }
-    if n.has_attr("disabled") {
-        return true;
-    }
-    let mut child = n;
-    for a in ancestors(n) {
-        if a.is_element("fieldset")
-            && a.has_attr("disabled")
-            && a.children()
-                .find(|c| c.is_element("legend"))
-                .is_none_or(|legend| legend.id() != child.id())
-        {
-            return true;
-        }
-        child = a;
-    }
-    false
 }

@@ -9,7 +9,7 @@ use a11y_dom::{Color, ColorPairs, ComputedStyle, Node, NodeKind, ancestors};
 
 use crate::cascade::{Cascade, Declared, Fehler, Specified, uncached};
 use crate::color::{parse_color, teile_oberste_ebene};
-use crate::pairs::{PaintLayer, compose_color_pairs, gradient_stops, shadow_tokens};
+use crate::pairs::{PaintLayer, compose_color_pairs, gradient_stops, mit_mitten, shadow_tokens};
 use crate::value::{font_size_min_px, font_size_px, font_weight, laenge, tokens};
 
 /// SVG-Elemente, deren Inhalt nicht an seiner Stelle gemalt wird
@@ -765,20 +765,12 @@ impl Cascade {
                     .fold(c.composite_over(grund), |u, v| v.composite_over(u))
             })
             .collect();
-        let mut proben: Vec<f64> = farben.iter().map(|c| c.relative_luminance()).collect();
-        for w in farben.windows(2) {
-            let m = |a: u8, b: u8| ((u16::from(a) + u16::from(b)) / 2) as u8;
-            proben.push(
-                Color {
-                    r: m(w[0].r, w[1].r),
-                    g: m(w[0].g, w[1].g),
-                    b: m(w[0].b, w[1].b),
-                    a: 255,
-                }
-                .relative_luminance(),
-            );
-        }
-        Some(proben)
+        Some(
+            mit_mitten(farben)
+                .iter()
+                .map(|c| c.relative_luminance())
+                .collect(),
+        )
     }
 
     /// Die Farbpaare (Text, Hintergrund) hinter dem Text des Elements, wenn
@@ -980,16 +972,7 @@ impl Cascade {
                 if stufen.iter().any(|c| c.a != 255) {
                     return None;
                 }
-                let farben = stufen;
-                let mitte = |a: u8, b: u8| ((u16::from(a) + u16::from(b)) / 2) as u8;
-                let mut proben = farben.clone();
-                proben.extend(farben.windows(2).map(|w| Color {
-                    r: mitte(w[0].r, w[1].r),
-                    g: mitte(w[0].g, w[1].g),
-                    b: mitte(w[0].b, w[1].b),
-                    a: 255,
-                }));
-                Some(proben)
+                Some(mit_mitten(stufen))
             }
             None => unten.filter(|c| c.a == 255).map(|c| vec![c]),
         }
