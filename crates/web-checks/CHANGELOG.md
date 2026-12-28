@@ -5,6 +5,11 @@ Alle nennenswerten Änderungen an `web-checks` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Fixed
+
+- **robots:** `Crawl-delay` beendet keine Regelgruppe mehr (RFC 9309 2.2.4): Die `User-agent`-Zeilen davor und dahinter teilen sich die folgenden Regeln. Bisher galt der Bot vor dem `Crawl-delay` als nicht gesperrt; die Verzögerung selbst gilt weiter nur für ihn.
+- **robots:** Ein Byte Order Mark am Dateianfang wird überlesen. Bisher ging damit die erste Regelgruppe verloren, und `User-agent: *` mit `Disallow: /` galt als nicht gesperrt.
+
 ## [0.14.0] - 2026-12-25
 
 ### Added

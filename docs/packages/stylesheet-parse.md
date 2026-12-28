@@ -58,7 +58,8 @@ nested `@media` apply to the parent selector.
 property name; `Scoped` carries the rule's. The units are those of
 `a11y_report::SourcePosition`; LF, CRLF, CR and form feed end a line. Rules and declarations built
 by hand (`StyleRule::new`, `Declaration::new`) have `None`. The `&` rule made of declarations in a
-nested at-rule sits at its first declaration.
+nested at-rule sits at its first declaration. A leading U+FEFF is skipped as a byte order mark:
+lines and columns start behind it, byte offsets count it.
 
 `Stylesheet::source` is the name a host gives the sheet; `parse_stylesheet` leaves it empty.
 `StyleRule::source` overrides it for a rule from another file —

@@ -290,38 +290,45 @@ pub fn classify_bot(user_agent: &str) -> BotClass {
 
 /// Parst eine robots.txt.
 ///
-/// Unbekannte Direktiven werden übergangen, `Crawl-delay` gilt für die Agenten
-/// des laufenden Blocks. Ein Block endet erst mit dem `User-agent`, der auf
-/// eine Regel folgt; Leerzeilen beenden ihn nicht.
+/// Unbekannte Direktiven werden übergangen. Ein Block endet erst mit dem
+/// `User-agent`, der auf `Allow` oder `Disallow` folgt; Leerzeilen und andere
+/// Direktiven beenden ihn nicht (RFC 9309 2.1, 2.2.4).
+///
+/// Auch `Crawl-delay` trennt deshalb nicht: Die Agenten davor und dahinter
+/// teilen sich die folgenden Regeln. Die Verzögerung selbst gilt nur für die
+/// Agenten, die unmittelbar vor ihr stehen.
+///
+/// Ein U+FEFF am Anfang gilt als Byte Order Mark und wird überlesen.
 pub fn parse(text: &str) -> RobotsTxt {
     let mut robots = RobotsTxt::default();
-    let mut agents: Vec<String> = Vec::new();
+    let mut agents: Vec<(String, Option<u32>)> = Vec::new();
     let mut allows: Vec<String> = Vec::new();
     let mut disallows: Vec<String> = Vec::new();
-    let mut delay: Option<u32> = None;
+    // Ab hier stehen die Agenten, für die das nächste `Crawl-delay` gilt.
+    let mut delay_from = 0;
+    let mut saw_delay = false;
     let mut saw_rule = false;
 
-    let abschliessen = |agents: &mut Vec<String>,
+    let abschliessen = |agents: &mut Vec<(String, Option<u32>)>,
                         allows: &mut Vec<String>,
                         disallows: &mut Vec<String>,
-                        delay: &mut Option<u32>,
                         saw_rule: &mut bool,
                         groups: &mut Vec<Group>| {
-        for agent in agents.drain(..) {
+        for (agent, crawl_delay) in agents.drain(..) {
             groups.push(Group {
                 bot_class: classify_bot(&agent),
                 user_agent: agent,
                 allows: allows.clone(),
                 disallows: disallows.clone(),
-                crawl_delay: *delay,
+                crawl_delay,
             });
         }
         allows.clear();
         disallows.clear();
-        *delay = None;
         *saw_rule = false;
     };
 
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     for raw_line in text.lines() {
         let trimmed = raw_line.trim();
         // Weder Leer- noch Kommentarzeilen beenden eine Gruppe (RFC 9309 2.1).
@@ -345,13 +352,17 @@ pub fn parse(text: &str) -> RobotsTxt {
                         &mut agents,
                         &mut allows,
                         &mut disallows,
-                        &mut delay,
                         &mut saw_rule,
                         &mut robots.groups,
                     );
+                    delay_from = 0;
+                }
+                if saw_delay {
+                    delay_from = agents.len();
+                    saw_delay = false;
                 }
                 if !value.is_empty() {
-                    agents.push(value);
+                    agents.push((value, None));
                 }
             }
             "allow" => {
@@ -369,8 +380,11 @@ pub fn parse(text: &str) -> RobotsTxt {
             "sitemap" if !value.is_empty() => robots.sitemaps.push(value),
             "content-signal" if !value.is_empty() => robots.content_signals.push(value),
             "crawl-delay" => {
-                saw_rule = true;
-                delay = value.parse().ok();
+                let delay = value.parse().ok();
+                for (_, crawl_delay) in &mut agents[delay_from..] {
+                    *crawl_delay = delay;
+                }
+                saw_delay = true;
             }
             _ => {}
         }
@@ -380,7 +394,6 @@ pub fn parse(text: &str) -> RobotsTxt {
             &mut agents,
             &mut allows,
             &mut disallows,
-            &mut delay,
             &mut saw_rule,
             &mut robots.groups,
         );
@@ -572,6 +585,41 @@ mod tests {
         assert_eq!(robots.groups[0].crawl_delay, Some(10));
         assert_eq!(robots.sitemaps, ["https://example.com/sitemap.xml"]);
         assert_eq!(robots.crawl_delays(), [("*".to_string(), 10)]);
+    }
+
+    /// RFC 9309 2.2.4: Andere Direktiven beenden keine Gruppe. Googles
+    /// Dokumentation nennt genau diese Datei als eine Gruppe.
+    #[test]
+    fn crawl_delay_beendet_keine_gruppe() {
+        let robots = parse("user-agent: a\ncrawl-delay: 5\n\nuser-agent: b\ndisallow: /\n");
+        assert_eq!(robots.groups.len(), 2);
+        assert!(robots.groups.iter().all(Group::disallows_all));
+        assert_eq!(robots.crawl_delays(), [("a".to_string(), 5)]);
+    }
+
+    #[test]
+    fn crawl_delay_gilt_fuer_die_agenten_unmittelbar_davor() {
+        let robots = parse(
+            "User-agent: a\nUser-agent: b\nCrawl-delay: 5\nUser-agent: c\nDisallow: /x\nCrawl-delay: 10\n\n\
+             User-agent: d\nDisallow: /y\n\nUser-agent: e\nCrawl-delay: 2\nAllow: /\n",
+        );
+        let delays: Vec<_> = robots.groups.iter().map(|g| g.crawl_delay).collect();
+        assert_eq!(delays, [Some(5), Some(5), Some(10), None, Some(2)]);
+        assert_eq!(robots.groups[0].disallows, ["/x"]);
+        assert_eq!(robots.groups[3].disallows, ["/y"]);
+        assert!(
+            parse("Crawl-delay: 5\nUser-agent: a\nAllow: /\n")
+                .crawl_delays()
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn ein_byte_order_mark_am_anfang_zaehlt_nicht() {
+        let text = "User-agent: *\nDisallow: /\n";
+        let robots = parse(&format!("\u{feff}{text}"));
+        assert_eq!(robots, parse(text));
+        assert!(robots.wildcard_disallows_all());
     }
 
     #[test]

@@ -68,6 +68,8 @@ Downward: none. Upward: `html-conform` (L1), `a11y-static` (L2) and the optional
 - **`<selectedcontent>`:** option mirroring is implemented for ordinary parse-time use with
   simplifications (no `multiple` `<select>`, a practical rather than complete walk over
   `<optgroup>` nesting).
+- **One leading U+FEFF is skipped** as a byte order mark. Lines and columns start behind it, byte
+  offsets count it.
 - **Parse errors are a diagnosis, not a verdict.** They say where the input leaves the strict
   grammar. Whether a document is conformant is a question for `html-conform`.
 - **Read-only tree.** No serialization and no editing API; the tree is for walking.

@@ -29,6 +29,25 @@ fn line_column_and_offset_count_in_the_source_as_given() {
 }
 
 #[test]
+fn a_leading_byte_order_mark_is_not_content() {
+    let css = "\u{feff}@media print { .a { color: red } }\n.b { top: 0 }";
+    let sheet = parse_stylesheet(css);
+    assert_eq!(sheet, parse_stylesheet(css.trim_start_matches('\u{feff}')));
+    let rules = sheet.style_rules();
+    assert_eq!(rules[0].selectors, [".a"]);
+    assert_eq!(rules[0].context.media, ["print"]);
+    let (line, column, rest) = at(css, rules[0].position);
+    assert_eq!((line, column), (1, 16));
+    assert!(rest.starts_with(".a {"));
+    let (line, column, rest) = at(css, rules[1].position);
+    assert_eq!((line, column), (2, 1));
+    assert!(rest.starts_with(".b {"));
+
+    let sheet = parse_stylesheet("\u{feff}.a { top: 0 }");
+    assert_eq!(sheet.style_rules()[0].selectors, [".a"]);
+}
+
+#[test]
 fn nested_rules_and_at_rules_point_at_their_origin() {
     let css = ".a {\n  &:focus { outline: none }\n  @media print {\n    color: red;\n  }\n}\n@font-face { font-family: x }";
     let sheet = parse_stylesheet(css);

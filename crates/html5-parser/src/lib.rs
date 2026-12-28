@@ -55,8 +55,14 @@ pub struct ParseResult {
 /// always in document order regardless of which stage produced each
 /// entry (the two stages interleave: the tokenizer runs ahead of the
 /// tree builder token by token).
+///
+/// One leading U+FEFF is skipped as a byte order mark. By the letter of the
+/// spec that is the decoder's job (Encoding Standard, "UTF-8 decode"), but a
+/// `&str` read straight from a file still has it. Byte offsets keep counting
+/// from the start of `input`; line and column start behind the mark.
 pub fn parse(input: &str) -> ParseResult {
-    let mut tokenizer = Tokenizer::new(input);
+    let text = input.strip_prefix('\u{feff}').unwrap_or(input);
+    let mut tokenizer = Tokenizer::starting_at(text, input.len() - text.len());
     let mut tree_builder = TreeBuilder::new();
     while let Some(token) = tokenizer.next() {
         if let Some(state) = tree_builder.process_token(&token.kind, token.position) {
@@ -80,6 +86,38 @@ pub fn parse(input: &str) -> ParseResult {
 #[cfg(test)]
 mod tests {
     use super::parse;
+
+    #[test]
+    fn a_leading_byte_order_mark_is_not_content() {
+        let html = "<!DOCTYPE html><html><head><title>x</title></head><body>y</body></html>";
+        let marked = format!("\u{feff}{html}");
+        let (plain, with_mark) = (parse(html), parse(&marked));
+        assert_eq!(with_mark.errors, []);
+        let nodes = |document: &Document| {
+            let mut out = Vec::new();
+            let mut stack = vec![document.root()];
+            while let Some(id) = stack.pop() {
+                let node = document.node(id);
+                out.push((node.kind.clone(), node.position, node.end_position()));
+                stack.extend(document.children(id));
+            }
+            out
+        };
+        // Same tree, same lines and columns; only the byte offsets count the mark.
+        let shifted = |p: Option<crate::Position>| {
+            p.map(|p| crate::Position {
+                byte_offset: p.byte_offset + 3,
+                ..p
+            })
+        };
+        let expected: Vec<_> = nodes(&plain.document)
+            .into_iter()
+            .map(|(kind, start, end)| (kind, shifted(start), shifted(end)))
+            .collect();
+        assert_eq!(nodes(&with_mark.document), expected);
+        // Only one, and only at the start.
+        assert!(!parse(&format!("\u{feff}{marked}")).errors.is_empty());
+    }
 
     #[test]
     fn elements_carry_the_end_of_their_start_tag() {

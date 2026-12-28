@@ -264,6 +264,43 @@ fn corpus_link_in_text_block_context_auditmysite_710() {
     );
 }
 
+/// `logout-link` steht so in html-conforms Korpus
+/// (`html/elements/html/lang-detection/code-heavy-page-isvalid.html`).
+#[test]
+fn only_the_word_logo_marks_a_logo_link() {
+    let reported = |class: &str| {
+        let body = format!(
+            r#"<main class="{class}"><p>Read more about this in our <a id="x" href="/a">annual report</a> before you decide.</p></main>"#
+        );
+        let (doc, r) = check(&body, true);
+        !findings_at(&doc, &r, "color/link-indistinct").is_empty()
+    };
+    for class in [
+        "logout-link",
+        "DialogOverlay",
+        "dialogOpen",
+        "blogOverview",
+        "dialogoverlay",
+    ] {
+        assert!(reported(class), "{class}");
+    }
+    for class in [
+        "logo",
+        "site-logo",
+        "banner_logo",
+        "textlogo",
+        "headerLogo",
+        "LogoLink",
+        "logoSmall",
+        "logo2",
+        "global-footer__logos-container",
+        "logotype",
+        "SITE_LOGO",
+    ] {
+        assert!(!reported(class), "{class}");
+    }
+}
+
 #[test]
 fn underline_or_weight_set_apart() {
     let body = r#"<p>Please read our <a id="u" href="/p" data-deco="underline">policy</a> and the

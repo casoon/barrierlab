@@ -586,7 +586,14 @@ pub(crate) struct Tokenizer {
 }
 
 impl Tokenizer {
+    #[cfg(test)]
     pub(crate) fn new(input: &str) -> Self {
+        Self::starting_at(input, 0)
+    }
+
+    /// `base`: how many bytes of the source precede `input`; every
+    /// `byte_offset` counts from the start of the source.
+    pub(crate) fn starting_at(input: &str, base: usize) -> Self {
         // §13.2.3.5 "Preprocessing the input stream": normalize CRLF and
         // lone CR to a single LF before tokenization. `byte_offset` tracks
         // the *original* input's byte offsets (not the normalized
@@ -613,7 +620,7 @@ impl Tokenizer {
             let position = Position {
                 line,
                 column,
-                byte_offset,
+                byte_offset: base + byte_offset,
             };
             let code = u32::from(emitted);
             if is_noncharacter(code) {
@@ -642,7 +649,7 @@ impl Tokenizer {
         positions.push(Position {
             line,
             column,
-            byte_offset: input.len(),
+            byte_offset: base + input.len(),
         });
 
         let origin = Position {
