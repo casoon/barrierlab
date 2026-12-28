@@ -1024,7 +1024,6 @@ fn findings_carry_wcag_criteria_and_a_location() {
     let id: u32 = f.location.node.as_ref().unwrap().parse().unwrap();
     let node = doc.get(a11y_dom::NodeId(id)).unwrap();
     assert_eq!(node.local_name(), "img");
-    let _ = elements(&doc).count();
 }
 
 // --- Die Zusicherung, die den Bericht auswertbar macht --------------------

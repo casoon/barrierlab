@@ -63,8 +63,6 @@ pub enum ParseError {
     ExpectedMediaInParens(Option<Token>),
     /// Expected an `<ident>` for `<mf-name>`.
     ExpectedMfName(Option<Token>),
-    /// Expected `:` between `<mf-name>` and `<mf-value>`.
-    ExpectedColon(Option<Token>),
     /// Expected an `<mf-value>` (`<number>`/`<dimension>`/`<ident>`/`<ratio>`).
     ExpectedMfValue(Option<Token>),
     /// A `<ratio>` (`<number> / <number>`) was malformed.
