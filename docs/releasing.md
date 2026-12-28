@@ -76,7 +76,9 @@ Nur für Pakete unter `packages/`. Veröffentlicht werden `@casoon/a11y-wasm`,
 `@casoon/visual-wasm` (Tag-Präfix `visual-wasm-npm-v`, Größenbudget 103 KiB gzip in
 `packages/visual-wasm/build.mjs`) und `@casoon/structured-data-wasm` (Tag-Präfix
 `structured-data-wasm-npm-v`, Größenbudget 76 KiB gzip in
-`packages/structured-data-wasm/build.mjs`) und `@casoon/a11y-browser` (Tag-Präfix
+`packages/structured-data-wasm/build.mjs`) und `@casoon/page-resources-wasm` (Tag-Präfix
+`page-resources-wasm-npm-v`, Größenbudget 24 KiB gzip in
+`packages/page-resources-wasm/build.mjs`) und `@casoon/a11y-browser` (Tag-Präfix
 `a11y-browser-npm-v`; reines TypeScript ohne eigenes WASM, `build.mjs` ruft `tsc` auf, der
 Workflow installiert dafür per pnpm, baut `a11y-wasm` und `visual-wasm` und lässt vorher die
 Tests laufen), sonst derselbe Ablauf, über

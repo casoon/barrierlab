@@ -39,6 +39,7 @@ repositories and pull the packages from crates.io and npm.
 | **L3** delivery | `a11y-wasm` (crate and npm `@casoon/a11y-wasm`) · `html-conform-wasm` (crate and npm `@casoon/html-conform-wasm`) · `visual-wasm` (crate and npm `@casoon/visual-wasm`) |
 
 `structured-data-wasm` (`@casoon/structured-data-wasm`) is released on npm only, not on crates.io.
+`page-resources-wasm` (`@casoon/page-resources-wasm`) is not released yet and will be on npm only.
 `@casoon/a11y-browser` is the TypeScript DOM collector for `a11y-wasm`.
 
 ## A first look
@@ -79,7 +80,7 @@ rule reference and releases.
 
 ## Status
 
-Actively developed. 25 of the 27 crates are on crates.io; five packages are on npm: four WebAssembly packages and
+Actively developed. 25 of the 28 crates are on crates.io; five packages are on npm: four WebAssembly packages and
 `@casoon/a11y-browser`.
 The rules of the visual audit suite are calibrated against 24 real pages. Issues are welcome
 and collected.

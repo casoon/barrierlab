@@ -28,6 +28,8 @@ importers:
 
   packages/html-conform-wasm: {}
 
+  packages/page-resources-wasm: {}
+
   packages/structured-data-wasm: {}
 
   packages/visual-wasm: {}
