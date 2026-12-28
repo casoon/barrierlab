@@ -282,16 +282,23 @@ pub struct Context<'a> {
 /// Parst ein Stylesheet (CSS Syntax Level 3 §5.3.3 „parse a stylesheet").
 /// Scheitert nie; was nicht zu lesen ist, fällt nach den Regeln der
 /// Spezifikation weg.
+///
+/// Ein U+FEFF am Anfang gilt als Byte Order Mark und zählt nicht zum Inhalt.
+/// Streng genommen entfernt es schon das Dekodieren (CSS Syntax §3.2), in
+/// einem unverändert von der Platte gelesenen `&str` steht es aber noch.
+/// Zeile und Spalte beginnen dahinter, der Byte-Versatz zählt es mit.
 pub fn parse_stylesheet(css: &str) -> Stylesheet {
+    let text = css.strip_prefix('\u{feff}').unwrap_or(css);
+    let bom = css.len() - text.len();
     let mut toks = Vec::new();
     let mut positions = Vec::new();
     let mut at = Position {
         line: 1,
         column: 1,
-        byte_offset: 0,
+        byte_offset: bom,
     };
-    for (token, range) in tokenize_with_spans(css) {
-        advance(&mut at, css, range.start);
+    for (token, range) in tokenize_with_spans(text) {
+        advance(&mut at, css, bom + range.start);
         toks.push(token);
         positions.push(at);
     }

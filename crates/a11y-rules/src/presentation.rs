@@ -229,11 +229,26 @@ fn in_navigation<'a, N: Node<'a>>(n: N) -> bool {
 fn is_logo<'a, N: Node<'a>>(n: N) -> bool {
     descendants(n).any(|d| matches!(d.local_name(), "img" | "svg"))
         || ancestors(n).chain(std::iter::once(n)).any(|a| {
-            ["class", "id"].iter().any(|k| {
-                a.attr(k)
-                    .is_some_and(|v| v.to_ascii_lowercase().contains("logo"))
-            })
+            ["class", "id"]
+                .iter()
+                .any(|k| a.attr(k).is_some_and(names_logo))
         })
+}
+
+/// Steht in `v` das Wort „logo", auch als „logos", „logotype" oder „logotext"?
+///
+/// Zusammengeschriebenes zählt (`textlogo`, `headerLogo`, `logoLink`), eine
+/// zufällige Buchstabenfolge nicht: `logout-link`, `DialogOverlay`,
+/// `blogOverview`. Bewusst knapp, das Größenbudget von `a11y-wasm` ist eng.
+fn names_logo(v: &str) -> bool {
+    let bytes = v.as_bytes();
+    bytes.windows(4).enumerate().any(|(i, word)| {
+        word.eq_ignore_ascii_case(b"logo")
+            // `logO`: Mit dem Großbuchstaben beginnt ein neues Wort.
+            && word[1] == word[3]
+            // Danach endet das Wort, oder es folgt `s` oder `t`.
+            && !matches!(bytes.get(i + 4), Some(b'a'..=b'r' | b'u'..=b'z'))
+    })
 }
 
 /// Die Stilwerte, die ein Link und sein Elternelement zum Vergleich brauchen.

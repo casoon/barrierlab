@@ -5,6 +5,10 @@ Alle nennenswerten Änderungen an `stylesheet-parse` stehen hier. Das Format fol
 
 ## [Unreleased]
 
+### Fixed
+
+- **Byte Order Mark:** Ein U+FEFF am Anfang des Stylesheets wird überlesen. Bisher wurde es Teil des ersten Selektors, und ein `@media` an erster Stelle verlor seine Bedingung. Zeile und Spalte beginnen dahinter, der Byte-Versatz zählt es mit.
+
 ## [0.2.0] - 2026-12-25
 
 ### Breaking

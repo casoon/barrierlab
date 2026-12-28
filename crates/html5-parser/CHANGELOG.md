@@ -7,6 +7,12 @@ in the git history only.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Byte order mark:** `parse` skips one leading U+FEFF. It used to be read as text, which opened the
+  body before the doctype and reported parse errors for a correct document. Lines and columns start
+  behind the mark, byte offsets still count it.
+
 ## [0.5.2] - 2026-12-25
 
 ### Added

@@ -19,6 +19,7 @@ abweichen, steht je Schritt in
 - **Tabellen:** Ein `rowspan`, das über seine Zeilengruppe hinausragt (`<th scope="col" rowspan="2">` in einem einzeiligen `<thead>`), verschiebt die Zellen der nächsten Gruppe nicht mehr; `tables/header-without-data` meldete dort eine Spaltenüberschrift mit Daten als Verstoß.
 - **Tabellen:** Sehr große Werte für `rowspan` belegen keinen Speicher mehr für Zeilen, die es nicht gibt; eine einzige Zelle konnte rund 1 GB kosten.
 - **Bewegung:** Eine Abschaltung unter `prefers-reduced-motion: reduce` mit `*` im Selektor gilt nur noch für das, was sie trifft. `.footer *` oder `[class*="foot"]` unterdrückten `motion/reduced-motion-ignored` für die ganze Seite.
+- **Links:** `color/link-indistinct` überspringt Links als Logo nur noch, wenn in `class` oder `id` das Wort „logo“ steht. Bisher genügte die Buchstabenfolge, sodass Links unter `logout-link`, `DialogOverlay` oder `blogOverview` ungeprüft blieben.
 
 ## [0.32.1] - 2026-12-27
 
