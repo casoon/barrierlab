@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "type": "flow",
   "title": "The crates and their dependencies",
-  "description": "An arrow leads from a crate to the one that uses it; indirect dependencies are left out. Dependencies only point down, from L0 to L3, and form no cycle within a layer: html-conform builds on six parsers and engines, a11y-rules on a11y-dom, a11y-report, stylesheet-parse and style-cascade, a11y-static and a11y-wasm bring a11y-rules and accname to a page source and to the browser. The visual audit suite is pixel-diff, visual-evidence, visual-audit and audit-score, with visual-wasm as its browser package: visual-audit builds on a11y-rules and pixel-diff, audit-score on a11y-report. structured-data-wasm brings web-checks to the browser; a11y-perception stands alone.",
+  "description": "An arrow leads from a crate to the one that uses it; indirect dependencies are left out. Dependencies only point down, from L0 to L3, and form no cycle within a layer: html-conform builds on six parsers and engines, a11y-rules on a11y-dom, a11y-report, stylesheet-parse and style-cascade, a11y-static and a11y-wasm bring a11y-rules and accname to a page source and to the browser. The visual audit suite is pixel-diff, visual-evidence, visual-audit and audit-score, with visual-wasm as its browser package: visual-audit builds on a11y-rules and pixel-diff, audit-score on a11y-report. structured-data-wasm and page-resources-wasm bring web-checks to the browser; a11y-perception stands alone.",
   "source": "[dependencies] of the crate manifests in crates/*/Cargo.toml",
   "width": 1448,
   "height": 1340,
@@ -163,6 +163,12 @@
         "label": "structured-data-wasm",
         "sublabel": "WebAssembly, npm",
         "lane": "l3"
+      },
+      {
+        "id": "page_resources_wasm",
+        "label": "page-resources-wasm",
+        "sublabel": "WebAssembly, npm",
+        "lane": "l3"
       }
     ],
     "edges": [
@@ -285,6 +291,10 @@
       {
         "from": "web_checks",
         "to": "structured_data_wasm"
+      },
+      {
+        "from": "web_checks",
+        "to": "page_resources_wasm"
       }
     ],
     "orientation": "landscape",

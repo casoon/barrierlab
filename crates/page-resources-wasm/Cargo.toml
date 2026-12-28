@@ -1,0 +1,27 @@
+[package]
+name = "page-resources-wasm"
+version = "0.1.0"
+# Nur auf npm, nicht auf crates.io (docs/releasing.md), wie structured-data-wasm.
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+description = "WASM boundary for the third-party and render-blocking checks of web-checks: classify resource URLs and head elements in the browser."
+categories = ["web-programming", "wasm"]
+keywords = ["third-party", "render-blocking", "performance", "wasm", "webassembly"]
+readme = "README.md"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde = { workspace = true }
+serde-wasm-bindgen = "0.6"
+wasm-bindgen = "0.2"
+web-checks = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

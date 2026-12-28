@@ -168,6 +168,11 @@ jobs:
       - run: node packages/structured-data-wasm/build.mjs
       - run: npm test
         working-directory: packages/structured-data-wasm
+      # Groessenbudget (24 KiB gzip) und Tests des Pakets page-resources-wasm:
+      # build.mjs bricht bei Ueberschreitung ab.
+      - run: node packages/page-resources-wasm/build.mjs
+      - run: npm test
+        working-directory: packages/page-resources-wasm
       # Groesse und Speicher des Moduls gegen die eingecheckte Baseline
       # (peakmark.toml, peakmark.baseline.json); alle drei Module muessen
       # vorher gebaut sein. Das Binary kommt aus dem

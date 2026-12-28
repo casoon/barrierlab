@@ -32,6 +32,7 @@ members = [
     "crates/html-conform-wasm",
     "crates/visual-wasm",
     "crates/structured-data-wasm",
+    "crates/page-resources-wasm",
 ]
 # Eigene Workspaces, die vor dem Umzug schon getrennt waren: Fuzz-Ziele, das
 # xtask-Hilfsprogramm und der Beispielgenerator.

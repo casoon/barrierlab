@@ -1,0 +1,41 @@
+{
+  "name": "@casoon/page-resources-wasm",
+  "version": "0.1.0",
+  "description": "Page resource checks as WebAssembly: name the third-party provider and category of a URL, and tell whether a head script or stylesheet blocks rendering.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "third-party",
+    "render-blocking",
+    "performance",
+    "webassembly"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/casoon/barrierlab.git",
+    "directory": "packages/page-resources-wasm"
+  },
+  "homepage": "https://casoon.github.io/barrierlab",
+  "bugs": "https://github.com/casoon/barrierlab/issues",
+  "types": "./pkg/page_resources_wasm.d.ts",
+  "exports": {
+    ".": {
+      "types": "./pkg/page_resources_wasm.d.ts",
+      "default": "./pkg/page_resources_wasm.js"
+    },
+    "./page_resources_wasm_bg.wasm": "./pkg/page_resources_wasm_bg.wasm"
+  },
+  "files": [
+    "pkg/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test",
+    "prepublishOnly": "node build.mjs"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}
