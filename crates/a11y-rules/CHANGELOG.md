@@ -10,6 +10,8 @@ abweichen, steht je Schritt in
 
 ## [Unreleased]
 
+## [0.32.2] - 2026-12-29
+
 ### Added
 
 - **Fokus:** `per_tab_reachable` ist öffentlich: ob die Tabtaste ein Element erreicht, entscheidet ein Host damit so wie die Regeln.

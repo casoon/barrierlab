@@ -4,6 +4,12 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unreleased]
 
+## [0.19.2] - 2026-12-29
+
+### Changed
+
+- **Regeln:** Stand von `a11y-rules` 0.32.2: `tables/header-without-data` meldet bei überstehendem `rowspan` nicht mehr falsch; `color/link-indistinct` prüft auch Links unter Klassen wie `logout-link` oder `DialogOverlay`, `motion/reduced-motion-ignored` auch Seiten mit einer Abschaltung wie `.footer *`.
+
 ## [0.19.1] - 2026-12-27
 
 ### Changed

@@ -5,6 +5,17 @@ Alle nennenswerten Änderungen an `a11y-static` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-29
+
+### Changed
+
+- **Fokus:** Ob die Tabtaste ein Element erreicht, entscheidet `per_tab_reachable` aus `a11y-rules` 0.32.2 statt einer eigenen Kopie.
+
+### Fixed
+
+- **Regeln:** Stand von `a11y-rules` 0.32.2, mit weniger Fehlalarmen bei `tables/header-without-data` und bisher übersehenen Befunden bei `motion/reduced-motion-ignored` und `color/link-indistinct`.
+- **Byte Order Mark:** Ein U+FEFF am Anfang von HTML oder Stylesheet zählt nicht mehr zum Inhalt (`html5-parser` 0.5.3, `stylesheet-parse` 0.2.1).
+
 ## [0.7.0] - 2026-12-25
 
 ### Breaking
