@@ -6,6 +6,14 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [0.10.3] - 2026-12-29
+
+### Changed
+
+- **Schema:** built on `relax-ng` 0.2.12, which no longer overlooks a missing attribute where the
+  schema offers an element in its place. The built-in schemas lose the definitions nothing refers to
+  and are about 3 KB smaller. The findings on the vnu corpus stay the same (casoon/barrierlab#412).
+
 ## [0.10.2] - 2026-12-29
 
 ### Changed
