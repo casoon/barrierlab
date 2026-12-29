@@ -7,7 +7,7 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 ### Changed
 
 - **Regeln:** Fünf neue Regeln aus `a11y-rules`: `headings/visual-only` (nur mit `withRendering`), `lists/visual-only`, `tables/header-empty`, `forms/label-multiple` und `images/alt-empty-with-title`; `label-in-name/mismatch` vergleicht an Wortgrenzen (casoon/barrierlab#408).
-- **Größe:** Jede Regel steht nur noch einmal im Artefakt statt je einmal für Läufe mit und ohne `withRendering`. Berichte ändern sich dadurch nicht.
+- **Größe:** Jede Regel steht nur noch einmal im Artefakt statt je einmal für Läufe mit und ohne `withRendering`, und die Routinen für Kommazahlen und Kleinschreibung sind kleiner. Berichte ändern sich dadurch nicht.
 
 ## [0.19.1] - 2026-12-27
 

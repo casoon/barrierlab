@@ -217,7 +217,7 @@ fn label<'a, N: Node<'a>>(n: N, labels: &HashMap<ScopedId, Vec<N>>) -> String {
             s.push_str(&subtree_text(*l));
         }
     }
-    s.to_lowercase()
+    crate::names::lower(&s)
 }
 
 fn is_switch<'a, N: Node<'a>>(n: N) -> bool {

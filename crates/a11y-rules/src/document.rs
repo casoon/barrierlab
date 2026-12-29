@@ -233,7 +233,7 @@ pub(crate) fn part_unmarked<D: Document>(doc: &D, locale: Locale, out: &mut Vec<
         let words: Vec<String> = text
             .split(|c: char| !c.is_alphabetic())
             .filter(|w| !w.is_empty())
-            .map(str::to_lowercase)
+            .map(crate::names::lower)
             .collect();
         if text.chars().count() < 100 || words.len() < 16 {
             continue;

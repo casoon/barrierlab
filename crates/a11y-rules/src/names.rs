@@ -544,6 +544,24 @@ const NAME_FROM_CONTENT: &[&str] = &[
     "treeitem",
 ];
 
+/// Wie `str::to_lowercase`, auch beim griechischen Σ am Wortende („ΟΔΟΣ" →
+/// „οδος"). Die Standardfunktion bringt dafür eigene Unicode-Tabellen in
+/// `a11y-wasm`; hier entscheiden die Nachbarbuchstaben.
+pub(crate) fn lower(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut in_word = false;
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == 'Σ' && in_word && !chars.peek().is_some_and(|n| n.is_alphabetic()) {
+            out.push('ς');
+        } else {
+            out.extend(c.to_lowercase());
+        }
+        in_word = c.is_alphabetic();
+    }
+    out
+}
+
 /// Kleinbuchstaben, Buchstaben und Ziffern nach Unicode, alles andere fällt
 /// weg — auch die Leerzeichen. So stört weder Satzzeichen noch die fehlende
 /// Trennung zwischen Blockelementen („A.B" statt „A. B", auditmysite#513).
@@ -668,7 +686,7 @@ pub(crate) fn label_in_name<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec
         let words = |t: &str| -> Vec<String> {
             t.split(|c: char| !c.is_alphanumeric())
                 .filter(|w| !w.is_empty())
-                .map(str::to_lowercase)
+                .map(lower)
                 .collect()
         };
         let in_names = words(&name);
@@ -702,5 +720,27 @@ pub(crate) fn label_in_name<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec
                 .with_wcag(["2.5.3"])
                 .at(at(n.id())),
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::lower;
+
+    #[test]
+    fn lower_matches_the_standard_library() {
+        for s in [
+            "Weiter zum INHALT",
+            "ÄÖÜ ß ẞ",
+            "İstanbul",
+            "ΟΔΟΣ ΣΟΦΟΣ, ΟΡΟΣ",
+            "Σ",
+            "ΑΣ1 Σας",
+            "МЕНЮ",
+            "日本語 ABC",
+            "",
+        ] {
+            assert_eq!(lower(s), s.to_lowercase(), "{s}");
+        }
     }
 }
