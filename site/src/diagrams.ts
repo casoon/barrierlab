@@ -20,7 +20,7 @@ export interface DiagramOptions {
    */
   format?: 'html' | 'svg';
   /**
-   * Also render a portrait version of a flow chart for narrow screens (≤ 640 px). `spec` names
+   * Also render a version for narrow screens (≤ 640 px); a flow chart turns portrait. `spec` names
    * a separate, condensed specification in site/diagrams/ for when the full chart does not fit.
    */
   narrow?: { width: number; height: number; spec?: string };
@@ -32,7 +32,7 @@ export interface DiagramOptions {
 }
 
 const de = specs['../diagrams/de.json'] as unknown as Record<string, string>;
-const TRANSLATED = new Set(['title', 'description', 'label', 'sublabel']);
+const TRANSLATED = new Set(['title', 'description', 'label', 'sublabel', 'categories', 'name', 'group']);
 
 /** A copy of `spec` with every visible string looked up in de.json; unknown strings stay. */
 function translate(value: unknown, key = ''): unknown {
@@ -75,7 +75,7 @@ export function diagram(name: string, options: DiagramOptions = {}): string {
   const portrait = {
     ...base,
     ...size,
-    flow: { ...(base.flow as Spec), orientation: 'portrait' },
+    ...(base.type === 'flow' && { flow: { ...(base.flow as Spec), orientation: 'portrait' } }),
   };
   return `${SURFACE_STYLE}<div class="cl-wide">${variants(spec, name)}</div><div class="cl-narrow">${variants(portrait, `${name}-narrow`)}</div>`;
 }

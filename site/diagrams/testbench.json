@@ -2,21 +2,59 @@
   "schemaVersion": 1,
   "type": "bar",
   "orientation": "horizontal",
-  "title": "Barriers reported as a failure, of 22 known ones",
-  "description": "Test bench of barrierlab.eu, measured 12 and 13 November 2026: practice pages with 22 known barriers. Lighthouse and Alfa report 10, QualWeb 9, axe-core, IBM Equal Access and barrierlab-cli 8, Pa11y with HTML_CodeSniffer 7, html-validate 5. barrierlab-cli and html-validate read the page without a browser; the others run in one.",
+  "stack": "normal",
+  "patterns": true,
+  "title": "Barriers flagged, of 22 known",
+  "description": "Test bench of barrierlab.eu: practice pages with 22 known barriers. Reported as a failure plus handed to a person: barrierlab-cli 10 plus 6, IBM Equal Access 8 plus 5, Alfa 10 plus 1, Lighthouse 10 plus 0, axe-core 8 plus 1, QualWeb 9 plus 0, Pa11y with HTML_CodeSniffer 7 plus 2, html-validate 5 plus 0. barrierlab-cli and html-validate read the page source without a browser; the others run in one. barrierlab-cli measured 28 December 2026, the others 12 November 2026.",
   "source": "barrierlab.eu/tools/coverage/",
   "width": 720,
-  "height": 320,
+  "height": 420,
   "showValues": true,
-  "valueAxis": { "title": "Barriers found", "max": 22 },
-  "data": [
-    { "label": "Lighthouse 13.6", "value": 10 },
-    { "label": "Alfa 0.84", "value": 10 },
-    { "label": "QualWeb 0.7", "value": 9 },
-    { "label": "axe-core 4.13", "value": 8 },
-    { "label": "IBM Equal Access 4.0", "value": 8 },
-    { "label": "barrierlab-cli 0.1", "value": 8 },
-    { "label": "Pa11y / HTML_CodeSniffer", "value": 7 },
-    { "label": "html-validate 11.21", "value": 5 }
+  "valueAxis": {
+    "title": "Barriers"
+  },
+  "categories": [
+    "barrierlab-cli, no browser",
+    "IBM Equal Access 4.0",
+    "Alfa 0.84",
+    "Lighthouse 13.6",
+    "axe-core 4.13",
+    "QualWeb 0.7",
+    "Pa11y / HTML_CodeSniffer",
+    "html-validate, no browser"
+  ],
+  "series": [
+    {
+      "name": "Reported as a failure",
+      "values": [
+        10,
+        8,
+        10,
+        10,
+        8,
+        9,
+        7,
+        5
+      ]
+    },
+    {
+      "name": "Handed to a person to check",
+      "values": [
+        6,
+        5,
+        1,
+        0,
+        1,
+        0,
+        2,
+        0
+      ]
+    }
+  ],
+  "references": [
+    {
+      "value": 22,
+      "label": "22"
+    }
   ]
 }
