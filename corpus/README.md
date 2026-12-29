@@ -41,4 +41,8 @@ Kennungen: `focus-visible`, `document-title`, `html-has-lang`, `video-caption`,
 `media-alt`, `keyboard-trap`, `html-content-model`, `modern-attribute-misuse`,
 `css-overflow-hidden`, `display/text-not-visible`, `display/text-media-visible`).
 Nicht übernommen: `audit_exclude_*` und `visual_reflow_*`. Hier entstanden sind
-`contrast_dimmed_*` und `motion_long_*`.
+`contrast_dimmed_*`, `motion_long_*` sowie `structure_visual_only`,
+`content_table_header_cells` und `names_beside_the_label` (eigene Seiten nach
+Fällen aus dem
+[accessibility-tool-audit](https://github.com/alphagov/accessibility-tool-audit)
+des GDS, casoon/barrierlab#408).

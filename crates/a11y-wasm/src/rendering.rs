@@ -50,6 +50,7 @@ fn farbe(gepackt: u32) -> Option<Color> {
 }
 
 /// Die Tier-3-Spalten, parallel zu den Arena-Indizes.
+#[derive(Default)]
 pub struct RenderingColumns {
     pub color: Vec<u32>,
     pub background: Vec<u32>,

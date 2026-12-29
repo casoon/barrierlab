@@ -191,12 +191,12 @@ pub(super) fn viewport_value<'c>(content: &'c str, key: &str) -> Option<&'c str>
 /// `device-width` und `device-height` 10, sonst die Zahl. Ein negativer oder
 /// nicht lesbarer Wert wird verworfen, als stünde er nicht da (ACT b4f0c3:
 /// `maximum-scale=-1` begrenzt nichts, `maximum-scale=yes` begrenzt auf 1).
-pub(super) fn scale_value(v: &str) -> Option<f32> {
+pub(super) fn scale_value(v: &str) -> Option<f64> {
     match v {
         "yes" => Some(1.0),
         "no" => Some(0.1),
         "device-width" | "device-height" => Some(10.0),
-        _ => v.parse::<f32>().ok().filter(|s| *s >= 0.0),
+        _ => v.parse::<f64>().ok().filter(|s| *s >= 0.0),
     }
 }
 

@@ -1,0 +1,53 @@
+{
+  "case": "names_beside_the_label",
+  "expectations": [
+    {
+      "rule_id": "images/alt-empty-with-title",
+      "selector": "img#titled",
+      "verdict": "needs_review",
+      "occurrences": 1
+    },
+    {
+      "rule_id": "images/alt-empty-with-title",
+      "selector": "img#decorative",
+      "verdict": "absent"
+    },
+    {
+      "rule_id": "forms/label-multiple",
+      "selector": "input#day",
+      "verdict": "needs_review",
+      "occurrences": 1
+    },
+    {
+      "rule_id": "forms/label-multiple",
+      "selector": "input#month",
+      "verdict": "absent"
+    },
+    {
+      "rule_id": "label-in-name/mismatch",
+      "selector": "a#part",
+      "verdict": "needs_review",
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
+    },
+    {
+      "rule_id": "label-in-name/mismatch",
+      "selector": "a#whole",
+      "verdict": "absent",
+      "requires": [
+        "tier:semantics"
+      ]
+    },
+    {
+      "rule_id": "forms/instructions-missing",
+      "selector": "input#day",
+      "verdict": "needs_review",
+      "occurrences": 1,
+      "requires": [
+        "tier:semantics"
+      ]
+    }
+  ]
+}

@@ -16,6 +16,7 @@ pub fn cases() -> Vec<Fall> {
     v.extend(instruction());
     v.extend(title_and_group_name());
     v.extend(links());
+    v.extend(multiple_labels());
     v
 }
 
@@ -428,5 +429,63 @@ fn links() -> Vec<Fall> {
         na(LM, r#"<p><a href="/a">A</a></p>"#, "Keine Navigation"),
         na(LM, r#"<nav hidden><a href="/a">A</a></nav>"#, "Nicht dargestellt")
             .variant("hidden-Attribut"),
+    ]
+}
+
+fn multiple_labels() -> Vec<Fall> {
+    const ID: &str = "forms/label-multiple";
+    vec![
+        review(
+            ID,
+            r#"<label for="d">Date of issue</label><p><label for="d">Day</label><input id="d"><label for="m">Month</label><input id="m"></p>"#,
+            "WCAG 3.3.2; HTML-AAM 1.0: beide Texte bilden den Namen; GDS accessibility-tool-audit „Two unique labels, but identical for= attributes“",
+        )
+        .count(1),
+        review(
+            ID,
+            r#"<label for="d">Ausgestellt</label><label>Tag <input id="d"></label>"#,
+            "HTML: umschließendes und verweisendes Label gelten beide",
+        )
+        .variant("umschlossen und verwiesen"),
+        negative(
+            ID,
+            r#"<label for="d">Day</label><input id="d"><label for="m">Month</label><input id="m">"#,
+            "WCAG 3.3.2, H44: ein Label je Feld",
+        ),
+        negative(
+            ID,
+            r#"<label for="d">Newsletter</label><input type="checkbox" id="d"><label for="d"><span></span></label>"#,
+            "Ein Label ohne Text zeichnet nur das Kästchen",
+        )
+        .variant("zweites Label leer"),
+        negative(
+            ID,
+            r#"<label for="d">Day <input id="d"></label>"#,
+            "Dasselbe Label umschließt und verweist",
+        )
+        .variant("ein Label, zwei Wege"),
+        negative(
+            ID,
+            r#"<label for="l">Land</label><label><select id="l"><option>DE</option></select></label>"#,
+            "Einträge des Feldes sind keine Beschriftung",
+        )
+        .variant("nur Optionen im Label"),
+        negative(
+            ID,
+            r#"<label for="d">Datum</label><label for="d">Tag</label><input id="d" aria-label="Tag der Ausstellung">"#,
+            "accname 1.2: aria-label geht den Labels vor",
+        )
+        .variant("aria-label"),
+        negative(
+            ID,
+            r#"<label for="d">Datum</label><label for="d" hidden>Tag</label><input id="d">"#,
+            "Ein verstecktes Label sieht niemand",
+        )
+        .variant("verstecktes Label"),
+        na(
+            ID,
+            r#"<p>Kein Feld</p>"#,
+            "Ohne Feld nicht anwendbar",
+        ),
     ]
 }

@@ -13,7 +13,10 @@
 
 use std::collections::HashMap;
 
-use a11y_dom::{Document, Node, NodeId, NodeKind, ScopedId, ancestors, elements, scoped_id};
+use a11y_dom::{
+    Document, Node, NodeId, NodeKind, ScopedId, ancestors, elements, scoped_id,
+    self_and_descendants,
+};
 use a11y_report::{Finding, Location, Severity};
 
 use crate::locale::{Locale, pick, tr};
@@ -476,6 +479,48 @@ pub(crate) fn header_without_data<D: Document>(doc: &D, locale: Locale, out: &mu
                     .with_severity(Severity::High)
                     .with_wcag(["1.3.1"])
                     .at(at(k.id())),
+            );
+        }
+    }
+}
+
+// --- tables/header-empty ----------------------------------------------------
+
+/// Eine Kopfzelle ohne Text, Namen oder Bedienelement. Keine Verletzung von
+/// 1.3.1: HTML streicht leere Zellen aus der Kopfzellenliste („Forming
+/// relationships between data cells and header cells"), es geht also keine
+/// Zuordnung verloren. Als Ecke über den Zeilenköpfen gehört sie in ein
+/// `<td>`; über einer Spalte fehlt vielleicht die Überschrift.
+pub(crate) fn header_empty<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
+    let filled = |n: D::N<'_>, a: &str| n.attr(a).is_some_and(|v| !v.trim().is_empty());
+    for t in elements(doc).filter(|n| is_table(*n)) {
+        for cell in cells(t).head {
+            let says_something = self_and_descendants(cell).any(|d| match d.kind() {
+                NodeKind::Text => !d.text().trim().is_empty(),
+                NodeKind::Element => {
+                    ["aria-label", "aria-labelledby", "title", "alt"]
+                        .iter()
+                        .any(|a| filled(d, a))
+                        || matches!(
+                            d.local_name(),
+                            "svg" | "input" | "button" | "select" | "object" | "canvas"
+                        )
+                }
+            });
+            if says_something {
+                continue;
+            }
+            out.push(
+                Finding::best_practice(
+                    "tables/header-empty",
+                    pick!(
+                        locale,
+                        "The header cell is empty.",
+                        "Die Kopfzelle ist leer.",
+                    ),
+                )
+                .with_severity(Severity::Low)
+                .at(at(cell.id())),
             );
         }
     }

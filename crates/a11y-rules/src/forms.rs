@@ -26,6 +26,7 @@ use a11y_dom::{
 use a11y_report::{Finding, Location, Severity};
 
 use crate::locale::{Locale, pick, tr};
+use crate::names::lower;
 use crate::structure::explicit_role;
 
 fn at(id: NodeId) -> Location {
@@ -410,7 +411,7 @@ fn is_submit<'a, N: Node<'a>>(n: N) -> bool {
     explicit_role(n) == Some("button")
         && (n.has_attr("data-submit")
             || n.attr("aria-label").is_some_and(|l| {
-                let l = l.to_lowercase();
+                let l = lower(l);
                 ["submit", "send", "search"].iter().any(|w| l.contains(w))
             }))
 }
@@ -584,7 +585,7 @@ const ADOPTION: &[&str] = &[
 ];
 
 fn info(text: &str) -> Option<usize> {
-    let text = text.to_lowercase();
+    let text = lower(text);
     if REPETITION.iter().any(|w| text.contains(w)) {
         return None;
     }
@@ -607,7 +608,7 @@ pub(crate) fn redundant_entry<D: Document>(doc: &D, locale: Locale, out: &mut Ve
         }
     }
     for form in elements(doc).filter(|n| n.is_element("form")) {
-        let form_text = subtree_text(form).to_lowercase();
+        let form_text = lower(&subtree_text(form));
         if ADOPTION.iter().any(|u| form_text.contains(u)) {
             continue;
         }
@@ -1302,9 +1303,9 @@ pub(crate) fn instructions<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<
         let Some(name) = doc.accessible_name(n).filter(|s| !s.trim().is_empty()) else {
             continue;
         };
-        let name = name.to_lowercase();
+        let name = lower(&name);
         let (description, open) = description(n, "aria-describedby", &ids);
-        let description = description.to_lowercase();
+        let description = lower(&description);
 
         if is_required(n)
             && !REQUIRED

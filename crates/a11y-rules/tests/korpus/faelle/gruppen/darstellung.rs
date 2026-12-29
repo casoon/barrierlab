@@ -40,6 +40,7 @@ pub fn cases() -> Vec<Fall> {
     v.extend(links());
     v.extend(scroll_area());
     v.extend(css_image());
+    v.extend(visual_headings());
     v
 }
 
@@ -701,5 +702,87 @@ fn css_image() -> Vec<Fall> {
             r#"<!DOCTYPE html><html lang="en" style="--unmeasured: css-images"><head><title>T</title></head><body><p>Text</p></body></html>"#,
             "docs/conventions.md: stylesheets not known is not passed",
         ),
+    ]
+}
+
+fn visual_headings() -> Vec<Fall> {
+    const ID: &str = "headings/visual-only";
+    vec![
+        review(
+            ID,
+            r#"<div style="font-size: 24px; font-weight: bold">Fake Heading</div><p>This paragraph is preceded by a div that is styled to look like a heading</p>"#,
+            "WCAG 1.3.1, F2 (Example 1); GDS accessibility-tool-audit „Text formatting used instead of an actual heading“",
+        )
+        .count(1),
+        review(
+            ID,
+            r#"<p style="font-size: 22.4px">Unsere Leistungen</p><p>Wir planen und bauen Häuser aus Holz.</p>"#,
+            "F2; Grenze: 1,4-fache Größe ohne Fettung",
+        )
+        .variant("Grenze: 1,4"),
+        review(
+            ID,
+            r#"<p style="font-size: 18.4px"><b>Unsere Leistungen</b></p><p>Wir planen und bauen Häuser aus Holz.</p>"#,
+            "F2; Grenze: fett und 1,15-fache Größe",
+        )
+        .variant("Grenze: fett und 1,15"),
+        negative(
+            ID,
+            r#"<p style="font-size: 22px">Unsere Leistungen</p><p>Wir planen und bauen Häuser aus Holz.</p>"#,
+            "Grenze: unter 1,4 ohne Fettung",
+        )
+        .variant("Grenze: 1,375"),
+        negative(
+            ID,
+            r#"<p><b>Unsere Leistungen</b></p><p>Wir planen und bauen Häuser aus Holz.</p>"#,
+            "Fett bei gleicher Größe ist auch Hervorhebung",
+        )
+        .variant("nur fett"),
+        negative(
+            ID,
+            r#"<p style="font-size: 24px">Wir planen seit 1950.</p><p>Und wir bauen Häuser aus Holz, in ganz Europa.</p>"#,
+            "Ein ganzer Satz ist ein Vorspann, kein Titel",
+        )
+        .variant("Vorspann"),
+        negative(
+            ID,
+            r#"<h2>Leistungen</h2><p style="font-size: 24px">Planung und Bau</p><p>Wir planen und bauen Häuser aus Holz.</p>"#,
+            "HTML „Subheadings, subtitles, alternative titles and taglines“: der Untertitel ist keine Überschrift",
+        )
+        .variant("Untertitel"),
+        negative(
+            ID,
+            r#"<p style="font-size: 24px"><a href="/l">Unsere Leistungen</a></p><p>Wir planen und bauen Häuser aus Holz.</p>"#,
+            "Ein Link ist als Link bestimmbar; ob er überschreibt, bleibt offen",
+        )
+        .variant("Link"),
+        negative(
+            ID,
+            r#"<p style="font-size: 24px">1.200</p><p>Kunden in ganz Europa</p>"#,
+            "Eine Kennzahl ohne Buchstaben",
+        )
+        .variant("Kennzahl"),
+        negative(
+            ID,
+            r#"<div style="font-size: 36px">≤ <span>48</span>h</div><p>Antwort auf jede Anfrage</p>"#,
+            "Kennzahl mit Einheit: überwiegend keine Buchstaben; casoon.de",
+        )
+        .variant("Kennzahl mit Einheit"),
+        negative(
+            ID,
+            r#"<h2 style="font-size: 24px">Leistungen</h2><p>Wir planen und bauen Häuser aus Holz.</p>"#,
+            "WCAG 1.3.1, H42: ausgezeichnet",
+        ),
+        na(
+            ID,
+            r#"<p>Nur ein Absatz</p>"#,
+            "Kein Text vor einem Absatz",
+        ),
+        not_run(
+            ID,
+            r#"<html lang="de" style="--unmeasured: style"><head><title>T</title></head><body><p>Unsere Leistungen</p><p>Wir planen und bauen Häuser aus Holz.</p></body></html>"#,
+            "Ohne Schriftgröße nicht zu entscheiden",
+        )
+        .variant("ohne Stile"),
     ]
 }

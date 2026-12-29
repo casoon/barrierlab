@@ -102,11 +102,7 @@ pub(crate) fn not_unique<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Fi
     let all: Vec<_> = landmarks_of(doc)
         .into_iter()
         .map(|(n, role)| {
-            let name = doc
-                .accessible_name(n)
-                .unwrap_or_default()
-                .trim()
-                .to_lowercase();
+            let name = crate::names::lower(doc.accessible_name(n).unwrap_or_default().trim());
             (n, role, name)
         })
         .collect();

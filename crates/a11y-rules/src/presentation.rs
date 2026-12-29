@@ -434,7 +434,7 @@ pub(crate) fn link_color_only<D: Rendering>(doc: &D, locale: Locale, out: &mut V
 /// Innenabstände lassen `scrollHeight` um ein paar Pixel über `clientHeight`
 /// hinausgehen, ohne dass es etwas zu scrollen gäbe; axe nimmt denselben
 /// Puffer.
-const SCROLL_BUFFER_PX: f32 = 13.0;
+const SCROLL_BUFFER_PX: f64 = 13.0;
 
 fn inert<'a, N: Node<'a>>(n: N) -> bool {
     std::iter::once(n)
@@ -468,6 +468,7 @@ pub(crate) fn scroll_area<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<F
             continue;
         };
         measured = true;
+        let overhang = f64::from(overhang);
         if overhang <= SCROLL_BUFFER_PX
             || !has_content(n)
             || inert(n)

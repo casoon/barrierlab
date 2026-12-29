@@ -164,7 +164,7 @@ pub(crate) fn location<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Findi
         n.attr("aria-current")
             .is_some_and(|v| v.trim().eq_ignore_ascii_case("page"))
             || n.attr("aria-label").is_some_and(|label| {
-                let name = label.trim().to_lowercase();
+                let name = crate::names::lower(label.trim());
                 name.contains("breadcrumb")
                     || (is_navigation(n)
                         && matches!(

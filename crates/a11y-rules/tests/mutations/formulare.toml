@@ -398,3 +398,49 @@ replace = '''
 '''
 test = "korpus"
 expect = "killed"
+
+[[mutation]]
+id = "forms/label-multiple"
+file = "src/structure/forms.rs"
+kind = "threshold"
+find = '''        if !aria_named && by_id + around > 1 {'''
+replace = '''        if !aria_named && by_id + around > 0 {'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "forms/label-multiple"
+file = "src/structure/forms.rs"
+kind = "drop-condition"
+find = '''        if !aria_named && by_id + around > 1 {'''
+replace = '''        if by_id + around > 1 {'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "forms/label-multiple"
+file = "src/structure/forms.rs"
+kind = "drop-condition"
+find = '''.is_some_and(|l| !l.has_attr("for") && labels_with_text(l))'''
+replace = '''.is_some_and(|l| labels_with_text(l))'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "forms/label-multiple"
+file = "src/structure/forms.rs"
+kind = "drop-condition"
+find = '''            && closest(t, "select").is_none()
+'''
+replace = ''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "forms/label-multiple"
+file = "src/structure/forms.rs"
+kind = "drop-condition"
+find = '''+= labels_with_text(l) as usize;'''
+replace = '''+= 1;'''
+test = "korpus"
+expect = "killed"

@@ -30,7 +30,7 @@ use a11y_report::{Finding, Location, Severity};
 use crate::locale::{Locale, de_text, pick, tr};
 use crate::not_run;
 use crate::registry::Meta;
-use crate::structure::per_tab_reachable;
+use crate::structure::{is_phrasing, per_tab_reachable};
 use crate::visibility::Scope;
 
 fn at(id: NodeId) -> Location {
@@ -217,7 +217,7 @@ fn label<'a, N: Node<'a>>(n: N, labels: &HashMap<ScopedId, Vec<N>>) -> String {
             s.push_str(&subtree_text(*l));
         }
     }
-    s.to_lowercase()
+    crate::names::lower(&s)
 }
 
 fn is_switch<'a, N: Node<'a>>(n: N) -> bool {
@@ -358,7 +358,9 @@ fn reflow<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
                 .is_some_and(|px| px > REFLOW_PX)
     });
     for n in hit {
-        let px = doc.layout(n).and_then(|l| l.min_width_px).unwrap_or(0.0);
+        // Ausgegeben als `f64`, wie überall in den Regeln: `f32` zöge das
+        // Formatieren ein zweites Mal in `a11y-wasm`.
+        let px = f64::from(doc.layout(n).and_then(|l| l.min_width_px).unwrap_or(0.0));
         out.push(
             Finding::review(
                 "reflow/min-width",
@@ -755,8 +757,8 @@ fn target_size<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
                      target for the spacing exception.",
                     "Das Ziel misst {:.0} × {:.0}px, unter 24 × 24px, und liegt für die \
                      Abstandsausnahme zu nah an einem anderen Ziel.",
-                    r.width,
-                    r.height
+                    f64::from(r.width),
+                    f64::from(r.height)
                 ),
             )
             .with_severity(Severity::Medium)
@@ -812,8 +814,8 @@ fn target_size_enhanced<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Fin
                      44 × 44px.",
                     "Das Ziel misst {:.0} × {:.0}px; die erhöhte Zielgröße (AAA) verlangt \
                      44 × 44px.",
-                    r.width,
-                    r.height
+                    f64::from(r.width),
+                    f64::from(r.height)
                 ),
             )
             .with_severity(Severity::Low)
@@ -893,7 +895,134 @@ fn focus_visible<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) 
     }
 }
 
-pub(crate) const METAS: [Meta; 8] = [
+/// Länger ist kein Titel, sondern ein Absatz.
+const HEADING_CHARS: usize = 80;
+
+/// Größe und Gewicht, die ein ganzer Text mindestens hat: das Kleinste über
+/// alle Elemente, die Text tragen. `None`, wenn der Host eines nicht misst.
+fn text_style<'d, D: Rendering>(doc: &'d D, n: D::N<'d>) -> Option<(f32, u16)> {
+    let mut least: Option<(f32, u16)> = None;
+    for t in descendants(n) {
+        if t.kind() != NodeKind::Text || t.text().trim().is_empty() {
+            continue;
+        }
+        let style = doc.computed_style(t.parent()?)?;
+        let (px, weight) = (style.font_size_px?, style.font_weight?);
+        least = Some(least.map_or((px, weight), |(p, w)| (p.min(px), w.min(weight))));
+    }
+    least
+}
+
+/// Ob ein `<p>` oder `<div>` von Form und Ort her ein Titel sein kann: kurzer
+/// Text ohne Satzende, nichts Bedienbares darin, nicht Teil von etwas, das
+/// schon benannt ist.
+fn may_be_heading<'a, N: Node<'a>>(n: N) -> bool {
+    if !(n.is_element("p") || n.is_element("div")) || n.has_attr("role") {
+        return false;
+    }
+    if !descendants(n).all(|d| {
+        d.kind() != NodeKind::Element
+            || d.is_element("br")
+            || (is_phrasing(d) && !matches!(d.local_name(), "a" | "img" | "svg"))
+    }) {
+        return false;
+    }
+    let text = subtree_text(n);
+    let text = text.trim();
+    text.chars().count() <= HEADING_CHARS
+        && {
+            // Eine Kennzahl („≤ 48 h", „ab 49 €") ist groß, überschreibt aber nichts.
+            let letters = text.chars().filter(|c| c.is_alphabetic()).count();
+            let shown = text.chars().filter(|c| !c.is_whitespace()).count();
+            letters * 2 > shown
+        }
+        && !text.ends_with(['.', ',', ';', ':', '…'])
+        && !ancestors(n).any(|a| {
+            a.attr("role") == Some("heading")
+                || matches!(
+                    a.local_name(),
+                    "h1" | "h2"
+                        | "h3"
+                        | "h4"
+                        | "h5"
+                        | "h6"
+                        | "hgroup"
+                        | "a"
+                        | "button"
+                        | "label"
+                        | "summary"
+                        | "legend"
+                        | "caption"
+                        | "th"
+                        | "figcaption"
+                        | "blockquote"
+                )
+        })
+}
+
+/// 1.3.1, F2: ein Absatz, der nur durch Schriftgröße und Gewicht eine
+/// Überschrift ist. Verglichen wird mit dem Absatz direkt danach: mindestens
+/// 1,4-mal so groß, oder fetter und 1,15-mal so groß. Allein fett bei gleicher
+/// Größe genügt nicht, das ist auch Hervorhebung. Eine Zeile direkt nach einer
+/// Überschrift ist deren Untertitel (HTML, „Subheadings, subtitles…").
+/// `REVIEW`: Ob der Text einen Abschnitt überschreibt, zeigt der Stil nicht.
+fn visual_heading<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
+    let (mut candidates, mut measured) = (0usize, 0usize);
+    for parent in elements(doc) {
+        let kids: Vec<D::N<'_>> = parent
+            .children()
+            .filter(|c| c.kind() == NodeKind::Element)
+            .collect();
+        for (i, pair) in kids.windows(2).enumerate() {
+            let (n, next) = (pair[0], pair[1]);
+            if !next.is_element("p") || !may_be_heading(n) {
+                continue;
+            }
+            let after_heading = i > 0
+                && (matches!(
+                    kids[i - 1].local_name(),
+                    "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
+                ) || kids[i - 1].attr("role") == Some("heading"));
+            let chars = |n| subtree_text(n).trim().chars().count();
+            if after_heading || chars(next) <= chars(n) {
+                continue;
+            }
+            candidates += 1;
+            let (Some((px, weight)), Some((body, body_weight))) =
+                (text_style(doc, n), text_style(doc, next))
+            else {
+                continue;
+            };
+            measured += 1;
+            if px >= body * 1.4 || (weight >= body_weight + 200 && px >= body * 1.15) {
+                out.push(
+                    Finding::review(
+                        "headings/visual-only",
+                        pick!(
+                            locale,
+                            "The text looks like a heading but is not marked up as one.",
+                            "Der Text sieht wie eine Überschrift aus, ist aber nicht als solche \
+                             ausgezeichnet.",
+                        ),
+                    )
+                    .with_severity(Severity::Medium)
+                    .with_wcag(["1.3.1"])
+                    .at(at(n.id())),
+                );
+            }
+        }
+    }
+    if candidates > 0 && measured == 0 {
+        unmeasured(
+            "headings/visual-only",
+            "font-size, font-weight",
+            locale,
+            out,
+        );
+    }
+}
+
+pub(crate) const METAS: [Meta; 9] = [
     Meta {
         ids: &["order/visual-mismatch"],
         tier: Tier::Rendering,
@@ -1011,10 +1140,22 @@ pub(crate) const METAS: [Meta; 8] = [
         help: "Keyboard focus must be visible on every control.",
         help_de: de_text!("Der Tastaturfokus muss an jedem Bedienelement sichtbar sein."),
     },
+    Meta {
+        ids: &["headings/visual-only"],
+        tier: Tier::Rendering,
+        scope: Scope::AccessibilityTree,
+        wcag: &["1.3.1"],
+        primary_wcag: Some("1.3.1"),
+        severity: Severity::Medium,
+        help: "Text that works as a heading must be an <h1> to <h6>, not only look like one.",
+        help_de: de_text!(
+            "Text, der als Überschrift dient, muss <h1> bis <h6> sein, nicht nur so aussehen."
+        ),
+    },
 ];
 
 /// Die Auswertungsfunktionen, in derselben Reihenfolge wie [`METAS`].
-pub(crate) fn functions<D: Rendering>() -> [fn(&D, Locale, &mut Vec<Finding>); 8] {
+pub(crate) fn functions<D: Rendering>() -> [fn(&D, Locale, &mut Vec<Finding>); 9] {
     [
         order,
         moving_content,
@@ -1024,5 +1165,6 @@ pub(crate) fn functions<D: Rendering>() -> [fn(&D, Locale, &mut Vec<Finding>); 8
         target_size,
         target_size_enhanced,
         focus_visible,
+        visual_heading,
     ]
 }

@@ -14,7 +14,7 @@ On [crates.io](https://crates.io/crates/a11y-rules), versioned in lockstep with 
 three a11y crates. Used by auditmysite (`wcag/shared.rs` calls `run_full_in`, without
 computed styles `run_with_semantics_in`, then `run_stylesheets_in`), astro-post-audit and Relief directly, by liveaudit through `a11y-wasm` and by barrierlab-cli
 through `a11y-static`. The identifiers are stable across all surfaces and declared in
-`Meta::ids`: 112 in tier 1 (structure), 38 in tier 2 (semantics), 24 in tier 3 (rendering),
+`Meta::ids`: 116 in tier 1 (structure), 38 in tier 2 (semantics), 25 in tier 3 (rendering),
 9 over stylesheets. The
 complete list is in the [rule reference](../a11y/reference/regeln.mdx).
 
@@ -131,6 +131,12 @@ first in 0.26.0):
 | `aria/role-redundant`, `lists/role-redundant` | Best practice | The role is correct; 4.1.2 is met. ARIA in HTML merely discourages it. |
 | `patterns/tooltip-unreferenced` | Best practice | 1.4.13 governs appearing and disappearing on hover and focus, not the association. |
 | `lists/empty` | Best practice | An empty list withholds no information. |
+| `tables/header-empty` | Best practice | HTML drops empty cells from every header list, so no association is lost. The corner above the row headers belongs in a `<td>`. axe `empty-table-header` is best practice. |
+| `headings/visual-only` | `REVIEW` | F2 covers a paragraph styled as a heading, but whether the text heads a section is not visible from its style. Compared with the `<p>` directly after it: 1.4 times the size, or bolder and 1.15 times. Bold at the same size may be emphasis and is not reported. |
+| `lists/visual-only` | `REVIEW` | F2: three or more lines in a row with the same bullet character, separated by `<br>`. Two lines may be footnotes. Numbers and runs of paragraphs are not recognised. |
+| `forms/label-multiple` | `REVIEW`, 3.3.2 without 4.1.2 | HTML allows several labels and HTML-AAM joins them into the name, so 4.1.2 is met. Whether one of them belongs to a whole group of fields is for a person to judge. |
+| `images/alt-empty-with-title` | `REVIEW` | HTML-AAM: an empty `alt` takes the image out of the tree, and the `title` is not used. H67 calls an image ignorable only without a `title`. Whether the image is decoration is not visible from the markup. |
+| `label-in-name/mismatch` | `REVIEW` if the label is only part of a longer word | ACT 2ee8b8 (proposed) compares whole words; the text of 2.5.3 only asks that the name contains the label. Scripts without spaces between words (Thai, Chinese, Japanese) have no such boundary. |
 | `media/video-captions-missing` | `REVIEW` | 1.2.2 needs captions only for speech or meaningful sound; they may be burned in or offered by the player, none of which is visible from the markup. A muted video without `controls` is skipped. A `<track>` without `kind` counts as subtitles (the HTML missing value default); an invalid `kind` is `metadata` and does not. |
 | `focus/indicator-missing` | `REVIEW`, `FAIL` when the host reports the outline removed | 2.4.7 and F78: a host that runs the cascade for the focused state (`a11y-static`) can tell that the author removed the outline and nothing else changes on focus: `FAIL`, unless an `onfocus` handler may set an indicator by script. A host that only observed no visible change (a browser run) stays at `REVIEW`. |
 | `tables/header-missing` | `REVIEW`, `FAIL` for a bold `<td>` header row | F91 applies only to data tables with visible headers; whether one is present is not visible from the markup. When the first row consists only of `<td>` cells whose whole content is `<b>` or `<strong>`, more rows follow and no `<th>` exists, the headers are there in looks only: `FAIL`. Bold set by a stylesheet is not recognised. |

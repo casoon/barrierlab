@@ -16,6 +16,7 @@ use a11y_dom::{Node, NodeId, Semantics, Tier, descendants, elements, in_svg};
 use a11y_report::{Finding, Location, Severity};
 
 use crate::locale::{Locale, de_text, pick, tr};
+use crate::names::lower;
 use crate::registry::{Meta, SemanticsRule};
 use crate::visibility::Scope;
 
@@ -436,7 +437,7 @@ const ONLY_LINK_TEXT_VAGUE: &[&str] = &[
 /// Der Vergleichsschlüssel eines Linknamens: getrimmt, kleingeschrieben,
 /// ohne nachgestellte Pfeile und Satzzeichen („Mehr ›", „Weiter →").
 fn key(name: &str) -> String {
-    let t = name.trim().to_lowercase();
+    let t = lower(name.trim());
     let without = t
         .trim_end_matches(['.', '!', '…', '>', '›', '→', '»'])
         .trim();
@@ -600,7 +601,7 @@ fn url_link_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Finding>)
 }
 
 fn looks_like_url(text: &str) -> bool {
-    let t = text.trim().to_lowercase();
+    let t = lower(text.trim());
     t.starts_with("http://")
         || t.starts_with("https://")
         || t.starts_with("www.")
@@ -665,7 +666,7 @@ fn new_window_links<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Finding
         {
             continue;
         }
-        let small = name.to_lowercase();
+        let small = lower(&name);
         if NEW_WINDOW.iter().any(|h| small.contains(h)) {
             continue;
         }
@@ -723,7 +724,7 @@ fn ambiguous_link_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Fin
         let (Some(name), Some(href)) = (doc.accessible_name(n), n.attr("href")) else {
             continue;
         };
-        let key = name.trim().to_lowercase();
+        let key = lower(name.trim());
         if key.is_empty() {
             continue;
         }
