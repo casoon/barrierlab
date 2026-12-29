@@ -82,8 +82,8 @@ finding-by-finding parity.
 
 - **The same schema.** The RELAX NG schema in `schema/` is vnu's, vendored unchanged,
   including SVG 1.1 and MathML 3. MathML is measured with 48 fixtures (no disagreement); SVG
-  with only 6 (see the triage below). The fixtures hardly use Content MathML: its `list` element
-  is reported although it is valid (casoon/barrierlab#366).
+  with only 6 (see the triage below). The fixtures contain no Content MathML; see
+  [Long pages](#long-pages).
 - **Parser diagnostics, microsyntaxes, co-constraints**: see
   [Findings and rule IDs](rule-ids.md) for each layer.
 - **Import maps, speculation rules and meta CSP**: checked by dedicated Rust code.
@@ -255,6 +255,42 @@ issue #181: 2 and 0 false positives, 5 and 2 false negatives): none.
   Production vnu warns on them, and so does html-conform
   (`assertion.elements.html-missing-lang`). The differential test ignores that one rule when
   comparing, instead of the checker shipping less than vnu.
+
+## Long pages
+
+The fixtures are small, one rule each. `tests/large_documents.rs` adds a page of about 1 MB shaped
+like the output of LaTeXML: 400 sections with formulas in presentation and content markup, lists,
+tables and inline SVG. The clean page must have no finding, and the page with nine defects
+findings on exactly their lines. vnu 26.12.22 gives the same lines on both pages (an opt-in test,
+since it needs Java and the jar).
+
+The pinned vnu 26.8.20 calls every Content MathML element "completely unknown". That was an
+error of vnu, corrected on 28 November 2026; html-conform accepts these elements since 0.10.1.
+
+## Against a newer vnu
+
+Schema and corpus are pinned to vnu 26.8.20, and the figures above hold for that version. vnu
+moves on, so this is how html-conform 0.10.1 does on the test files of vnu 26.12.22 (commit
+`f695b15`; all of `html-svg` included, 5,644 files). Measured on 27 December 2026, not gated:
+
+| | Files |
+| --- | --- |
+| same verdict | 5,552 (98.4 %) |
+| only vnu reports something | 59 |
+| only html-conform reports something | 33 |
+
+All but one of the 92 files are new since the pinned version. What they are about:
+
+- **CSS in `<style>`** (30 files, only vnu): out of scope, see above.
+- **ARIA** (25 files, only vnu): children that `menu`, `menubar` and `list` do not allow, attributes on
+  elements whose implicit role is `generic`, `status` inside a button, `aria-activedescendant`.
+- **`<style>` in `<body>`** (20 files, only html-conform): vnu allows it since September 2026 where it
+  cannot restyle earlier content.
+- **`sizes="auto"` and `loading="lazy"`** (4 files only vnu, 5 only html-conform), among them
+  `loading` in upper case, which html-conform compares case-sensitively.
+- **Single cases** (8 files, only html-conform): `switch` on a checkbox, `customelementregistry`,
+  `blocking` with `rel=expect`, the XFN values of `rel`, media types on `annotation-xml`, several spaces in
+  an RDFa `prefix`, a fallback role before `status`, a placeholder `option` inside a `div`.
 
 ## Real-world pages
 

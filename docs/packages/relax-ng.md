@@ -139,3 +139,40 @@ the spec test (`tests/spectest.rs`) drives every `valid`/`invalid` instance thro
 both paths, with text runs split in two, and requires **the same findings in the same order**, not
 only the same verdict. An ignored test in `html-conform` checks the same over the whole vnu corpus
 (`cargo test --release -p html-conform --lib stream_and_tree -- --ignored`).
+
+## How it is tested
+
+- **The official test suite** (`tests/spectest.rs`): all 385 schemas and 580 documents get the verdict
+  the suite gives them.
+- **Long documents** (`tests/large_documents.rs`): a manual of about 108,000 elements and 2.8 MB against
+  a schema in several files, with the compact and the XML syntax mixed. It needs every construct that
+  was corrected in 0.2.7 to 0.2.10. The test asks for the exact findings: none on the valid document, and
+  on the one with twelve defects each finding with its kind and its element, the same from the tree and
+  from events.
+- **jing** (`tests/jing.rs`, not in CI because it needs Java): made-up schemas and documents, compared with
+  the validator by the authors of RELAX NG.
+
+### Compared with jing
+
+Run of 27 December 2026, relax-ng 0.2.10 and jing 20241231: 9,000 schemas with 1,085,250
+documents, about half of them valid. The two agree on every document except 25, and the
+twelve defects of the long document are invalid for jing too. What differs has five causes. Three are
+errors of relax-ng, listed with an example each in `tests/known_deviations.rs`:
+
+| Cause | Cases | Specification |
+|---|---:|---|
+| A document passes although an attribute is missing, where the schema offers an element instead of it and more content follows: `(attribute x { text } \| element c { empty }), element a { empty }` | 25 documents | relax-ng is wrong |
+| A schema is rejected because of a definition that `start` does not reach | 2,273 schemas | relax-ng is wrong (4.19, 4.20) |
+| A schema that repeats `data` or `value`, such as `string*`, is accepted | 65 schemas | relax-ng is wrong (7.2) |
+| An element name on both sides of an interleave is overlooked if one of them is `mixed` inside a choice | 1 schema | jing is wrong (7.4) |
+| `totalDigits` counts trailing zeros, so `12.50` has four digits | left out of the run | jing is wrong (XSD 4.3.11) |
+
+The schemas are random and strange on purpose; the counts say nothing about how often a
+real schema is affected. To repeat the run:
+
+```bash
+crates/relax-ng/xtask/fetch-jing.sh
+for seed in 1 2 3; do
+  JING_SEED=$seed JING_SCHEMAS=3000 cargo test --release -p relax-ng --test jing -- --ignored --nocapture
+done
+```

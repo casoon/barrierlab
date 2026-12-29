@@ -1,0 +1,21 @@
+default namespace = "urn:example:manual"
+
+id = attribute id { text }
+block = para | \list | formula | break | figure
+para = element para { id, (text | link | see)* }
+link = element link { attribute href { text }, text }
+
+# Any `kind` will do, but only `page` may have a child.
+see =
+  element see {
+    attribute kind { text }
+    | (attribute kind { "page" }, element page { empty })
+  }
+
+# `list` is a keyword, so the definition and the element are quoted.
+\list = element \list { element item { id, (text | block+) }+ }
+formula = element formula { math }
+break = element break { empty }
+
+# figure.rnc and figure.rng say the same and declare no namespace of their own.
+figure = external "figure.rnc"
