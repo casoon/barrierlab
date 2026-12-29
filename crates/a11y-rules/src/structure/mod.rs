@@ -33,11 +33,42 @@ use forms::form_labels;
 use headings::headings;
 use images::images;
 use landmarks::{landmarks, skip_link};
-use lists::list_structure;
+use lists::{list_structure, visual_lists};
 use tables::table_headers;
 
 fn at(id: NodeId) -> Location {
     Location::node(id.to_string())
+}
+
+/// Ein Element im Textfluss, das keine Zeile umbricht. `<br>` zählt nicht dazu.
+pub(crate) fn is_phrasing<'a, N: Node<'a>>(n: N) -> bool {
+    matches!(
+        n.local_name(),
+        "a" | "abbr"
+            | "b"
+            | "bdi"
+            | "bdo"
+            | "cite"
+            | "code"
+            | "em"
+            | "font"
+            | "i"
+            | "img"
+            | "kbd"
+            | "mark"
+            | "q"
+            | "s"
+            | "small"
+            | "span"
+            | "strong"
+            | "sub"
+            | "sup"
+            | "svg"
+            | "time"
+            | "u"
+            | "var"
+            | "wbr"
+    )
 }
 
 /// Die wirksame explizite Rolle: das erste gültige Token aus `role`.
@@ -114,7 +145,11 @@ pub const METAS: &[Meta] = &[
         help_de: de_text!("Überschriften bilden die Gliederung; Ebenen nicht überspringen."),
     },
     Meta {
-        ids: &["images/alt-missing", "images/alt-suspicious"],
+        ids: &[
+            "images/alt-missing",
+            "images/alt-suspicious",
+            "images/alt-empty-with-title",
+        ],
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["1.1.1"],
@@ -124,7 +159,11 @@ pub const METAS: &[Meta] = &[
         help_de: de_text!("Informative Bilder brauchen einen beschreibenden Alt-Text."),
     },
     Meta {
-        ids: &["forms/label-missing", "forms/placeholder-as-label"],
+        ids: &[
+            "forms/label-missing",
+            "forms/placeholder-as-label",
+            "forms/label-multiple",
+        ],
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
         wcag: &["1.3.1", "3.3.2", "4.1.2"],
@@ -804,10 +843,32 @@ pub const METAS: &[Meta] = &[
                   verweisen."
         ),
     },
+    Meta {
+        ids: &["lists/visual-only"],
+        tier: Tier::Structure,
+        scope: Scope::AccessibilityTree,
+        wcag: &["1.3.1"],
+        primary_wcag: Some("1.3.1"),
+        severity: Severity::Medium,
+        help: "Mark up a list as <ul> or <ol>, not with characters and line breaks.",
+        help_de: de_text!(
+            "Eine Liste als <ul> oder <ol> auszeichnen, nicht mit Zeichen und Zeilenumbrüchen."
+        ),
+    },
+    Meta {
+        ids: &["tables/header-empty"],
+        tier: Tier::Structure,
+        scope: Scope::AccessibilityTree,
+        wcag: &[],
+        primary_wcag: None,
+        severity: Severity::Low,
+        help: "A <th> needs text; an empty corner cell is a <td>.",
+        help_de: de_text!("Ein <th> braucht Text; eine leere Eckzelle ist ein <td>."),
+    },
 ];
 
 /// Die Auswertungsfunktionen, in derselben Reihenfolge wie [`METAS`].
-fn functions<D: Document>() -> [fn(&D, Locale, &mut Vec<Finding>); 62] {
+fn functions<D: Document>() -> [fn(&D, Locale, &mut Vec<Finding>); 64] {
     [
         lang,
         title,
@@ -871,10 +932,12 @@ fn functions<D: Document>() -> [fn(&D, Locale, &mut Vec<Finding>); 62] {
         crate::roles::redundant,
         crate::roles::title_only,
         crate::roles::tooltip,
+        visual_lists,
+        crate::tables::header_empty,
     ]
 }
 
-const _: () = assert!(METAS.len() == 62);
+const _: () = assert!(METAS.len() == 64);
 
 /// Alle Tier-1-Regeln.
 pub fn rules<D: Document>() -> Vec<StructureRule<D>> {

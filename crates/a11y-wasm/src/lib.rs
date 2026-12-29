@@ -305,7 +305,12 @@ impl Scan {
                 }
                 a11y_rules::run_full(&host)
             }
-            None => a11y_rules::run_with_semantics(&SemanticArena::new(&self.arena)),
+            // Derselbe Host-Typ mit leeren Spalten: Über `SemanticArena` stünde
+            // jede Regel ein zweites Mal im Artefakt.
+            None => {
+                let leer = RenderingColumns::default();
+                a11y_rules::run_with_semantics(&RenderArena::new(&self.arena, &leer))
+            }
         }
     }
 }
@@ -432,6 +437,55 @@ mod tests {
             .collect();
 
         assert_eq!(referenz_ids, eigene_ids);
+    }
+
+    /// `Scan::report` nimmt ohne Tier 3 den `RenderArena` mit leeren Spalten.
+    /// Der Bericht muss derselbe sein wie über `SemanticArena`.
+    #[test]
+    fn leere_spalten_ergeben_denselben_bericht_wie_ohne_tier_3() {
+        let arena = build(|b| {
+            b.open("body")
+                .open("div")
+                .attr("hidden", "")
+                .open("button")
+                .close()
+                .close()
+                .open("button")
+                .close()
+                .open("button")
+                .attr("aria-label", "Suche")
+                .open("span")
+                .text("Bar")
+                .close()
+                .text("riere")
+                .close()
+                .open("div")
+                .attr("aria-hidden", "true")
+                .open("a")
+                .attr("href", "/x")
+                .text("Mehr")
+                .close()
+                .close()
+                .open("label")
+                .attr("for", "f")
+                .open("span")
+                .attr("hidden", "")
+                .text("weg")
+                .close()
+                .close()
+                .open("input")
+                .attr("id", "f")
+                .close()
+                .close();
+        });
+        let ohne = a11y_rules::run_with_semantics(&SemanticArena::new(&arena));
+        let leer = RenderingColumns::default();
+        let mit = a11y_rules::run_with_semantics(&RenderArena::new(&arena, &leer));
+        assert!(!ohne.findings.is_empty());
+        assert_eq!(
+            serde_json::to_value(&mit).unwrap(),
+            serde_json::to_value(&ohne).unwrap()
+        );
     }
 
     /// Nicht gelaufen ist nicht bestanden: Der Bericht benennt Regeln, die der

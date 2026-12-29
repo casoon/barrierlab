@@ -13,5 +13,6 @@ Alle nennenswerten Änderungen an `a11y-corpus` stehen hier. Das Format folgt
 
 ### Added
 
+- **Korpus:** Drei Seiten nach Fällen des GDS accessibility-tool-audit: `structure_visual_only` (Überschrift und Liste nur im Aussehen), `content_table_header_cells` (leere Kopfzelle, zwei Zeilenköpfe ohne `scope`) und `names_beside_the_label` (zwei Labels, `alt=""` mit `title`, Beschriftung als Teil eines längeren Wortes) (casoon/barrierlab#408).
 - **Korpus:** Fälle zu `motion/long-animation` (6 s ohne Bedienelement, 4 s, 60 s mit Pause-Knopf) und zu abgedunkeltem Text (`aria-hidden`-Folie, dauerhaft gedimmter Text); `reduced_motion_colour_only` erwartet zusätzlich `motion/long-animation`.
 - **Korpus:** Neue Crate mit 231 Fällen aus `auditmysite/tests/fixtures/detection_corpus` (Regelkennungen aus `a11y-rules`), eingebettet aus `corpus/`; `cases()` liefert Name, HTML und typisierte Erwartungen (`Verdict`, `occurrences`, `requires`). Hostspezifische Kennungen und `audit_exclude_*` bleiben beim Host `requires` nennt die Datenschicht der Regel (`tier:semantics`, `tier:rendering`, `tier:stylesheets`) und Sonden (`probe:paste`) (casoon/barrierlab#293).

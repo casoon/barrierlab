@@ -114,14 +114,8 @@ expect = "killed"
 id = "landmarks/not-unique"
 file = "src/landmarks.rs"
 kind = "drop-condition"
-find = '''
-                .trim()
-                .to_lowercase();
-'''
-replace = '''
-                .trim()
-                .to_string();
-'''
+find = '''crate::names::lower(doc.accessible_name(n).unwrap_or_default().trim());'''
+replace = '''doc.accessible_name(n).unwrap_or_default().trim().to_string();'''
 test = "korpus"
 expect = "killed"
 

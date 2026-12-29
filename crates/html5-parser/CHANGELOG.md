@@ -7,6 +7,8 @@ in the git history only.
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-29
+
 ### Fixed
 
 - **Byte order mark:** `parse` skips one leading U+FEFF. It used to be read as text, which opened the

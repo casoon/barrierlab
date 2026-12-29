@@ -6,6 +6,12 @@ Git-Historie.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-29
+
+### Breaking
+
+- **Fehler:** `ParseError::ExpectedColon` entfällt; der Parser hat die Variante nie erzeugt.
+
 ## [0.3.0] - 2026-12-25
 
 ### Breaking

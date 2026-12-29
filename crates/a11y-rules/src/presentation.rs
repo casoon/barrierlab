@@ -239,15 +239,22 @@ fn is_logo<'a, N: Node<'a>>(n: N) -> bool {
 ///
 /// Zusammengeschriebenes zählt (`textlogo`, `headerLogo`, `logoLink`), eine
 /// zufällige Buchstabenfolge nicht: `logout-link`, `DialogOverlay`,
-/// `blogOverview`. Bewusst knapp, das Größenbudget von `a11y-wasm` ist eng.
+/// `blogOverview`, `catalogo`, `dialogo`.
 fn names_logo(v: &str) -> bool {
     let bytes = v.as_bytes();
     bytes.windows(4).enumerate().any(|(i, word)| {
         word.eq_ignore_ascii_case(b"logo")
             // `logO`: Mit dem Großbuchstaben beginnt ein neues Wort.
             && word[1] == word[3]
-            // Danach endet das Wort, oder es folgt `s` oder `t`.
-            && !matches!(bytes.get(i + 4), Some(b'a'..=b'r' | b'u'..=b'z'))
+            // Danach endet das Wort, oder es folgt `s` oder `t`. Ein Buchstabe
+            // in anderer Schreibung beginnt ein neues (`logoLink`).
+            && !bytes.get(i + 4).is_some_and(|c| {
+                c.is_ascii_alphabetic() && (c ^ word[3]) & 32 == 0 && !matches!(c | 32, b's' | b't')
+            })
+            && {
+                let before = v[..i].to_ascii_lowercase();
+                !before.ends_with("cata") && !before.ends_with("dia")
+            }
     })
 }
 
@@ -427,7 +434,7 @@ pub(crate) fn link_color_only<D: Rendering>(doc: &D, locale: Locale, out: &mut V
 /// Innenabstände lassen `scrollHeight` um ein paar Pixel über `clientHeight`
 /// hinausgehen, ohne dass es etwas zu scrollen gäbe; axe nimmt denselben
 /// Puffer.
-const SCROLL_BUFFER_PX: f32 = 13.0;
+const SCROLL_BUFFER_PX: f64 = 13.0;
 
 fn inert<'a, N: Node<'a>>(n: N) -> bool {
     std::iter::once(n)
@@ -461,6 +468,7 @@ pub(crate) fn scroll_area<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<F
             continue;
         };
         measured = true;
+        let overhang = f64::from(overhang);
         if overhang <= SCROLL_BUFFER_PX
             || !has_content(n)
             || inert(n)

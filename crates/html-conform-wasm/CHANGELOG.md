@@ -5,6 +5,18 @@ All notable changes to this crate are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-29
+
+### Changed
+
+- **Speed:** built on `relax-ng` 0.2.11, which validates HTML pages about 10% faster and no longer
+  lets memory grow with the document (casoon/barrierlab#398, casoon/barrierlab#400).
+
+### Fixed
+
+- **Byte order mark:** built on `html-conform` 0.10.2. A leading U+FEFF in the input is skipped
+  instead of causing parse errors.
+
 ## [0.5.1] - 2026-12-27
 
 ### Changed

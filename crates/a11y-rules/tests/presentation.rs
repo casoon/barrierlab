@@ -281,6 +281,12 @@ fn only_the_word_logo_marks_a_logo_link() {
         "dialogOpen",
         "blogOverview",
         "dialogoverlay",
+        "DIALOGOVERLAY",
+        "LOGOUT",
+        "catalogo",
+        "Catalogo",
+        "lista-catalogos",
+        "dialogo",
     ] {
         assert!(reported(class), "{class}");
     }

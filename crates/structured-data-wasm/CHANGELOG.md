@@ -5,6 +5,12 @@ Alle nennenswerten Änderungen an `structured-data-wasm` stehen hier. Das Format
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-29
+
+### Breaking
+
+- **types:** `SchemaFeatureAvailability` kennt `"limited"` nicht mehr; `assess` hat den Wert seit 0.2.0 nicht mehr geliefert (`web-checks` 0.15.0).
+
 ## [0.2.1] - 2026-12-25
 
 ### Fixed

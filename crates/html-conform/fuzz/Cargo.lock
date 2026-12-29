@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "a11y-report"
-version = "0.32.1"
+version = "0.32.2"
 dependencies = [
  "serde",
 ]
@@ -98,7 +98,7 @@ dependencies = [
 
 [[package]]
 name = "html-conform"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "a11y-report",
  "csp-parse",
@@ -124,7 +124,7 @@ dependencies = [
 
 [[package]]
 name = "html5-parser"
-version = "0.5.2"
+version = "0.5.3"
 
 [[package]]
 name = "icu_collections"
@@ -270,7 +270,7 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
 name = "media-query-parse"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "css-tokenize",
 ]
@@ -351,7 +351,7 @@ checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 
 [[package]]
 name = "relax-ng"
-version = "0.2.10"
+version = "0.2.11"
 dependencies = [
  "regex",
  "roxmltree",

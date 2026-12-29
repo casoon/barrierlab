@@ -10,12 +10,20 @@ abweichen, steht je Schritt in
 
 ## [Unreleased]
 
+## [0.32.2] - 2026-12-29
+
 ### Added
 
+- **Bilder:** `images/alt-empty-with-title` meldet als Prüfhinweis ein Bild mit leerem `alt` und einem `title`: Assistenztechnik übergeht es, mit der Maus erscheint der Text (WCAG 1.1.1, H67; casoon/barrierlab#408).
+- **Formulare:** `forms/label-multiple` meldet als Prüfhinweis ein Feld, das mehrere Labels benennen (WCAG 3.3.2; casoon/barrierlab#408).
+- **Listen:** `lists/visual-only` meldet als Prüfhinweis mindestens drei Zeilen in Folge, die mit demselben Aufzählungszeichen beginnen und mit `<br>` getrennt sind (WCAG 1.3.1, F2; casoon/barrierlab#408).
+- **Tabellen:** `tables/header-empty` nennt leere `<th>` als Best Practice ohne Erfolgskriterium (casoon/barrierlab#408).
+- **Überschriften:** `headings/visual-only` meldet als Prüfhinweis einen kurzen Absatz, der nur durch Größe und Gewicht wie eine Überschrift über dem nächsten Absatz steht (WCAG 1.3.1, F2); ohne gemessene Schriftgröße ist die Regel nicht gelaufen (casoon/barrierlab#408).
 - **Fokus:** `per_tab_reachable` ist öffentlich: ob die Tabtaste ein Element erreicht, entscheidet ein Host damit so wie die Regeln.
 
 ### Fixed
 
+- **Namen:** `label-in-name/mismatch` vergleicht an Wortgrenzen. Steht die sichtbare Beschriftung nur als Teil eines längeren Wortes im Namen („Français“ in „Lien vers version française“), gibt es jetzt einen Prüfhinweis; bisher galt sie als enthalten (casoon/barrierlab#408).
 - **Tabellen:** Ein `rowspan`, das über seine Zeilengruppe hinausragt (`<th scope="col" rowspan="2">` in einem einzeiligen `<thead>`), verschiebt die Zellen der nächsten Gruppe nicht mehr; `tables/header-without-data` meldete dort eine Spaltenüberschrift mit Daten als Verstoß.
 - **Tabellen:** Sehr große Werte für `rowspan` belegen keinen Speicher mehr für Zeilen, die es nicht gibt; eine einzige Zelle konnte rund 1 GB kosten.
 - **Bewegung:** Eine Abschaltung unter `prefers-reduced-motion: reduce` mit `*` im Selektor gilt nur noch für das, was sie trifft. `.footer *` oder `[class*="foot"]` unterdrückten `motion/reduced-motion-ignored` für die ganze Seite.

@@ -7,6 +7,8 @@ in the git history only.
 
 ## [Unreleased]
 
+## [0.2.11] - 2026-12-29
+
 ### Added
 
 - **Tests:** the official test suite for the compact syntax (`compacttest.xml` from jing-trang) runs

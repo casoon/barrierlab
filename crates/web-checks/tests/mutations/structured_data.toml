@@ -415,7 +415,7 @@ find = '''
         SchemaFeatureAvailability::Retired,'''
 replace = '''
         SchemaFeature::Faq,
-        SchemaFeatureAvailability::Limited,'''
+        SchemaFeatureAvailability::General,'''
 expect = "killed"
 
 [[mutation]]

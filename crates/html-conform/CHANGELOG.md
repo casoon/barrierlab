@@ -6,6 +6,18 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-29
+
+### Changed
+
+- **Speed:** built on `relax-ng` 0.2.11, which validates HTML pages about 10% faster and no longer
+  lets memory grow with the document (casoon/barrierlab#398, casoon/barrierlab#400).
+
+### Fixed
+
+- **Byte order mark:** a leading U+FEFF in the input is skipped (`html5-parser` 0.5.3). A correct
+  document passed as a string with the mark got parse errors.
+
 ## [0.10.1] - 2026-12-26
 
 ### Fixed

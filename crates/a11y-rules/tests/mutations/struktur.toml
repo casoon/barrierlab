@@ -317,3 +317,70 @@ find = '''            scan(p, x, s.y, false, &mut assigned);'''
 replace = '''            let _ = x;'''
 test = "korpus"
 expect = "killed"
+
+[[mutation]]
+id = "lists/visual-only"
+file = "src/structure/lists.rs"
+kind = "threshold"
+find = '''const LINES: usize = 3;'''
+replace = '''const LINES: usize = 2;'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "lists/visual-only"
+file = "src/structure/lists.rs"
+kind = "threshold"
+find = '''const LINES: usize = 3;'''
+replace = '''const LINES: usize = 5;'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "lists/visual-only"
+file = "src/structure/lists.rs"
+kind = "drop-condition"
+find = '''                Some(_) if found == marker => lines + 1,'''
+replace = '''                Some(_) if marker.is_some() => lines + 1,'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "lists/visual-only"
+file = "src/structure/lists.rs"
+kind = "drop-branch"
+find = '''                (marker, lines, at_start) = (None, 0, true);
+                continue;'''
+replace = '''                at_start = true;
+                continue;'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "lists/visual-only"
+file = "src/structure/lists.rs"
+kind = "drop-condition"
+find = '''        .is_none_or(char::is_whitespace)'''
+replace = '''        .is_none_or(|_| true)'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "tables/header-empty"
+file = "src/tables.rs"
+kind = "drop-condition"
+find = '''["aria-label", "aria-labelledby", "title", "alt"]'''
+replace = '''["aria-labelledby", "title", "alt"]'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "tables/header-empty"
+file = "src/tables.rs"
+kind = "invert"
+find = '''            if says_something {
+                continue;'''
+replace = '''            if !says_something {
+                continue;'''
+test = "korpus"
+expect = "killed"

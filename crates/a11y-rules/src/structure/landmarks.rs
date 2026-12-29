@@ -215,13 +215,12 @@ pub(super) fn looks_like_skip_link<'a, N: Node<'a>>(n: N) -> bool {
         "zum hauptinhalt",
         "direkt zum inhalt",
     ];
-    let text = subtree_text(n).to_lowercase();
-    let marker = format!(
+    let text = crate::names::lower(&subtree_text(n));
+    let marker = crate::names::lower(&format!(
         "{} {}",
         n.attr("class").unwrap_or(""),
         n.attr("id").unwrap_or("")
-    )
-    .to_lowercase();
+    ));
     MARKER
         .iter()
         .any(|m| text.contains(m) || marker.contains(m))
