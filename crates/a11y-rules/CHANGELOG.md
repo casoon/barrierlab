@@ -10,6 +10,8 @@ abweichen, steht je Schritt in
 
 ## [Unreleased]
 
+## [0.32.2] - 2026-12-29
+
 ### Added
 
 - **Bilder:** `images/alt-empty-with-title` meldet als Prüfhinweis ein Bild mit leerem `alt` und einem `title`: Assistenztechnik übergeht es, mit der Maus erscheint der Text (WCAG 1.1.1, H67; casoon/barrierlab#408).

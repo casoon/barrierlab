@@ -44,7 +44,7 @@ export type SchemaFeature =
   | "review_snippet";
 
 /** `retired`: Google zeigt kein Rich-Ergebnis mehr (z. B. FAQ seit 7. Mai 2026); das Schema bleibt gültig. */
-export type SchemaFeatureAvailability = "general" | "limited" | "retired" | "context_dependent";
+export type SchemaFeatureAvailability = "general" | "retired" | "context_dependent";
 
 export type SchemaRequirementStatus =
   | "meets_required_properties"

@@ -177,7 +177,6 @@ impl SchemaFeature {
 #[serde(rename_all = "snake_case")]
 pub enum SchemaFeatureAvailability {
     General,
-    Limited,
     /// Google zeigt für das Merkmal kein Rich-Ergebnis mehr und hat die
     /// Dokumentation entfernt. Das Schema bleibt gültig schema.org.
     Retired,

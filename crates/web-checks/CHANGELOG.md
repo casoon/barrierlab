@@ -5,6 +5,12 @@ Alle nennenswerten Änderungen an `web-checks` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-29
+
+### Breaking
+
+- **structured_data:** `SchemaFeatureAvailability::Limited` entfällt; seit `FAQPage` als `Retired` gilt, vergab es keine Bewertung mehr. Gespeicherte Bewertungen mit `"limited"` lassen sich nicht mehr einlesen.
+
 ### Fixed
 
 - **robots:** `Crawl-delay` beendet keine Regelgruppe mehr (RFC 9309 2.2.4): Die `User-agent`-Zeilen davor und dahinter teilen sich die folgenden Regeln. Bisher galt der Bot vor dem `Crawl-delay` als nicht gesperrt; die Verzögerung selbst gilt weiter nur für ihn.
