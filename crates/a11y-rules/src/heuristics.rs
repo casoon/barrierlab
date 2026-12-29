@@ -358,7 +358,9 @@ fn reflow<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
                 .is_some_and(|px| px > REFLOW_PX)
     });
     for n in hit {
-        let px = doc.layout(n).and_then(|l| l.min_width_px).unwrap_or(0.0);
+        // Ausgegeben als `f64`, wie überall in den Regeln: `f32` zöge das
+        // Formatieren ein zweites Mal in `a11y-wasm`.
+        let px = f64::from(doc.layout(n).and_then(|l| l.min_width_px).unwrap_or(0.0));
         out.push(
             Finding::review(
                 "reflow/min-width",
@@ -755,8 +757,8 @@ fn target_size<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
                      target for the spacing exception.",
                     "Das Ziel misst {:.0} × {:.0}px, unter 24 × 24px, und liegt für die \
                      Abstandsausnahme zu nah an einem anderen Ziel.",
-                    r.width,
-                    r.height
+                    f64::from(r.width),
+                    f64::from(r.height)
                 ),
             )
             .with_severity(Severity::Medium)
@@ -812,8 +814,8 @@ fn target_size_enhanced<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Fin
                      44 × 44px.",
                     "Das Ziel misst {:.0} × {:.0}px; die erhöhte Zielgröße (AAA) verlangt \
                      44 × 44px.",
-                    r.width,
-                    r.height
+                    f64::from(r.width),
+                    f64::from(r.height)
                 ),
             )
             .with_severity(Severity::Low)
