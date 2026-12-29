@@ -69,6 +69,13 @@ between runs on the *same* pages visible.
 Typical flow: `fetch-real-world.sh`, then `VNU_JAR=... compare-real-world.sh`;
 review the diff; `--update-baseline` and commit the changed baseline.
 
+## Long pages against vnu
+
+`cargo test --release -p html-conform --test large_documents -- --ignored` compares the generated
+pages of that test with vnu 26.12.22. The pinned 26.8.20 does not know Content MathML. The jar
+comes from the npm package `vnu-jar@26.12.22` (`npm pack`, then `package/build/dist/vnu.jar`) and
+goes to `xtask/.cache/vnu-26.12.22.jar`; the test checks its SHA-256.
+
 ## W3C-licensed vnu trees (fetched on demand)
 
 `tests/html-svg` (516 W3C SVG 1.1 test cases) and `tests/html-its` (W3C ITS 2.0 test suite) of

@@ -15,9 +15,10 @@ the ACT Rules Community Group, not by the tool's maker.
 
 Run of 26 November 2026 against all 1,134 test cases, with `a11y-static` 0.6.1 and
 `a11y-rules` 0.31.2 (the BarrierLab rules on the page source, no browser), counted the way the
-W3C counts:
+W3C counts. A run on 27 December 2026 with `a11y-static` 0.7.0 and `a11y-rules` 0.32.1 gave the same
+result, case by case:
 
-| | BarrierLab (own run) | axe-core 4.14.0 (W3C report of 31 October 2026) |
+| | BarrierLab (own run) | axe-core 4.14.1 (W3C report of 5 December 2026) |
 |---|---|---|
 | ACT rules implemented consistently | 36 | 35 (30 WCAG rules, 5 proposed) |
 | implemented partially consistently | 5 | 9 |
@@ -50,7 +51,7 @@ of 17 November 2026 with auditmysite 2.0.2 on `a11y-rules` 0.30.10 and `style-ca
 ([casoon/auditmysite#1099](https://github.com/casoon/auditmysite/pull/1099)), all 611 mapped
 test cases, `--level aaa` so that the AAA rules run too:
 
-| | BarrierLab in auditmysite | page source only | axe-core 4.14.0 (W3C report) |
+| | BarrierLab in auditmysite | page source only | axe-core 4.14.1 (W3C report) |
 |---|---|---|---|
 | ACT rules implemented consistently | 41 | 36 | 35 |
 | implemented partially consistently | 2 | 5 | 9 |
@@ -72,6 +73,30 @@ cargo run --manifest-path xtask/act/Cargo.toml -- target/act --auditmysite targe
 
 A finding auditmysite files as a review hint is undecided, never passed; a rule auditmysite has
 not taken up yet is undecided too.
+
+## Other tools
+
+The W3C [lists the implementations](https://www.w3.org/WAI/standards-guidelines/act/implementations/)
+it has data for. These are the fully automated tools as of 27 December 2026, by the number of ACT
+rules they implement consistently, with the two BarrierLab runs next to them:
+
+| Tool | WCAG rules | Proposed rules | Together |
+|---|---:|---:|---:|
+| Webmate Accessibility Workbench | 33 | 15 | 48 |
+| SortSite 2026.62 | 34 | 9 | 43 |
+| Total Validator (+Browser) 17.4.0 | 33 | 10 | 43 |
+| *BarrierLab in auditmysite 2.0.2 (own run)* | | | *41* |
+| UsableNet AQA 2026.03 | 32 | 6 | 38 |
+| *BarrierLab on the page source (own run)* | | | *36* |
+| axe-core 4.14.1 | 30 | 5 | 35 |
+| QualWeb 3.0.0 | 23 | 9 | 32 |
+| Alfa 0.118.0 | 27 | 3 | 30 |
+| IBM Equal Access Accessibility Checker 3.1.42-rc.0 | 21 | 2 | 23 |
+| @accesslint/core 0.21.0 | 5 | 0 | 5 |
+
+The BarrierLab rows are not on the W3C's list and are not checked the way the listed ones are: the
+W3C also compares the success criteria a tool names. The counts say how many rules a tool gets
+right on these test cases, not how many barriers it finds on a website.
 
 ## Categories
 

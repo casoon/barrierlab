@@ -11,13 +11,15 @@
 //! are served by [`MultiFileResolver`], an in-memory resolver built from
 //! each case's own inline resource tree — see its docs.
 
+mod common;
+
 use std::collections::BTreeMap;
 use std::ops::Range;
 
+use common::{RoxmlElement, push_events};
 use relax_ng::{
-    Content, DatatypeRegistry, Element, ExpandedName, ResolveError, SchemaResolver, SchemaSource,
-    SchemaSyntax, StreamValidator, ValidationOptions, parse, simplify, validate,
-    validate_with_options,
+    DatatypeRegistry, ResolveError, SchemaResolver, SchemaSource, SchemaSyntax, StreamValidator,
+    ValidationOptions, parse, simplify, validate, validate_with_options,
 };
 use roxmltree::Node;
 
@@ -260,91 +262,6 @@ fn spec_test_suite_schema_classification() {
         cases.len() - failures.len(),
         cases.len()
     );
-}
-
-/// A `roxmltree` element, wrapped to implement [`Element`] — the adapter
-/// this harness uses to feed the suite's `<valid>`/`<invalid>` instance
-/// documents into [`validate`]. Not part of this crate's public API (no
-/// XML parser dependency in the core); this is
-/// test-only glue, analogous to what a real caller (e.g. `html-conform`,
-/// over its own `xmloxide`-derived tree) would write for its own tree
-/// type.
-struct RoxmlElement<'a, 'input>(Node<'a, 'input>);
-
-impl<'a, 'input> Element for RoxmlElement<'a, 'input> {
-    type Location = ();
-
-    fn name(&self) -> ExpandedName {
-        let tag = self.0.tag_name();
-        ExpandedName::new(tag.namespace(), tag.name())
-    }
-
-    fn attributes(&self) -> impl Iterator<Item = (ExpandedName, String)> {
-        self.0.attributes().map(|attribute| {
-            (
-                ExpandedName::new(attribute.namespace(), attribute.name()),
-                attribute.value().to_owned(),
-            )
-        })
-    }
-
-    fn children(&self) -> impl Iterator<Item = Content<Self>> {
-        let mut result = Vec::new();
-        let mut pending_text = String::new();
-        for child in self.0.children() {
-            if child.is_element() {
-                if !pending_text.is_empty() {
-                    result.push(Content::Text(std::mem::take(&mut pending_text)));
-                }
-                result.push(Content::Element(RoxmlElement(child)));
-            } else if child.is_text() {
-                pending_text.push_str(child.text().unwrap_or_default());
-            }
-            // Comments/processing instructions aren't part of the
-            // `Element` model (see its docs) and are skipped here.
-        }
-        if !pending_text.is_empty() {
-            result.push(Content::Text(pending_text));
-        }
-        result.into_iter()
-    }
-
-    fn namespace_bindings(&self) -> impl Iterator<Item = (String, String)> {
-        self.0.namespaces().map(|namespace| {
-            (
-                namespace.name().unwrap_or("").to_owned(),
-                namespace.uri().to_owned(),
-            )
-        })
-    }
-}
-
-/// Feeds `element` and its subtree to `validator` as push events — what a
-/// streaming caller (an XML pull parser) does, here driven by walking the
-/// tree. Text runs arrive split in two halves to exercise the merging.
-fn push_events(validator: &mut StreamValidator<'_, ()>, element: &RoxmlElement<'_, '_>) {
-    validator
-        .start_element(
-            element.name(),
-            element.attributes(),
-            element.namespace_bindings(),
-            None,
-        )
-        .expect("well-formed events");
-    for child in element.children() {
-        match child {
-            Content::Text(text) => {
-                let mut middle = text.len() / 2;
-                while !text.is_char_boundary(middle) {
-                    middle += 1;
-                }
-                validator.text(&text[..middle]).expect("text");
-                validator.text(&text[middle..]).expect("text");
-            }
-            Content::Element(child) => push_events(validator, &child),
-        }
-    }
-    validator.end_element().expect("well-formed events");
 }
 
 #[test]

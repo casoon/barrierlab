@@ -1,0 +1,9 @@
+<element name="figure" xmlns="http://relaxng.org/ns/structure/1.0"
+         datatypeLibrary="http://www.w3.org/2001/XMLSchema-datatypes">
+  <attribute name="id"/>
+  <attribute name="part">
+    <data type="token"><param name="pattern">[A-Z]{2}-[0-9]+</param></data>
+  </attribute>
+  <attribute name="tags"><data type="NMTOKENS"/></attribute>
+  <element name="caption"><text/></element>
+</element>

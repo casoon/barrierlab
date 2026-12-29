@@ -1,0 +1,8 @@
+datatypes xsd = "http://www.w3.org/2001/XMLSchema-datatypes"
+
+element figure {
+  attribute id { text },
+  attribute part { xsd:token { pattern = "[A-Z]{2}-[0-9]+" } },
+  attribute tags { xsd:NMTOKENS },
+  element caption { text }
+}

@@ -20,15 +20,14 @@
 // Reads the deprecated `Finding::rule_id`, like `differential.rs`.
 #![allow(deprecated)]
 
+#[path = "common/vnu.rs"]
+mod vnu;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use html_conform::check;
-
-/// vnu 26.8.20, same pin as `xtask/compare-real-world.sh`.
-const VNU_JAR_SHA256: &str = "582b3506ab5bb76a7cb7c78930c427720856e79497084f69847a4ebf3f9d217f";
 
 /// The harness-only missing-`lang` exception, see `differential.rs`.
 const MISSING_LANG_RULE_ID: &str = "assertion.elements.html-missing-lang";
@@ -53,83 +52,17 @@ fn html_files(dir: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// Full path as text; vnu reports `file:/<this path>` as the message url.
+/// Full path as text.
 fn name(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
-/// A working `java`: `$JAVA`, `java`, or Homebrew's openjdk.
-fn find_java() -> Option<String> {
-    let mut candidates = Vec::new();
-    if let Ok(java) = std::env::var("JAVA") {
-        candidates.push(java);
-    }
-    candidates.push("java".to_string());
-    if let Ok(out) = Command::new("brew").args(["--prefix", "openjdk"]).output()
-        && out.status.success()
-    {
-        let prefix = String::from_utf8_lossy(&out.stdout).trim().to_string();
-        candidates.push(format!("{prefix}/bin/java"));
-    }
-    candidates.into_iter().find(|java| {
-        Command::new(java)
-            .arg("-version")
-            .output()
-            .is_ok_and(|o| o.status.success())
-    })
-}
-
-fn sha256_of(path: &Path) -> Option<String> {
-    for (tool, args) in [("sha256sum", vec![]), ("shasum", vec!["-a", "256"])] {
-        if let Ok(out) = Command::new(tool).args(&args).arg(path).output()
-            && out.status.success()
-        {
-            return String::from_utf8_lossy(&out.stdout)
-                .split_whitespace()
-                .next()
-                .map(str::to_string);
-        }
-    }
-    None
-}
-
 /// Per file: does vnu report any message? `Err` carries the NotRun reason.
 fn vnu_verdicts(files: &[PathBuf]) -> Result<BTreeMap<String, bool>, String> {
-    let jar = xtask_cache().join("vnu.jar");
-    if !jar.is_file() {
-        return Err("xtask/.cache/vnu.jar missing".into());
-    }
-    match sha256_of(&jar) {
-        Some(sum) if sum == VNU_JAR_SHA256 => {}
-        Some(sum) => {
-            return Err(format!(
-                "vnu.jar has sha256 {sum}, expected {VNU_JAR_SHA256}"
-            ));
-        }
-        None => return Err("no sha256sum/shasum to verify vnu.jar".into()),
-    }
-    let java = find_java().ok_or("no working java")?;
-    let output = Command::new(java)
-        .arg("-jar")
-        .arg(&jar)
-        .args(["--format", "json", "--stdout"])
-        .args(files)
-        .output()
-        .map_err(|e| format!("could not start java: {e}"))?;
-    let json: serde_json::Value = serde_json::from_slice(&output.stdout)
-        .map_err(|e| format!("vnu output is not JSON: {e}"))?;
-    let mut with_messages = BTreeSet::new();
-    for message in json["messages"]
-        .as_array()
-        .ok_or("vnu JSON has no messages")?
-    {
-        if let Some(url) = message["url"].as_str() {
-            with_messages.insert(url.strip_prefix("file:").unwrap_or(url).to_string());
-        }
-    }
+    let messages = vnu::messages(&vnu::PINNED, files)?;
     Ok(files
         .iter()
-        .map(|f| (name(f), with_messages.contains(&name(f))))
+        .map(|file| (name(file), !messages[file].is_empty()))
         .collect())
 }
 

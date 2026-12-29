@@ -123,8 +123,8 @@ runs here cover the 611 test cases of the 43 ACT rules BarrierLab maps, out of 1
 From the page source (a11y-static 0.6.1, a11y-rules 0.31.2, 26 November 2026) BarrierLab
 implements 36 rules consistently and 5 partially: 563 cases right, 45 undecided, 3 wrong.
 Inside Chrome (auditmysite 2.0.2 on a11y-rules 0.30.10, 17 November 2026) it is 41 and 2: 580
-right, 31 undecided, none wrong. For axe-core 4.14.0 the W3C lists 35 and 9 (report of 31
-October 2026). Those are the W3C's figures and the BarrierLab ones are its own runs, which do
+right, 31 undecided, none wrong. For axe-core 4.14.1 the W3C lists 35 and 9 (report of 5
+December 2026); [other tools](act.md#other-tools) are listed next to it. Those are the W3C's figures and the BarrierLab ones are its own runs, which do
 not repeat the W3C's check of the success criteria a tool names. The page has every rule and
 every remaining wrong case.
 

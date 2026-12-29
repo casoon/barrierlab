@@ -1,0 +1,24 @@
+# A manual in chapters, written so that a document needs every construct whose handling
+# was corrected in relax-ng 0.2.7 to 0.2.10. See ../README.md.
+default namespace = "urn:example:manual"
+namespace m = "urn:example:math"
+datatypes xsd = "http://www.w3.org/2001/XMLSchema-datatypes"
+
+include "blocks.rnc"
+# Unprefixed names in math.rnc belong to `m`, not to the default namespace.
+include "math.rnc" inherit = m
+
+start = element manual { chapter+ }
+
+chapter =
+  element chapter {
+    id,
+    attribute revised { xsd:date },
+    attribute since { xsd:gYear { minInclusive = "1900" } },
+    attribute edition { xsd:decimal { totalDigits = "4" } },
+    element title { text },
+    # Three elements of one name, told apart by an attribute value only.
+    element section { attribute class { "intro" }, id, block+ }?,
+    element section { attribute class { "body" }, id, block+ }*,
+    element section { attribute class { "notes" }, id, block+ }?
+  }

@@ -132,6 +132,12 @@ harness serves through an in-memory resolver. The official suite for the
 compact syntax runs as well; the cases that still fail are listed in
 [`tests/compacttest_known_failures.txt`](tests/compacttest_known_failures.txt).
 
+A comparison with jing on random schemas found three errors that are still open: a missing
+attribute goes unnoticed where the schema offers an element in its place and more content follows,
+a definition out of reach can make a correct schema fail to compile, and a repeated `data` or
+`value` pattern is accepted. Details:
+[Compared with jing](https://casoon.github.io/barrierlab/docs/packages/relax-ng/#compared-with-jing).
+
 ## Why this exists
 
 Built for [`html-conform`](https://github.com/casoon/barrierlab/tree/main/crates/html-conform)'s

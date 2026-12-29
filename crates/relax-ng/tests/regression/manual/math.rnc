@@ -1,0 +1,3 @@
+# Declares no namespace: it comes from the reference.
+math = element apply { (element plus { empty } | element times { empty }), operand+ }
+operand = element ci { text } | element cn { text } | math
