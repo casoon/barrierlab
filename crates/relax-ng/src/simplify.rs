@@ -206,10 +206,8 @@ fn reach_of_ref(
     if let Some(known) = memo.get(name) {
         return known.clone();
     }
-    // §4.19 is only checked for `define`s reachable from `start`; a `ref`
-    // chain back to `name` can only come from one that isn't, and is cut
-    // here. Its result may then be incomplete, but nothing reachable
-    // depends on it, so validation never asks.
+    // §4.19 leaves no `ref` chain back to `name`; this entry only keeps the
+    // walk finite.
     memo.insert(name.to_owned(), Reach::default());
     let mut reach = Reach::default();
     if let Some(target) = patterns.get(name) {
@@ -220,7 +218,7 @@ fn reach_of_ref(
 }
 
 /// Adds what `pattern` can lead to into `reach`, without crossing an
-/// `element` (see [`reach_of_ref`] for `ref` cycles).
+/// `element`.
 fn collect_reach(
     pattern: &Pattern,
     patterns: &BTreeMap<String, Pattern>,
@@ -302,7 +300,7 @@ fn simplify_root(
     resolver: &impl SchemaResolver,
     loading: &mut BTreeSet<String>,
 ) -> Result<CompiledSchema, SchemaError> {
-    let (start, definitions) = match &document.root {
+    let (start, mut definitions) = match &document.root {
         Root::Pattern(pattern) => {
             let mut extra = BTreeMap::new();
             let mut next_id = 0usize;
@@ -319,6 +317,7 @@ fn simplify_root(
         }
         Root::Grammar(grammar) => simplify_grammar(grammar, resolver, loading)?,
     };
+    remove_unreachable_definitions(&start, &mut definitions);
     check_illegal_recursion(&start, &definitions)?;
     let mut scope = RestrictionScope {
         definitions: &definitions,
@@ -326,20 +325,10 @@ fn simplify_root(
         verified: BTreeSet::new(),
     };
     check_restrictions(&start, false, false, false, false, &mut scope)?;
-    // `ref` is transparent above, so every definition reachable from
-    // `start` was already checked under its *actual* ancestor context
-    // (which is what §7.1-§7.3 restrict) — a `define` is free to rely on
-    // every one of its `ref` sites providing e.g. a `oneOrMore` ancestor,
-    // as real-world schemas do. A definition unreachable from `start` has
-    // no such context to inherit, so it's checked standalone instead.
-    let mut reachable = BTreeSet::new();
-    collect_reachable_defines(&start, &definitions, &mut reachable);
-    for (def_name, pattern) in definitions.iter() {
-        if reachable.contains(def_name.as_str()) {
-            continue;
-        }
-        check_restrictions(pattern, false, false, false, false, &mut scope)?;
-    }
+    // `ref` is transparent above, so every definition was checked under its
+    // *actual* ancestor context (which is what §7.1-§7.3 restrict) — a
+    // `define` is free to rely on every one of its `ref` sites providing
+    // e.g. a `oneOrMore` ancestor, as real-world schemas do.
     check_group_restrictions(&start, &definitions)?;
     for pattern in definitions.values() {
         check_group_restrictions(pattern, &definitions)?;
@@ -349,6 +338,16 @@ fn simplify_root(
         start,
         definitions: Definitions::new(definitions),
     })
+}
+
+/// RELAX NG §4.19 and §4.20: a `define` that `start` does not reach is
+/// removed, also if only `notAllowed` cut it off. The restrictions of §7
+/// hold for the schema that is left.
+fn remove_unreachable_definitions(start: &Pattern, definitions: &mut BTreeMap<String, Pattern>) {
+    let mut reachable = BTreeSet::new();
+    collect_reachable_defines(start, definitions, &mut reachable);
+    let reachable: BTreeSet<String> = reachable.into_iter().map(str::to_owned).collect();
+    definitions.retain(|name, _| reachable.contains(name));
 }
 
 /// RELAX NG §4.19: a `define` must not be able to reach itself again
@@ -1734,8 +1733,27 @@ fn check_pairwise(
     Ok(())
 }
 
+/// §7.2, rule (oneOrMore): what is repeated follows itself, so it must be
+/// groupable with itself, and a pattern matching a single string is not.
+fn check_repeatable(
+    values: &[Pattern],
+    definitions: &BTreeMap<String, Pattern>,
+) -> Result<(), SchemaError> {
+    let mut occurrences = Occurrences::default();
+    for value in values {
+        collect_occurrences(value, definitions, &mut BTreeSet::new(), &mut occurrences);
+    }
+    if occurrences.string_capable {
+        return Err(SchemaError::new(
+            "RELAX NG §7.2: a pattern matching a single string must not be repeated",
+        ));
+    }
+    Ok(())
+}
+
 /// Walks the whole (already-flattened) schema looking for `group`/
-/// `interleave` nodes and applying `check_pairwise` at each. Does not
+/// `interleave`/`oneOrMore` nodes and applying `check_pairwise` or
+/// `check_repeatable` at each. Does not
 /// descend through `ref` — every definition is walked independently by the
 /// caller, so following refs here would just re-check shared content
 /// (and loop forever on legal recursive grammars).
@@ -1758,11 +1776,13 @@ fn check_group_restrictions(
             recurse(values)?;
         }
         Pattern::Element { body, .. } | Pattern::Attribute { body, .. } => recurse(body)?,
-        Pattern::Choice(values)
-        | Pattern::Optional(values)
-        | Pattern::ZeroOrMore(values)
-        | Pattern::OneOrMore(values)
-        | Pattern::Mixed(values) => recurse(values)?,
+        Pattern::OneOrMore(values) | Pattern::ZeroOrMore(values) => {
+            check_repeatable(values, definitions)?;
+            recurse(values)?;
+        }
+        Pattern::Choice(values) | Pattern::Optional(values) | Pattern::Mixed(values) => {
+            recurse(values)?;
+        }
         // `list` is excluded from §7.2 by spec note, and can't contain an
         // `attribute`, `ref` or `interleave` (§7.1.3) for §7.3/§7.4 to ever
         // find anything in — nothing to check inside it.
@@ -2143,6 +2163,50 @@ mod tests {
         let resolver = Resolver(BTreeMap::new());
         let schema = compact("start = element root { empty }\nunused = unused");
         assert!(simplify(&schema, &resolver).is_ok());
+    }
+
+    /// The restrictions of §7 hold for what §4.19 and §4.20 leave.
+    #[test]
+    fn a_definition_out_of_reach_is_removed_before_the_restrictions() {
+        let resolver = Resolver(BTreeMap::new());
+        let twice = "element b { attribute x { text }, attribute x { text } }";
+        for start in [
+            "element a { empty }",
+            "element a { empty | (notAllowed, unused) }",
+        ] {
+            let schema = compact(&format!("start = {start}\nunused = {twice}"));
+            let compiled = simplify(&schema, &resolver).expect(start);
+            assert_eq!(compiled.definition_count(), 0, "{start}");
+        }
+        let schema = compact(&format!("start = element a {{ used }}\nused = {twice}"));
+        assert!(simplify(&schema, &resolver).is_err());
+    }
+
+    #[test]
+    fn a_pattern_matching_a_single_string_cannot_be_repeated() {
+        let resolver = Resolver(BTreeMap::new());
+        for body in [
+            "string*",
+            "\"on\"+",
+            "list { token }+",
+            "(string | element b { empty })*",
+            "d+",
+            "attribute x { string+ }",
+        ] {
+            let schema = compact(&format!("start = element a {{ {body} }}\nd = string"));
+            let error = simplify(&schema, &resolver).expect_err(body);
+            assert!(error.to_string().contains("§7.2"), "{body}: {error}");
+        }
+        for body in [
+            "string?",
+            "list { token+ }",
+            "text*",
+            "element b { string }+",
+            "attribute x { string }+",
+        ] {
+            let schema = compact(&format!("start = element a {{ {body} }}"));
+            assert!(simplify(&schema, &resolver).is_ok(), "{body}");
+        }
     }
 
     #[test]

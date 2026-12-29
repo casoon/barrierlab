@@ -739,9 +739,10 @@ impl<'s> Interner<'s> {
     /// The closed form of a `group` position a later position's event was
     /// matched past: standard concatenation-derivative rule, D(A·B)'s
     /// "skip A" branch is D(B), so A is fixed to `empty` and cannot match
-    /// more child events later. `attribute` positions stay as they are:
-    /// they are matched separately, and closing one would mark a missing
-    /// attribute as present.
+    /// more child events later. What still needs an event cannot be skipped
+    /// and becomes `notAllowed`, so a `choice` keeps only the branches that
+    /// were. `attribute` positions stay as they are: they are matched
+    /// separately, and closing one would mark a missing attribute as present.
     fn closed(&mut self, id: Id) -> Id {
         if let Some(known) = self.facts[id as usize].closed {
             return known;
@@ -765,7 +766,8 @@ impl<'s> Interner<'s> {
                 let target = self.ref_target(position);
                 self.closed(target)
             }
-            _ => EMPTY,
+            _ if self.structurally_nullable(id) => EMPTY,
+            _ => NOT_ALLOWED,
         };
         self.facts[id as usize].closed = Some(result);
         result

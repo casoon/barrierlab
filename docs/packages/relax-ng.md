@@ -154,18 +154,19 @@ only the same verdict. An ignored test in `html-conform` checks the same over th
 
 ### Compared with jing
 
-Run of 27 December 2026, relax-ng 0.2.10 and jing 20241231: 9,000 schemas with 1,085,250
-documents, about half of them valid. The two agree on every document except 25, and the
-twelve defects of the long document are invalid for jing too. What differs has five causes. Three are
-errors of relax-ng, listed with an example each in `tests/known_deviations.rs`:
+Run of 29 December 2026 on the state after relax-ng 0.2.11, with jing 20241231: 9,000 schemas with
+1,085,250 documents, about half of them valid. The two agree on every document, and the twelve
+defects of the long document are invalid for jing too. Two differences are left, both errors of jing:
 
 | Cause | Cases | Specification |
 |---|---:|---|
-| A document passes although an attribute is missing, where the schema offers an element instead of it and more content follows: `(attribute x { text } \| element c { empty }), element a { empty }` | 25 documents | relax-ng is wrong |
-| A schema is rejected because of a definition that `start` does not reach | 2,273 schemas | relax-ng is wrong (4.19, 4.20) |
-| A schema that repeats `data` or `value`, such as `string*`, is accepted | 65 schemas | relax-ng is wrong (7.2) |
-| An element name on both sides of an interleave is overlooked if one of them is `mixed` inside a choice | 1 schema | jing is wrong (7.4) |
-| `totalDigits` counts trailing zeros, so `12.50` has four digits | left out of the run | jing is wrong (XSD 4.3.11) |
+| An element name on both sides of an interleave is overlooked if one of them is `mixed` inside a choice | 1 schema | 7.4 |
+| `totalDigits` counts trailing zeros, so `12.50` has four digits | left out of the run | XSD 4.3.11 |
+
+The first run, on 27 December 2026 with relax-ng 0.2.10, found three errors of relax-ng: a missing
+attribute that went unnoticed (25 documents), schemas rejected because of a definition `start` does
+not reach (2,273) and schemas accepted although they repeat `data` or `value` (65). They are corrected
+after 0.2.11.
 
 The schemas are random and strange on purpose; the counts say nothing about how often a
 real schema is affected. To repeat the run:

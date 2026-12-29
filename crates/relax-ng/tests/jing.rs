@@ -293,99 +293,6 @@ fn schema_text(grammar: &[P]) -> String {
     out
 }
 
-/// What is left of `grammar` after 4.19 and 4.20: `notAllowed` takes the patterns around it
-/// along, and a definition `start` does not reach becomes `element a { empty }`, which is
-/// as good as removing it. The restrictions of section 7 apply to the result.
-fn simple_form(grammar: &[P]) -> Vec<P> {
-    fn reduce(pattern: &P) -> P {
-        match pattern {
-            P::Element(name, body) => P::Element(name, Box::new(reduce(body))),
-            P::Many(" | ", parts) => {
-                let mut kept: Vec<P> = parts
-                    .iter()
-                    .map(reduce)
-                    .filter(|part| !matches!(part, P::NotAllowed))
-                    .collect();
-                match kept.len() {
-                    0 => P::NotAllowed,
-                    1 => kept.remove(0),
-                    _ => P::Many(" | ", kept),
-                }
-            }
-            P::Many(operator, parts) => {
-                let parts: Vec<P> = parts.iter().map(reduce).collect();
-                if parts.iter().any(|part| matches!(part, P::NotAllowed)) {
-                    P::NotAllowed
-                } else {
-                    P::Many(operator, parts)
-                }
-            }
-            P::Repeat(sign, body) => match reduce(body) {
-                P::NotAllowed if *sign == '+' => P::NotAllowed,
-                P::NotAllowed => P::Empty,
-                body => P::Repeat(*sign, Box::new(body)),
-            },
-            P::Mixed(body) => match reduce(body) {
-                P::NotAllowed => P::NotAllowed,
-                body => P::Mixed(Box::new(body)),
-            },
-            P::Ref(_) | P::Attribute(..) | P::Data(_) | P::Text | P::Empty | P::NotAllowed => {
-                pattern.clone()
-            }
-        }
-    }
-    fn visit(grammar: &[P], pattern: &P, reached: &mut BTreeSet<usize>) {
-        match pattern {
-            P::Ref(index) => {
-                if reached.insert(index + 1) {
-                    visit(grammar, &grammar[index + 1], reached);
-                }
-            }
-            P::Element(_, body) | P::Repeat(_, body) | P::Mixed(body) => {
-                visit(grammar, body, reached);
-            }
-            P::Many(_, parts) => {
-                for part in parts {
-                    visit(grammar, part, reached);
-                }
-            }
-            P::Attribute(..) | P::Data(_) | P::Text | P::Empty | P::NotAllowed => {}
-        }
-    }
-    let reduced: Vec<P> = grammar.iter().map(reduce).collect();
-    let mut reached = BTreeSet::from([0]);
-    visit(&reduced, &reduced[0], &mut reached);
-    reduced
-        .into_iter()
-        .enumerate()
-        .map(|(index, pattern)| {
-            if reached.contains(&index) {
-                pattern
-            } else {
-                P::Element("a", Box::new(P::Empty))
-            }
-        })
-        .collect()
-}
-
-/// Whether some choice offers an attribute in one of its alternatives.
-fn offers_attributes(pattern: &P) -> bool {
-    fn has_attribute(pattern: &P) -> bool {
-        match pattern {
-            P::Attribute(..) => true,
-            P::Many(_, parts) => parts.iter().any(has_attribute),
-            P::Repeat(_, body) | P::Mixed(body) => has_attribute(body),
-            _ => false,
-        }
-    }
-    match pattern {
-        P::Many(" | ", parts) if parts.iter().any(has_attribute) => true,
-        P::Many(_, parts) => parts.iter().any(offers_attributes),
-        P::Element(_, body) | P::Repeat(_, body) | P::Mixed(body) => offers_attributes(body),
-        _ => false,
-    }
-}
-
 // --- random documents ---
 
 #[derive(Clone)]
@@ -604,16 +511,7 @@ fn random_schemas_and_documents_get_the_verdict_of_jing() {
     let schemas = setting("JING_SCHEMAS", 1000) as usize;
     let directory = scratch("random");
     let next = AtomicUsize::new(0);
-    let [
-        rejected,
-        valid,
-        invalid,
-        wrong,
-        removed,
-        repeated,
-        accepted,
-        overlooked,
-    ] = [const { AtomicUsize::new(0) }; 8];
+    let [rejected, valid, invalid, wrong, overlooked] = [const { AtomicUsize::new(0) }; 5];
     std::thread::scope(|scope| {
         for _ in 0..std::thread::available_parallelism().map_or(4, usize::from) {
             scope.spawn(|| {
@@ -636,15 +534,7 @@ fn random_schemas_and_documents_get_the_verdict_of_jing() {
                         std::fs::write(path, text).expect("document");
                     }
                     let expected = jing(&own.join("s.rnc"), &paths);
-                    let mut actual = relax_ng(&schema, &texts);
-                    if let (Verdict::Invalid(_), Verdict::SchemaRejected(_)) = (&expected, &actual)
-                    {
-                        // Known: definitions out of reach are checked, see `tests/known_deviations.rs`.
-                        actual = relax_ng(&schema_text(&simple_form(&grammar)), &texts);
-                        if let Verdict::Invalid(_) = actual {
-                            removed.fetch_add(1, Ordering::Relaxed);
-                        }
-                    }
+                    let actual = relax_ng(&schema, &texts);
                     match (&expected, &actual) {
                         (Verdict::SchemaRejected(_), Verdict::SchemaRejected(_)) => {
                             rejected.fetch_add(1, Ordering::Relaxed);
@@ -653,12 +543,6 @@ fn random_schemas_and_documents_get_the_verdict_of_jing() {
                             invalid.fetch_add(theirs.len(), Ordering::Relaxed);
                             valid.fetch_add(texts.len() - theirs.len(), Ordering::Relaxed);
                             for &index in theirs.symmetric_difference(ours) {
-                                // Known: see `tests/known_deviations.rs`.
-                                if theirs.contains(&index) && grammar.iter().any(offers_attributes)
-                                {
-                                    accepted.fetch_add(1, Ordering::Relaxed);
-                                    continue;
-                                }
                                 wrong.fetch_add(1, Ordering::Relaxed);
                                 let theirs = if theirs.contains(&index) {
                                     "invalid"
@@ -670,14 +554,6 @@ fn random_schemas_and_documents_get_the_verdict_of_jing() {
                                     texts[index]
                                 );
                             }
-                        }
-                        // Known: 7.2 also forbids to repeat `data` and `value`.
-                        (Verdict::SchemaRejected(errors), Verdict::Invalid(_))
-                            if errors
-                                .lines()
-                                .all(|line| line.contains("repeat of \"string\" or \"data\"")) =>
-                        {
-                            repeated.fetch_add(1, Ordering::Relaxed);
                         }
                         // jing overlooks an element name in `(p | mixed { q }) & r`.
                         (Verdict::Invalid(_), Verdict::SchemaRejected(error))
@@ -699,25 +575,12 @@ fn random_schemas_and_documents_get_the_verdict_of_jing() {
         }
     });
     std::fs::remove_dir_all(&directory).expect("own directory");
-    let [
-        rejected,
-        valid,
-        invalid,
-        wrong,
-        removed,
-        repeated,
-        accepted,
-        overlooked,
-    ] = [
-        rejected, valid, invalid, wrong, removed, repeated, accepted, overlooked,
-    ]
-    .map(AtomicUsize::into_inner);
+    let [rejected, valid, invalid, wrong, overlooked] =
+        [rejected, valid, invalid, wrong, overlooked].map(AtomicUsize::into_inner);
     eprintln!(
         "jing: {schemas} schemas, {rejected} rejected by both; {valid} valid and {invalid} \
          invalid documents; {wrong} unexplained disagreements\n\
-         known: {removed} schemas rejected for a definition out of reach (4.19, 4.20), \
-         {repeated} accepted with a repeated data or value (7.2); {accepted} documents accepted \
-         without an attribute; {overlooked} schemas jing should have rejected (7.4)"
+         known: {overlooked} schemas jing should have rejected (7.4)"
     );
     assert!(valid > 0 && invalid > 0 && rejected > 0, "one-sided run");
     assert_eq!(wrong, 0);
