@@ -73,6 +73,35 @@ pub(super) fn images<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding
                     .at(at(n.id())),
                 )
             }
+            // `alt=""` nimmt das Bild aus dem Baum, der `title` zählt dabei nicht
+            // (HTML-AAM 1.0, „img Element Accessible Name Computation"). Wer
+            // zeigt, bekommt den Text, die Assistenztechnik nicht. Nur ohne
+            // `title` sagt das leere `alt`, dass das Bild übergangen werden darf
+            // (H67). Ob es Schmuck ist, zeigt das Markup nicht: `REVIEW`.
+            Some(alt)
+                if alt.trim().is_empty()
+                    && n.attr("title").is_some_and(|v| !v.trim().is_empty())
+                    && !["aria-label", "aria-labelledby"]
+                        .iter()
+                        .any(|a| n.attr(a).is_some_and(|v| !v.trim().is_empty())) =>
+            {
+                out.push(
+                    Finding::review(
+                        "images/alt-empty-with-title",
+                        pick!(
+                            locale,
+                            "The image is marked decorative with an empty alt but carries a title: \
+                             assistive technology skips it, a mouse user gets the text.",
+                            "Das Bild ist mit leerem alt als dekorativ ausgezeichnet, trägt aber \
+                             einen title: Assistenztechnik übergeht es, mit der Maus erscheint \
+                             der Text.",
+                        ),
+                    )
+                    .with_severity(Severity::Low)
+                    .with_wcag(["1.1.1"])
+                    .at(at(n.id())),
+                )
+            }
             Some(alt) if suspicious_alt(alt) => out.push(
                 // Heuristisch: der Text ist da, aber vermutlich nichtssagend.
                 // Deshalb Review, nicht Fail.

@@ -107,6 +107,11 @@ pub const BEST_PRACTICE_RULES: &[BestPracticeRule] = &[
         "1.4.13 regelt Erscheinen und Verschwinden bei Hover und Fokus, nicht die Verknüpfung."
     ),
     rule!(
+        "tables/header-empty",
+        "HTML drops empty cells from every header list, so no association is lost (1.3.1); an empty corner cell labels nothing.",
+        "HTML streicht leere Zellen aus jeder Kopfzellenliste, es geht keine Zuordnung verloren (1.3.1); eine leere Ecke beschriftet nichts."
+    ),
+    rule!(
         "zoom/viewport-missing",
         "Without a viewport declaration zooming stays possible (1.4.4) and reflow is measured in the browser (1.4.10); the declaration does not touch either.",
         "Ohne Viewport-Angabe bleibt Zoomen möglich (1.4.4), und der Umbruch wird im Browser geprüft (1.4.10); die Angabe berührt beides nicht."

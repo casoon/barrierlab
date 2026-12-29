@@ -17,6 +17,7 @@ pub fn cases() -> Vec<Fall> {
     v.extend(summary_and_live());
     v.extend(label_in_name());
     v.extend(media());
+    v.extend(empty_alt_with_title());
     v
 }
 
@@ -913,6 +914,37 @@ fn label_in_name() -> Vec<Fall> {
             "WCAG 2.5.3, F96: der sichtbare Text „Cancel\" fehlt im Namen, auch neben verborgenem Text",
         )
         .variant("sichtbarer Text neben verborgenem"),
+        review(
+            ID,
+            r#"<a href="/fr" aria-label="Lien vers version française">Français</a>"#,
+            "ACT 2ee8b8 (Failed Example 3): ganze Wörter; der Wortlaut von 2.5.3 verlangt sie nicht → REVIEW; GDS-Seiten",
+        )
+        .variant("Teil eines längeren Wortes")
+        .count(1),
+        review(
+            ID,
+            r#"<a href="/x" aria-label="Nr. 210">Nr. 21</a>"#,
+            "ACT 2ee8b8 (Failed Example 15): „1“ ist nicht „1a“",
+        )
+        .variant("Teil einer Zahl"),
+        negative(
+            ID,
+            r#"<a href="/fr" aria-label="Lien vers version française : Français">Français</a>"#,
+            "ACT 2ee8b8: später im Namen steht das ganze Wort",
+        )
+        .variant("zweites Vorkommen"),
+        negative(
+            ID,
+            r#"<a href="/k" aria-label="Kontakt: A.B. Muster">A.B</a>"#,
+            "Satzzeichen sind Wortgrenzen (auditmysite#513)",
+        )
+        .variant("Satzzeichen als Grenze"),
+        negative(
+            ID,
+            r#"<a href="/s" aria-label="サイト検索">検索</a>"#,
+            "ACT 2ee8b8: Wortgrenzen nach der Sprache; Japanisch trennt nicht mit Leerraum",
+        )
+        .variant("Schrift ohne Wortzwischenraum"),
         na(
             ID,
             r#"<p aria-label="Other">Text</p>"#,
@@ -1330,5 +1362,63 @@ fn media() -> Vec<Fall> {
         )
         .variant("ohne Stile")
         .mode(Mode::Semantics),
+    ]
+}
+
+fn empty_alt_with_title() -> Vec<Fall> {
+    const ID: &str = "images/alt-empty-with-title";
+    vec![
+        review(
+            ID,
+            r#"<img alt="" src="bbc.png" title="BBC">"#,
+            "HTML-AAM 1.0 (img): alt=\"\" nimmt das Bild aus dem Baum, title zählt nicht; H67; GDS accessibility-tool-audit",
+        )
+        .count(1),
+        review(
+            ID,
+            r#"<img alt=" " src="bbc.png" title="BBC">"#,
+            "HTML-AAM 1.0: gekürzt leer wie leer",
+        )
+        .variant("Leerraum als alt"),
+        negative(
+            ID,
+            r#"<img alt="" src="line.png">"#,
+            "WCAG 1.1.1, H67: dekorativ, ohne title",
+        ),
+        negative(
+            ID,
+            r#"<img alt="" src="line.png" title=" ">"#,
+            "Leerer title sagt nichts",
+        )
+        .variant("leerer title"),
+        negative(
+            ID,
+            r#"<img alt="BBC" src="bbc.png" title="BBC homepage">"#,
+            "Der Name kommt aus alt, title ist die Beschreibung",
+        )
+        .variant("alt und title"),
+        negative(
+            ID,
+            r#"<img src="bbc.png" title="BBC">"#,
+            "HTML-AAM 1.0: ohne alt stiftet title den Namen",
+        )
+        .variant("title ohne alt"),
+        negative(
+            ID,
+            r#"<img alt="" aria-label="BBC" src="bbc.png" title="BBC">"#,
+            "HTML-AAM 1.0: aria-label benennt das Bild",
+        )
+        .variant("aria-label"),
+        negative(
+            ID,
+            r#"<img alt="" role="presentation" src="line.png" title="Linie">"#,
+            "Ausdrücklich dekorativ (WAI-ARIA 1.2)",
+        )
+        .variant("role=presentation"),
+        na(
+            ID,
+            r#"<p title="Hinweis">Kein Bild</p>"#,
+            "Ohne Bild nicht anwendbar",
+        ),
     ]
 }

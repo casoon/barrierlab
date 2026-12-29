@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Library card</title>
+    <style>
+        body { font-size: 16px; }
+        nav a, .skip-link { display: inline-block; min-width: 44px; min-height: 44px; }
+    </style>
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <header>
+        <p>City Library</p>
+        <nav aria-label="Main"><a href="/" aria-current="page">Home</a> <a href="/visit">Visit</a></nav>
+    </header>
+    <main id="main">
+        <h1>Library card</h1>
+        <!-- Skipped by assistive technology, but the title shows on hover. -->
+        <p><img id="titled" src="card.png" alt="" title="New card design"> The new cards are here.</p>
+        <p><img id="decorative" src="line.png" alt=""> Apply online or at the desk.</p>
+        <form action="/apply" method="post">
+            <!-- The label of the whole date is attached to its first field. -->
+            <label for="day">Date of issue</label>
+            <p>
+                <label for="day">Day</label> <input id="day" name="day" type="text">
+                <label for="month">Month</label> <input id="month" name="month" type="text">
+            </p>
+            <button type="submit">Apply</button>
+        </form>
+        <!-- The visible word is in the name only as part of a longer word. -->
+        <p><a id="part" href="/fr" lang="fr" aria-label="Lien vers version française">Français</a></p>
+        <p><a id="whole" href="/fr/carte" lang="fr" aria-label="Français : la carte">Français</a></p>
+    </main>
+    <footer><p>City Library, 1 Market Square</p></footer>
+</body>
+</html>

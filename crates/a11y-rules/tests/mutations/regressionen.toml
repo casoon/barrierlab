@@ -185,9 +185,9 @@ file = "src/names.rs"
 kind = "early-return"
 test = "korpus"
 find = '''
-        if s.is_empty() || m.is_empty() || m.contains(&s) {'''
+        if s.is_empty() || m.is_empty() || contains_words(&name, &s) {'''
 replace = '''
-        if s.is_empty() || m.is_empty() || m.contains(&s) || s.contains(&m) {'''
+        if s.is_empty() || m.is_empty() || contains_words(&name, &s) || s.contains(&m) {'''
 expect = "killed"
 
 [[mutation]]

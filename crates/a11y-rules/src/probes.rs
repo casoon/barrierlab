@@ -266,15 +266,16 @@ fn custom_media_control<D: Rendering>(doc: &D) -> bool {
                     }))
         })
         .any(|n| {
-            let name = [
-                subtree_text(n),
-                n.attr("aria-label").unwrap_or_default().to_owned(),
-                n.attr("title").unwrap_or_default().to_owned(),
-                n.attr("value").unwrap_or_default().to_owned(),
-                n.attr("alt").unwrap_or_default().to_owned(),
-            ]
-            .join(" ")
-            .to_lowercase();
+            let name = crate::names::lower(
+                &[
+                    subtree_text(n),
+                    n.attr("aria-label").unwrap_or_default().to_owned(),
+                    n.attr("title").unwrap_or_default().to_owned(),
+                    n.attr("value").unwrap_or_default().to_owned(),
+                    n.attr("alt").unwrap_or_default().to_owned(),
+                ]
+                .join(" "),
+            );
             name.split(|c: char| !c.is_alphanumeric())
                 .any(|w| MEDIA_CONTROL_WORDS.contains(&w))
         })

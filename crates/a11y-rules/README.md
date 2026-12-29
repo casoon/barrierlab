@@ -28,7 +28,7 @@ assert!(report.findings.iter().any(|f| f.rule_id == "images/alt-missing"));
 
 // Not judged: the tier 2 and tier 3 rules and the stylesheet rules, because this
 // host provides neither semantics nor rendering nor stylesheets.
-assert_eq!(report.summary.rules_not_run, 71);
+assert_eq!(report.summary.rules_not_run, 72);
 ```
 
 With a host that implements `Semantics`, those rules run via `run_with_semantics`;
@@ -67,7 +67,7 @@ and every finding must have a matching note.
 The full list of rule IDs, with tier, WCAG criterion and default severity, is on
 the [rules reference page](https://casoon.github.io/barrierlab/docs/a11y/reference/regeln/);
 `examples/a11y/rules.json` is its machine-readable source. At the time of writing
-there are 183: 112 in tier 1 (structure), 38 in tier 2 (semantics), 24 in tier 3
+there are 188: 116 in tier 1 (structure), 38 in tier 2 (semantics), 25 in tier 3
 (rendering) and 9 for stylesheets.
 
 Not every missing landmark is a violation: `main` must be present, but a page may
