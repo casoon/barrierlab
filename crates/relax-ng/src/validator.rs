@@ -929,6 +929,41 @@ mod tests {
         assert_eq!(kinds(&errors), vec![ValidationErrorKind::MissingContent]);
     }
 
+    /// An element offered instead of the attribute does not excuse it when
+    /// neither is there and more content follows.
+    #[test]
+    fn missing_attribute_with_an_element_as_alternative_is_reported() {
+        let element = TestElement::new;
+        for alternative in ["element c { empty }", "c", "(c, c)", "(c & text)", "c+"] {
+            let compiled = schema(&format!(
+                "start = element r {{ (attribute x {{ text }} | {alternative}), element a {{ empty }} }}
+                 c = element c {{ empty }}"
+            ));
+            let missing = element("r").child(element("a"));
+            let errors = validate(&compiled, &registry(), &missing).unwrap();
+            assert_eq!(
+                kinds(&errors),
+                vec![ValidationErrorKind::MissingContent],
+                "{alternative}"
+            );
+            let given = element("r").attr("x", "").child(element("a"));
+            assert!(
+                validate(&compiled, &registry(), &given).unwrap().is_empty(),
+                "{alternative}"
+            );
+        }
+        // What may be left out still may.
+        let compiled = schema(
+            "start = element r { (attribute x { text } | element c { empty }?), element a { empty } }",
+        );
+        let without = element("r").child(element("a"));
+        assert!(
+            validate(&compiled, &registry(), &without)
+                .unwrap()
+                .is_empty()
+        );
+    }
+
     #[test]
     fn unexpected_attribute_is_reported() {
         let compiled = schema("start = element foo { empty }");

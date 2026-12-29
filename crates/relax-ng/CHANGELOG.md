@@ -7,6 +7,20 @@ in the git history only.
 
 ## [Unreleased]
 
+### Changed
+
+- **Schema:** a `data`, `value` or `list` that is repeated, such as `string*`, is a schema error, as
+  section 7.2 of the specification asks for. Such a schema used to compile.
+
+### Fixed
+
+- **Validator:** a missing attribute is reported where the schema offers an element in its place and
+  more content follows, as in `(attribute x { text } | element c { empty }), element a { empty }`.
+  Such a document passed as valid.
+- **Schema:** a definition that `start` does not reach no longer makes a correct schema fail to
+  compile. It is removed before the restrictions of section 7 are checked (4.19, 4.20), and
+  `definition_count` no longer counts it.
+
 ## [0.2.11] - 2026-12-29
 
 ### Added

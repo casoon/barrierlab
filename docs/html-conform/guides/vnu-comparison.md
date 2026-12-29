@@ -224,7 +224,7 @@ with `nonRDFaLite = notAllowed`, which drops `about`, `content`, `datatype`, `re
 `inlist` from the RDFa attributes. html-conform offers it behind the `rdfa-lite` feature
 (`SchemaPreset::RdfaLite`, `check_with_preset`): `src/schema_source.rs` composes the same entry point
 with `include "rdfa.rnc" { nonRDFaLite = notAllowed }` (vnu's `schemaDriverHtml5RDFaLite`), and the
-result is `prebuilt/html5-rdfalite.rngc`, a second compiled schema of about 246 KB. The default build
+result is `prebuilt/html5-rdfalite.rngc`, a second compiled schema of about 244 KB. The default build
 does not contain it. The corpus cannot tell the two presets apart: none of the 56 fixtures is invalid
 only because of a non-Lite attribute, so `html-rdfalite` measures 0 false positives and 0 false
 negatives under both. With the feature, `tests/differential.rs` runs the tree under the Lite preset
