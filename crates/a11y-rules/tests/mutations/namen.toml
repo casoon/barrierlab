@@ -248,10 +248,10 @@ id = "label-in-name/mismatch"
 file = "src/names.rs"
 kind = "threshold"
 find = '''
-        let f = if rearranged || s.chars().count() > m.chars().count() * COMPOSED {
+        let f = if inside_a_word || rearranged || s.chars().count() > m.chars().count() * COMPOSED {
 '''
 replace = '''
-        let f = if rearranged || s.chars().count() >= m.chars().count() * COMPOSED {
+        let f = if inside_a_word || rearranged || s.chars().count() >= m.chars().count() * COMPOSED {
 '''
 test = "korpus"
 expect = "killed"
@@ -261,10 +261,10 @@ id = "label-in-name/mismatch"
 file = "src/names.rs"
 kind = "drop-condition"
 find = '''
-        if s.is_empty() || m.is_empty() || m.contains(&s) {
+        if s.is_empty() || m.is_empty() || contains_words(&name, &s) {
 '''
 replace = '''
-        if s.is_empty() || m.is_empty() || m.contains(&s) || s.contains(&m) {
+        if s.is_empty() || m.is_empty() || contains_words(&name, &s) || s.contains(&m) {
 '''
 test = "korpus"
 expect = "killed"
@@ -654,5 +654,76 @@ find = '''
 replace = '''
         if false {
 '''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "label-in-name/mismatch"
+file = "src/names.rs"
+kind = "drop-condition"
+find = '''        if s.is_empty() || m.is_empty() || contains_words(&name, &s) {'''
+replace = '''        if s.is_empty() || m.is_empty() || m.contains(&s) {'''
+test = "korpus"
+expect = "killed"
+note = "Wortgrenze ignoriert (barrierlab#408)"
+
+[[mutation]]
+id = "label-in-name/mismatch"
+file = "src/names.rs"
+kind = "drop-condition"
+find = '''        if before.is_none_or(|b| b >= '\u{E00}' || c >= '\u{E00}') {'''
+replace = '''        if before.is_none() {'''
+test = "korpus"
+expect = "killed"
+note = "Schriften ohne Wortzwischenraum"
+
+[[mutation]]
+id = "label-in-name/mismatch"
+file = "src/names.rs"
+kind = "drop-condition"
+find = '''text[*b..].starts_with(label) && bounds.binary_search(&(b + label.len())).is_ok()'''
+replace = '''text[*b..].starts_with(label)'''
+test = "korpus"
+expect = "killed"
+note = "Wortende ignoriert"
+
+[[mutation]]
+id = "label-in-name/mismatch"
+file = "src/names.rs"
+kind = "drop-condition"
+find = '''        let f = if inside_a_word || rearranged ||'''
+replace = '''        let f = if rearranged ||'''
+test = "korpus"
+expect = "killed"
+note = "REVIEW, kein Verstoß"
+
+[[mutation]]
+id = "images/alt-empty-with-title"
+file = "src/structure/images.rs"
+kind = "drop-condition"
+find = '''                    && n.attr("title").is_some_and(|v| !v.trim().is_empty())
+                    && !["aria-label"'''
+replace = '''                    && n.has_attr("title")
+                    && !["aria-label"'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "images/alt-empty-with-title"
+file = "src/structure/images.rs"
+kind = "drop-condition"
+find = '''                    && !["aria-label", "aria-labelledby"]'''
+replace = '''                    && !["aria-labelledby"]'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "images/alt-empty-with-title"
+file = "src/structure/images.rs"
+kind = "threshold"
+find = '''                if alt.trim().is_empty()
+                    && n.attr("title")'''
+replace = '''                if alt.is_empty()
+                    && n.attr("title")'''
 test = "korpus"
 expect = "killed"

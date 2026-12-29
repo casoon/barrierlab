@@ -12,6 +12,8 @@ pub fn cases() -> Vec<Fall> {
     v.extend(tab_order());
     v.extend(lists());
     v.extend(tables());
+    v.extend(visual_lists());
+    v.extend(empty_headers());
     v
 }
 
@@ -749,5 +751,120 @@ fn tables() -> Vec<Fall> {
             r#"<table><tr><th>A</th></tr><tr><td>1</td></tr></table>"#,
             "Kein headers-Attribut",
         ),
+    ]
+}
+
+// --- lists/visual-only -------------------------------------------------------
+
+fn visual_lists() -> Vec<Fall> {
+    const ID: &str = "lists/visual-only";
+    vec![
+        review(
+            ID,
+            r#"<div>* apple <br>* orange <br>* banana <br>* pear</div>"#,
+            "WCAG 1.3.1, F2; GDS accessibility-tool-audit „List not marked up as a list“",
+        )
+        .count(1),
+        review(
+            ID,
+            r#"<p>Mitbringen:<br><b>•</b> Ausweis<br>• Foto<br>• Antrag</p>"#,
+            "WCAG 1.3.1, F2: Einleitung davor, erster Punkt fett",
+        )
+        .variant("Zeichen in eigenem Element"),
+        negative(
+            ID,
+            r#"<p>* ohne Zucker<br>* ohne Milch</p>"#,
+            "Grenze: zwei Zeilen sind auch Fußnoten",
+        )
+        .variant("Grenze: zwei Zeilen"),
+        negative(
+            ID,
+            r#"<p>-5 °C<br>-3 °C<br>-1 °C</p>"#,
+            "Ohne Leerraum danach ist das Zeichen ein Vorzeichen",
+        )
+        .variant("Vorzeichen"),
+        negative(
+            ID,
+            r#"<p>* Anmerkung<br>- Hinweis<br>• Quelle</p>"#,
+            "Verschiedene Zeichen bilden keine Aufzählung",
+        )
+        .variant("wechselnde Zeichen"),
+        negative(
+            ID,
+            r#"<div>* eins<br>* zwei<p>Text dazwischen</p>* drei</div>"#,
+            "Ein Absatz unterbricht die Folge",
+        )
+        .variant("unterbrochen"),
+        negative(
+            ID,
+            r#"<p>* eins<br>* zwei<br>Fließtext<br>* drei</p>"#,
+            "Eine Zeile ohne Zeichen unterbricht die Folge",
+        )
+        .variant("Zeile dazwischen"),
+        negative(
+            ID,
+            r#"<ul><li>apple</li><li>orange</li><li>pear</li></ul>"#,
+            "WCAG 1.3.1, H48: als Liste ausgezeichnet",
+        ),
+        na(
+            ID,
+            r#"<p>Musterstraße 1<br>12345 Berlin<br>Deutschland</p>"#,
+            "Keine Aufzählungszeichen",
+        ),
+    ]
+}
+
+// --- tables/header-empty -----------------------------------------------------
+
+fn empty_headers() -> Vec<Fall> {
+    const ID: &str = "tables/header-empty";
+    const REL: &str = "tables/header-without-data";
+    const Q: &str = "HTML „Forming relationships between data cells and header cells“: leere Zellen fallen aus der Kopfzellenliste";
+    vec![
+        review(
+            ID,
+            r#"<table><caption>Shelly's Daughters</caption><thead><tr><th></th><th scope="col">Age</th></tr></thead><tbody><tr><th scope="row">Jackie</th><td>5</td></tr></tbody></table>"#,
+            "GDS accessibility-tool-audit „Table has an empty table header“; Best Practice, HTML streicht leere Kopfzellen",
+        )
+        .count(1),
+        review(
+            ID,
+            r#"<table><caption>T</caption><tr><th>A</th><th><span> </span><img src="i.png" alt=""></th></tr><tr><td>1</td><td>2</td></tr></table>"#,
+            Q,
+        )
+        .variant("nur Schmuck darin"),
+        negative(
+            ID,
+            r#"<table><caption>T</caption><tr><td></td><th scope="col">Age</th></tr><tr><th scope="row">Jackie</th><td></td></tr></table>"#,
+            "Die leere Ecke als td; leere Datenzellen sind keine Kopfzellen",
+        ),
+        negative(
+            ID,
+            r#"<table><caption>T</caption><tr><th><input type="checkbox" aria-label="Alle"></th><th><img src="i.png" alt="Status"></th><th aria-label="Aktionen"></th></tr><tr><td>1</td><td>2</td><td>3</td></tr></table>"#,
+            "Bedienelement, Bild mit alt und aria-label sagen etwas",
+        )
+        .variant("Inhalt ohne Text"),
+        negative(
+            ID,
+            r#"<table role="presentation"><tr><th></th></tr><tr><td>1</td></tr></table>"#,
+            "WAI-ARIA 1.2 presentation: keine Tabelle, keine Kopfzellen",
+        )
+        .variant("präsentational"),
+        na(ID, r#"<p>Keine Tabelle</p>"#, "Ohne Tabelle nicht anwendbar"),
+        // Mehrstufige Köpfe ohne scope und headers: Der Algorithmus von HTML
+        // ordnet sie zu, 1.3.1 ist erfüllt; H43 und H63 sind hinreichend, nicht
+        // zwingend. Darum gibt es dafür keine eigene Regel (barrierlab#408).
+        negative(
+            REL,
+            r#"<table><caption>Road Traffic at Junctions</caption><tr><th>Road</th><th>Junction</th><th>Car</th><th>Bus</th></tr><tr><th>Regent Street</th><th>Oxford Street</th><td>307</td><td>12</td></tr><tr><th>Regent Street</th><th>Bond Street</th><td>1731</td><td>58</td></tr></table>"#,
+            "GDS accessibility-tool-audit „Table with column headers and double row headers“: HTML ordnet beide Zeilenköpfe zu",
+        )
+        .variant("zwei Zeilenköpfe ohne scope"),
+        negative(
+            REL,
+            r#"<table><caption>T</caption><tr><th rowspan="2">Homework</th><th colspan="2">Exams</th></tr><tr><th>1</th><th>2</th></tr><tr><td>15%</td><td>15%</td><td>20%</td></tr></table>"#,
+            "Tabelle aus H43 ohne headers: HTML ordnet beide Stufen zu",
+        )
+        .variant("zwei Kopfzeilen ohne headers"),
     ]
 }

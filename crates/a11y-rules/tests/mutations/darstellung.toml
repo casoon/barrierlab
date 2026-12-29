@@ -473,3 +473,76 @@ find = '''                .is_some_and(|r| matches!(r.trim(), "presentation" | "
 replace = '''                .is_some_and(|_| false)'''
 test = "korpus"
 expect = "killed"
+
+[[mutation]]
+id = "headings/visual-only"
+file = "src/heuristics.rs"
+kind = "threshold"
+find = '''px >= body * 1.4 ||'''
+replace = '''px >= body * 1.3 ||'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "headings/visual-only"
+file = "src/heuristics.rs"
+kind = "threshold"
+find = '''px >= body * 1.4 ||'''
+replace = '''px >= body * 1.45 ||'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "headings/visual-only"
+file = "src/heuristics.rs"
+kind = "threshold"
+find = '''px >= body * 1.15)'''
+replace = '''px >= body)'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "headings/visual-only"
+file = "src/heuristics.rs"
+kind = "threshold"
+find = '''px >= body * 1.15)'''
+replace = '''px >= body * 1.2)'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "headings/visual-only"
+file = "src/heuristics.rs"
+kind = "drop-condition"
+find = '''            if after_heading || chars(next)'''
+replace = '''            if chars(next)'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "headings/visual-only"
+file = "src/heuristics.rs"
+kind = "drop-condition"
+find = '''        && !text.ends_with(['.', ',', ';', ':', '…'])
+'''
+replace = ''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "headings/visual-only"
+file = "src/heuristics.rs"
+kind = "drop-condition"
+find = '''            letters * 2 > shown'''
+replace = '''            letters > 0'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "headings/visual-only"
+file = "src/heuristics.rs"
+kind = "drop-condition"
+find = '''!matches!(d.local_name(), "a" | "img" | "svg")'''
+replace = '''!matches!(d.local_name(), "img" | "svg")'''
+test = "korpus"
+expect = "killed"

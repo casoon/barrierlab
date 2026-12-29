@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Reading room</title>
+    <style>
+        body { font-size: 16px; }
+        nav a, .skip-link { display: inline-block; min-width: 44px; min-height: 44px; }
+        .lead-in { font-size: 1.5em; font-weight: bold; }
+        .figure { font-size: 2em; }
+    </style>
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <header>
+        <p>City Library</p>
+        <nav aria-label="Main"><a href="/" aria-current="page">Home</a> <a href="/visit">Visit</a></nav>
+    </header>
+    <main id="main">
+        <h1>Reading room</h1>
+        <p>The reading room is open to everyone.</p>
+        <!-- F2: looks like a heading, is a <div>. -->
+        <div id="fake" class="lead-in">Before you visit</div>
+        <p>Please bring a valid library card and leave large bags in the lockers.</p>
+        <!-- A key figure is large but heads nothing. -->
+        <div id="figure" class="figure">≤ 48 h</div>
+        <p>Usual time until a reserved book is ready</p>
+        <h2 id="real" class="lead-in">Lockers</h2>
+        <p>The lockers are next to the entrance and take a one euro coin.</p>
+        <!-- Bullet characters and line breaks instead of <ul>. -->
+        <p id="fake-list">* library card<br>* pencil<br>* laptop without a bag</p>
+        <!-- Two lines are footnotes, not a list. -->
+        <p id="notes">* closed on public holidays<br>* members only after 18:00</p>
+        <ul id="list"><li>no food</li><li>no phone calls</li><li>no flash</li></ul>
+    </main>
+    <footer><p>City Library, 1 Market Square</p></footer>
+</body>
+</html>

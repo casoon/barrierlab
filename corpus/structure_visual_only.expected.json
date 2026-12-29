@@ -1,0 +1,46 @@
+{
+  "case": "structure_visual_only",
+  "expectations": [
+    {
+      "rule_id": "headings/visual-only",
+      "selector": "div#fake",
+      "verdict": "needs_review",
+      "occurrences": 1,
+      "requires": [
+        "tier:rendering"
+      ]
+    },
+    {
+      "rule_id": "headings/visual-only",
+      "selector": "div#figure",
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
+    },
+    {
+      "rule_id": "headings/visual-only",
+      "selector": "h2#real",
+      "verdict": "absent",
+      "requires": [
+        "tier:rendering"
+      ]
+    },
+    {
+      "rule_id": "lists/visual-only",
+      "selector": "p#fake-list",
+      "verdict": "needs_review",
+      "occurrences": 1
+    },
+    {
+      "rule_id": "lists/visual-only",
+      "selector": "p#notes",
+      "verdict": "absent"
+    },
+    {
+      "rule_id": "lists/visual-only",
+      "selector": "ul#list",
+      "verdict": "absent"
+    }
+  ]
+}

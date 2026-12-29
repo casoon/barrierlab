@@ -554,6 +554,32 @@ fn normalised(s: &str) -> String {
         .collect()
 }
 
+/// Ob `label` (schon [`normalised`]) im Namen steht und dort an Wortgrenzen
+/// beginnt und endet: „Français" steht nicht in „version française" (ACT
+/// 2ee8b8: „works on full words"). Eine Grenze liegt, wo im Namen ein anderes
+/// Zeichen dazwischenstand. Ab U+0E00 folgen Schriften ohne Wortzwischenraum
+/// (Thai, Chinesisch, Japanisch); dort gilt jede Stelle als Grenze.
+fn contains_words(name: &str, label: &str) -> bool {
+    let mut text = String::new();
+    let mut bounds = Vec::new();
+    let mut before: Option<char> = None;
+    for c in name.chars() {
+        if !c.is_alphanumeric() {
+            before = None;
+            continue;
+        }
+        if before.is_none_or(|b| b >= '\u{E00}' || c >= '\u{E00}') {
+            bounds.push(text.len());
+        }
+        text.extend(c.to_lowercase());
+        before = Some(c);
+    }
+    bounds.push(text.len());
+    bounds
+        .iter()
+        .any(|b| text[*b..].starts_with(label) && bounds.binary_search(&(b + label.len())).is_ok())
+}
+
 /// Ob der Name vom Autor statt aus dem Inhalt kommt.
 fn name_from_the_author<'n, D: Semantics>(doc: &'n D, n: D::N<'n>) -> bool {
     match doc.name_source(n) {
@@ -587,7 +613,8 @@ const COMPOSED: usize = 2;
 /// WCAG 2.5.3: Der Name enthält den sichtbaren Text. Wer per Sprache „Senden"
 /// sagt, trifft den Button mit `aria-label="Formular abschicken"` nicht.
 ///
-/// Verglichen wird ohne Groß-/Kleinschreibung, Satzzeichen und Leerraum.
+/// Verglichen wird ohne Groß-/Kleinschreibung, Satzzeichen und Leerraum, aber
+/// nur an Wortgrenzen des Namens ([`contains_words`]).
 /// Kein Befund, wenn der sichtbare Text nur aus Symbolen besteht (Icons nimmt
 /// das Understanding-Dokument aus) oder wenn umgekehrt der Name im sichtbaren
 /// Text steht (wie auditmysite). Ist der sichtbare Text mehr als doppelt so
@@ -626,9 +653,14 @@ pub(crate) fn label_in_name<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec
         // Nur wenn der Name das Sichtbare enthält, ist 2.5.3 erfüllt. Ist der
         // Name bloß ein Teil davon („Pricing" zu „Pricing plans"), fehlt
         // ein Teil der Beschriftung im Namen (Understanding 2.5.3).
-        if s.is_empty() || m.is_empty() || m.contains(&s) {
+        if s.is_empty() || m.is_empty() || contains_words(&name, &s) {
             continue;
         }
+        // Zeichen für Zeichen enthalten, aber nur als Teil eines längeren
+        // Wortes: Der Wortlaut von 2.5.3 verlangt nur, dass der Name den Text
+        // enthält; ACT 2ee8b8 (Vorschlag) verlangt ganze Wörter. Kein sicherer
+        // Verstoß, also `REVIEW`.
+        let inside_a_word = m.contains(&s);
         // Stehen alle Wörter des Sichtbaren im Namen, nur in anderer
         // Reihenfolge, spricht die Spracheingabe sie trotzdem — ein Hinweis,
         // kein Verstoß. Beleg: dm.de, Karten-Link mit Titel und Teaser in
@@ -645,12 +677,22 @@ pub(crate) fn label_in_name<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec
             name.trim(),
             visible.split_whitespace().collect::<Vec<_>>().join(" "),
         );
-        let text = tr!(
-            locale,
-            "The accessible name \"{name}\" does not contain the visible label \"{visible}\".",
-            "Der zugängliche Name \"{name}\" enthält die sichtbare Beschriftung \"{visible}\" nicht.",
-        );
-        let f = if rearranged || s.chars().count() > m.chars().count() * COMPOSED {
+        let text = if inside_a_word {
+            tr!(
+                locale,
+                "The accessible name \"{name}\" contains the visible label \"{visible}\" only as \
+                 part of a longer word.",
+                "Der zugängliche Name \"{name}\" enthält die sichtbare Beschriftung \"{visible}\" \
+                 nur als Teil eines längeren Wortes.",
+            )
+        } else {
+            tr!(
+                locale,
+                "The accessible name \"{name}\" does not contain the visible label \"{visible}\".",
+                "Der zugängliche Name \"{name}\" enthält die sichtbare Beschriftung \"{visible}\" nicht.",
+            )
+        };
+        let f = if inside_a_word || rearranged || s.chars().count() > m.chars().count() * COMPOSED {
             Finding::review("label-in-name/mismatch", text)
         } else {
             Finding::fail("label-in-name/mismatch", text)
