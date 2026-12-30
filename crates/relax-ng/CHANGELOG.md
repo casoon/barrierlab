@@ -11,6 +11,12 @@ in the git history only.
 
 - **API:** `StreamValidator::findings` gives the findings so far, so a caller can stop early.
 
+### Changed
+
+- **Validator:** a `choice` with eight or more literals looks a value up in a set instead of
+  comparing it with every literal, and a `pattern` facet no longer clones its compiled expression
+  for each value.
+
 ## [0.2.12] - 2026-12-29
 
 ### Changed

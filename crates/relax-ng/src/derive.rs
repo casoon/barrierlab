@@ -25,13 +25,13 @@
 //! additionally flattens nested choices and drops duplicate branches, which
 //! changes no result: `choice` is associative and idempotent).
 
-use std::borrow::Borrow;
-use std::collections::HashMap;
+use std::borrow::{Borrow, Cow};
 use std::collections::hash_map::RandomState;
+use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasher, BuildHasherDefault, Hash, Hasher};
 use std::rc::Rc;
 
-use crate::datatypes::{DatatypeContext, DatatypeRegistry};
+use crate::datatypes::{DatatypeContext, DatatypeRegistry, collapse_whitespace};
 use crate::grammar::{Context, Param, Pattern};
 use crate::simplify::{Definitions, name_class_matches};
 use crate::validator::ExpandedName;
@@ -88,6 +88,20 @@ enum ValueRequirement {
     /// The value decides whether at least one part matches.
     CheckedValue,
 }
+
+/// The `value` branches of a `choice` with a built-in type, for a lookup
+/// instead of a comparison with each: a match always leaves `empty`.
+struct Literals<'s> {
+    /// Of type `token`, white space collapsed.
+    tokens: HashSet<Cow<'s, str>>,
+    /// Of type `string`.
+    strings: HashSet<&'s str>,
+    /// Every other branch.
+    rest: Vec<Id>,
+}
+
+/// Fewer literals than this are compared one by one.
+const MIN_LITERALS: usize = 8;
 
 /// Facts about one node, each computed the first time it is asked for.
 #[derive(Clone, Copy, Default)]
@@ -295,6 +309,8 @@ pub(crate) struct Interner<'s> {
     /// The attribute derivatives that are the same for every value
     /// ([`ValueRequirement::AnyValue`]).
     any_value_derivs: IdMap<(Id, u32), Id>,
+    /// Per long `choice`: its [`Literals`], or `None` if it has too few.
+    literals: IdMap<Id, Option<Rc<Literals<'s>>>>,
     /// Recovery only ([`Self::recovery_contents`]): every `element` pattern
     /// of the schema, collected on first use.
     all_elements: Option<Vec<&'s Pattern>>,
@@ -322,6 +338,7 @@ impl<'s> Interner<'s> {
             value_state: RandomState::new(),
             attribute_derivs: IdMap::default(),
             any_value_derivs: IdMap::default(),
+            literals: IdMap::default(),
             all_elements: None,
             recovery_contents: IdMap::default(),
             held: 0,
@@ -972,10 +989,22 @@ impl<'s> Interner<'s> {
             },
             Node::Leaf(Leaf(pattern)) => self.deriv_leaf(pattern, event),
             Node::Choice(values) => {
-                let derived = values
-                    .iter()
-                    .map(|&value| self.deriv(value, event))
-                    .collect();
+                let mut derived = Vec::new();
+                if let Event::Text { text, .. } = event
+                    && let Some(literals) = self.literals(id, &values)
+                {
+                    let collapsed = if text.bytes().any(|byte| byte.is_ascii_whitespace()) {
+                        Cow::Owned(collapse_whitespace(text))
+                    } else {
+                        Cow::Borrowed(text)
+                    };
+                    if literals.tokens.contains(&collapsed) || literals.strings.contains(text) {
+                        derived.push(EMPTY);
+                    }
+                    derived.extend(literals.rest.iter().map(|&value| self.deriv(value, event)));
+                } else {
+                    derived.extend(values.iter().map(|&value| self.deriv(value, event)));
+                }
                 self.choice(derived)
             }
             Node::Group(values) => self.deriv_positions(&values, event.sequential(), event, false),
@@ -1000,6 +1029,48 @@ impl<'s> Interner<'s> {
                 self.deriv(target, event)
             }
         }
+    }
+
+    /// The literals among the branches `values` of the choice `id`, if there
+    /// are enough of them.
+    fn literals(&mut self, id: Id, values: &[Id]) -> Option<Rc<Literals<'s>>> {
+        if values.len() < MIN_LITERALS || !self.registry.has_native_builtin() {
+            return None;
+        }
+        if let Some(known) = self.literals.get(&id) {
+            return known.clone();
+        }
+        let mut literals = Literals {
+            tokens: HashSet::new(),
+            strings: HashSet::new(),
+            rest: Vec::new(),
+        };
+        for &branch in values {
+            match self.nodes[branch as usize] {
+                Node::Leaf(Leaf(Pattern::Value {
+                    value,
+                    datatype,
+                    datatype_library,
+                    ..
+                })) if datatype_library.as_deref().unwrap_or("").is_empty() => {
+                    if datatype.as_deref() == Some("string") {
+                        literals.strings.insert(value);
+                    } else {
+                        literals.tokens.insert(collapse_whitespace(value).into());
+                    }
+                }
+                _ => literals.rest.push(branch),
+            }
+        }
+        let enough = values.len() - literals.rest.len() >= MIN_LITERALS;
+        let result = enough.then(|| Rc::new(literals));
+        self.hold(if enough {
+            size_of_val::<[Id]>(values) + values.len() * size_of::<Cow<str>>()
+        } else {
+            0
+        });
+        self.literals.insert(id, result.clone());
+        result
     }
 
     /// Derives every operand position `event` can match at, rebuilding the
