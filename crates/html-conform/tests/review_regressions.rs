@@ -34,6 +34,28 @@ fn multibyte_characters_in_sizes_are_reported_not_panicked() {
 }
 
 #[test]
+fn multibyte_media_feature_name_is_reported_not_panicked() {
+    // Byte 4 of the name, where `min-` would end, is inside a character.
+    for media in ["(€€: 1px)", "(größe)", "(ab€: 1px)", "(minü)"] {
+        let body = format!("<link rel=stylesheet href=a.css media=\"{media}\">");
+        assert_eq!(count(&body, "schema.html5"), 1, "{media}: {:?}", ids(&body));
+    }
+}
+
+#[test]
+fn multibyte_public_identifier_is_reported_not_panicked() {
+    // Longer than the prefixes it is compared with, and none of them ends
+    // between two characters.
+    for start in ["", "a", "ab"] {
+        let html = format!(
+            "<!DOCTYPE html PUBLIC \"{start}{}\" \"x\"><html lang=en><title>t</title><p>x</p></html>",
+            "€".repeat(40)
+        );
+        assert!(!check(&html).expect("check").findings.is_empty(), "{start}");
+    }
+}
+
+#[test]
 fn every_itemref_token_must_name_an_element() {
     let rule = "assertion.elements.itemref-target-exists";
     assert_eq!(count("<div itemscope itemref=\"gone\"></div>", rule), 1);

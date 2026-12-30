@@ -6,6 +6,16 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+### Fixed
+
+- **Parser:** a document with `</p>` or `</br>` inside a text element of MathML or SVG, such as
+  `<math><mtext>x</p>`, no longer keeps the check from returning.
+- **Media queries:** a feature name with a character outside ASCII near its fourth byte, as in
+  `media="(größe)"`, is reported instead of causing a panic. So is a doctype with such a public
+  identifier.
+- **Media queries:** a deeply nested condition in `media` or `sizes`, such as thousands of `(`, no longer
+  overflows the stack.
+
 ## [0.10.3] - 2026-12-29
 
 ### Changed

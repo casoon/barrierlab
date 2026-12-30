@@ -400,7 +400,10 @@ fn lookup_feature(name: &str) -> Option<&'static FeatureSpec> {
         return Some(spec);
     }
     for prefix in ["min-", "max-"] {
-        if name.len() > prefix.len() && name[..prefix.len()].eq_ignore_ascii_case(prefix) {
+        // `get`: the name is any CSS identifier, so byte 4 can lie inside a character.
+        if let Some(head) = name.get(..prefix.len())
+            && head.eq_ignore_ascii_case(prefix)
+        {
             let spec = lookup_feature_exact(&name[prefix.len()..])?;
             return spec.is_range.then_some(spec);
         }

@@ -69,3 +69,20 @@ fn depth_inside_template_contents_counts() {
         Err(CheckError::DocumentTooDeep { limit: 512, .. })
     ));
 }
+
+/// The nesting can also be inside an attribute value.
+#[test]
+fn deeply_nested_media_condition_is_checked_without_overflow() {
+    for (open, close) in [("(", ")"), ("(not ", ")")] {
+        let media = format!("{}color{}", open.repeat(10_000), close.repeat(10_000));
+        for element in [
+            format!("<style media=\"{media}\"></style>"),
+            format!("<img alt=x src=a.png srcset=\"a.png 1w\" sizes=\"{media} 1px, 2px\">"),
+        ] {
+            check_on_small_stack(format!(
+                "<!doctype html><html lang=en><title>t</title>{element}"
+            ))
+            .expect("the document itself is shallow");
+        }
+    }
+}
