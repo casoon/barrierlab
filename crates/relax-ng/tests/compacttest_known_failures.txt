@@ -4,10 +4,6 @@
 # never add one just to silence a failure.
 
 # Correct, but rejected
-# - quoted names that start with `x`, and `\xx{…}` escapes with several `x`
-1585
-1640
-1668
 # - annotation elements without a prefix between definitions: `foo []`
 2184
 2211
