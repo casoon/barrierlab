@@ -273,6 +273,12 @@ fn rahmen_ist_weg(stil: &Specified, breite: &Specified) -> bool {
 /// wird. Die Vererbung im DOM zählt nicht dazu.
 const MAX_TIEFE: u32 = 64;
 
+/// So lang darf ein Wert durch `var()` werden, in Bytes. Verweist jede von
+/// zwanzig Eigenschaften zweimal auf die nächste, wird aus wenigen Zeilen CSS
+/// sonst ein Wert mit Millionen Gliedern. Eine Grenze verlangt CSS Variables 1
+/// §3.3 auch von Browsern; ihre Höhe legt es nicht fest.
+const MAX_LAENGE: usize = 1 << 20;
+
 impl RuleSet {
     /// Liest und indiziert die Stylesheets, in Dokumentreihenfolge, gegen
     /// `env`. Die Blätter werden nur gelesen, nicht behalten.
@@ -979,6 +985,9 @@ impl Cascade {
                 },
             };
             out.push_str(&w);
+            if out.len() > MAX_LAENGE {
+                return Err(Fehler::Unbekannt);
+            }
             rest = &nach[ende + 1..];
         }
         out.push_str(rest);
