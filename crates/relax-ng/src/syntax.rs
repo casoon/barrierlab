@@ -1562,17 +1562,24 @@ fn lex(input: &str) -> Result<Vec<Token>, String> {
     Ok(tokens)
 }
 
+/// Replaces each escape `\x{…}` by its character (section 2.4). Several `x`
+/// mean the same as one. Without the `{` it is no escape but a quoted name
+/// such as `\xfoo`, or text in a string.
 fn decode_unicode_escapes(input: &str) -> Result<String, String> {
     let mut output = String::new();
     let mut chars = input.chars().peekable();
     while let Some(character) = chars.next() {
-        if character != '\\' || chars.peek() != Some(&'x') {
+        if character != '\\' {
             output.push(character);
             continue;
         }
-        chars.next();
-        if chars.next() != Some('{') {
-            return Err("expected `{` after `\\x`".into());
+        let mut opening = String::from(character);
+        while let Some(x) = chars.next_if_eq(&'x') {
+            opening.push(x);
+        }
+        if opening.len() == 1 || chars.next_if_eq(&'{').is_none() {
+            output.push_str(&opening);
+            continue;
         }
         let mut hexadecimal = String::new();
         loop {
@@ -1708,11 +1715,29 @@ mod tests {
 
     #[test]
     fn compact_parser_decodes_unicode_escapes() {
-        parse(&source(
-            r"element \x{66}oo { empty }",
-            SchemaSyntax::Compact,
-        ))
-        .expect("Unicode escape parses");
+        let parse = |text: &str| parse(&source(text, SchemaSyntax::Compact));
+        for (literal, expected) in [
+            (r"\x{66}oo", "foo"),
+            (r"\xxx{66}oo", "foo"),
+            (r"\x{5C}x{66}", r"\x{66}"),
+            (r"\x \xx \{66} \", r"\x \xx \{66} \"),
+        ] {
+            let root = parse(&format!("\"{literal}\"")).unwrap().root;
+            assert!(
+                matches!(&root, Root::Pattern(Pattern::Value { value, .. }) if value == expected),
+                "{root:?}"
+            );
+        }
+        for (name, expected) in [(r"\x", "x"), (r"\xx\x{66}oo", "xxfoo")] {
+            let quoted = parse(&format!("element {name} {{ empty }}")).unwrap().root;
+            let plain = parse(&format!("element {expected} {{ empty }}"))
+                .unwrap()
+                .root;
+            assert_eq!(quoted, plain);
+        }
+        for invalid in [r"\x{", r"\xx{}", r"\x{zz}", r"\x{D800}"] {
+            assert!(parse(&format!("\"{invalid}\"")).is_err(), "{invalid}");
+        }
     }
 
     /// Regression for a bug found via `html-conform`'s SVG 1.1/MathML 3

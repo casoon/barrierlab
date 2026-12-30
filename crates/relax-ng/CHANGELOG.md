@@ -23,6 +23,8 @@ in the git history only.
 
 - **Compact syntax:** strings in three quotes, `"""…"""` and `'''…'''`, which can contain quotes and
   line breaks. They were a syntax error.
+- **Compact syntax:** escapes with more than one `x`, such as `\xx{66}`, and `\x` without a `{`, as in
+  the quoted name `\xfoo` or in a string. Both were syntax errors.
 
 ## [0.2.12] - 2026-12-29
 
