@@ -25,13 +25,13 @@
 //! additionally flattens nested choices and drops duplicate branches, which
 //! changes no result: `choice` is associative and idempotent).
 
-use std::borrow::Borrow;
-use std::collections::HashMap;
+use std::borrow::{Borrow, Cow};
 use std::collections::hash_map::RandomState;
+use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasher, BuildHasherDefault, Hash, Hasher};
 use std::rc::Rc;
 
-use crate::datatypes::{DatatypeContext, DatatypeRegistry};
+use crate::datatypes::{DatatypeContext, DatatypeRegistry, collapse_whitespace};
 use crate::grammar::{Context, Param, Pattern};
 use crate::simplify::{Definitions, name_class_matches};
 use crate::validator::ExpandedName;
@@ -87,6 +87,40 @@ enum ValueRequirement {
     AnyValue,
     /// The value decides whether at least one part matches.
     CheckedValue,
+}
+
+/// The `value` branches of a `choice` with a built-in type, for a lookup
+/// instead of a comparison with each: a match always leaves `empty`.
+struct Literals<'s> {
+    /// Of type `token`, white space collapsed.
+    tokens: HashSet<Cow<'s, str>>,
+    /// Of type `string`.
+    strings: HashSet<&'s str>,
+    /// Every other branch.
+    rest: Vec<Id>,
+}
+
+/// Fewer literals than this are compared one by one.
+const MIN_LITERALS: usize = 8;
+
+/// The context id of an element without namespace bindings.
+const NO_BINDINGS: u32 = u32::MAX;
+
+/// Slots for the names met lately: 2 to this power.
+const RECENT_NAMES_BITS: u32 = 9;
+
+/// A slot picked from the lengths and three bytes of the local name.
+fn recent_slot(name: &ExpandedName) -> usize {
+    let local = name.local.as_bytes();
+    let byte = |at: usize| u64::from(local.get(at).copied().unwrap_or_default());
+    let namespace = name.namespace.as_ref().map_or(0, String::len);
+    let key = byte(0)
+        | byte(local.len() / 2) << 8
+        | byte(local.len().wrapping_sub(1)) << 16
+        | (local.len() as u64) << 24
+        | (namespace as u64) << 32;
+    // Fibonacci hashing: the high bits depend on every bit of the key.
+    (key.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> (64 - RECENT_NAMES_BITS)) as usize
 }
 
 /// Facts about one node, each computed the first time it is asked for.
@@ -286,6 +320,10 @@ pub(crate) struct Interner<'s> {
     /// Each definition's interned body, by position.
     ref_targets: Vec<Option<Id>>,
     names: KeyedMap<ExpandedName, u32>,
+    /// Names met lately, each at its [`recent_slot`]: a document uses few
+    /// names many times, and comparing one is cheaper than hashing it. A
+    /// name that loses its slot to another is still in `names`.
+    recent_names: Vec<Option<(ExpandedName, u32)>>,
     contexts: KeyedMap<Vec<(String, String)>, u32>,
     starts: IdMap<(Id, u32), Rc<[Start]>>,
     attribute_requirements: IdMap<(Id, u32), ValueRequirement>,
@@ -295,6 +333,8 @@ pub(crate) struct Interner<'s> {
     /// The attribute derivatives that are the same for every value
     /// ([`ValueRequirement::AnyValue`]).
     any_value_derivs: IdMap<(Id, u32), Id>,
+    /// Per long `choice`: its [`Literals`], or `None` if it has too few.
+    literals: IdMap<Id, Option<Rc<Literals<'s>>>>,
     /// Recovery only ([`Self::recovery_contents`]): every `element` pattern
     /// of the schema, collected on first use.
     all_elements: Option<Vec<&'s Pattern>>,
@@ -316,12 +356,14 @@ impl<'s> Interner<'s> {
             schema_ids: IdMap::default(),
             ref_targets: vec![None; definitions.len()],
             names: KeyedMap::new(),
+            recent_names: vec![None; 1 << RECENT_NAMES_BITS],
             contexts: KeyedMap::new(),
             starts: IdMap::default(),
             attribute_requirements: IdMap::default(),
             value_state: RandomState::new(),
             attribute_derivs: IdMap::default(),
             any_value_derivs: IdMap::default(),
+            literals: IdMap::default(),
             all_elements: None,
             recovery_contents: IdMap::default(),
             held: 0,
@@ -406,6 +448,18 @@ impl<'s> Interner<'s> {
 
     /// The id for a document name, so memo keys stay small.
     pub(crate) fn name_id(&mut self, name: &ExpandedName) -> u32 {
+        let slot = recent_slot(name);
+        if let Some((recent, id)) = &self.recent_names[slot]
+            && recent == name
+        {
+            return *id;
+        }
+        let id = self.name_id_hashed(name);
+        self.recent_names[slot] = Some((name.clone(), id));
+        id
+    }
+
+    fn name_id_hashed(&mut self, name: &ExpandedName) -> u32 {
         let hash = self.names.hash_of(name);
         if let Some(&id) = self.names.get_hashed(hash, name) {
             return id;
@@ -420,6 +474,9 @@ impl<'s> Interner<'s> {
     /// are only reused under the same bindings, since `QName`-typed values
     /// resolve against them.
     pub(crate) fn context_id(&mut self, bindings: &[(String, String)]) -> u32 {
+        if bindings.is_empty() {
+            return NO_BINDINGS;
+        }
         let hash = self.contexts.hash_of(bindings);
         if let Some(&id) = self.contexts.get_hashed(hash, bindings) {
             return id;
@@ -428,6 +485,7 @@ impl<'s> Interner<'s> {
         for (prefix, namespace) in bindings {
             self.hold(prefix.len() + namespace.len());
         }
+        assert_ne!(id, NO_BINDINGS);
         self.contexts.insert_hashed(hash, bindings.to_vec(), id);
         id
     }
@@ -972,10 +1030,22 @@ impl<'s> Interner<'s> {
             },
             Node::Leaf(Leaf(pattern)) => self.deriv_leaf(pattern, event),
             Node::Choice(values) => {
-                let derived = values
-                    .iter()
-                    .map(|&value| self.deriv(value, event))
-                    .collect();
+                let mut derived = Vec::new();
+                if let Event::Text { text, .. } = event
+                    && let Some(literals) = self.literals(id, &values)
+                {
+                    let collapsed = if text.bytes().any(|byte| byte.is_ascii_whitespace()) {
+                        Cow::Owned(collapse_whitespace(text))
+                    } else {
+                        Cow::Borrowed(text)
+                    };
+                    if literals.tokens.contains(&collapsed) || literals.strings.contains(text) {
+                        derived.push(EMPTY);
+                    }
+                    derived.extend(literals.rest.iter().map(|&value| self.deriv(value, event)));
+                } else {
+                    derived.extend(values.iter().map(|&value| self.deriv(value, event)));
+                }
                 self.choice(derived)
             }
             Node::Group(values) => self.deriv_positions(&values, event.sequential(), event, false),
@@ -1000,6 +1070,48 @@ impl<'s> Interner<'s> {
                 self.deriv(target, event)
             }
         }
+    }
+
+    /// The literals among the branches `values` of the choice `id`, if there
+    /// are enough of them.
+    fn literals(&mut self, id: Id, values: &[Id]) -> Option<Rc<Literals<'s>>> {
+        if values.len() < MIN_LITERALS || !self.registry.has_native_builtin() {
+            return None;
+        }
+        if let Some(known) = self.literals.get(&id) {
+            return known.clone();
+        }
+        let mut literals = Literals {
+            tokens: HashSet::new(),
+            strings: HashSet::new(),
+            rest: Vec::new(),
+        };
+        for &branch in values {
+            match self.nodes[branch as usize] {
+                Node::Leaf(Leaf(Pattern::Value {
+                    value,
+                    datatype,
+                    datatype_library,
+                    ..
+                })) if datatype_library.as_deref().unwrap_or("").is_empty() => {
+                    if datatype.as_deref() == Some("string") {
+                        literals.strings.insert(value);
+                    } else {
+                        literals.tokens.insert(collapse_whitespace(value).into());
+                    }
+                }
+                _ => literals.rest.push(branch),
+            }
+        }
+        let enough = values.len() - literals.rest.len() >= MIN_LITERALS;
+        let result = enough.then(|| Rc::new(literals));
+        self.hold(if enough {
+            size_of_val::<[Id]>(values) + values.len() * size_of::<Cow<str>>()
+        } else {
+            0
+        });
+        self.literals.insert(id, result.clone());
+        result
     }
 
     /// Derives every operand position `event` can match at, rebuilding the

@@ -320,8 +320,48 @@ impl<'s, L: Clone> StreamValidator<'s, L> {
         self.skipping > 0
     }
 
-    /// The findings so far.
-    pub(crate) fn findings(&self) -> &[ValidationError<L>] {
+    /// The findings so far, so a caller can report early or stop after enough
+    /// of them instead of validating the rest of the document.
+    ///
+    /// Later events only add to them. Text is checked at the next tag, so a
+    /// finding about it appears after that event, not after [`Self::text`].
+    ///
+    /// ```
+    /// use relax_ng::{
+    ///     DatatypeRegistry, ExpandedName, ResolveError, Schema, SchemaResolver, SchemaSource,
+    ///     SchemaSyntax,
+    /// };
+    ///
+    /// struct NoResolver;
+    /// impl SchemaResolver for NoResolver {
+    ///     fn resolve(&self, href: &str, _base: &str) -> Result<SchemaSource, ResolveError> {
+    ///         Err(ResolveError::new(format!("no such resource: {href}")))
+    ///     }
+    /// }
+    ///
+    /// let source = SchemaSource::new(
+    ///     "start = element list { element item { empty }* }",
+    ///     "memory:/list.rnc",
+    ///     SchemaSyntax::Compact,
+    /// );
+    /// let schema = Schema::compile(&source, &NoResolver)?;
+    /// let registry = DatatypeRegistry::new();
+    /// let mut validator = schema.stream_validator::<usize>(&registry)?;
+    /// let name = |local| ExpandedName::new(None::<String>, local);
+    ///
+    /// validator.start_element(name("list"), [], [], None)?;
+    /// for (at, local) in ["item", "x", "y", "z"].into_iter().enumerate() {
+    ///     validator.start_element(name(local), [], [], Some(at))?;
+    ///     validator.end_element()?;
+    ///     if validator.findings().len() == 2 {
+    ///         break; // `z` is not looked at
+    ///     }
+    /// }
+    /// let found: Vec<_> = validator.findings().iter().map(|e| e.location()).collect();
+    /// assert_eq!(found, [Some(&1), Some(&2)]);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    pub fn findings(&self) -> &[ValidationError<L>] {
         &self.errors
     }
 
@@ -432,7 +472,7 @@ impl<'s, L: Clone> StreamValidator<'s, L> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{ResolveError, SchemaResolver, SchemaSource, SchemaSyntax};
+    use crate::{DatatypeLibrary, ResolveError, SchemaResolver, SchemaSource, SchemaSyntax};
 
     struct NoResolver;
 
@@ -558,6 +598,127 @@ mod tests {
             // Next to a child and as an element's only content.
             assert_eq!(validator.finish().unwrap().len(), 2 * expected, "{text:?}");
         }
+    }
+
+    /// Names that share a slot of the names met lately push each other out
+    /// and are still told apart, by local name and by namespace.
+    #[test]
+    fn names_of_one_slot_are_told_apart() {
+        let compiled = schema(
+            r#"namespace p = "urn:p"
+               namespace q = "urn:q"
+               start = element a { (element p:abxde { empty }, element p:acxde { empty },
+                                    element q:abxde { empty })* }"#,
+        );
+        let registry = DatatypeRegistry::new();
+        let run = |names: [(&str, &str); 3]| {
+            let mut v = StreamValidator::<()>::new(&compiled, &registry).unwrap();
+            v.start_element(name("a"), [], [], None).unwrap();
+            for (namespace, local) in names.repeat(3) {
+                let name = ExpandedName::new(Some(namespace), local);
+                v.start_element(name, [], [], None).unwrap();
+                v.end_element().unwrap();
+            }
+            v.end_element().unwrap();
+            v.finish().unwrap().is_empty()
+        };
+        let [b, c, q] = [("urn:p", "abxde"), ("urn:p", "acxde"), ("urn:q", "abxde")];
+        assert!(run([b, c, q]));
+        for wrong in [[b, b, q], [b, c, b], [c, b, q], [q, c, b]] {
+            assert!(!run(wrong), "{wrong:?}");
+        }
+    }
+
+    /// Many literals are looked up instead of compared; `token` and
+    /// `string` keep their equality, and other branches still count.
+    #[test]
+    fn many_literals_match_as_each_would() {
+        let compiled = schema(
+            r#"start = element a { attribute v {
+                 "a b" | "c" | "d" | "e" | "f" | "g" | "h" | string "i  j" | string " k"
+                 | xsd:integer | list { "l", ("m" | "n")+ }
+               } }"#,
+        );
+        let registry = DatatypeRegistry::new();
+        let valid = |value: &str| {
+            let mut v = StreamValidator::<()>::new(&compiled, &registry).unwrap();
+            let attribute = (name("v"), value.to_owned());
+            v.start_element(name("a"), [attribute], [], None).unwrap();
+            v.end_element().unwrap();
+            v.finish().unwrap().is_empty()
+        };
+        for value in [
+            "a b", " a\n b ", "c", " c ", "h", "i  j", " k", "12", "l m n",
+        ] {
+            assert!(valid(value), "{value:?}");
+        }
+        for value in ["ab", "a", "", "i j", " i  j", "k", "x", "l", "l c"] {
+            assert!(!valid(value), "{value:?}");
+        }
+    }
+
+    /// The lookup knows only this crate's own `string` and `token`: a
+    /// caller's library for `""` still decides itself what is equal.
+    #[test]
+    fn many_literals_of_a_replaced_builtin_library_are_compared() {
+        struct IgnoreCase;
+        impl DatatypeLibrary for IgnoreCase {
+            fn validate_params(&self, _: &str, _: &[(&str, &str)]) -> Result<(), String> {
+                Ok(())
+            }
+            fn matches(&self, _: &str, _: &[(&str, &str)], _: &str, _: &DatatypeContext) -> bool {
+                true
+            }
+            fn values_equal(
+                &self,
+                _: &str,
+                expected: &str,
+                _: &DatatypeContext,
+                actual: &str,
+                _: &DatatypeContext,
+            ) -> bool {
+                expected.eq_ignore_ascii_case(actual)
+            }
+        }
+        let compiled =
+            schema(r#"start = element a { attribute v { "a"|"b"|"c"|"d"|"e"|"f"|"g"|"h"|"i" } }"#);
+        let mut registry = DatatypeRegistry::new();
+        registry.register("", IgnoreCase);
+        for (value, valid) in [("A", true), ("i", true), ("x", false)] {
+            let mut v = StreamValidator::<()>::new(&compiled, &registry).unwrap();
+            let attribute = (name("v"), value.to_owned());
+            v.start_element(name("a"), [attribute], [], None).unwrap();
+            v.end_element().unwrap();
+            assert_eq!(v.finish().unwrap().is_empty(), valid, "{value:?}");
+        }
+    }
+
+    /// Trimming gives patterns new ids; the literals follow them.
+    #[test]
+    fn many_literals_match_after_trimming() {
+        let compiled = schema(
+            r#"start = element a { element b { attribute v {
+                 "a"|"b"|"c"|"d"|"e"|"f"|"g"|"h"|xsd:integer } }* }"#,
+        );
+        let registry = DatatypeRegistry::new();
+        let mut v = StreamValidator::<usize>::new(&compiled, &registry).unwrap();
+        v.start_element(name("a"), [], [], None).unwrap();
+        for (at, value) in ["a", "x", "7", "h", "ab", "b"].into_iter().enumerate() {
+            v.interner.max_held = 0;
+            let attribute = (name("v"), value.to_owned());
+            v.start_element(name("b"), [attribute], [], Some(at))
+                .unwrap();
+            v.end_element().unwrap();
+        }
+        v.end_element().unwrap();
+        let wrong: Vec<_> = v
+            .finish()
+            .unwrap()
+            .iter()
+            .map(|e| *e.location().unwrap())
+            .collect();
+        // Each is an unexpected value and a missing attribute.
+        assert_eq!(wrong, [1, 1, 4, 4]);
     }
 
     #[test]

@@ -7,6 +7,18 @@ in the git history only.
 
 ## [Unreleased]
 
+### Added
+
+- **API:** `StreamValidator::findings` gives the findings so far, so a caller can stop early.
+
+### Changed
+
+- **Validator:** a `choice` with eight or more literals looks a value up in a set instead of
+  comparing it with every literal, and a `pattern` facet no longer clones its compiled expression
+  for each value.
+- **Validator:** element and attribute names met lately are recognized by comparison, without
+  hashing the name and its namespace again.
+
 ### Fixed
 
 - **Compact syntax:** strings in three quotes, `"""…"""` and `'''…'''`, which can contain quotes and
