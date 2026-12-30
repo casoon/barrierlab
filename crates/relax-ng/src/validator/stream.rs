@@ -320,8 +320,48 @@ impl<'s, L: Clone> StreamValidator<'s, L> {
         self.skipping > 0
     }
 
-    /// The findings so far.
-    pub(crate) fn findings(&self) -> &[ValidationError<L>] {
+    /// The findings so far, so a caller can report early or stop after enough
+    /// of them instead of validating the rest of the document.
+    ///
+    /// Later events only add to them. Text is checked at the next tag, so a
+    /// finding about it appears after that event, not after [`Self::text`].
+    ///
+    /// ```
+    /// use relax_ng::{
+    ///     DatatypeRegistry, ExpandedName, ResolveError, Schema, SchemaResolver, SchemaSource,
+    ///     SchemaSyntax,
+    /// };
+    ///
+    /// struct NoResolver;
+    /// impl SchemaResolver for NoResolver {
+    ///     fn resolve(&self, href: &str, _base: &str) -> Result<SchemaSource, ResolveError> {
+    ///         Err(ResolveError::new(format!("no such resource: {href}")))
+    ///     }
+    /// }
+    ///
+    /// let source = SchemaSource::new(
+    ///     "start = element list { element item { empty }* }",
+    ///     "memory:/list.rnc",
+    ///     SchemaSyntax::Compact,
+    /// );
+    /// let schema = Schema::compile(&source, &NoResolver)?;
+    /// let registry = DatatypeRegistry::new();
+    /// let mut validator = schema.stream_validator::<usize>(&registry)?;
+    /// let name = |local| ExpandedName::new(None::<String>, local);
+    ///
+    /// validator.start_element(name("list"), [], [], None)?;
+    /// for (at, local) in ["item", "x", "y", "z"].into_iter().enumerate() {
+    ///     validator.start_element(name(local), [], [], Some(at))?;
+    ///     validator.end_element()?;
+    ///     if validator.findings().len() == 2 {
+    ///         break; // `z` is not looked at
+    ///     }
+    /// }
+    /// let found: Vec<_> = validator.findings().iter().map(|e| e.location()).collect();
+    /// assert_eq!(found, [Some(&1), Some(&2)]);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    pub fn findings(&self) -> &[ValidationError<L>] {
         &self.errors
     }
 
