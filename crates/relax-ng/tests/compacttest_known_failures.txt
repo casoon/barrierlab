@@ -8,9 +8,6 @@
 1585
 1640
 1668
-# - `"""…"""` and `'''…'''`
-1710
-2103
 # - annotation elements without a prefix between definitions: `foo []`
 2184
 2211
