@@ -600,6 +600,35 @@ mod tests {
         }
     }
 
+    /// Names that share a slot of the names met lately push each other out
+    /// and are still told apart, by local name and by namespace.
+    #[test]
+    fn names_of_one_slot_are_told_apart() {
+        let compiled = schema(
+            r#"namespace p = "urn:p"
+               namespace q = "urn:q"
+               start = element a { (element p:abxde { empty }, element p:acxde { empty },
+                                    element q:abxde { empty })* }"#,
+        );
+        let registry = DatatypeRegistry::new();
+        let run = |names: [(&str, &str); 3]| {
+            let mut v = StreamValidator::<()>::new(&compiled, &registry).unwrap();
+            v.start_element(name("a"), [], [], None).unwrap();
+            for (namespace, local) in names.repeat(3) {
+                let name = ExpandedName::new(Some(namespace), local);
+                v.start_element(name, [], [], None).unwrap();
+                v.end_element().unwrap();
+            }
+            v.end_element().unwrap();
+            v.finish().unwrap().is_empty()
+        };
+        let [b, c, q] = [("urn:p", "abxde"), ("urn:p", "acxde"), ("urn:q", "abxde")];
+        assert!(run([b, c, q]));
+        for wrong in [[b, b, q], [b, c, b], [c, b, q], [q, c, b]] {
+            assert!(!run(wrong), "{wrong:?}");
+        }
+    }
+
     /// Many literals are looked up instead of compared; `token` and
     /// `string` keep their equality, and other branches still count.
     #[test]
