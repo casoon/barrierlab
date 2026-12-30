@@ -7,6 +7,8 @@ in the git history only.
 
 ## [Unreleased]
 
+## [0.2.12] - 2026-12-29
+
 ### Changed
 
 - **Schema:** a `data`, `value` or `list` that is repeated, such as `string*`, is a schema error, as

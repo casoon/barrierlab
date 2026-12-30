@@ -154,7 +154,7 @@ only the same verdict. An ignored test in `html-conform` checks the same over th
 
 ### Compared with jing
 
-Run of 29 December 2026 on the state after relax-ng 0.2.11, with jing 20241231: 9,000 schemas with
+Run of 29 December 2026 on what became relax-ng 0.2.12, with jing 20241231: 9,000 schemas with
 1,085,250 documents, about half of them valid. The two agree on every document, and the twelve
 defects of the long document are invalid for jing too. Two differences are left, both errors of jing:
 
@@ -166,7 +166,7 @@ defects of the long document are invalid for jing too. Two differences are left,
 The first run, on 27 December 2026 with relax-ng 0.2.10, found three errors of relax-ng: a missing
 attribute that went unnoticed (25 documents), schemas rejected because of a definition `start` does
 not reach (2,273) and schemas accepted although they repeat `data` or `value` (65). They are corrected
-after 0.2.11.
+in 0.2.12.
 
 The schemas are random and strange on purpose; the counts say nothing about how often a
 real schema is affected. To repeat the run:
