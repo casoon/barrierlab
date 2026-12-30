@@ -27,3 +27,11 @@ crates/xpath-eval/tests/corpus/
 
 # Serena (lokaler Agent-Zustand)
 .serena/
+
+# Fuzzing: gesammelte Eingaben und Abstürze (Ziele in fuzz/fuzz_targets)
+fuzz/corpus/
+fuzz/artifacts/
+
+# cargo judge und cargo-mutants
+.judge/
+mutants.out*/

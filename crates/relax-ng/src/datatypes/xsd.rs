@@ -1135,6 +1135,25 @@ fn pattern_matches(pattern: &str, value: &str) -> bool {
     })
 }
 
+#[cfg(kani)]
+mod proofs {
+    use super::*;
+
+    fn civil(year: i64) -> (i64, u32, u32) {
+        let month = kani::any_where(|m| (1..=12).contains(m));
+        let day = kani::any_where(|d| (1..=31).contains(d));
+        (year, month, day)
+    }
+
+    /// No year `parse_year` yields overflows. It reads digits and puts the sign
+    /// in front, so `i64::MIN` is not among them.
+    #[kani::proof]
+    fn days_since_epoch_never_overflows() {
+        let (year, month, day) = civil(kani::any_where(|y| *y > i64::MIN));
+        let _ = days_since_epoch(year, month, day);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

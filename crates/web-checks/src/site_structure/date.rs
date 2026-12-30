@@ -100,6 +100,30 @@ fn is_w3c_time(value: &str) -> bool {
     hour && minute && second && zone_ok
 }
 
+#[cfg(kani)]
+mod proofs {
+    use super::*;
+
+    /// Für jedes Datum, das `parse_w3c` liefern kann (Jahre 0 bis 9999): Der
+    /// Folgetag hat die nächste Tageszahl. Damit zählt `days_until` jeden Tag
+    /// genau einmal, auch über Schaltjahre und Jahrhunderte.
+    #[kani::proof]
+    fn der_folgetag_hat_die_naechste_tageszahl() {
+        let heute = Date::new(
+            kani::any_where(|j| (0..=9999).contains(j)),
+            kani::any(),
+            kani::any(),
+        );
+        kani::assume(heute.is_some());
+        let heute = heute.unwrap();
+        let morgen = Date::new(heute.year, heute.month, heute.day + 1)
+            .or(Date::new(heute.year, heute.month + 1, 1))
+            .or(Date::new(heute.year + 1, 1, 1))
+            .unwrap();
+        assert_eq!(heute.days_until(morgen), 1);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::Date;

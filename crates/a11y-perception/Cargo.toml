@@ -12,5 +12,8 @@ description = "Accessibility perception over browser data: AX tree, snapshot, re
 keywords = ["accessibility", "a11y", "aria", "screenreader", "diff"]
 readme = "README.md"
 
+[lints]
+workspace = true
+
 [dependencies]
 serde = { workspace = true }

@@ -13,6 +13,9 @@ description = "WASM boundary for html-conform: HTML5 conformance checking in the
 keywords = ["html", "html5", "validator", "wasm", "webassembly"]
 readme = "README.md"
 
+[lints]
+workspace = true
+
 [lib]
 crate-type = ["cdylib", "rlib"]
 

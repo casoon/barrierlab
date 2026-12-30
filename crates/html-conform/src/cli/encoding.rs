@@ -245,6 +245,45 @@ fn attribute(bytes: &[u8], mut i: usize) -> (Option<Attribute>, usize) {
     (Some((name, value)), i)
 }
 
+#[cfg(kani)]
+mod proofs {
+    use super::*;
+
+    const LEN: usize = 8;
+
+    fn bytes(buffer: &[u8; LEN]) -> &[u8] {
+        &buffer[..kani::any_where(|len| *len <= LEN)]
+    }
+
+    #[kani::proof]
+    #[kani::unwind(9)]
+    fn is_meta_start_never_reads_past_the_end() {
+        let buffer = kani::any();
+        let _ = is_meta_start(bytes(&buffer));
+    }
+
+    #[kani::proof]
+    #[kani::unwind(9)]
+    fn trim_leaves_no_space_at_either_end() {
+        let buffer = kani::any();
+        let trimmed = trim(bytes(&buffer));
+        assert!(trimmed.first().is_none_or(|b| !is_space(*b)));
+        assert!(trimmed.last().is_none_or(|b| !is_space(*b)));
+    }
+
+    /// Every attribute read moves on or ends the tag, so `prescan` ends.
+    #[kani::proof]
+    #[kani::unwind(9)]
+    fn attribute_moves_on() {
+        let buffer = kani::any();
+        let bytes = bytes(&buffer);
+        let start = kani::any_where(|i| *i <= bytes.len());
+        let (attribute, next) = attribute(bytes, start);
+        assert!(next <= bytes.len());
+        assert!(attribute.is_none() || next > start);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

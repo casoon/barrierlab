@@ -14,6 +14,9 @@ categories = ["web-programming", "wasm"]
 keywords = ["third-party", "render-blocking", "performance", "wasm", "webassembly"]
 readme = "README.md"
 
+[lints]
+workspace = true
+
 [lib]
 crate-type = ["cdylib", "rlib"]
 

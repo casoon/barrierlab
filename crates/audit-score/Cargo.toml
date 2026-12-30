@@ -12,6 +12,9 @@ categories = ["accessibility", "web-programming"]
 keywords = ["accessibility", "score", "audit", "wcag", "quality"]
 readme = "README.md"
 
+[lints]
+workspace = true
+
 [dependencies]
 a11y-report = { workspace = true }
 serde = { workspace = true }

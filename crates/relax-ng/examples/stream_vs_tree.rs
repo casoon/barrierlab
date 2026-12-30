@@ -13,6 +13,9 @@
 //! behind an `Rc`, `children()` clones only a pointer. It still has to
 //! exist in full; the stream path never holds more than the open elements.
 
+// `GlobalAlloc` is an unsafe trait; counting the heap takes an own allocator.
+#![allow(unsafe_code)]
+
 use relax_ng::{
     Content, DatatypeRegistry, Element, ExpandedName, ResolveError, Schema, SchemaResolver,
     SchemaSource, SchemaSyntax,

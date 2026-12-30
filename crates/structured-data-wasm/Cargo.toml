@@ -16,6 +16,9 @@ categories = ["web-programming", "wasm"]
 keywords = ["json-ld", "schema-org", "structured-data", "wasm", "webassembly"]
 readme = "README.md"
 
+[lints]
+workspace = true
+
 [lib]
 crate-type = ["cdylib", "rlib"]
 

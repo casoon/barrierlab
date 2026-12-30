@@ -10,6 +10,9 @@ rust-version = "1.88"
 authors.workspace = true
 categories.workspace = true
 
+[lints]
+workspace = true
+
 [features]
 default = ["de"]
 # Deutsche Befundtexte und Hinweise (`Locale::De`). Ohne das Feature kommen

@@ -1,0 +1,82 @@
+[package]
+name = "barrierlab-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+roxmltree = "0.21.1"
+a11y-static = { path = "../crates/a11y-static" }
+csp-parse = { path = "../crates/csp-parse" }
+css-tokenize = { path = "../crates/css-tokenize" }
+html5-parser = { path = "../crates/html5-parser" }
+media-query-parse = { path = "../crates/media-query-parse" }
+relax-ng = { path = "../crates/relax-ng", features = ["serialize"] }
+schematron-engine = { path = "../crates/schematron-engine" }
+style-cascade = { path = "../crates/style-cascade" }
+stylesheet-parse = { path = "../crates/stylesheet-parse" }
+xml-adapters = { path = "../crates/xml-adapters" }
+xpath-eval = { path = "../crates/xpath-eval" }
+
+[[bin]]
+name = "html5_parser"
+path = "fuzz_targets/html5_parser.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "css"
+path = "fuzz_targets/css.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "page"
+path = "fuzz_targets/page.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "csp_media"
+path = "fuzz_targets/csp_media.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "xpath"
+path = "fuzz_targets/xpath.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "relax_ng"
+path = "fuzz_targets/relax_ng.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "relax_ng_binary"
+path = "fuzz_targets/relax_ng_binary.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "schematron"
+path = "fuzz_targets/schematron.rs"
+test = false
+doc = false
+bench = false
+
+# Eigener Workspace: libFuzzer-Ziele bauen nur mit cargo-fuzz.
+[workspace]

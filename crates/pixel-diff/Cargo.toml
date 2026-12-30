@@ -12,6 +12,9 @@ categories = ["multimedia::images", "development-tools::testing"]
 keywords = ["pixelmatch", "image-diff", "ssim", "visual-regression", "screenshot"]
 readme = "README.md"
 
+[lints]
+workspace = true
+
 [features]
 default = []
 png = ["dep:png"]
