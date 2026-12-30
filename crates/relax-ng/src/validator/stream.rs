@@ -472,7 +472,7 @@ impl<'s, L: Clone> StreamValidator<'s, L> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{ResolveError, SchemaResolver, SchemaSource, SchemaSyntax};
+    use crate::{DatatypeLibrary, ResolveError, SchemaResolver, SchemaSource, SchemaSyntax};
 
     struct NoResolver;
 
@@ -626,6 +626,70 @@ mod tests {
         for value in ["ab", "a", "", "i j", " i  j", "k", "x", "l", "l c"] {
             assert!(!valid(value), "{value:?}");
         }
+    }
+
+    /// The lookup knows only this crate's own `string` and `token`: a
+    /// caller's library for `""` still decides itself what is equal.
+    #[test]
+    fn many_literals_of_a_replaced_builtin_library_are_compared() {
+        struct IgnoreCase;
+        impl DatatypeLibrary for IgnoreCase {
+            fn validate_params(&self, _: &str, _: &[(&str, &str)]) -> Result<(), String> {
+                Ok(())
+            }
+            fn matches(&self, _: &str, _: &[(&str, &str)], _: &str, _: &DatatypeContext) -> bool {
+                true
+            }
+            fn values_equal(
+                &self,
+                _: &str,
+                expected: &str,
+                _: &DatatypeContext,
+                actual: &str,
+                _: &DatatypeContext,
+            ) -> bool {
+                expected.eq_ignore_ascii_case(actual)
+            }
+        }
+        let compiled =
+            schema(r#"start = element a { attribute v { "a"|"b"|"c"|"d"|"e"|"f"|"g"|"h"|"i" } }"#);
+        let mut registry = DatatypeRegistry::new();
+        registry.register("", IgnoreCase);
+        for (value, valid) in [("A", true), ("i", true), ("x", false)] {
+            let mut v = StreamValidator::<()>::new(&compiled, &registry).unwrap();
+            let attribute = (name("v"), value.to_owned());
+            v.start_element(name("a"), [attribute], [], None).unwrap();
+            v.end_element().unwrap();
+            assert_eq!(v.finish().unwrap().is_empty(), valid, "{value:?}");
+        }
+    }
+
+    /// Trimming gives patterns new ids; the literals follow them.
+    #[test]
+    fn many_literals_match_after_trimming() {
+        let compiled = schema(
+            r#"start = element a { element b { attribute v {
+                 "a"|"b"|"c"|"d"|"e"|"f"|"g"|"h"|xsd:integer } }* }"#,
+        );
+        let registry = DatatypeRegistry::new();
+        let mut v = StreamValidator::<usize>::new(&compiled, &registry).unwrap();
+        v.start_element(name("a"), [], [], None).unwrap();
+        for (at, value) in ["a", "x", "7", "h", "ab", "b"].into_iter().enumerate() {
+            v.interner.max_held = 0;
+            let attribute = (name("v"), value.to_owned());
+            v.start_element(name("b"), [attribute], [], Some(at))
+                .unwrap();
+            v.end_element().unwrap();
+        }
+        v.end_element().unwrap();
+        let wrong: Vec<_> = v
+            .finish()
+            .unwrap()
+            .iter()
+            .map(|e| *e.location().unwrap())
+            .collect();
+        // Each is an unexpected value and a missing attribute.
+        assert_eq!(wrong, [1, 1, 4, 4]);
     }
 
     #[test]

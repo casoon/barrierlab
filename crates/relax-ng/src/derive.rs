@@ -309,6 +309,7 @@ pub(crate) struct Interner<'s> {
     /// The attribute derivatives that are the same for every value
     /// ([`ValueRequirement::AnyValue`]).
     any_value_derivs: IdMap<(Id, u32), Id>,
+    /// Per long `choice`: its [`Literals`], or `None` if it has too few.
     literals: IdMap<Id, Option<Rc<Literals<'s>>>>,
     /// Recovery only ([`Self::recovery_contents`]): every `element` pattern
     /// of the schema, collected on first use.
@@ -1063,6 +1064,11 @@ impl<'s> Interner<'s> {
         }
         let enough = values.len() - literals.rest.len() >= MIN_LITERALS;
         let result = enough.then(|| Rc::new(literals));
+        self.hold(if enough {
+            size_of_val::<[Id]>(values) + values.len() * size_of::<Cow<str>>()
+        } else {
+            0
+        });
         self.literals.insert(id, result.clone());
         result
     }
