@@ -721,6 +721,49 @@ mod tests {
         assert_eq!(wrong, [1, 1, 4, 4]);
     }
 
+    /// The literals of a choice do not survive a trim, after which another
+    /// choice can have its id.
+    #[test]
+    fn literals_are_forgotten_by_a_trim() {
+        let compiled = schema(
+            r#"start = element a { (element b { "a"|"b"|"c"|"d"|"e"|"f"|"g"|"h" }
+                                   | element c { "1"|"2"|"3"|"4"|"5"|"6"|"7"|"8" })* }"#,
+        );
+        let registry = DatatypeRegistry::new();
+        let mut v = StreamValidator::<()>::new(&compiled, &registry).unwrap();
+        v.start_element(name("a"), [], [], None).unwrap();
+        for (element, text) in [("b", "a"), ("c", "1"), ("b", "h"), ("c", "8")] {
+            v.interner.max_held = 0;
+            v.start_element(name(element), [], [], None).unwrap();
+            v.text(text).unwrap();
+            v.end_element().unwrap();
+        }
+        v.end_element().unwrap();
+        assert!(v.finish().unwrap().is_empty());
+    }
+
+    /// The names met lately do not survive a trim, which gives out new ids.
+    #[test]
+    fn recent_names_are_forgotten_by_a_trim() {
+        let compiled = schema(
+            r#"start = element a { element b { attribute p { text }? },
+                                   element c { attribute r { text } } }"#,
+        );
+        let registry = DatatypeRegistry::new();
+        let mut v = StreamValidator::<()>::new(&compiled, &registry).unwrap();
+        v.start_element(name("a"), [], [], None).unwrap();
+        for (element, attributes) in [("b", vec!["p"]), ("c", vec!["p", "r"])] {
+            v.interner.max_held = 0;
+            let attributes = attributes.into_iter().map(|a| (name(a), String::new()));
+            v.start_element(name(element), attributes, [], None)
+                .unwrap();
+            v.end_element().unwrap();
+        }
+        v.end_element().unwrap();
+        // Only `p` on `c`.
+        assert_eq!(v.finish().unwrap().len(), 1);
+    }
+
     #[test]
     fn misuse_is_an_explicit_error() {
         let compiled = schema("start = element a { empty }");
