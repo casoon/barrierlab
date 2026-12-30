@@ -1489,7 +1489,7 @@ fn lex(input: &str) -> Result<Vec<Token>, String> {
             // RNC string literals can be double- *or* single-quoted (Compact
             // Syntax §2.2/Appendix grammar: `literal ::= literalSegment
             // ('~' literalSegment)*`, `literalSegment ::= '"' ... '"' |
-            // "'" ... "'"`) — the vendored MathML schema's `length`
+            // "'" ... "'"`, or tripled) — the vendored MathML schema's `length`
             // datatype's regex `pattern` facet uses the single-quoted form
             // specifically so the pattern's own literal `"` characters
             // (none here, but backslashes/other RNC-special characters are
@@ -1514,18 +1514,22 @@ fn lex(input: &str) -> Result<Vec<Token>, String> {
                 // previously came out as bare `s`/`d`, breaking the
                 // regex at `Schema::validate` time with a confusing
                 // "invalid pattern facet" error nowhere near the real
-                // cause. There is still no way to embed the *current*
-                // quote character inside a same-quoted string — write it
-                // in the other quote style instead (`"it's"` /
-                // `'she said "hi"'`), the same as every other language
-                // with both quote forms and no in-string escaping.
+                // cause. A string ends at the next occurrence of its
+                // delimiter, so one or two of the *current* quote character
+                // can only stand inside a triple-quoted string.
+                let mut delimiter = String::from(quote);
+                while delimiter.len() < 3
+                    && let Some(next) = chars.next_if_eq(&quote)
+                {
+                    delimiter.push(next);
+                }
                 let mut value = String::new();
-                loop {
-                    match chars.next() {
-                        Some(c) if c == quote => break,
-                        Some(next) => value.push(next),
-                        None => return Err("unterminated string literal".into()),
+                // Two quotes are the empty string, already complete.
+                if delimiter.len() != 2 {
+                    while !value.ends_with(&delimiter) {
+                        value.push(chars.next().ok_or("unterminated string literal")?);
                     }
+                    value.truncate(value.len() - delimiter.len());
                 }
                 tokens.push(Token::String(value));
             }
@@ -1941,6 +1945,26 @@ mod tests {
         ))
         .expect("hyphenated identifiers parse");
         assert!(matches!(document.root, Root::Grammar(_)));
+    }
+
+    #[test]
+    fn compact_parser_reads_triple_quoted_strings() {
+        let parse = |literal: &str| parse(&source(literal, SchemaSyntax::Compact));
+        for quote in ["\"", "'"] {
+            let delimiter = quote.repeat(3);
+            for content in ["", "\"a\" 'b'\n\"\"c\"\" ''d''."] {
+                let root = parse(&format!("{delimiter}{content}{delimiter}"))
+                    .unwrap()
+                    .root;
+                assert!(
+                    matches!(&root, Root::Pattern(Pattern::Value { value, .. }) if value == content),
+                    "{root:?}"
+                );
+            }
+            // The first three quotes end the string, so the last one is left over.
+            assert!(parse(&format!("{delimiter}a{quote}{delimiter}")).is_err());
+            assert!(parse(&format!("{delimiter}a")).is_err());
+        }
     }
 
     #[test]

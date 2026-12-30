@@ -19,6 +19,11 @@ in the git history only.
 - **Validator:** element and attribute names met lately are recognized by comparison, without
   hashing the name and its namespace again.
 
+### Fixed
+
+- **Compact syntax:** strings in three quotes, `"""…"""` and `'''…'''`, which can contain quotes and
+  line breaks. They were a syntax error.
+
 ## [0.2.12] - 2026-12-29
 
 ### Changed
