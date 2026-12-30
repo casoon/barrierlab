@@ -29,6 +29,9 @@ v.end_element()?;
 let findings = v.finish()?; // Vec<ValidationError<L>>, empty = valid
 ```
 
+`findings()` gives the findings so far, for a caller that reports early or stops after enough of
+them. Text is checked at the next tag, so a finding about it appears only then.
+
 ### Event model
 
 | Event | Derivative step |
