@@ -3,7 +3,6 @@ import {
   AudienceList,
   CallToAction,
   CodeBlock,
-  Compare,
   Faq,
   Hero,
   Install,
@@ -211,31 +210,31 @@ const { outcome } = scan.diffAgainst(
     lead="The test bench of barrierlab.eu has practice pages with 22 known barriers, each also in a corrected version. Every tool runs with its default WCAG A and AA rules."
     links={[{ label: 'Raw results per tool and barrier', href: 'https://barrierlab.eu/tools/coverage/' }]}
   >
-    <Diagram name="testbench" format="svg" />
-    <Compare
-      columns={[{ title: 'axe-core 4.13', label: 'in a browser' }, { title: 'barrierlab-cli 0.1', label: 'page source only' }]}
-      highlight={1}
-      rows={[
-        { topic: 'Barriers reported as a failure', cells: ['8 of 22', '8 of 22'] },
-        { topic: 'Of those, the same barriers', cells: ['all 8'] },
-        { topic: 'Further barriers handed to a person', cells: ['1', '3'] },
-        { topic: 'False alarms on the corrected pages', cells: ['0', '0'] },
-      ]}
-    />
+    <Diagram name="testbench" format="svg" narrow={{ width: 380, height: 480 }} />
     <p class="note">
-      Measured 12 and 13 November 2026 with axe-core 4.13.0 and barrierlab-cli 0.1.0. The 22
-      are the barriers in the bench’s web pages, chosen by its authors, who also maintain
-      BarrierLab; they are not a sample of the web. No tool in that run reported more than 10.
-      The bench has published later runs since: barrierlab-cli 10 (23 November), auditmysite
-      2.3.0 11 (17 December).
+      “Handed to a person” counts only what a tool does not report on the corrected page as well.
+      barrierlab-cli measured 28 December 2026 (commit b027928, a11y-rules 0.31.5), with no false
+      alarm on the corrected pages; the other tools on 12 November 2026 (Pa11y 10.0,
+      html-validate 11.21, the rest as labelled). The barriers were chosen by the authors of the bench, who also maintain BarrierLab; they
+      are not a sample of the web. barrierlab-cli misses six of the 22.
     </p>
   </Section>
 
   <Section
     title="Held to public test suites"
     lead="Test cases nobody here wrote: the suites browsers, validators and the W3C use to define correct. Each runs from this repository; the parser and name suites on every change."
-    links={[{ label: 'Every ACT rule and wrong case', href: url('docs/testing/act/') }]}
+    links={[
+      { label: 'Every ACT rule and wrong case', href: url('docs/testing/act/') },
+      { label: 'ACT implementations listed by the W3C', href: 'https://www.w3.org/WAI/standards-guidelines/act/implementations/' },
+    ]}
   >
+    <Diagram name="act-rules" format="svg" narrow={{ width: 380, height: 420 }} />
+    <p class="note">
+      Shown are the open-source checkers from the chart above that the W3C lists. Its list has
+      further tools with higher figures: Webmate 48, SortSite and Total Validator 43 each,
+      UsableNet AQA 38 (read 29 December 2026). BarrierLab is not on that list; its own runs
+      (17 and 26 November 2026) count the way the W3C does, but do not check that the success criteria a tool names match.
+    </p>
     <div class="bench">
       <table>
         <caption>Results of 14 November 2026; the ACT row names its own dates</caption>
