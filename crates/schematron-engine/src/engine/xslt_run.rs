@@ -9,8 +9,8 @@ use super::{Bound, Env, Scope, run_in_context};
 use crate::xslt::{Instruction, ItemType, Occurrence, SequenceType, VariableValue, XsltFunction};
 
 /// The function hook: `None` if the schema declares no function of that name and arity.
-pub(super) fn call<'n, N: Node<'n>>(
-    env: &Env<'_, N>,
+pub(super) fn call<'s, 'n, N: Node<'n>>(
+    env: &Env<'s, '_, N>,
     namespace: &str,
     local: &str,
     args: Vec<Sequence<N>>,
@@ -24,9 +24,9 @@ pub(super) fn call<'n, N: Node<'n>>(
     Some(run_function(env, function, args, depth))
 }
 
-fn run_function<'n, N: Node<'n>>(
-    env: &Env<'_, N>,
-    function: &XsltFunction,
+fn run_function<'s, 'n, N: Node<'n>>(
+    env: &Env<'s, '_, N>,
+    function: &'s XsltFunction,
     args: Vec<Sequence<N>>,
     depth: usize,
 ) -> Result<Sequence<N>, VersionedError> {
@@ -64,9 +64,9 @@ fn run_function<'n, N: Node<'n>>(
 }
 
 /// Runs a sequence constructor; its `xsl:variable`s are visible to the instructions after them.
-fn run<'n, N: Node<'n>>(
-    env: &Env<'_, N>,
-    instructions: &[Instruction],
+fn run<'s, 'n, N: Node<'n>>(
+    env: &Env<'s, '_, N>,
+    instructions: &'s [Instruction],
     scope: &mut Scope<'_, N>,
     depth: usize,
 ) -> Result<Sequence<N>, VersionedError> {
@@ -134,9 +134,9 @@ fn run<'n, N: Node<'n>>(
     Ok(out)
 }
 
-fn evaluate<'n, N: Node<'n>>(
-    env: &Env<'_, N>,
-    source: &str,
+fn evaluate<'s, 'n, N: Node<'n>>(
+    env: &Env<'s, '_, N>,
+    source: &'s str,
     scope: &Scope<'_, N>,
     depth: usize,
 ) -> Result<Sequence<N>, VersionedError> {
@@ -146,9 +146,9 @@ fn evaluate<'n, N: Node<'n>>(
     })
 }
 
-fn test_of<'n, N: Node<'n>>(
-    env: &Env<'_, N>,
-    source: &str,
+fn test_of<'s, 'n, N: Node<'n>>(
+    env: &Env<'s, '_, N>,
+    source: &'s str,
     scope: &Scope<'_, N>,
     depth: usize,
 ) -> Result<bool, VersionedError> {

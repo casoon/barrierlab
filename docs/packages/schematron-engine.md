@@ -28,6 +28,20 @@ accepts it, as 5.4.5 puts the variable in scope there. A rule's own `<let>`s are
 computed per matched node, so its `context` cannot read them: that is an
 unbound-variable error, not a non-match.
 
+## Abstract pattern parameter substitution
+
+When instantiating `<pattern is-a="...">` with `<param name="..." value="..."/>`,
+`$name` occurrences in `context`, `test`, `value-of/@select`, and `name/@path`
+are expanded in **one simultaneous single pass**:
+
+- Parameters are substituted anywhere in the attribute value, including inside
+  XPath string literals (`@typ = '$wert'`) and before `:` (`$ns:r`), matching
+  ISO Schematron (`iso_abstract_expand.xsl`).
+- Matching respects XML `NCName` boundaries so `$a` never corrupts `$amount`.
+- Replacement values are not re-scanned (`a="$b/@v"`, `b="k"` expands `$a` to
+  `$b/@v`, not `k/@v`), which makes expansion independent of `<param>` ordering
+  and prevents exponential blowup.
+
 ## XPath 2.0 schemas
 
 `queryBinding="xslt2"` or `"xpath2"` (ISO/IEC 19757-3:2016, 5.4.4, Query language
@@ -100,8 +114,11 @@ nothing passes silently.
 - **Global variables.** A body reads the schema-level `<let>`s, the active phase `<let>`s and the
   `<let>`s of every active pattern (XSLT compiles them to global variables, and XRechnung's
   `xr:checkIBAN` reads `$XR-IBAN-REGEX` from a pattern); it does not see the `<let>`s of a rule or
-  of patterns inactive in the selected phase. A pattern `<let>` that fails to evaluate before its
-  pattern runs is left unbound, so a body reading it gets `XPST0008`.
+  of patterns inactive in the selected phase. Each `<let>` is added to the function globals
+  immediately as it evaluates in sequence, so functions called inside schema-, phase-, or
+  pattern-level `<let>` initializers see the live bindings (and pattern-level shadowing takes
+  precedence within that pattern). A pattern `<let>` that fails to evaluate before its pattern runs
+  is left unbound until its own pattern executes, where it reports the error.
 - **Recursion.** Calls may nest `xpath_eval::MAX_FUNCTION_DEPTH` (64) deep; the next one is the
   dynamic error `FOER0000` instead of a stack overflow (the depth check is in `xpath-eval`, the
   interpreter's own nesting of instructions is limited to 32 levels). `u:addPIVA` recurses once

@@ -665,13 +665,13 @@ impl<'e, 'ctx, 'hook, N: Node<'ctx>> Env<'e, 'ctx, 'hook, N> {
             SetOp::Intersect => {
                 sort_nodes(&mut right);
                 left.into_iter()
-                    .filter(|n| right.binary_search_by(|r| r.document_order(*n)).is_ok())
+                    .filter(|n| contains_node(&right, *n))
                     .collect()
             }
             SetOp::Except => {
                 sort_nodes(&mut right);
                 left.into_iter()
-                    .filter(|n| right.binary_search_by(|r| r.document_order(*n)).is_err())
+                    .filter(|n| !contains_node(&right, *n))
                     .collect()
             }
         };
@@ -879,4 +879,112 @@ fn predicate_holds<'ctx, N: Node<'ctx>>(
         return Ok(compare_values(number, &wanted)?.is_some_and(|o| o.is_eq()));
     }
     effective_boolean_value(result)
+}
+
+/// Checks node identity (`==`) in a slice sorted by `document_order`.
+/// Nodes from different documents may compare `Ordering::Equal` under
+/// `document_order` while remaining distinct (`!=`), so neighbors with
+/// equal `document_order` are scanned (XPath 2.0 §3.3.3).
+fn contains_node<'ctx, N: Node<'ctx>>(sorted: &[N], target: N) -> bool {
+    let Ok(idx) = sorted.binary_search_by(|r| r.document_order(target)) else {
+        return false;
+    };
+    if sorted[idx] == target {
+        return true;
+    }
+    for &node in sorted[..idx].iter().rev() {
+        if !node.document_order(target).is_eq() {
+            break;
+        }
+        if node == target {
+            return true;
+        }
+    }
+    for &node in &sorted[idx + 1..] {
+        if !node.document_order(target).is_eq() {
+            break;
+        }
+        if node == target {
+            return true;
+        }
+    }
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::document::fixture::build_roles;
+    use crate::{
+        Atomic, Document, EvaluationContext, Item, QName, XPathVersion, evaluate_versioned,
+        parse_versioned,
+    };
+
+    // XPath 2.0 §3.3.3: `intersect` and `except` compare by node identity, not
+    // merely by `document_order()` index, so nodes from two distinct documents
+    // never collide.
+    #[test]
+    fn intersect_and_except_distinguish_nodes_across_documents() {
+        let doc1 = build_roles();
+        let doc2 = build_roles();
+
+        let total_expr = parse_versioned("count(//*)", XPathVersion::V2).unwrap();
+        let total_nodes =
+            match evaluate_versioned(&total_expr, &EvaluationContext::new(doc1.root()))
+                .unwrap()
+                .as_slice()
+            {
+                [Item::Atomic(Atomic::Integer(n))] => *n,
+                other => panic!("expected integer count, got {other:?}"),
+            };
+        assert!(total_nodes > 2);
+
+        let other_nodes = vec![Item::Node(doc2.node(1)), Item::Node(doc2.node(2))];
+        let vars = |q: &QName| {
+            if q.prefix.is_none() && q.local == "o" {
+                Some(other_nodes.clone())
+            } else {
+                None
+            }
+        };
+        let mut ctx = EvaluationContext::new(doc1.root());
+        ctx.sequence_variables = Some(&vars);
+
+        let inter = parse_versioned("count(//* intersect $o)", XPathVersion::V2).unwrap();
+        assert_eq!(
+            evaluate_versioned(&inter, &ctx).unwrap(),
+            vec![Item::Atomic(Atomic::Integer(0))]
+        );
+
+        let exc = parse_versioned("count(//* except $o)", XPathVersion::V2).unwrap();
+        assert_eq!(
+            evaluate_versioned(&exc, &ctx).unwrap(),
+            vec![Item::Atomic(Atomic::Integer(total_nodes))]
+        );
+
+        // When `$o` mixes nodes from both documents sharing the same `document_order()`
+        // indices, only the node from `doc1` matches.
+        let mixed = vec![
+            Item::Node(doc2.node(1)),
+            Item::Node(doc1.node(1)),
+            Item::Node(doc2.node(2)),
+        ];
+        let vars_mixed = |q: &QName| {
+            if q.prefix.is_none() && q.local == "o" {
+                Some(mixed.clone())
+            } else {
+                None
+            }
+        };
+        let mut ctx_mixed = EvaluationContext::new(doc1.root());
+        ctx_mixed.sequence_variables = Some(&vars_mixed);
+
+        assert_eq!(
+            evaluate_versioned(&inter, &ctx_mixed).unwrap(),
+            vec![Item::Atomic(Atomic::Integer(1))]
+        );
+        assert_eq!(
+            evaluate_versioned(&exc, &ctx_mixed).unwrap(),
+            vec![Item::Atomic(Atomic::Integer(total_nodes - 1))]
+        );
+    }
 }

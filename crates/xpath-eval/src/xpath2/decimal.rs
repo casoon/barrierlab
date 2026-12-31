@@ -266,11 +266,11 @@ impl Decimal {
         (result.scale <= MAX_SCALE).then_some(result)
     }
 
-    /// Division with 18 fractional digits, truncated. When the scaled dividend
-    /// does not fit 38 digits, fewer fractional digits are kept (down to none).
-    /// `None` for a zero
-    /// divisor (the caller raises `FOAR0001`) and when not even the integer
-    /// part fits.
+    /// Division keeping at least 18 fractional digits, preserving
+    /// `self.scale - other.scale` up to `MAX_SCALE` (38), truncated. When the
+    /// scaled quotient does not fit 38 digits, fewer fractional digits are kept
+    /// (down to none). `None` for a zero divisor (the caller raises `FOAR0001`)
+    /// and when not even the integer part fits.
     pub(crate) fn checked_div(self, other: Decimal) -> Option<Decimal> {
         if other.is_zero() {
             return None;
@@ -278,13 +278,15 @@ impl Decimal {
         if self.is_zero() {
             return Some(Decimal::ZERO);
         }
-        if DIVISION_DIGITS + other.scale >= self.scale {
-            let k = DIVISION_DIGITS + other.scale - self.scale;
-            if let Some(numerator) = pow10(k).and_then(|p| self.mantissa.checked_mul(p))
-                && let Some(quotient) = numerator.checked_div(other.mantissa)
-            {
-                return Some(Decimal::normalized(quotient, DIVISION_DIGITS));
-            }
+        let target_scale = self
+            .scale
+            .saturating_sub(other.scale)
+            .clamp(DIVISION_DIGITS, MAX_SCALE);
+        let k = target_scale + other.scale - self.scale;
+        if let Some(numerator) = pow10(k).and_then(|p| self.mantissa.checked_mul(p))
+            && let Some(quotient) = numerator.checked_div(other.mantissa)
+        {
+            return Some(Decimal::normalized(quotient, target_scale));
         }
 
         let neg = (self.mantissa < 0) ^ (other.mantissa < 0);
@@ -295,21 +297,12 @@ impl Decimal {
         };
         let mut num = U384::from_u128(self.mantissa.unsigned_abs());
         let den = other.mantissa.unsigned_abs();
-        let mut q = if DIVISION_DIGITS + other.scale >= self.scale {
-            let k = DIVISION_DIGITS + other.scale - self.scale;
-            for _ in 0..k {
-                num.mul_u32(10);
-            }
-            num.div_u128(den)
-        } else {
-            let mut q = num.div_u128(den);
-            for _ in 0..(self.scale - (DIVISION_DIGITS + other.scale)) {
-                q.div_u32(10);
-            }
-            q
-        };
+        for _ in 0..k {
+            num.mul_u32(10);
+        }
+        let mut q = num.div_u128(den);
 
-        let mut result_scale = DIVISION_DIGITS;
+        let mut result_scale = target_scale;
         while result_scale > 0 && q.to_u128().is_none_or(|v| v > max_abs) {
             q.div_u32(10);
             result_scale -= 1;
@@ -516,5 +509,27 @@ mod tests {
             .checked_div(tiny)
             .expect("quotient fits in 38 digits");
         assert_eq!(q.to_string(), "333333333333333333333333333333.33333333");
+    }
+
+    // F&O §6.2: division preserves more than 18 fractional digits when the dividend
+    // has higher scale (up to MAX_SCALE = 38), so `x div 1 = x` holds without losing digits.
+    #[test]
+    fn division_preserves_high_fractional_scale() {
+        let small = d("0.0000000000000000000123");
+        assert_eq!(small.checked_div(d("1")).unwrap(), small);
+        assert_eq!(
+            small.checked_div(d("1")).unwrap().to_string(),
+            "0.0000000000000000000123"
+        );
+
+        let nineteen = d("0.4999999999990999994");
+        assert_eq!(nineteen.checked_div(d("1")).unwrap(), nineteen);
+        assert_eq!(
+            nineteen.checked_div(d("1")).unwrap().to_string(),
+            "0.4999999999990999994"
+        );
+
+        let shifted = small.checked_div(d("0.1")).unwrap();
+        assert_eq!(shifted.to_string(), "0.000000000000000000123");
     }
 }

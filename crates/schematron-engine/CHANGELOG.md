@@ -7,21 +7,42 @@ version bump.
 
 ## [Unreleased]
 
+### Breaking
+
+- **API:** `Schema` carries a crate-private compiled expression pool (`compiled_exprs`), so it can
+  no longer be constructed with a struct literal or struct-update syntax (`Schema { ..s }`) outside
+  the crate (same as `Rule` since 0.3.0; mutate fields on a parsed `Schema` instead).
+
 ### Changed
 
 - **Performance:** `Schema` caches parsed XPath 1.0 and 2.0 expressions (`test`, `<let>`,
   `<value-of>`, `<name>`, `xsl:function` bodies and compiled 2.0 rule contexts) in a thread-safe
   lazy pool across `evaluate` calls and uses `DocumentCache` during XPath 2.0 rule matching.
+- **Abstract patterns:** parameter substitution (`$param`) expands all parameters of an
+  instantiation in one simultaneous single pass (avoiding order-dependent cascading and exponential
+  expansion) while respecting XML `NCName` boundaries so `$a` never corrupts `$amount`, and still
+  substituting inside string literals and before `:` (e.g. `$ns:r`) per ISO Schematron
+  (`iso_abstract_expand.xsl`).
 
 ### Fixed
 
-- **Abstract patterns:** parameter substitution (`$param`) respects XPath string literals, comments
-  and `NCName` identifier boundaries, and applies all parameters of an instantiation in one
-  simultaneous pass.
+- **Messages:** `<name path="...">` dynamically builds `name(path)` and routes through the
+  text-keyed expression pool instead of the pointer-keyed cache, preventing equal-length temporary
+  strings from aliasing cached ASTs.
 - **XPath 2.0 & `xsl:function`:** rule `@context` splits top-level `|` and `union` branches
-  outside predicates/parentheses, `xsl:function` globals include active phase `<let>`s and exclude
-  inactive pattern `<let>`s, `xsl:param`/`xsl:variable` support prefixed QName names, `@name` is
-  trimmed, and SVRL `location_path` handles values containing both `'` and `"` via `concat(...)`.
+  outside predicates/parentheses (without splitting `if`/`for`/`some`/`every` branches) and
+  evaluates `/`-anchored paths with top-level whitespace once from the document root. `xsl:function`
+  globals include schema-level, active phase-level, and active pattern-level `<let>`s (excluding
+  inactive patterns in the selected phase), updated immediately as each `<let>` evaluates in
+  sequence so functions called inside `<let>` initializers see current bindings and pattern
+  shadowing never leaks stale values. `xsl:param`/`xsl:variable` support prefixed QName names,
+  `@name` is trimmed, and SVRL `location_path` handles values containing both `'` and `"` via
+  `concat(...)`.
+- **Variables:** `<let name="prefix:local">` with an undeclared namespace prefix reports an error
+  instead of binding `$local`.
+- **Parser hardening:** XML element nesting depth is bounded (256) before `roxmltree` parsing,
+  message and literal `<let>` traversal is iterative without recursion, and `<include>` resolution
+  limits nesting depth (64) and total expansions (1024).
 
 ## [0.5.1] - 2026-12-25
 

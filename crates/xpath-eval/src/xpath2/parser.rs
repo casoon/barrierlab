@@ -523,12 +523,15 @@ impl<'a> Parser<'a> {
     /// `AtomicType '?'?` (XPath 2.0 §3.10.2).
     fn single_type(&mut self) -> Result<(String, AtomicType, bool), VersionedError> {
         let name = self.qname()?;
-        let (Some(prefix), Some(ty)) = (name.prefix, AtomicType::from_local_name(&name.local))
-        else {
-            return Err(VersionedError::Unsupported(format!(
-                "atomic type `{}`",
-                name.local
-            )));
+        let (Some(prefix), Some(ty)) = (
+            name.prefix.clone(),
+            AtomicType::from_local_name(&name.local),
+        ) else {
+            let full = match &name.prefix {
+                Some(prefix) => format!("{prefix}:{}", name.local),
+                None => name.local,
+            };
+            return Err(VersionedError::Unsupported(format!("atomic type `{full}`")));
         };
         Ok((prefix, ty, self.eat("?")?))
     }
@@ -888,5 +891,25 @@ impl<'a> Parser<'a> {
             VersionedError::Unsupported("an integer literal beyond 128 bits (39 digits)".into())
         })?;
         Ok(Expr::Literal(Atomic::Integer(value)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unknown_atomic_type_error_keeps_prefix() {
+        let err = parse("'2026-01-01' cast as xs:dat").unwrap_err();
+        assert_eq!(
+            err,
+            VersionedError::Unsupported("atomic type `xs:dat`".into())
+        );
+
+        let err_unprefixed = parse("'2026-01-01' cast as dat").unwrap_err();
+        assert_eq!(
+            err_unprefixed,
+            VersionedError::Unsupported("atomic type `dat`".into())
+        );
     }
 }

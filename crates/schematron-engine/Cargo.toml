@@ -3,11 +3,11 @@ name = "schematron-engine"
 version = "0.5.1"
 edition = "2024"
 rust-version = "1.88"
-description = "ISO Schematron validator in safe Rust (XPath 1.0/2.0, xsl:function, SVRL) for XML co-constraints and EN 16931 / Peppol / XRechnung e-invoices."
+description = "ISO Schematron validator in pure Rust with SVRL output: runs the EN 16931 (en16931), Peppol BIS Billing and XRechnung e-invoicing rules without Java or XSLT"
 readme = "README.md"
 homepage.workspace = true
-keywords = ["schematron", "xml", "validation", "xrechnung", "peppol"]
-categories = ["parser-implementations", "encoding"]
+keywords = ["schematron", "en16931", "xrechnung", "peppol", "e-invoicing"]
+categories = ["parser-implementations", "finance"]
 license = "MIT"
 repository.workspace = true
 

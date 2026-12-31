@@ -1,40 +1,53 @@
 # xpath-eval
 
-An [XPath 1.0](https://www.w3.org/TR/1999/REC-xpath-19991116/) evaluator with an
-opt-in subset of [XPath 2.0](https://www.w3.org/TR/xpath20/) in safe Rust
-(`#![forbid(unsafe_code)]`). Designed for standalone XML queries, ISO Schematron
-assertions, and European e-invoicing rule sets (EN 16931, Peppol BIS Billing 3.0,
-XRechnung 3.0) where exact 38-digit `xs:decimal` arithmetic and linear-time
-Pike-VM regular expressions are needed without an XSLT or JVM runtime.
+An [XPath 1.0](https://www.w3.org/TR/1999/REC-xpath-19991116/) parser and evaluator for Rust, with
+an opt-in subset of [XPath 2.0](https://www.w3.org/TR/xpath20/) on request. It has no dependencies,
+uses no `unsafe` (`#![forbid(unsafe_code)]`), and works on any tree that implements its `Document`
+and `Node` traits. For XML text, add [`xml-adapters`](https://crates.io/crates/xml-adapters), which
+provides them for `roxmltree`.
 
-Generic and standalone — not tied to HTML, XML parsing, Schematron, or any
-specific document type. Callers provide their own parsed document via a
-trait (or use [`xml-adapters`](../xml-adapters) over `roxmltree`); `DocumentCache`
-provides $O(1)$ element-name and `id()` indexing, $O(|A| + |B|)$ general
-comparisons, and fused `//Name` step evaluation.
+The XPath 2.0 subset covers what the EN 16931, Peppol BIS Billing 3.0, and XRechnung 3.0 rules use,
+including exact 38-digit `xs:decimal` arithmetic and linear-time Pike-VM regular expressions.
+Anything outside it is an error that names the missing feature. For full XPath 3.1, use
+[`xee-xpath`](https://crates.io/crates/xee-xpath).
+
+`DocumentCache` provides indexed element-name and `id()` lookup, indexed XPath 1.0 general
+equality comparisons, and fused `//Name` step evaluation.
 
 ## Status
 
 Implemented: the lexer/parser, the full location-path/predicate evaluation
-core (§2), and the complete XPath 1.0 Core Function Library (§4, all 27
+core (§2), the complete XPath 1.0 Core Function Library (§4, all 27
 functions, including `id()`), and a subset of XPath 2.0 (see below). See
 [CONFORMANCE.md](CONFORMANCE.md) for the external XPath 1.0 corpus run.
 
 ## Example
 
+Using [`xml-adapters`](https://crates.io/crates/xml-adapters) to parse XML text:
+
+```rust,ignore
+use xml_adapters::XmlDoc;
+use xpath_eval::{Document, EvaluationContext, evaluate, parse};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let doc = XmlDoc::parse(r#"<order><item id="42"><name>Lamp</name></item></order>"#)?;
+    let expr = parse("//item[@id='42']/name/text()")?;
+    let result = evaluate(&expr, &EvaluationContext::new(doc.root()))?;
+    assert_eq!(result.to_xpath_string(), "Lamp");
+    Ok(())
+}
+```
+
+Or generically over any custom `Document`/`Node` implementation:
+
 ```rust
 use xpath_eval::{Document, EvaluationContext, evaluate, parse};
 
-// A caller brings their own tree, implementing `Node`/`Document` over it —
-// this crate never parses or builds one itself. See `Node`'s doc comments
-// for what each method must return.
-# fn example<D: Document>(doc: &D) -> Result<(), Box<dyn std::error::Error>> {
-let expr = parse("//item[@id='42']/name/text()")?;
-let ctx = EvaluationContext::new(doc.root());
-let result = evaluate(&expr, &ctx)?;
-println!("{}", result.to_xpath_string());
-# Ok(())
-# }
+fn item_name<D: Document>(doc: &D) -> Result<String, Box<dyn std::error::Error>> {
+    let expr = parse("//item[@id='42']/name/text()")?;
+    let result = evaluate(&expr, &EvaluationContext::new(doc.root()))?;
+    Ok(result.to_xpath_string())
+}
 ```
 
 `EvaluationContext::new` covers the common case (no variables, no namespace
@@ -49,12 +62,18 @@ XPath 1.0 is the default. A subset of XPath 2.0 (sequences, exact `xs:decimal`,
 aggregate functions) is available through an explicit version:
 
 ```rust
-use xpath_eval::{EvaluationContext, XPathVersion, evaluate_versioned, parse_versioned};
-# fn example<'a, N: xpath_eval::Node<'a>>(node: N) -> Result<(), Box<dyn std::error::Error>> {
-let expr = parse_versioned("every $a in amount satisfies xs:decimal($a) ge 0", XPathVersion::V2)?;
-let result = evaluate_versioned(&expr, &EvaluationContext::new(node))?;
-# Ok(())
-# }
+use xpath_eval::{
+    EvaluationContext, Node, VersionedError, XPathVersion, evaluate_boolean_versioned,
+    parse_versioned,
+};
+
+fn all_non_negative<'a, N: Node<'a>>(node: N) -> Result<bool, VersionedError> {
+    let expr = parse_versioned(
+        "every $a in amount satisfies xs:decimal($a) ge 0",
+        XPathVersion::V2,
+    )?;
+    evaluate_boolean_versioned(&expr, &EvaluationContext::new(node))
+}
 ```
 
 Anything outside the subset fails with `VersionedError::Unsupported` naming the
