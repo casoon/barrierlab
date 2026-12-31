@@ -1155,3 +1155,14 @@ fn stylesheet_findings_name_sheet_line_and_column() {
     );
     assert_eq!(places(&audit(&inline, &[], env())), ["stylesheet 1:1:11"]);
 }
+
+/// Took minutes when every visibility check computed the whole style of every
+/// ancestor.
+#[test]
+fn deep_nesting_is_audited_in_reasonable_time() {
+    let body = format!("{}{LOW}{}", "<div>".repeat(250), "</div>".repeat(250));
+    let start = std::time::Instant::now();
+    audit(&doc("", &body), &[], Environment::default());
+    let elapsed = start.elapsed();
+    assert!(elapsed.as_secs() < 20, "{elapsed:?}");
+}

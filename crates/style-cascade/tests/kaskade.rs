@@ -237,6 +237,51 @@ fn var_wird_aufgeloest() {
 }
 
 #[test]
+fn var_vervielfacht_den_wert_nicht_unbegrenzt() {
+    use std::fmt::Write as _;
+    let mut css = String::from("p { color: var(--v0) }\n:root { --v30: red;");
+    for i in 0..30 {
+        let j = i + 1;
+        write!(
+            css,
+            "--v{i}: var(--v{j}) var(--v{j}) var(--v{j}) var(--v{j});"
+        )
+        .unwrap();
+    }
+    css.push('}');
+    let d = seite(r#"<p id="a">t</p>"#);
+    assert_eq!(farbe(&kaskade(&css), &d, "a"), None);
+}
+
+#[test]
+fn verschachtelte_groesse_und_medienbedingung_ohne_stapelueberlauf() {
+    std::thread::Builder::new()
+        .stack_size(2 * 1024 * 1024)
+        .spawn(|| {
+            let n = 10_000;
+            let (auf, zu) = ("(".repeat(n), ")".repeat(n));
+            let d = seite(r#"<p id="a">t</p>"#);
+            let c = kaskade(&format!(
+                "@media {auf}(color){zu} {{ p {{ color: red }} }}
+                 p {{ font-size: {}1vw{zu} }}",
+                "min(".repeat(n)
+            ));
+            assert_eq!(c.font_size_min_px(finde(&d, "a")), None);
+            let _ = farbe(&c, &d, "a");
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn import_mit_umlaut_im_dateinamen() {
+    let css = "@import \"grün.css\"; @import 'aü€.css' print;";
+    let urls: Vec<String> = imports_in(css).into_iter().map(|i| i.url).collect();
+    assert_eq!(urls, ["grün.css", "aü€.css"]);
+}
+
+#[test]
 fn tailwind_theme_unter_root_und_host() {
     // Tailwind v4 schreibt sein Theme als `:root, :host { … }`. `:host` trifft
     // im Dokument nichts und darf die Variablen nicht unbestimmt machen.

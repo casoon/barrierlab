@@ -12,6 +12,9 @@ authors.workspace = true
 categories.workspace = true
 readme = "README.md"
 
+[lints]
+workspace = true
+
 [features]
 default = ["de"]
 # Deutsche Befundtexte und Hinweise (`Locale::De`). Ohne das Feature kommen

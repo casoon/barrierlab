@@ -17,6 +17,9 @@
 //! gelten als erfüllt: `.card:hover` trifft, wo `.card` steht. So rechnete
 //! auch auditmysite.
 
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
+
 use a11y_dom::{Document, Node, NodeId, NodeKind, descendants, self_and_descendants};
 
 /// Ergebnis eines Abgleichs.
@@ -188,22 +191,28 @@ struct Komplex {
     davor: Vec<(Kombinator, Zusammengesetzt)>,
 }
 
-/// Eine Selektorliste. `None`, wenn sie sich nicht lesen ließ.
-fn relative(text: &str) -> Option<Vec<(Kombinator, Komplex)>> {
-    let mut p = Leser {
-        z: text.chars().collect(),
-        i: 0,
-    };
+/// So tief dürfen Selektoren in `:is()`, `:not()`, `:where()`, `:has()` und
+/// `of S` stecken. Darunter gilt das Argument als nicht gelesen: Lesen,
+/// Abgleich und Freigabe steigen je Ebene einmal ab, und `:is(:is(…` in einem
+/// Stylesheet darf den Stapel nicht erschöpfen.
+const MAX_SCHACHTELUNG: u32 = 32;
+
+/// Was `of S` von [`MAX_SCHACHTELUNG`] verbraucht. Der Abgleich prüft `S` an
+/// jedem Geschwister davor; ineinander multipliziert sich das, deshalb reichen
+/// zwei Ebenen.
+const GEWICHT_OF: u32 = 16;
+
+/// Eine Liste relativer Selektoren. `None`, wenn sie sich nicht lesen ließ.
+fn relative(text: &str, tiefe: u32) -> Option<Vec<(Kombinator, Komplex)>> {
+    let mut p = Leser::neu(text, tiefe)?;
     let l = p.relative_liste()?;
     p.leer();
     (p.i == p.z.len()).then_some(l)
 }
 
-fn liste(text: &str) -> Option<Vec<Komplex>> {
-    let mut p = Leser {
-        z: text.chars().collect(),
-        i: 0,
-    };
+/// Eine Selektorliste. `None`, wenn sie sich nicht lesen ließ.
+fn liste(text: &str, tiefe: u32) -> Option<Vec<Komplex>> {
+    let mut p = Leser::neu(text, tiefe)?;
     let l = p.liste()?;
     p.leer();
     (p.i == p.z.len()).then_some(l)
@@ -212,9 +221,20 @@ fn liste(text: &str) -> Option<Vec<Komplex>> {
 struct Leser {
     z: Vec<char>,
     i: usize,
+    /// Wie viele Pseudoklassen `z` umschließen.
+    tiefe: u32,
 }
 
 impl Leser {
+    /// `None` jenseits von [`MAX_SCHACHTELUNG`].
+    fn neu(text: &str, tiefe: u32) -> Option<Self> {
+        (tiefe <= MAX_SCHACHTELUNG).then(|| Leser {
+            z: text.chars().collect(),
+            i: 0,
+            tiefe,
+        })
+    }
+
     fn sieh(&self) -> Option<char> {
         self.z.get(self.i).copied()
     }
@@ -536,16 +556,17 @@ impl Leser {
         if element || ALTE_PSEUDO_ELEMENTE.contains(&name.as_str()) {
             return Some(Einfach::PseudoElement);
         }
+        let innen = self.tiefe + 1;
         Some(match (name.as_str(), argument) {
-            ("not", Some(a)) => liste(&a).map_or(Einfach::UnreadArgument, Einfach::Nicht),
+            ("not", Some(a)) => liste(&a, innen).map_or(Einfach::UnreadArgument, Einfach::Nicht),
             // `:has()` in `:has()` ist ungültig (Selectors 4 §4.5).
             ("has", Some(a)) if !a.to_ascii_lowercase().contains(":has(") => {
-                relative(&a).map_or(Einfach::UnreadArgument, Einfach::Hat)
+                relative(&a, innen).map_or(Einfach::UnreadArgument, Einfach::Hat)
             }
             ("has", Some(_)) => Einfach::UnreadArgument,
-            ("where", Some(a)) => liste(&a).map_or(Einfach::UnknownWhere, Einfach::Wo),
+            ("where", Some(a)) => liste(&a, innen).map_or(Einfach::UnknownWhere, Einfach::Wo),
             ("is" | "matches" | "-webkit-any" | "-moz-any", Some(a)) => {
-                liste(&a).map_or(Einfach::UnreadArgument, Einfach::Eines)
+                liste(&a, innen).map_or(Einfach::UnreadArgument, Einfach::Eines)
             }
             ("root", None) => Einfach::Wurzel,
             ("host", _) | ("host-context", Some(_)) => Einfach::Nie,
@@ -556,10 +577,10 @@ impl Leser {
             ("first-of-type", None) => nth_typ(0, 1, false),
             ("last-of-type", None) => nth_typ(0, 1, true),
             ("only-of-type", None) => Einfach::OnlyOfType,
-            ("nth-child", Some(a)) => nth(&a, false, false, true),
-            ("nth-last-child", Some(a)) => nth(&a, true, false, true),
-            ("nth-of-type", Some(a)) => nth(&a, false, true, false),
-            ("nth-last-of-type", Some(a)) => nth(&a, true, true, false),
+            ("nth-child", Some(a)) => nth(&a, false, false, Some(self.tiefe + GEWICHT_OF)),
+            ("nth-last-child", Some(a)) => nth(&a, true, false, Some(self.tiefe + GEWICHT_OF)),
+            ("nth-of-type", Some(a)) => nth(&a, false, true, None),
+            ("nth-last-of-type", Some(a)) => nth(&a, true, true, None),
             (n, None) if ZUSTAENDE.contains(&n) => Einfach::Zustand(n.to_string()),
             ("lang" | "dir", Some(_)) => Einfach::Unbekannt,
             _ => Einfach::Unbekannt,
@@ -665,12 +686,13 @@ fn split_nth_of(arg: &str) -> Option<(&str, &str)> {
     None
 }
 
-/// Das Argument von `:nth-*()`; mit `of S` nur bei `von_erlaubt`.
-fn nth(arg: &str, letzter: bool, typ: bool, von_erlaubt: bool) -> Einfach {
-    let (formel, von) = match split_nth_of(arg) {
-        Some((f, rest)) if von_erlaubt => (f, Some(liste(rest))),
-        Some(_) => return Einfach::Unbekannt,
-        None => (arg, None),
+/// Das Argument von `:nth-*()`; `of S` nur, wenn `von_tiefe` sagt, wie tief
+/// `S` steckt.
+fn nth(arg: &str, letzter: bool, typ: bool, von_tiefe: Option<u32>) -> Einfach {
+    let (formel, von) = match (split_nth_of(arg), von_tiefe) {
+        (Some((f, rest)), Some(tiefe)) => (f, Some(liste(rest, tiefe))),
+        (Some(_), None) => return Einfach::Unbekannt,
+        (None, _) => (arg, None),
     };
     let Some((a, b)) = an_plus_b(formel) else {
         return Einfach::Unbekannt;
@@ -885,11 +907,15 @@ fn nth_abgleich<'a, N: Node<'a>>(
             Match::Yes
         }
     };
-    if zaehlt(n) == Match::No {
+    let selbst = zaehlt(n);
+    if selbst == Match::No {
         return Match::No;
     }
-    let mut sicher = 0i64;
-    let mut unsicher = 0i64;
+    // `i128`: `a` und `b` stehen im Stylesheet und dürfen an der Grenze von
+    // `i64` liegen.
+    let (a, b) = (i128::from(a), i128::from(b));
+    let mut sicher = 0i128;
+    let mut unsicher = 0i128;
     for k in geschwister {
         if k.id() == n.id() {
             break;
@@ -901,15 +927,12 @@ fn nth_abgleich<'a, N: Node<'a>>(
         }
     }
     // Die Position liegt in sicher+1 ..= sicher+unsicher+1.
-    let a128 = i128::from(a);
-    let b128 = i128::from(b);
-    let trifft = |pos: i64| {
-        let p = i128::from(pos);
-        if a128 == 0 {
-            p == b128
+    let trifft = |pos: i128| {
+        if a == 0 {
+            pos == b
         } else {
-            let diff = p - b128;
-            diff % a128 == 0 && diff / a128 >= 0
+            let diff = pos - b;
+            diff % a == 0 && diff / a >= 0
         }
     };
     let mut moegliche = ((sicher + 1)..=(sicher + unsicher + 1)).filter(|&p| trifft(p));
@@ -918,7 +941,7 @@ fn nth_abgleich<'a, N: Node<'a>>(
         (Some(_), 0) => Match::Yes,
         (Some(_), _) => Match::Unknown,
     };
-    ergebnis.und(zaehlt(n))
+    ergebnis.und(selbst)
 }
 
 /// Bedienzustände, die im Ruhezustand nicht gelten.
@@ -1285,48 +1308,76 @@ fn kette<'a, N: Node<'a>>(
     anker: Option<(Kombinator, NodeId)>,
     m: Mode,
 ) -> Match {
-    let Some(((k, z), weiter)) = rest.split_first() else {
-        return if anker.is_none_or(|(k, a)| verwandt(n, k, a)) {
-            Match::Yes
-        } else {
-            Match::No
+    // Schritt für Schritt alle Elemente, die zum bisher gelesenen Teil passen,
+    // jedes einmal. Jeden Weg einzeln zu verfolgen kostet bei
+    // `.x div div div div div p` in einem tiefen Baum alle Auswahlen von
+    // Vorfahren.
+    let mut stand = vec![(n, Match::Yes)];
+    for (k, z) in rest {
+        let mut naechste = links_davon(&stand, *k);
+        for (c, t) in &mut naechste {
+            *t = t.und(zusammen(*c, z, m));
+        }
+        naechste.retain(|(_, t)| *t != Match::No);
+        if naechste.is_empty() {
+            return Match::No;
+        }
+        stand = naechste;
+    }
+    stand
+        .into_iter()
+        .filter(|(n, _)| anker.is_none_or(|(k, a)| verwandt(*n, k, a)))
+        .fold(Match::No, |t, (_, u)| t.oder(u))
+}
+
+/// Die Elemente, die links vom Kombinator `k` stehen können, wenn eines aus
+/// `stand` rechts davon steht, jedes einmal und mit dem besten Ergebnis, das
+/// zu ihm führt.
+fn links_davon<'a, N: Node<'a>>(stand: &[(N, Match)], k: Kombinator) -> Vec<(N, Match)> {
+    let mut links: Vec<(N, Match)> = Vec::new();
+    let mut stelle: HashMap<NodeId, usize> = HashMap::new();
+    let einzeln = stand.len() == 1;
+    for &(n, t) in stand {
+        // Vom nächsten zum fernsten: Hat ein Element `t` schon, haben es auch
+        // alle dahinter.
+        let mut merke = |c: N| {
+            if !einzeln {
+                match stelle.entry(c.id()) {
+                    Entry::Occupied(e) => {
+                        let bisher = &mut links[*e.get()].1;
+                        let neu = bisher.oder(t);
+                        return std::mem::replace(bisher, neu) != neu;
+                    }
+                    Entry::Vacant(e) => {
+                        e.insert(links.len());
+                    }
+                }
+            }
+            links.push((c, t));
+            true
         };
-    };
-    let pruefe_kandidat = |c: N, acc: &mut Match| -> bool {
-        let t = zusammen(c, z, m);
-        if t != Match::No {
-            *acc = acc.oder(t.und(kette(c, weiter, anker, m)));
-        }
-        *acc == Match::Yes
-    };
-    let mut acc = Match::No;
-    match k {
-        Kombinator::Kind => {
-            if let Some(p) = element_parent(n) {
-                let _ = pruefe_kandidat(p, &mut acc);
-            }
-        }
-        Kombinator::Nachfahre => {
-            for p in a11y_dom::ancestors(n).filter(|p| p.kind() == NodeKind::Element) {
-                if pruefe_kandidat(p, &mut acc) {
-                    return Match::Yes;
+        match k {
+            Kombinator::Kind => {
+                if let Some(p) = n.parent().filter(|p| p.kind() == NodeKind::Element) {
+                    merke(p);
                 }
             }
-        }
-        Kombinator::Nachbar => {
-            if let Some(prev) = direktes_geschwister_davor(n) {
-                let _ = pruefe_kandidat(prev, &mut acc);
+            Kombinator::Nachfahre => {
+                let _ = a11y_dom::ancestors(n)
+                    .filter(|p| p.kind() == NodeKind::Element)
+                    .all(merke);
             }
-        }
-        Kombinator::Geschwister => {
-            for prev in geschwister_davor(n).into_iter().rev() {
-                if pruefe_kandidat(prev, &mut acc) {
-                    return Match::Yes;
+            Kombinator::Nachbar => {
+                if let Some(g) = direktes_geschwister_davor(n) {
+                    merke(g);
                 }
+            }
+            Kombinator::Geschwister => {
+                let _ = geschwister_davor(n).into_iter().rev().all(merke);
             }
         }
     }
-    acc
+    links
 }
 
 fn komplex_ab<'a, N: Node<'a>>(
@@ -1471,7 +1522,7 @@ impl Selector {
     /// Liest die Liste. Was sich nicht lesen lässt, gleicht als
     /// [`Match::Unknown`] ab.
     pub fn parse(text: &str) -> Self {
-        Selector(liste(text.trim()))
+        Selector(liste(text.trim(), 0))
     }
 
     /// Ließ sich der Text lesen?
@@ -1897,5 +1948,79 @@ mod tests {
     fn liste_trifft_wenn_ein_teil_trifft() {
         assert_eq!(t(".spinner, .card"), Match::Yes);
         assert_eq!(t(".spinner, .loader"), Match::No);
+    }
+
+    #[test]
+    fn nth_an_der_grenze_von_i64() {
+        for s in [
+            "li:nth-child(n-9223372036854775808)",
+            "li:nth-child(9223372036854775807n-9223372036854775806)",
+            "li:nth-child(-1n+9223372036854775807)",
+        ] {
+            assert_eq!(t(s), Match::Yes, "{s}");
+        }
+        assert_eq!(
+            t("li:nth-child(-9223372036854775808n-9223372036854775808)"),
+            Match::No
+        );
+    }
+
+    #[test]
+    fn verschachtelte_selektoren_ohne_stapelueberlauf() {
+        // 2 MiB: die Vorgabe für Arbeitsthreads.
+        std::thread::Builder::new()
+            .stack_size(2 * 1024 * 1024)
+            .spawn(|| {
+                for f in [":is(", ":not(", ":where(", ":nth-child(1 of "] {
+                    let s = format!("{}li{}", f.repeat(10_000), ")".repeat(10_000));
+                    assert_ne!(t(&s), Match::Yes, "{f}");
+                }
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+        let is = |n| format!("{}li{}", ":is(".repeat(n), ")".repeat(n));
+        assert_eq!(t(&is(32)), Match::Yes);
+        assert_eq!(t(&is(33)), Match::Unknown);
+    }
+
+    /// Hängt der Aufwand an der Zahl der Wege statt an der der Elemente,
+    /// endet dieser Test nicht.
+    #[test]
+    fn viele_wege_durch_den_baum_kosten_nicht_mehr_als_die_elemente() {
+        let mut b = Arena::builder().open("main");
+        for _ in 0..60 {
+            b = b.open("div");
+        }
+        for _ in 0..60 {
+            b = b.open("i").close();
+        }
+        b = b.open("p").close();
+        for _ in 0..60 {
+            b = b.close();
+        }
+        let d = b.close().build();
+        let r = |s: &str| any_match(&d, s, Mode::Resting);
+        let div = "div ".repeat(8);
+        let geschwister = "i ~ ".repeat(8);
+        assert_eq!(r(&format!("main {div} p")), Match::Yes);
+        assert_eq!(r(&format!(".fehlt {div} p")), Match::No);
+        assert_eq!(r(&format!(".fehlt ~ {geschwister} p")), Match::No);
+        assert_eq!(r(&format!("main:has(.fehlt {div} i)")), Match::No);
+        // Sechzig `div`: 60 Glieder passen, 61 nicht.
+        assert_eq!(r(&format!("{} p", "div ".repeat(60))), Match::Yes);
+        assert_eq!(r(&format!("{} p", "div ".repeat(61))), Match::No);
+    }
+
+    #[test]
+    fn of_s_in_of_s_bleibt_begrenzt() {
+        let mut b = Arena::builder().open("ul");
+        for _ in 0..12 {
+            b = b.open("li").close();
+        }
+        let d = b.close().build();
+        let s = |n: usize| format!("{}li{}", ":nth-child(n of ".repeat(n), ")".repeat(n));
+        assert_eq!(any_match(&d, &s(2), Mode::Resting), Match::Yes);
+        assert_eq!(any_match(&d, &s(30), Mode::Resting), Match::Unknown);
     }
 }

@@ -12,6 +12,9 @@ description = "WASM boundary and arena adapter for the a11y rule set: run the sa
 keywords = ["accessibility", "a11y", "wasm", "webassembly", "aria"]
 readme = "README.md"
 
+[lints]
+workspace = true
+
 [features]
 default = ["probes"]
 # Messspalten für die seitenabhängigen Regeln (`Scan::withFrames` und Verwandte).

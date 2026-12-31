@@ -50,27 +50,34 @@ impl<'a> Host<'a> {
     }
 
     fn has_display_none_chain(&self, node: Html5Node<'_>) -> bool {
-        if node.kind() != NodeKind::Element {
-            return node
-                .parent()
-                .is_some_and(|p| self.has_display_none_chain(p));
+        let start = if node.kind() == NodeKind::Element {
+            Some(node)
+        } else {
+            node.parent().filter(|p| p.kind() == NodeKind::Element)
+        };
+        let Some(start) = start else {
+            return false;
+        };
+        let mut uncached = Vec::new();
+        let mut cur = Some(start);
+        let mut hidden = false;
+        while let Some(el) = cur {
+            if let Some(&cached) = self.display_none_chain.borrow().get(&el.id()) {
+                hidden = cached;
+                break;
+            }
+            uncached.push(el);
+            cur = el.parent().filter(|p| p.kind() == NodeKind::Element);
         }
-        if let Some(&cached) = self.display_none_chain.borrow().get(&node.id()) {
-            return cached;
+        for el in uncached.into_iter().rev() {
+            hidden = hidden
+                || matches!(
+                    self.cascade.specified(el, "display"),
+                    Specified::Set(v) if v.trim().eq_ignore_ascii_case("none")
+                );
+            self.display_none_chain.borrow_mut().insert(el.id(), hidden);
         }
-        let parent_hidden = node
-            .parent()
-            .filter(|p| p.kind() == NodeKind::Element)
-            .is_some_and(|p| self.has_display_none_chain(p));
-        let own_hidden = parent_hidden
-            || matches!(
-                self.cascade.specified(node, "display"),
-                Specified::Set(v) if v.trim().eq_ignore_ascii_case("none")
-            );
-        self.display_none_chain
-            .borrow_mut()
-            .insert(node.id(), own_hidden);
-        own_hidden
+        hidden
     }
 
     pub(crate) fn unresolved_imports(&self) -> &[String] {
@@ -255,6 +262,8 @@ impl Rendering for Host<'_> {
     /// the `hidden` attribute through the UA rules), and the node is not
     /// `visibility: hidden|collapse`.
     fn is_rendered<'n>(&'n self, node: Self::N<'n>) -> bool {
+        // Only the two values: `computed_style` also walks the ancestors for the
+        // colours, which made this cubic in the nesting depth.
         if let Some(&cached) = self.rendered_cache.borrow().get(&node.id()) {
             return cached;
         }
@@ -267,10 +276,9 @@ impl Rendering for Host<'_> {
                 node.parent().filter(|p| p.kind() == NodeKind::Element)
             };
             !el.is_some_and(|e| {
-                matches!(
-                    self.cascade.specified(e, "visibility"),
-                    Specified::Set(v) if matches!(v.trim().to_ascii_lowercase().as_str(), "hidden" | "collapse")
-                )
+                self.value(e, "visibility")
+                    .flatten()
+                    .is_some_and(|v| matches!(v.as_str(), "hidden" | "collapse"))
             })
         };
         self.rendered_cache.borrow_mut().insert(node.id(), rendered);

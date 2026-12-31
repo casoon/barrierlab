@@ -547,6 +547,14 @@ mod tests {
     fn malformed_quotes_are_unrecognized() {
         assert_eq!(sources("'unknown-keyword'")[0], None);
         assert_eq!(sources("'self")[0], None);
+        assert_eq!(sources("'")[0], None);
+    }
+
+    #[test]
+    fn malformed_schemes_are_unrecognized() {
+        for token in ["1a:", "ht!tp:", "1a://example.com", "ht!tp://example.com"] {
+            assert_eq!(sources(token)[0], None, "{token}");
+        }
     }
 
     #[test]

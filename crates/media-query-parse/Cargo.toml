@@ -11,5 +11,8 @@ readme = "README.md"
 keywords = ["css", "media-queries", "parser", "syntax", "grammar"]
 categories = ["parser-implementations", "web-programming"]
 
+[lints]
+workspace = true
+
 [dependencies]
 css-tokenize = { workspace = true }

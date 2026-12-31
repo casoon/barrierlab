@@ -112,6 +112,30 @@ fn initial_context(
     }
 }
 
+/// Deepest nesting of patterns, name classes and grammars either syntax
+/// accepts. The parser, the simplification, the validator and the drop of the
+/// tree recurse on it, and `((((…` must be an error, not a stack overflow. An
+/// unoptimized build takes about 20 KB per level, and a worker thread has 2 MiB.
+const MAX_NESTING: usize = 64;
+
+fn too_deep() -> ParseError {
+    ParseError::new(format!("schema is nested too deeply (limit {MAX_NESTING})"))
+}
+
+fn check_xml_nesting(root: Node<'_, '_>) -> Result<(), ParseError> {
+    let mut level = vec![root];
+    for _ in 0..MAX_NESTING {
+        level = level
+            .into_iter()
+            .flat_map(|node| node.children().filter(Node::is_element))
+            .collect();
+        if level.is_empty() {
+            return Ok(());
+        }
+    }
+    Err(too_deep())
+}
+
 fn parse_xml(
     source: &SchemaSource,
     inherited_ns: Option<String>,
@@ -124,6 +148,7 @@ fn parse_xml(
             "schema root must use the RELAX NG namespace",
         ));
     }
+    check_xml_nesting(root)?;
     // §4.3: the default when no ancestor sets `datatypeLibrary` is the
     // empty string, not "unset" — the built-in datatype library. §4.9: no
     // ancestor to inherit `ns` from yet, other than what an
@@ -849,9 +874,21 @@ struct CompactParser {
     datatypes: BTreeMap<String, String>,
     inherited_ns: Option<String>,
     inherit_prefixes: BTreeSet<String>,
+    /// Patterns, name classes and grammars around the current token.
+    depth: usize,
 }
 
 impl CompactParser {
+    /// One level deeper; the caller takes it back with `self.depth -= 1`. An
+    /// error ends the parse, so nothing restores the count then.
+    fn descend(&mut self) -> Result<(), ParseError> {
+        self.depth += 1;
+        if self.depth > MAX_NESTING {
+            return Err(too_deep());
+        }
+        Ok(())
+    }
+
     /// `inherited_ns` seeds this file's `default namespace` (see
     /// [`parse_with_inherited_ns`]); a declaration in the file itself
     /// overrides it.
@@ -871,6 +908,7 @@ impl CompactParser {
             datatypes,
             inherited_ns,
             inherit_prefixes: BTreeSet::new(),
+            depth: 0,
         }
     }
     fn parse(mut self) -> Result<SchemaDocument, ParseError> {
@@ -1011,6 +1049,7 @@ impl CompactParser {
         Ok(grammar)
     }
     fn grammar_contents(&mut self, braces: bool) -> Result<Grammar, ParseError> {
+        self.descend()?;
         let mut items = Vec::new();
         while !(matches!(self.peek(), Token::End) || braces && self.peek_symbol('}')) {
             if self.looks_like_standalone_annotation() {
@@ -1080,6 +1119,7 @@ impl CompactParser {
                 });
             }
         }
+        self.depth -= 1;
         Ok(Grammar {
             context: self.context.clone(),
             items,
@@ -1101,6 +1141,7 @@ impl CompactParser {
     }
 
     fn pattern_inner(&mut self, top_level: bool) -> Result<(Pattern, bool), ParseError> {
+        self.descend()?;
         let parenthesized = self.peek_symbol('(');
         let (mut pattern, mut invalid_at_root) = self.choice(top_level)?;
         // Here and not in `primary`, because `-` must not be mixed with other
@@ -1115,6 +1156,7 @@ impl CompactParser {
             let had_follow = self.parse_follow_annotations()?;
             invalid_at_root = top_level && had_follow;
         }
+        self.depth -= 1;
         Ok((pattern, invalid_at_root))
     }
     /// Parses a left-associative `separator`-delimited sequence of
@@ -1174,26 +1216,25 @@ impl CompactParser {
     fn postfix(&mut self, top_level: bool) -> Result<(Pattern, bool), ParseError> {
         let (mut pattern, mut invalid_at_root) = self.lead_annotated_primary(top_level)?;
         let mut repeated = false;
-        loop {
-            pattern = match self.peek() {
-                Token::Symbol('?') => {
-                    self.position += 1;
-                    repeated = true;
-                    Pattern::Optional(vec![pattern].into())
-                }
-                Token::Symbol('*') => {
-                    self.position += 1;
-                    repeated = true;
-                    Pattern::ZeroOrMore(vec![pattern].into())
-                }
-                Token::Symbol('+') => {
-                    self.position += 1;
-                    repeated = true;
-                    Pattern::OneOrMore(vec![pattern].into())
-                }
-                _ => break,
-            };
-        }
+        // At most one: `repeatedPrimary` repeats a `primary`, not itself.
+        pattern = match self.peek() {
+            Token::Symbol('?') => {
+                self.position += 1;
+                repeated = true;
+                Pattern::Optional(vec![pattern].into())
+            }
+            Token::Symbol('*') => {
+                self.position += 1;
+                repeated = true;
+                Pattern::ZeroOrMore(vec![pattern].into())
+            }
+            Token::Symbol('+') => {
+                self.position += 1;
+                repeated = true;
+                Pattern::OneOrMore(vec![pattern].into())
+            }
+            _ => pattern,
+        };
         if repeated {
             invalid_at_root = false;
         }
@@ -1356,11 +1397,14 @@ impl CompactParser {
     /// prefixed. It propagates into `except` name classes too, since
     /// those still denote possible attribute names in that position.
     fn name_class(&mut self, is_attribute: bool) -> Result<NameClass, ParseError> {
-        self.left_assoc(
+        self.descend()?;
+        let class = self.left_assoc(
             '|',
             |parser| parser.name_class_atom(is_attribute),
             NameClass::Choice,
-        )
+        )?;
+        self.depth -= 1;
+        Ok(class)
     }
     fn name_class_atom(&mut self, is_attribute: bool) -> Result<NameClass, ParseError> {
         let _ = self.parse_annotations()?;
@@ -1395,7 +1439,9 @@ impl CompactParser {
         };
         let result = if self.peek_symbol('-') {
             self.symbol('-')?;
+            self.descend()?;
             let except = self.name_class_atom(is_attribute)?;
+            self.depth -= 1;
             match base {
                 NameClass::Any { context, .. } => NameClass::Any {
                     except: vec![except],

@@ -12,6 +12,9 @@ keywords = ["accessibility", "a11y", "html", "css", "audit"]
 categories = ["accessibility", "web-programming"]
 readme = "README.md"
 
+[lints]
+workspace = true
+
 [features]
 # Deutsche Befundtexte (`Locale::De`), durchgereicht an a11y-rules.
 de = ["a11y-rules/de"]

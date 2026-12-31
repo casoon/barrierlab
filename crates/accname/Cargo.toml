@@ -12,6 +12,9 @@ authors.workspace = true
 categories.workspace = true
 readme = "README.md"
 
+[lints]
+workspace = true
+
 [dependencies]
 a11y-dom = { workspace = true }
 

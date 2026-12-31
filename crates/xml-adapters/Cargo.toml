@@ -12,6 +12,9 @@ keywords = ["xml", "relaxng", "schematron", "xpath", "roxmltree"]
 categories = ["parser-implementations"]
 readme = "README.md"
 
+[lints]
+workspace = true
+
 [features]
 default = ["relax-ng", "xpath"]
 # `relax_ng::Element` for roxmltree nodes.

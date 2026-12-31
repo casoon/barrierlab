@@ -11,4 +11,7 @@ readme = "README.md"
 keywords = ["csp", "security", "http", "header", "parser"]
 categories = ["parser-implementations", "web-programming"]
 
+[lints]
+workspace = true
+
 [dependencies]

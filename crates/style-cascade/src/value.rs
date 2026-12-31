@@ -86,12 +86,17 @@ pub(crate) fn font_size_min_px(v: &str, parent: f32, root: f32) -> Option<f32> {
     let v = v.trim().to_ascii_lowercase();
     match font_size_px(&v, parent, root) {
         Some(px) => Some(px).filter(|px| px.is_finite() && *px >= 0.0),
-        None => untergrenze(&v, parent, root),
+        None => untergrenze(&v, parent, root, 0),
     }
 }
 
-/// Untergrenze eines Glieds von `min()`, `max()` oder `clamp()`.
-fn untergrenze(v: &str, em: f32, root: f32) -> Option<f32> {
+/// Untergrenze eines Glieds von `min()`, `max()` oder `clamp()`; `tiefe` zählt
+/// die Funktionen darum.
+fn untergrenze(v: &str, em: f32, root: f32, tiefe: u32) -> Option<f32> {
+    // Der Stapel bleibt auch bei `min(min(…` begrenzt.
+    if tiefe > 32 {
+        return None;
+    }
     let v = v.trim();
     let mathe = |name: &str| {
         v.strip_prefix(name)
@@ -100,7 +105,9 @@ fn untergrenze(v: &str, em: f32, root: f32) -> Option<f32> {
             .map(argumente)
     };
     let grenzen = |args: &[&str]| -> Vec<Option<f32>> {
-        args.iter().map(|a| untergrenze(a, em, root)).collect()
+        args.iter()
+            .map(|a| untergrenze(a, em, root, tiefe + 1))
+            .collect()
     };
     let groesste = |g: &[Option<f32>]| g.iter().flatten().copied().reduce(f32::max);
     let kleinste = |g: &[Option<f32>]| -> Option<f32> {

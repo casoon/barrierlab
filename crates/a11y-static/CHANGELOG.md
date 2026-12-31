@@ -11,6 +11,8 @@ Alle nennenswerten Änderungen an `a11y-static` stehen hier. Das Format folgt
 
 ### Fixed
 
+- **Laufzeit:** Tief geschachtelte Seiten werden in Millisekunden statt Minuten geprüft: 200 verschachtelte `div` brauchten über eine halbe Minute.
+- **Eingaben:** `<math><mtext>x</p>` hält die Prüfung nicht mehr endlos fest (`html5-parser`). `@import "grün.css"` führt nicht mehr zu einem Panic, tief geschachtelte Selektoren und Medienbedingungen nicht mehr zum Stapelüberlauf (`style-cascade`, `media-query-parse`).
 - **Beschreibung & Animationen:** `accessible_description` nutzt `accname::description_rendered`, und `finite_animation_s` weist nicht-endliche oder negative Werte für Dauer und Wiederholungen ab.
 
 ## [0.7.1] - 2026-12-29

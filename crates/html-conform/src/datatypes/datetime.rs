@@ -635,6 +635,17 @@ pub(crate) fn check_time_datetime(value: &str) -> Result<(), String> {
     ))
 }
 
+#[cfg(kani)]
+mod proofs {
+    use super::*;
+
+    #[kani::proof]
+    fn days_in_month_covers_every_month() {
+        let month = kani::any_where(|m| (1..=12).contains(m));
+        assert!((28..=31).contains(&days_in_month(kani::any(), month)));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

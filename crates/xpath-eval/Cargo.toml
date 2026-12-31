@@ -15,4 +15,7 @@ categories = ["parser-implementations", "web-programming"]
 name = "eval"
 harness = false
 
+[lints]
+workspace = true
+
 [dependencies]

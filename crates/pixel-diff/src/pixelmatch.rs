@@ -313,6 +313,23 @@ pub fn diff(
     })
 }
 
+#[cfg(kani)]
+mod proofs {
+    use super::*;
+
+    /// Every pixel of every image up to 3 × 3 only looks at pixels of the image.
+    #[kani::proof]
+    #[kani::unwind(5)]
+    fn has_many_siblings_stays_inside_the_image() {
+        let w = kani::any_where(|w| (1..=3).contains(w));
+        let h = kani::any_where(|h| (1..=3).contains(h));
+        let x = kani::any_where(|x| *x < w);
+        let y = kani::any_where(|y| *y < h);
+        let img: [u8; 36] = kani::any();
+        let _ = has_many_siblings(&img[..w * h * 4], x, y, w, h);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

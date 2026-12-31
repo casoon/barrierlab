@@ -12,6 +12,9 @@ keywords = ["css", "tokenizer", "lexer", "syntax"]
 categories = ["parser-implementations", "web-programming"]
 readme = "README.md"
 
+[lints]
+workspace = true
+
 [dependencies]
 
 [dev-dependencies]

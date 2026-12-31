@@ -101,11 +101,6 @@ fn is_ident_ci(token: Option<&Token>, keyword: &str) -> bool {
     matches!(token, Some(Token::Ident(s)) if s.eq_ignore_ascii_case(keyword))
 }
 
-/// Maximum `<media-in-parens>` recursion depth before nested blocks fall
-/// back to `<general-enclosed>` instead of overflowing the call stack on
-/// hostile inputs like `"(".repeat(10_000)`.
-const MAX_DEPTH: usize = 128;
-
 /// A token paired with:
 /// 1. whether a [`Token::Whitespace`] token immediately preceded it in the raw
 ///    tokenizer output, before whitespace tokens are stripped by
@@ -123,15 +118,18 @@ type PositionedToken = (Token, bool, usize);
 struct Parser<'a> {
     tokens: &'a [PositionedToken],
     pos: usize,
+    /// How many `<media-condition>` blocks enclose `tokens`.
     depth: usize,
 }
 
-impl<'a> Parser<'a> {
-    fn new(tokens: &'a [PositionedToken]) -> Self {
-        Self::with_depth(tokens, 0)
-    }
+/// Deepest nesting of `( <media-condition> )` that is read as a condition. A
+/// deeper block is kept as `<general-enclosed>`, which every balanced block
+/// matches: the parser, and whoever walks or drops the tree, recurse once per
+/// level, and `((((…` in a `media` attribute must not exhaust the stack.
+const MAX_CONDITION_DEPTH: usize = 32;
 
-    fn with_depth(tokens: &'a [PositionedToken], depth: usize) -> Self {
+impl<'a> Parser<'a> {
+    fn new(tokens: &'a [PositionedToken], depth: usize) -> Self {
         Self {
             tokens,
             pos: 0,
@@ -230,21 +228,14 @@ fn track_bracket_depth(token: &Token, closers: &mut Vec<Token>) -> bool {
 
 /// Parses `tokens` fully with `production`, requiring every token to
 /// be consumed — used to try `<media-condition>` and `<media-feature>`
-/// in turn against an already-isolated `<media-in-parens>` block.
-#[cfg(test)]
+/// in turn against an already-isolated `<media-in-parens>` block, which is
+/// `depth` blocks deep.
 fn parse_fully<T>(
-    tokens: &[PositionedToken],
-    production: impl Fn(&mut Parser) -> Result<T, ParseError>,
-) -> Result<T, ParseError> {
-    parse_fully_at_depth(tokens, 0, production)
-}
-
-fn parse_fully_at_depth<T>(
     tokens: &[PositionedToken],
     depth: usize,
     production: impl Fn(&mut Parser) -> Result<T, ParseError>,
 ) -> Result<T, ParseError> {
-    let mut parser = Parser::with_depth(tokens, depth);
+    let mut parser = Parser::new(tokens, depth);
     let result = production(&mut parser)?;
     if parser.is_at_end() {
         Ok(result)
@@ -359,15 +350,14 @@ fn media_in_parens(parser: &mut Parser) -> Result<MediaInParens, ParseError> {
             if inner.is_empty() {
                 return Err(ParseError::EmptyMediaQuery);
             }
-            if parser.depth < MAX_DEPTH {
-                if let Ok(condition) =
-                    parse_fully_at_depth(inner, parser.depth + 1, media_condition)
-                {
+            let depth = parser.depth + 1;
+            if depth <= MAX_CONDITION_DEPTH {
+                if let Ok(condition) = parse_fully(inner, depth, media_condition) {
                     return Ok(MediaInParens::Condition(Box::new(condition)));
                 }
-                if let Ok(feature) = parse_fully_at_depth(inner, parser.depth + 1, media_feature) {
-                    return Ok(MediaInParens::Feature(feature));
-                }
+            }
+            if let Ok(feature) = parse_fully(inner, depth, media_feature) {
+                return Ok(MediaInParens::Feature(feature));
             }
             any_value(inner)?;
             Ok(MediaInParens::GeneralEnclosed(GeneralEnclosed {
@@ -697,7 +687,7 @@ fn parse_media_query_tokens(tokens: &[PositionedToken]) -> Result<MediaQuery, Pa
     if tokens.is_empty() {
         return Err(ParseError::EmptyMediaQuery);
     }
-    let mut parser = Parser::new(tokens);
+    let mut parser = Parser::new(tokens, 0);
     let query = media_query(&mut parser)?;
     expect_end(&parser)?;
     Ok(query)
@@ -1043,7 +1033,7 @@ mod tests {
         ] {
             let tokens = prepare_tokens(input);
             assert_eq!(
-                parse_fully(&tokens, media_feature),
+                parse_fully(&tokens, 0, media_feature),
                 Err(ParseError::InvalidRatio),
                 "{input}"
             );
@@ -1089,7 +1079,7 @@ mod tests {
     #[test]
     fn mf_comparison_lt() {
         assert_eq!(
-            parse_fully(&prepare_tokens("<"), mf_comparison),
+            parse_fully(&prepare_tokens("<"), 0, mf_comparison),
             Ok(MfComparison::Lt)
         );
     }
@@ -1097,7 +1087,7 @@ mod tests {
     #[test]
     fn mf_comparison_gt() {
         assert_eq!(
-            parse_fully(&prepare_tokens(">"), mf_comparison),
+            parse_fully(&prepare_tokens(">"), 0, mf_comparison),
             Ok(MfComparison::Gt)
         );
     }
@@ -1105,7 +1095,7 @@ mod tests {
     #[test]
     fn mf_comparison_eq() {
         assert_eq!(
-            parse_fully(&prepare_tokens("="), mf_comparison),
+            parse_fully(&prepare_tokens("="), 0, mf_comparison),
             Ok(MfComparison::Eq)
         );
     }
@@ -1113,7 +1103,7 @@ mod tests {
     #[test]
     fn mf_comparison_le_no_whitespace() {
         assert_eq!(
-            parse_fully(&prepare_tokens("<="), mf_comparison),
+            parse_fully(&prepare_tokens("<="), 0, mf_comparison),
             Ok(MfComparison::Le)
         );
     }
@@ -1121,7 +1111,7 @@ mod tests {
     #[test]
     fn mf_comparison_ge_no_whitespace() {
         assert_eq!(
-            parse_fully(&prepare_tokens(">="), mf_comparison),
+            parse_fully(&prepare_tokens(">="), 0, mf_comparison),
             Ok(MfComparison::Ge)
         );
     }
@@ -1135,7 +1125,7 @@ mod tests {
         // alone is a complete `<mf-lt>`, leaving the `=` as an
         // unconsumed trailing token.
         assert_eq!(
-            parse_fully(&prepare_tokens("< ="), mf_comparison),
+            parse_fully(&prepare_tokens("< ="), 0, mf_comparison),
             Err(ParseError::TrailingTokens(Token::Delim('=')))
         );
     }
@@ -1143,7 +1133,7 @@ mod tests {
     #[test]
     fn mf_comparison_gt_then_eq_with_whitespace_is_not_ge() {
         assert_eq!(
-            parse_fully(&prepare_tokens("> ="), mf_comparison),
+            parse_fully(&prepare_tokens("> ="), 0, mf_comparison),
             Err(ParseError::TrailingTokens(Token::Delim('=')))
         );
     }
@@ -1368,7 +1358,7 @@ mod tests {
     fn mf_range_interval_rejects_mixed_family() {
         let tokens = prepare_tokens("400px <= width > 700px");
         assert_eq!(
-            parse_fully(&tokens, media_feature),
+            parse_fully(&tokens, 0, media_feature),
             Err(ParseError::InvalidMfRangeInterval)
         );
     }
@@ -1377,7 +1367,7 @@ mod tests {
     fn mf_range_interval_rejects_eq_as_first_operator() {
         let tokens = prepare_tokens("400px = width < 700px");
         assert_eq!(
-            parse_fully(&tokens, media_feature),
+            parse_fully(&tokens, 0, media_feature),
             Err(ParseError::InvalidMfRangeInterval)
         );
     }
@@ -1386,7 +1376,7 @@ mod tests {
     fn mf_range_incomplete_name_first_is_invalid() {
         let tokens = prepare_tokens("width <");
         assert_eq!(
-            parse_fully(&tokens, media_feature),
+            parse_fully(&tokens, 0, media_feature),
             Err(ParseError::ExpectedMfValue(None))
         );
     }
@@ -1468,5 +1458,53 @@ mod tests {
                 }
             )])))
         );
+    }
+
+    /// Blocks nested deeper than the limit stay `<general-enclosed>`; on the
+    /// 2 MiB stack of a worker thread, parsing and dropping them must not
+    /// overflow.
+    #[test]
+    fn deeply_nested_conditions_do_not_overflow_the_stack() {
+        std::thread::Builder::new()
+            .stack_size(2 * 1024 * 1024)
+            .spawn(|| {
+                for (open, close) in [("(", ")"), ("(not ", ")")] {
+                    let query = format!("{}(color){}", open.repeat(10_000), close.repeat(10_000));
+                    assert!(parse_media_query(&query).is_ok(), "{open}");
+                }
+            })
+            .expect("spawn test thread")
+            .join()
+            .expect("parsing must not overflow the stack");
+    }
+
+    #[test]
+    fn conditions_up_to_the_depth_limit_are_read() {
+        fn innermost(query: MediaQuery) -> MediaInParens {
+            let MediaQuery::Condition(mut condition) = query else {
+                panic!("not a condition");
+            };
+            loop {
+                let And(mut parts) = condition else {
+                    panic!("not a conjunction");
+                };
+                match parts.remove(0) {
+                    MediaInParens::Condition(inner) => condition = *inner,
+                    other => return other,
+                }
+            }
+        }
+        let nested = |blocks: usize| {
+            let query = format!("{}(color){}", "(".repeat(blocks), ")".repeat(blocks));
+            innermost(parse_media_query(&query).expect("valid"))
+        };
+        assert!(matches!(
+            nested(MAX_CONDITION_DEPTH),
+            MediaInParens::Feature(_)
+        ));
+        assert!(matches!(
+            nested(MAX_CONDITION_DEPTH + 1),
+            MediaInParens::GeneralEnclosed(_)
+        ));
     }
 }

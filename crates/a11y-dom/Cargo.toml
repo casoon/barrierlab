@@ -12,5 +12,8 @@ authors.workspace = true
 categories.workspace = true
 readme = "README.md"
 
+[lints]
+workspace = true
+
 [dependencies]
 html5-parser = { workspace = true, optional = true }

@@ -7,12 +7,16 @@ Alle nennenswerten Änderungen an `style-cascade` stehen hier. Das Format folgt
 
 ### Changed
 
-- **Performance:** Kurzschluss-Auswertung beim Selektorabgleich (`zusammen`, `kette`, `hat`, `komplex_liste`), $O(1)$-Abgleich für `:first-child` und `:only-child`, Ausschluss garantiert nicht treffender `:host`-Regeln beim Laden des `RuleSet` sowie allokationsfreie Cache-Treffer in `Cascade::specified`.
+- **Performance:** Kurzschluss-Auswertung beim Selektorabgleich (`zusammen`, `hat`, `komplex_liste`), $O(1)$-Abgleich für `:first-child` und `:only-child`, Ausschluss garantiert nicht treffender `:host`-Regeln beim Laden des `RuleSet` sowie allokationsfreie Cache-Treffer in `Cascade::specified`.
 
 ### Fixed
 
+- **Importe:** `@import "grün.css"` bricht nicht mehr mit einem Panic ab, wenn das vierte Byte mitten in einem Zeichen liegt.
+- **Selektoren:** Ketten wie `.x div div div div p` kosten in tiefen Dokumenten nicht mehr alle Wege durch den Baum, sondern jedes Element einmal je Glied. Dasselbe gilt für `~` und für Ketten in `:has()`.
+- **Selektoren:** Tief geschachtelte `:is()`, `:not()` und `:where()` lassen den Stapel nicht mehr überlaufen; ab der 33. Ebene ist das Argument unbestimmt. `of S` in `:nth-child()` wird zwei Ebenen tief gelesen.
 - **Selektoren:** `:nth-child(An+B)` rechnet überlaufsicher in `i128` (kein Panic bei `i64::MIN`), prüft Token-Grenzen in `An+B` (`o d d`, `2 n` abgelehnt), erkennt `of`-Selektoren ohne folgendes Leerzeichen (`of.foo`, `of[x]`), trennt `(` und `[` in Pseudoklassen-Argumenten (`:is(])`), entschlüsselt CSS-Escapes in `[attr="…"]`, prüft Attribut-Flags strikt (`i`/`s` ASCII, andere abgelehnt) und lässt Kind-Index-Pseudoklassen (`:first-child`, `:nth-child`) am Wurzelelement `<html>` nicht mehr treffen.
-- **`var()` & Farben:** Direkte Zykluserkennung über den aktiven Variablenstapel samt 64-KiB-Expansionsgrenze, Prüfung auf gültige `--`-Namen, Schutz vor `var(` in String-Literalen, endliche Gleitkommazahlen und `turn`/`rad`/`grad`/`none` in `hsl()`, gültige `[0%, 100%]`-Prozente in `color-mix()`.
+- **Variablen & Farben:** Ein Wert, der durch `var()` länger als 1 MiB würde, ist unbestimmt (wenige Zeilen CSS konnten ihn exponentiell wachsen lassen). Direkte Zykluserkennung über den aktiven Variablenstapel, Prüfung auf gültige `--`-Namen, Schutz vor `var(` in String-Literalen, endliche Gleitkommazahlen und `turn`/`rad`/`grad`/`none` in `hsl()`, gültige `[0%, 100%]`-Prozente in `color-mix()`.
+- **Schriftgröße:** Tief geschachtelte `min()`, `max()` und `clamp()` und ebensolche Bedingungen in `@media` lassen den Stapel nicht mehr überlaufen.
 - **Rahmen & Fokus:** `border`, `border-left`, `border-right` und `border-{width,style,color}` zerlegen alle vier Seiten und zählen in `focus_indicator` als Hinweis; `border-top-width` lehnt `%` ab und nutzt für `rem` die tatsächliche Wurzel-Schriftgröße.
 
 ## [0.5.2] - 2026-12-29

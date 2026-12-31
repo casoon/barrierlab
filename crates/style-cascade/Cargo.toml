@@ -12,6 +12,9 @@ keywords = ["css", "cascade", "selectors", "accessibility", "contrast"]
 categories = ["web-programming", "parser-implementations"]
 readme = "README.md"
 
+[lints]
+workspace = true
+
 [dependencies]
 a11y-dom = { workspace = true }
 stylesheet-parse = { workspace = true }

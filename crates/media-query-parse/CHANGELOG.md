@@ -12,7 +12,9 @@ Git-Historie.
 
 ### Fixed
 
-- **Parser:** Verschachtelte Blöcke sind auf Tiefe 128 begrenzt (kein Stack-Overflow bei tiefen Eingaben), leere Klammern `()` werden als `EmptyMediaQuery` abgelehnt, und beidseitige Intervalle mit Bezeichner am Anfang wie `(foo < width < 400px)` werden nicht mehr still als `<general-enclosed>` akzeptiert.
+- **Parser:** Tief geschachtelte Bedingungen wie `((((…` lassen den Stapel nicht mehr überlaufen. Ab
+  der 33. Ebene bleibt ein Block `<general-enclosed>`.
+- **Parser:** Leere Klammern `()` werden als `EmptyMediaQuery` abgelehnt, und beidseitige Intervalle mit Bezeichner am Anfang wie `(foo < width < 400px)` werden nicht mehr still als `<general-enclosed>` akzeptiert.
 
 ## [0.4.0] - 2026-12-29
 

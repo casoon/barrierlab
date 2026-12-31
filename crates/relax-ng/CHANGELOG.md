@@ -19,6 +19,14 @@ in the git history only.
 
 ### Fixed
 
+- **Nesting:** a schema nested deeper than 64 levels, such as `((((…`, is an error in either syntax. It
+  used to overflow the stack.
+- **Definitions:** a chain of thousands of definitions no longer overflows the stack. Through more than
+  512 nested patterns without an `element` it is a schema error.
+- **Definitions:** a schema whose definitions each name the next one twice, as in `a = b | b`, compiles in
+  linear time. It used to double the work with every definition.
+- **Compact syntax:** a second repetition operator, as in `text?*`, is a syntax error, as the grammar
+  asks for.
 - **Compact syntax:** all 87 cases of the official RELAX NG Compact Syntax test suite
   (`compacttest.xml`) now pass (`tests/compacttest_known_failures.txt` is empty), covering
   annotation attributes and elements after primary patterns, C1 control-character rejection,

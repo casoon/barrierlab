@@ -12,6 +12,9 @@ description = "Browser-free SEO, metadata and crawler evaluation in safe Rust: R
 keywords = ["robots-txt", "seo", "audit", "opengraph", "ai-crawler"]
 readme = "README.md"
 
+[lints]
+workspace = true
+
 [features]
 # Sitemap XML parser (module `sitemap`).
 sitemap = ["dep:quick-xml"]

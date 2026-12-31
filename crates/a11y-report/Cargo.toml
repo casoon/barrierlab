@@ -12,6 +12,9 @@ authors.workspace = true
 categories.workspace = true
 readme = "README.md"
 
+[lints]
+workspace = true
+
 [features]
 # SARIF 2.1.0 export (`a11y_report::sarif`).
 sarif = ["dep:serde_json"]
