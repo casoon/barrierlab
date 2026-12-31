@@ -29,8 +29,9 @@ mod rules;
 mod vocab;
 
 pub use parse::{
-    Block, DuplicateType, Node, StructuralIssue, duplicate_types, extract_types,
-    has_schema_org_context, normalize_schema_type, parse_block, parse_blocks, resolve_references,
+    Block, DuplicateType, Node, ResolvedReferences, StructuralIssue, duplicate_types,
+    extract_types, has_schema_org_context, normalize_schema_type, parse_block, parse_blocks,
+    resolve_references, resolve_references_checked,
 };
 pub use profile::{
     Expectation, MissingExpectation, SiteProfile, assess_site_profile, collect_types,

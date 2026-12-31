@@ -350,10 +350,10 @@ pub fn select_sample<'a>(entries: &'a [Entry<'a>], options: &Options, n: usize) 
     }
 
     let mut urls: Vec<&'a str> = Vec::with_capacity(n);
-    if let Some(root) = parsed.iter().find(|p| p.segments.is_empty()) {
-        if n > 0 {
-            urls.push(root.entry.loc);
-        }
+    if let Some(root) = parsed.iter().find(|p| p.segments.is_empty())
+        && n > 0
+    {
+        urls.push(root.entry.loc);
     }
     // Gruppen: Bereiche nach Größe, dann die Einzelseiten.
     let mut order: Vec<(&ClusterKey, usize)> = sizes

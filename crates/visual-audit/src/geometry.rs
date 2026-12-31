@@ -2,6 +2,7 @@
 //! Eltern-Kind-Beziehungen und der Sweep über die x-Achse.
 
 use std::collections::HashMap;
+use std::ops::ControlFlow;
 
 use a11y_dom::Rect;
 use pixel_diff::PixelRect;
@@ -305,18 +306,16 @@ impl Tree {
     }
 }
 
-/// Alle Paare `(i, j)`, `i < j`, deren Rechtecke sich überlappen (echte
-/// Schnittfläche; bloßes Berühren zählt nicht).
-///
-/// Sweep-Line über x: Die Rechtecke werden nach linker Kante sortiert, eine
-/// aktive Liste hält die, deren rechte Kante noch hinter der aktuellen linken
-/// liegt; nur diese werden auf y geprüft. Die Ausgabe ist aufsteigend nach
-/// `(i, j)` sortiert, damit der Bericht deterministisch bleibt.
-pub(crate) fn overlapping_pairs(rects: &[Rect]) -> Vec<(usize, usize)> {
+/// Sweep-Line über x, ruft `visit(i, j)` (`i < j`) für jedes überlappende
+/// Rechteckpaar auf, ohne alle Paare vorab zu sammeln. `ControlFlow::Break`
+/// bricht sofort ab.
+pub(crate) fn sweep_overlapping_pairs(
+    rects: &[Rect],
+    mut visit: impl FnMut(usize, usize) -> ControlFlow<()>,
+) -> ControlFlow<()> {
     let mut order: Vec<usize> = (0..rects.len()).collect();
     order.sort_by(|&a, &b| rects[a].x.total_cmp(&rects[b].x).then(a.cmp(&b)));
     let mut active: Vec<usize> = Vec::new();
-    let mut out = Vec::new();
     for &k in &order {
         let r = &rects[k];
         let rx = f64::from(r.x);
@@ -325,11 +324,26 @@ pub(crate) fn overlapping_pairs(rects: &[Rect]) -> Vec<(usize, usize)> {
         active.retain(|&a| right_f64(&rects[a]) > rx);
         for &a in &active {
             if f64::from(rects[a].y) < rb && ry < bottom_f64(&rects[a]) {
-                out.push((a.min(k), a.max(k)));
+                visit(a.min(k), a.max(k))?;
             }
         }
         active.push(k);
     }
+    ControlFlow::Continue(())
+}
+
+/// Alle Paare `(i, j)`, `i < j`, deren Rechtecke sich überlappen (echte
+/// Schnittfläche; bloßes Berühren zählt nicht).
+///
+/// Die Ausgabe ist aufsteigend nach `(i, j)` sortiert, damit der Bericht
+/// deterministisch bleibt.
+#[cfg(test)]
+pub(crate) fn overlapping_pairs(rects: &[Rect]) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let _ = sweep_overlapping_pairs(rects, |i, j| {
+        out.push((i, j));
+        ControlFlow::Continue(())
+    });
     out.sort_unstable();
     out
 }

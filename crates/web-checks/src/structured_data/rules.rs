@@ -281,7 +281,71 @@ pub fn assess_node(
     {
         results.extend(assess_review_snippet_host(node_index, schema_type, content));
     }
+    if has_unresolved_reference(content) {
+        for result in &mut results {
+            reconcile_unresolved_references(content, result);
+        }
+    }
     results
+}
+
+fn has_unresolved_reference(value: &Value) -> bool {
+    match value {
+        Value::Array(items) => items.iter().any(has_unresolved_reference),
+        Value::Object(map) => {
+            map.get(super::parse::UNRESOLVED_BUDGET_KEY)
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+                || map.values().any(has_unresolved_reference)
+        }
+        _ => false,
+    }
+}
+
+fn requirement_hits_unresolved(content: &Value, requirement: &str) -> bool {
+    requirement.split('|').any(|branch| {
+        let trimmed = branch.trim();
+        let top_key = trimmed
+            .split(['.', '[', ' ', '='])
+            .next()
+            .unwrap_or(trimmed);
+        content.get(top_key).is_some_and(has_unresolved_reference)
+    })
+}
+
+/// „Lief nicht" ist nicht „bestanden" — und auch kein Fehlalarm: berührt eine
+/// fehlende Pflicht- oder Empfehlungsangabe einen wegen des Budgets
+/// unaufgelösten `@id`-Verweis, lässt sich die Bewertung nicht abschließen
+/// (`NotEvaluated`).
+fn reconcile_unresolved_references(content: &Value, result: &mut SchemaRuleAssessment) {
+    if result.requirement_status == SchemaRequirementStatus::MissingRequiredProperties
+        && result
+            .missing_required
+            .iter()
+            .any(|req| requirement_hits_unresolved(content, req))
+    {
+        result.requirement_status = SchemaRequirementStatus::NotEvaluated;
+        result.missing_required.clear();
+        result.missing_recommended.clear();
+        result.quality_score = None;
+        return;
+    }
+    if result
+        .missing_recommended
+        .iter()
+        .any(|req| requirement_hits_unresolved(content, req))
+    {
+        if result.requirement_status == SchemaRequirementStatus::RecommendationsOnly {
+            result.requirement_status = SchemaRequirementStatus::NotEvaluated;
+            result.missing_recommended.clear();
+            result.quality_score = None;
+        } else {
+            result
+                .missing_recommended
+                .retain(|req| !requirement_hits_unresolved(content, req));
+            result.quality_score = None;
+        }
+    }
 }
 
 fn assess_profile(

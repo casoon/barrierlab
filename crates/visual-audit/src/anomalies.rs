@@ -56,8 +56,19 @@ pub(crate) fn blank_viewport(
             total += 1;
         }
     }
-    // Häufigste grobe Nachbarschaft (`[r >> 2, g >> 2, b >> 2]`), darin die
-    // häufigste exakte Farbe; bei Gleichstand die kleinste (BTreeMap-Reihenfolge).
+    // Referenzfarbton aus drei Kandidaten wählen: häufigste exakte Farbe,
+    // häufigste Farbe in der dichtesten groben Nachbarschaft (`c >> 2`) sowie
+    // deren gewichtetes Mittel über benachbarte Grobbins (±1). So überstimmt
+    // ein kleiner einfarbiger Spinner keinen geditherten Hintergrund, und
+    // Bin-Grenzen zerreißen keinen nahezu einfarbigen Verlauf.
+    let mut exact_mode = [255u8, 255, 255];
+    let mut exact_best = 0u32;
+    for (c, n) in &histogram {
+        if *n > exact_best {
+            exact_best = *n;
+            exact_mode = *c;
+        }
+    }
     let mut best_bin = [63u8, 63, 63];
     let mut best_bin_count = 0u32;
     for (bin, n) in &coarse {
@@ -66,34 +77,86 @@ pub(crate) fn blank_viewport(
             best_bin = *bin;
         }
     }
-    let mut reference = [255u8, 255, 255];
-    let mut best = 0u32;
+    let mut coarse_mode = [255u8, 255, 255];
+    let mut coarse_best = 0u32;
+    let mut mean_sum = [0u64; 3];
+    let mut mean_weight = 0u64;
     for (c, n) in &histogram {
-        if [c[0] >> 2, c[1] >> 2, c[2] >> 2] == best_bin && *n > best {
-            best = *n;
-            reference = *c;
+        let bin = [c[0] >> 2, c[1] >> 2, c[2] >> 2];
+        if bin == best_bin && *n > coarse_best {
+            coarse_best = *n;
+            coarse_mode = *c;
+        }
+        if bin[0].abs_diff(best_bin[0]) <= 1
+            && bin[1].abs_diff(best_bin[1]) <= 1
+            && bin[2].abs_diff(best_bin[2]) <= 1
+        {
+            let w = u64::from(*n);
+            mean_sum[0] += u64::from(c[0]) * w;
+            mean_sum[1] += u64::from(c[1]) * w;
+            mean_sum[2] += u64::from(c[2]) * w;
+            mean_weight += w;
+        }
+    }
+    let neighborhood_mean = match std::num::NonZeroU64::new(mean_weight) {
+        Some(w) => {
+            let half = w.get() / 2;
+            [
+                ((mean_sum[0] + half) / w) as u8,
+                ((mean_sum[1] + half) / w) as u8,
+                ((mean_sum[2] + half) / w) as u8,
+            ]
+        }
+        None => exact_mode,
+    };
+
+    let mut candidates = Vec::with_capacity(3);
+    for c in [exact_mode, coarse_mode, neighborhood_mean] {
+        if !candidates.contains(&c) {
+            candidates.push(c);
+        }
+    }
+
+    let mut best_ref = exact_mode;
+    let mut best_same = 0u32;
+    let mut best_exact = 0u32;
+    for cand in candidates {
+        let ref_col = Color {
+            r: cand[0],
+            g: cand[1],
+            b: cand[2],
+            a: 255,
+        };
+        let same: u32 = histogram
+            .iter()
+            .filter(|(c, _)| {
+                let col = Color {
+                    r: c[0],
+                    g: c[1],
+                    b: c[2],
+                    a: 255,
+                };
+                max_channel_diff(col, ref_col) <= SAME_TOLERANCE
+            })
+            .map(|(_, n)| *n)
+            .sum();
+        let exact = histogram.get(&cand).copied().unwrap_or(0);
+        let better = same > best_same
+            || (same == best_same
+                && (exact > best_exact || (exact == best_exact && cand < best_ref)));
+        if better {
+            best_same = same;
+            best_exact = exact;
+            best_ref = cand;
         }
     }
     let reference = Color {
-        r: reference[0],
-        g: reference[1],
-        b: reference[2],
+        r: best_ref[0],
+        g: best_ref[1],
+        b: best_ref[2],
         a: 255,
     };
-    let same: u32 = histogram
-        .iter()
-        .filter(|(c, _)| {
-            let col = Color {
-                r: c[0],
-                g: c[1],
-                b: c[2],
-                a: 255,
-            };
-            max_channel_diff(col, reference) <= SAME_TOLERANCE
-        })
-        .map(|(_, n)| *n)
-        .sum();
-    let ratio = f64::from(same) / f64::from(total);
+    let ratio = f64::from(best_same) / f64::from(total);
     if ratio <= BLANK_RATIO {
         return Applic::Ran;
     }

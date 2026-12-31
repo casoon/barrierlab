@@ -1,12 +1,14 @@
 //! Geometrieregeln auf den Layout-Boxen: reine Rechnung, kein Screenshot.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::ops::ControlFlow;
 
 use a11y_dom::Rect;
 use a11y_report::{Evidence, Finding, Location, Severity};
 
 use crate::geometry::{
-    Tree, area, bottom_f64, intersection_area, overlapping_pairs, rect_ok, rect_str, right_f64,
+    Tree, area, bottom_f64, intersection_area, rect_ok, rect_str, right_f64,
+    sweep_overlapping_pairs,
 };
 use crate::locale::{Locale, tr};
 use crate::model::{VisualBox, VisualSnapshot};
@@ -61,6 +63,12 @@ fn clipped_away(s: &VisualSnapshot<'_>, tree: &Tree, i: usize) -> bool {
     })
 }
 
+/// Obergrenze für gemeldete Textüberlappungs-Paare je Lauf (Schutz gegen
+/// $O(N^2)$-Befundexplosion bei hunderten deckungsgleichen Boxen).
+const MAX_TEXT_OVERLAP_FINDINGS: usize = 1_000;
+/// Obergrenze für geprüfte überlappende Kandidatenpaare in `text_overlap`.
+const MAX_TEXT_OVERLAP_CANDIDATES: usize = 100_000;
+
 /// `visual/text-overlap`: zwei nicht verschachtelte Textboxen überlappen sich
 /// über 30 % der kleineren Fläche. Immer `Review`: Die Box ist ein
 /// Rechteck, der Text darin füllt es nicht aus (Zeilenumbrüche, Einzug).
@@ -91,17 +99,43 @@ pub(crate) fn text_overlap(
         ));
     }
     let rects: Vec<Rect> = ids.iter().map(|&i| s.boxes[i].rect).collect();
-    for (p, q) in overlapping_pairs(&rects) {
+    let mut matches: Vec<(usize, usize, f64)> = Vec::new();
+    let mut candidates = 0usize;
+    let mut aborted = false;
+    let _ = sweep_overlapping_pairs(&rects, |p, q| {
+        candidates += 1;
+        if candidates > MAX_TEXT_OVERLAP_CANDIDATES {
+            aborted = true;
+            return ControlFlow::Break(());
+        }
         let (i, j) = (ids[p], ids[q]);
         if tree.related(i, j) {
-            continue;
+            return ControlFlow::Continue(());
         }
         let (a, b) = (&s.boxes[i], &s.boxes[j]);
         let smaller = area(&a.rect).min(area(&b.rect));
         let ratio = intersection_area(&a.rect, &b.rect) / smaller;
         if ratio <= OVERLAP_RATIO {
-            continue;
+            return ControlFlow::Continue(());
         }
+        if matches.len() >= MAX_TEXT_OVERLAP_FINDINGS {
+            aborted = true;
+            return ControlFlow::Break(());
+        }
+        matches.push((i.min(j), i.max(j), ratio));
+        ControlFlow::Continue(())
+    });
+    if aborted {
+        return Applic::Errored(tr!(
+            locale,
+            "too many overlapping text boxes (limit of {} pairs exceeded); rule aborted",
+            "zu viele überlappende Textboxen (Limit von {} Paaren überschritten); Regel abgebrochen",
+            MAX_TEXT_OVERLAP_FINDINGS
+        ));
+    }
+    matches.sort_unstable_by_key(|&(i, j, _)| (i, j));
+    for (i, j, ratio) in matches {
+        let (a, b) = (&s.boxes[i], &s.boxes[j]);
         let severity = if ratio >= 0.5 {
             Severity::High
         } else {
@@ -364,15 +398,15 @@ pub(crate) fn fixed_obscures_content(
     // Je verdeckter Box zählt nur der stärkste Verdecker; sonst melden ein
     // fixierter Kopf und sein Textkind dasselbe doppelt.
     let mut strongest: BTreeMap<usize, (f64, usize)> = BTreeMap::new();
-    for (p, q) in overlapping_pairs(&rects) {
+    let _ = sweep_overlapping_pairs(&rects, |p, q| {
         let (i, j) = (ids[p], ids[q]);
         let (f, c) = match (s.boxes[i].is_fixed_or_sticky, s.boxes[j].is_fixed_or_sticky) {
             (true, false) => (i, j),
             (false, true) => (j, i),
-            _ => continue,
+            _ => return ControlFlow::Continue(()),
         };
         if tree.related(f, c) {
-            continue;
+            return ControlFlow::Continue(());
         }
         // Nur wenn die fixierte Box (oder ein Nachfahre davon) an einem Probepunkt
         // wirklich oben liegt — nicht ein Vorfahre wie `<body>`/`#app`!
@@ -382,11 +416,11 @@ pub(crate) fn fixed_obscures_content(
                 .any(|t| tree.is_ancestor_or_self(f, t))
         });
         if !paints_above {
-            continue;
+            return ControlFlow::Continue(());
         }
         // Text in einem Link: der Link trägt den Befund.
         if !s.boxes[c].is_interactive && tree.ancestors(c).any(|a| s.boxes[a].is_interactive) {
-            continue;
+            return ControlFlow::Continue(());
         }
         let covered =
             intersection_area(&s.boxes[f].rect, &s.boxes[c].rect) / area(&s.boxes[c].rect);
@@ -394,7 +428,8 @@ pub(crate) fn fixed_obscures_content(
         if better {
             strongest.insert(c, (covered, f));
         }
-    }
+        ControlFlow::Continue(())
+    });
     for (c, (_, f)) in strongest {
         let (fb, cb) = (&s.boxes[f], &s.boxes[c]);
         let inter = intersection_area(&fb.rect, &cb.rect);

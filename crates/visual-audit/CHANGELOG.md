@@ -11,8 +11,9 @@ Alle nennenswerten Änderungen an `visual-audit` stehen hier. Das Format folgt
 
 ### Fixed
 
-- **`visual/fixed-obscures-content`:** Ein fixierter Nachfahre innerhalb eines normalen Containers wird nicht mehr wegen der symmetrischen Vorfahrenbeziehung ausgelassen; nur Nachfahren der fixierten Ebene selbst gehören zu ihr.
-- **Geometrie & `blank-viewport`:** Flächenberechnungen nutzen `f64` gegen Überlauf bei großen Boxen, und die Varianzprüfung in `blank_viewport` vergleicht alle Pixel mit demselben Referenzfarbton.
+- **`visual/fixed-obscures-content`:** Der Belegpixel aus `top_nodes` muss jetzt zur fixierten Box selbst oder einem ihrer Nachfahren gehören (`is_ancestor_or_self`), nicht zu einem gemeinsamen Vorfahren wie `<body>`/`#app`.
+- **Geometrie & `blank-viewport`:** Flächenberechnungen nutzen `f64` gegen Überlauf bei großen Boxen; `blank_viewport` wählt den Referenzfarbton aus dem exakten Modus, dem häufigsten Grobbin-Modus und dem gewichteten Nachbarschaftsmittel, sodass weder kleine einfarbige Elemente noch Grobbin-Grenzen einen nahezu einfarbigen Viewport verdecken.
+- **`visual/text-overlap`:** Ein streamingfähiger Sweep begrenzt die Paar-Auswertung auf höchstens 1.000 überlappende Textbox-Paare (darüber `NotRun::Errored`) statt bei hunderten deckungsgleichen Boxen quadratisch Speicher zu belegen.
 
 ## [0.2.0] - 2026-12-25
 

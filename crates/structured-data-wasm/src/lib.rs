@@ -15,7 +15,7 @@ use web_checks::structured_data::{
     DuplicateType, Expectation, MissingExpectation, ProductRuleContext, RULESET_VERSION,
     SCHEMA_ORG_VERSION, SchemaRuleAssessment, SiteProfile, StructuralIssue, VocabIssue,
     assess_node, assess_site_profile, collect_types, duplicate_types, parse_blocks,
-    resolve_references, validate_vocabulary,
+    resolve_references_checked, validate_vocabulary,
 };
 
 #[wasm_bindgen(typescript_custom_section)]
@@ -58,6 +58,8 @@ pub struct PageAssessment {
     pub schema_org_version: &'static str,
     pub blocks: Vec<BlockAssessment>,
     pub duplicate_types: Vec<DuplicateType>,
+    /// `true`, wenn das seitenweite Kopierbudget für `@id`-Verweise erschöpft war.
+    pub reference_budget_exhausted: bool,
 }
 
 /// Liest jeden Script-Text und bewertet jeden Knoten für jeden seiner Typen.
@@ -65,7 +67,7 @@ pub fn assess_page<S: AsRef<str>>(scripts: &[S], context: ProductRuleContext) ->
     let parsed = parse_blocks(scripts);
     // References to other nodes of the page (`{"@id": …}`) are read as the node they point to, so
     // a `mainEntity` that refers to a Person elsewhere on the page has that person's name.
-    let resolved = resolve_references(&parsed);
+    let resolved = resolve_references_checked(&parsed);
     let blocks = parsed
         .iter()
         .enumerate()
@@ -89,7 +91,7 @@ pub fn assess_page<S: AsRef<str>>(scripts: &[S], context: ProductRuleContext) ->
                         .types
                         .iter()
                         .flat_map(|t| {
-                            assess_node(node_index, t, &resolved[index][node_index], context)
+                            assess_node(node_index, t, &resolved.blocks[index][node_index], context)
                         })
                         .collect(),
                     vocab_issues: node
@@ -113,6 +115,7 @@ pub fn assess_page<S: AsRef<str>>(scripts: &[S], context: ProductRuleContext) ->
         schema_org_version: SCHEMA_ORG_VERSION,
         blocks,
         duplicate_types: duplicate_types(&parsed),
+        reference_budget_exhausted: resolved.budget_exhausted,
     }
 }
 

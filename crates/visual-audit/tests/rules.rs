@@ -72,6 +72,19 @@ fn text_overlap_ignores_slivers_under_the_threshold() {
     );
 }
 
+#[test]
+fn text_overlap_aborts_with_errored_on_pathological_stacked_boxes() {
+    // 1,000 stacked identical text boxes would otherwise emit 499,500 findings (~1 GiB).
+    let boxes: Vec<VisualBox> = (0..1_000)
+        .map(|i| text(&format!("t-{i}"), rect(10.0, 10.0, 200.0, 30.0)))
+        .collect();
+    let report = run(&snapshot(320.0, 600.0, None, boxes));
+    assert!(findings(&report, "visual/text-overlap").is_empty());
+    let r = rule_run(&report, "visual/text-overlap");
+    assert_eq!(r.not_run, Some(NotRun::Errored));
+    assert!(r.reason.as_deref().is_some_and(|s| s.contains("limit")));
+}
+
 // --- viewport-overflow -----------------------------------------------------
 
 /// Ein Werbebanner mit fester Breite von 480 px auf 320 px Viewport.
@@ -309,6 +322,29 @@ fn blank_viewport_picks_dithered_background_over_small_solid_spinner() {
         "dithered white background must be picked over 1% solid black"
     );
     assert_ne!(evidence(f[0], "dominant_color"), "#000000");
+}
+
+#[test]
+fn blank_viewport_detects_near_uniform_gray_across_coarse_bin_boundary() {
+    // "blankcase": gray levels 252 (35 px), 255 (14 px), 249 (26 px), 250 (25 px) —
+    // all within ±3 of 252, spanning coarse bins 62 (`248..=251`) and 63 (`252..=255`).
+    let mut canvas = Canvas::new(10, 10, WHITE);
+    let grays: Vec<u8> = std::iter::repeat_n(252, 35)
+        .chain(std::iter::repeat_n(255, 14))
+        .chain(std::iter::repeat_n(249, 26))
+        .chain(std::iter::repeat_n(250, 25))
+        .collect();
+    for (idx, g) in grays.into_iter().enumerate() {
+        canvas.set((idx % 10) as u32, (idx / 10) as u32, [g, g, g, 255]);
+    }
+    let report = run(&snapshot(10.0, 10.0, Some(&canvas), Vec::new()));
+    let f = findings(&report, "visual/blank-viewport");
+    assert_eq!(
+        f.len(),
+        1,
+        "all pixels are within ±3 of gray 252 and must flag blank-viewport"
+    );
+    assert_eq!(evidence(f[0], "dominant_color"), "#fcfcfc");
 }
 
 #[test]

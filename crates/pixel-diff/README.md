@@ -9,20 +9,21 @@ anti-aliasing detection (in the spirit of `pixelmatch`, reimplemented), SSIM ove
 - Builds for `wasm32-unknown-unknown`.
 
 ```rust
-use pixel_diff::{diff, DiffOptions, PixelRect, RgbaImage};
+use pixel_diff::{DiffOptions, PixelRect, RgbaImage, diff};
 
-# let (w, h) = (4, 4);
-# let a = RgbaImage::transparent(w, h).unwrap();
-# let b = a.clone();
-let opts = DiffOptions {
-    ignore_regions: vec![PixelRect::new(0, 0, 100, 20)], // e.g. a clock
-    cluster_distance: Some(8),
-    compute_ssim: true,
-    ..DiffOptions::default()
-};
-let result = diff(a.as_view(), b.as_view(), &opts)?;
-println!("{} pixels, {} regions", result.diff_pixels, result.clusters.len());
-# Ok::<(), pixel_diff::PixelError>(())
+fn main() -> Result<(), pixel_diff::PixelError> {
+    let a = RgbaImage::transparent(200, 100)?;
+    let b = a.clone();
+    let opts = DiffOptions {
+        ignore_regions: vec![PixelRect::new(0, 0, 100, 20)], // e.g. a clock
+        cluster_distance: Some(8),
+        compute_ssim: true,
+        ..DiffOptions::default()
+    };
+    let result = diff(a.as_view(), b.as_view(), &opts)?;
+    println!("{} pixels, {} regions", result.diff_pixels, result.clusters.len());
+    Ok(())
+}
 ```
 
 ## Visual regression test
