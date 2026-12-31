@@ -29,6 +29,69 @@ pub struct Decimal {
     scale: u32,
 }
 
+#[derive(Clone, Copy)]
+struct U384([u64; 6]);
+
+impl U384 {
+    fn from_u128(v: u128) -> Self {
+        U384([v as u64, (v >> 64) as u64, 0, 0, 0, 0])
+    }
+
+    fn mul_u32(&mut self, factor: u32) {
+        let mut carry: u128 = 0;
+        for limb in &mut self.0 {
+            let prod = (*limb as u128) * (factor as u128) + carry;
+            *limb = prod as u64;
+            carry = prod >> 64;
+        }
+        debug_assert_eq!(carry, 0);
+    }
+
+    fn div_u32(&mut self, divisor: u32) -> u32 {
+        let mut rem: u128 = 0;
+        for limb in self.0.iter_mut().rev() {
+            let cur = (rem << 64) | (*limb as u128);
+            *limb = (cur / divisor as u128) as u64;
+            rem = cur % divisor as u128;
+        }
+        rem as u32
+    }
+
+    fn div_u128(self, den: u128) -> Self {
+        let mut q = [0u64; 6];
+        let mut rem: u128 = 0;
+        for bit in (0..384).rev() {
+            let word = bit / 64;
+            let shift = bit % 64;
+            let b = ((self.0[word] >> shift) & 1) as u128;
+            rem = (rem << 1) | b;
+            if rem >= den {
+                rem -= den;
+                q[word] |= 1u64 << shift;
+            }
+        }
+        U384(q)
+    }
+
+    fn to_u128(self) -> Option<u128> {
+        if self.0[2] != 0 || self.0[3] != 0 || self.0[4] != 0 || self.0[5] != 0 {
+            None
+        } else {
+            Some((self.0[0] as u128) | ((self.0[1] as u128) << 64))
+        }
+    }
+
+    fn cmp_val(&self, other: &Self) -> Ordering {
+        for (a, b) in self.0.iter().rev().zip(other.0.iter().rev()) {
+            match a.cmp(b) {
+                Ordering::Equal => continue,
+                ord => return ord,
+            }
+        }
+        Ordering::Equal
+    }
+}
+
 fn pow10(n: u32) -> Option<i128> {
     10i128.checked_pow(n)
 }
@@ -203,30 +266,58 @@ impl Decimal {
         (result.scale <= MAX_SCALE).then_some(result)
     }
 
-    /// Division with 18 fractional digits, truncated. When the scaled dividend
-    /// does not fit 38 digits, fewer fractional digits are kept (down to none).
-    /// `None` for a zero
-    /// divisor (the caller raises `FOAR0001`) and when not even the integer
-    /// part fits.
+    /// Division keeping at least 18 fractional digits, preserving
+    /// `self.scale - other.scale` up to `MAX_SCALE` (38), truncated. When the
+    /// scaled quotient does not fit 38 digits, fewer fractional digits are kept
+    /// (down to none). `None` for a zero divisor (the caller raises `FOAR0001`)
+    /// and when not even the integer part fits.
     pub(crate) fn checked_div(self, other: Decimal) -> Option<Decimal> {
         if other.is_zero() {
             return None;
         }
-        // quotient scale = self.scale - other.scale + k, aim for DIVISION_DIGITS.
-        let mut k = (DIVISION_DIGITS + other.scale).saturating_sub(self.scale);
-        loop {
-            if let Some(numerator) = pow10(k).and_then(|p| self.mantissa.checked_mul(p)) {
-                let quotient = numerator.checked_div(other.mantissa)?;
-                let scale = self.scale + k;
-                // value = quotient / 10^(scale - other.scale)
-                let result_scale = scale.checked_sub(other.scale)?;
-                return Some(Decimal::normalized(quotient, result_scale));
-            }
-            if k == 0 {
-                return None;
-            }
-            k -= 1;
+        if self.is_zero() {
+            return Some(Decimal::ZERO);
         }
+        let target_scale = self
+            .scale
+            .saturating_sub(other.scale)
+            .clamp(DIVISION_DIGITS, MAX_SCALE);
+        let k = target_scale + other.scale - self.scale;
+        if let Some(numerator) = pow10(k).and_then(|p| self.mantissa.checked_mul(p))
+            && let Some(quotient) = numerator.checked_div(other.mantissa)
+        {
+            return Some(Decimal::normalized(quotient, target_scale));
+        }
+
+        let neg = (self.mantissa < 0) ^ (other.mantissa < 0);
+        let max_abs: u128 = if neg {
+            (i128::MAX as u128) + 1
+        } else {
+            i128::MAX as u128
+        };
+        let mut num = U384::from_u128(self.mantissa.unsigned_abs());
+        let den = other.mantissa.unsigned_abs();
+        for _ in 0..k {
+            num.mul_u32(10);
+        }
+        let mut q = num.div_u128(den);
+
+        let mut result_scale = target_scale;
+        while result_scale > 0 && q.to_u128().is_none_or(|v| v > max_abs) {
+            q.div_u32(10);
+            result_scale -= 1;
+        }
+        let q_u128 = q.to_u128().filter(|&v| v <= max_abs)?;
+        let signed = if neg {
+            if q_u128 == (i128::MAX as u128) + 1 {
+                i128::MIN
+            } else {
+                -(q_u128 as i128)
+            }
+        } else {
+            q_u128 as i128
+        };
+        Some(Decimal::normalized(signed, result_scale))
     }
 
     /// `idiv`: the quotient truncated toward zero, as a whole number.
@@ -265,17 +356,27 @@ impl PartialOrd for Decimal {
 
 impl Ord for Decimal {
     fn cmp(&self, other: &Decimal) -> Ordering {
-        match self.aligned(*other) {
-            Some((a, b, _)) => a.cmp(&b),
-            // Alignment overflowed: the one with the larger magnitude of
-            // integer part decides; fall back to the sign, then to doubles.
-            None => match self.signum().cmp(&other.signum()) {
-                Ordering::Equal => self
-                    .to_f64()
-                    .partial_cmp(&other.to_f64())
-                    .unwrap_or(Ordering::Equal),
-                unequal => unequal,
-            },
+        match self.signum().cmp(&other.signum()) {
+            Ordering::Equal => {}
+            unequal => return unequal,
+        }
+        if let Some((a, b, _)) = self.aligned(*other) {
+            return a.cmp(&b);
+        }
+        let scale = self.scale.max(other.scale);
+        let mut a = U384::from_u128(self.mantissa.unsigned_abs());
+        for _ in 0..(scale - self.scale) {
+            a.mul_u32(10);
+        }
+        let mut b = U384::from_u128(other.mantissa.unsigned_abs());
+        for _ in 0..(scale - other.scale) {
+            b.mul_u32(10);
+        }
+        let mag = a.cmp_val(&b);
+        if self.mantissa < 0 {
+            mag.reverse()
+        } else {
+            mag
         }
     }
 }
@@ -391,5 +492,44 @@ mod tests {
         let big = d("99999999999999999999999999999999999999");
         assert!(big.checked_mul(d("10")).is_none());
         assert!(big.checked_add(big).is_none());
+    }
+
+    #[test]
+    fn unaligned_comparison_and_extreme_scale_division_are_exact() {
+        // Both fit in Decimal, `a.aligned(b)` overflows i128, AND `a.to_f64() == b.to_f64()`
+        // because f64 ULP at 1.7e19 is 2048! Exact U384 comparison distinguishes `a > b`.
+        let a = d("17014118346046923174");
+        let b = d("17014118346046923173.0000000000000000001");
+        assert_eq!(a.to_f64(), b.to_f64());
+        assert!(a > b);
+        assert!(a.negated().unwrap() < b.negated().unwrap());
+
+        let tiny = d("0.000000000000000000000000000003");
+        let q = d("1")
+            .checked_div(tiny)
+            .expect("quotient fits in 38 digits");
+        assert_eq!(q.to_string(), "333333333333333333333333333333.33333333");
+    }
+
+    // F&O §6.2: division preserves more than 18 fractional digits when the dividend
+    // has higher scale (up to MAX_SCALE = 38), so `x div 1 = x` holds without losing digits.
+    #[test]
+    fn division_preserves_high_fractional_scale() {
+        let small = d("0.0000000000000000000123");
+        assert_eq!(small.checked_div(d("1")).unwrap(), small);
+        assert_eq!(
+            small.checked_div(d("1")).unwrap().to_string(),
+            "0.0000000000000000000123"
+        );
+
+        let nineteen = d("0.4999999999990999994");
+        assert_eq!(nineteen.checked_div(d("1")).unwrap(), nineteen);
+        assert_eq!(
+            nineteen.checked_div(d("1")).unwrap().to_string(),
+            "0.4999999999990999994"
+        );
+
+        let shifted = small.checked_div(d("0.1")).unwrap();
+        assert_eq!(shifted.to_string(), "0.000000000000000000123");
     }
 }

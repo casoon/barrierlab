@@ -8,7 +8,7 @@
 
 mod builtin;
 mod registry;
-mod xsd;
+pub(crate) mod xsd;
 
 pub use registry::XSD_DATATYPE_LIBRARY;
 pub use registry::{DatatypeContext, DatatypeError, DatatypeLibrary, DatatypeRegistry};

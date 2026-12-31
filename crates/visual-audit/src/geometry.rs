@@ -1,7 +1,8 @@
 //! Geometrie: die zentrale CSS→Gerätepixel-Umrechnung, Rechteckhilfen,
 //! Eltern-Kind-Beziehungen und der Sweep über die x-Achse.
 
-use std::collections::BTreeMap;
+use std::collections::HashMap;
+use std::ops::ControlFlow;
 
 use a11y_dom::Rect;
 use pixel_diff::PixelRect;
@@ -11,6 +12,10 @@ use crate::model::VisualBox;
 /// Toleranz in Gerätepixeln gegen Gleitkommarauschen (`f32` → `f64`):
 /// `10.0 * 1.5` bleibt 15, nicht 14,999….
 const EPS: f64 = 1e-4;
+
+/// Vernünftige Obergrenze für CSS-Koordinaten und -Maße (`10^9` CSS-px), damit
+/// `x + width` in `f32`/`f64` und Flächenberechnungen nie überlaufen.
+const MAX_COORD: f32 = 1.0e9;
 
 /// Rechnet ein CSS-Rechteck in ein Gerätepixel-Rechteck um.
 ///
@@ -64,17 +69,21 @@ pub fn css_to_device_rect(
     ))
 }
 
-/// Endliche Maße und positive Fläche.
+/// Endliche, beschränkte Maße und positive Fläche.
 pub(crate) fn rect_ok(r: &Rect) -> bool {
-    [r.x, r.y, r.width, r.height].iter().all(|v| v.is_finite()) && r.width > 0.0 && r.height > 0.0
+    [r.x, r.y, r.width, r.height]
+        .iter()
+        .all(|v| v.is_finite() && v.abs() <= MAX_COORD)
+        && r.width > 0.0
+        && r.height > 0.0
 }
 
-pub(crate) fn right(r: &Rect) -> f32 {
-    r.x + r.width
+pub(crate) fn right_f64(r: &Rect) -> f64 {
+    f64::from(r.x) + f64::from(r.width)
 }
 
-pub(crate) fn bottom(r: &Rect) -> f32 {
-    r.y + r.height
+pub(crate) fn bottom_f64(r: &Rect) -> f64 {
+    f64::from(r.y) + f64::from(r.height)
 }
 
 pub(crate) fn area(r: &Rect) -> f64 {
@@ -83,8 +92,8 @@ pub(crate) fn area(r: &Rect) -> f64 {
 
 /// Fläche der Schnittmenge, 0 ohne Überlappung.
 pub(crate) fn intersection_area(a: &Rect, b: &Rect) -> f64 {
-    let w = f64::from(right(a).min(right(b))) - f64::from(a.x.max(b.x));
-    let h = f64::from(bottom(a).min(bottom(b))) - f64::from(a.y.max(b.y));
+    let w = right_f64(a).min(right_f64(b)) - f64::from(a.x).max(f64::from(b.x));
+    let h = bottom_f64(a).min(bottom_f64(b)) - f64::from(a.y).max(f64::from(b.y));
     if w > 0.0 && h > 0.0 { w * h } else { 0.0 }
 }
 
@@ -92,22 +101,175 @@ pub(crate) fn rect_str(r: &Rect) -> String {
     format!("{:.1},{:.1},{:.1}x{:.1}", r.x, r.y, r.width, r.height)
 }
 
-/// Eltern-Kind-Beziehungen über `parent_id`.
+/// Eltern-Kind-Beziehungen über `parent_id`, mit `O(1)`-Vorfahrentest über
+/// DFS-Zeitstempel (`tin`, `tout`) und vorberechnetem `visible_share`.
 pub(crate) struct Tree {
     parent: Vec<Option<usize>>,
+    tin: Vec<u32>,
+    tout: Vec<u32>,
+    has_cycles: bool,
+    shares: Vec<f64>,
 }
 
 impl Tree {
     pub(crate) fn new(boxes: &[VisualBox]) -> Tree {
-        let mut index: BTreeMap<&str, usize> = BTreeMap::new();
+        let n = boxes.len();
+        let mut index: HashMap<&str, usize> = HashMap::with_capacity(n);
         for (i, b) in boxes.iter().enumerate() {
             index.entry(b.node_id.as_str()).or_insert(i);
         }
-        let parent = boxes
+        let parent: Vec<Option<usize>> = boxes
             .iter()
             .map(|b| b.parent_id.as_deref().and_then(|p| index.get(p).copied()))
             .collect();
-        Tree { parent }
+
+        // Zykluserkennung in O(n) (0 = unbesucht, 1 = aktiv, 2 = fertig).
+        let mut state = vec![0_u8; n];
+        let mut has_cycles = false;
+        for start in 0..n {
+            if state[start] != 0 {
+                continue;
+            }
+            let mut cur = Some(start);
+            while let Some(u) = cur {
+                if state[u] == 1 {
+                    has_cycles = true;
+                    break;
+                }
+                if state[u] == 2 {
+                    break;
+                }
+                state[u] = 1;
+                cur = parent[u];
+            }
+            let mut cur = Some(start);
+            while let Some(u) = cur {
+                if state[u] == 2 {
+                    break;
+                }
+                state[u] = 2;
+                cur = parent[u];
+            }
+        }
+
+        let mut tin = vec![0_u32; n];
+        let mut tout = vec![0_u32; n];
+        let mut shares = vec![0.0_f64; n];
+
+        if !has_cycles {
+            const NONE: u32 = u32::MAX;
+            let mut first_child = vec![NONE; n];
+            let mut next_sibling = vec![NONE; n];
+            for i in (0..n).rev() {
+                if let Some(p) = parent[i] {
+                    next_sibling[i] = first_child[p];
+                    first_child[p] = i as u32;
+                }
+            }
+
+            let unclipped = (
+                f64::NEG_INFINITY,
+                f64::NEG_INFINITY,
+                f64::INFINITY,
+                f64::INFINITY,
+            );
+            let mut timer = 0_u32;
+            // (Knoten, betreten?, geerbtes Clip-Rechteck (x0, y0, x1, y1))
+            let mut stack = Vec::new();
+            for root in (0..n).rev() {
+                if parent[root].is_none() {
+                    stack.push((root, false, unclipped));
+                }
+            }
+            while let Some((u, exiting, clip)) = stack.pop() {
+                if exiting {
+                    tout[u] = timer;
+                    continue;
+                }
+                timer += 1;
+                tin[u] = timer;
+                stack.push((u, true, clip));
+
+                let r = &boxes[u].rect;
+                let ok = rect_ok(r);
+                if ok {
+                    let (rx0, ry0) = (f64::from(r.x), f64::from(r.y));
+                    let (rx1, ry1) = (right_f64(r), bottom_f64(r));
+                    let ix0 = rx0.max(clip.0);
+                    let iy0 = ry0.max(clip.1);
+                    let ix1 = rx1.min(clip.2);
+                    let iy1 = ry1.min(clip.3);
+                    if ix1 > ix0 && iy1 > iy0 {
+                        let a = area(r);
+                        if a > 0.0 {
+                            shares[u] = ((ix1 - ix0) * (iy1 - iy0)) / a;
+                        }
+                    }
+                }
+
+                let child_clip = if boxes[u].overflow_clips && ok {
+                    (
+                        clip.0.max(f64::from(r.x)),
+                        clip.1.max(f64::from(r.y)),
+                        clip.2.min(right_f64(r)),
+                        clip.3.min(bottom_f64(r)),
+                    )
+                } else {
+                    clip
+                };
+
+                // Kinder umgekehrt auf den Stack, damit Dokumentordnung erhalten bleibt.
+                let mut kids = Vec::new();
+                let mut c = first_child[u];
+                while c != NONE {
+                    kids.push(c as usize);
+                    c = next_sibling[c as usize];
+                }
+                for &k in kids.iter().rev() {
+                    stack.push((k, false, child_clip));
+                }
+            }
+        } else {
+            let tmp = Tree {
+                parent,
+                tin,
+                tout,
+                has_cycles: true,
+                shares: Vec::new(),
+            };
+            for (i, b) in boxes.iter().enumerate() {
+                if !rect_ok(&b.rect) {
+                    continue;
+                }
+                let r = &b.rect;
+                let (mut x0, mut y0) = (f64::from(r.x), f64::from(r.y));
+                let (mut x1, mut y1) = (right_f64(r), bottom_f64(r));
+                for a in tmp.ancestors(i) {
+                    let c = &boxes[a];
+                    if c.overflow_clips && rect_ok(&c.rect) {
+                        x0 = x0.max(f64::from(c.rect.x));
+                        y0 = y0.max(f64::from(c.rect.y));
+                        x1 = x1.min(right_f64(&c.rect));
+                        y1 = y1.min(bottom_f64(&c.rect));
+                    }
+                }
+                if x1 > x0 && y1 > y0 {
+                    let a = area(r);
+                    if a > 0.0 {
+                        shares[i] = ((x1 - x0) * (y1 - y0)) / a;
+                    }
+                }
+            }
+            return Tree { shares, ..tmp };
+        }
+
+        Tree {
+            parent,
+            tin,
+            tout,
+            has_cycles,
+            shares,
+        }
     }
 
     /// Die Vorfahren von `i`, nächster zuerst. Zyklen enden nach `n` Schritten.
@@ -115,34 +277,73 @@ impl Tree {
         std::iter::successors(self.parent[i], |&p| self.parent[p]).take(self.parent.len())
     }
 
-    /// Ist einer der beiden Vorfahre des anderen?
-    pub(crate) fn related(&self, a: usize, b: usize) -> bool {
-        self.ancestors(a).any(|x| x == b) || self.ancestors(b).any(|x| x == a)
+    /// Ist `anc` ein echter Vorfahre von `desc`?
+    #[inline]
+    pub(crate) fn is_ancestor(&self, anc: usize, desc: usize) -> bool {
+        if !self.has_cycles {
+            anc != desc && self.tin[anc] <= self.tin[desc] && self.tout[desc] <= self.tout[anc]
+        } else {
+            self.ancestors(desc).any(|x| x == anc)
+        }
     }
+
+    /// Ist `anc == desc` oder `anc` ein Vorfahre von `desc`?
+    #[inline]
+    pub(crate) fn is_ancestor_or_self(&self, anc: usize, desc: usize) -> bool {
+        anc == desc || self.is_ancestor(anc, desc)
+    }
+
+    /// Ist einer der beiden Vorfahre des anderen?
+    #[inline]
+    pub(crate) fn related(&self, a: usize, b: usize) -> bool {
+        self.is_ancestor(a, b) || self.is_ancestor(b, a)
+    }
+
+    /// Anteil der Fläche der Box `i`, den alle beschneidenden Vorfahren zeigen.
+    #[inline]
+    pub(crate) fn visible_share(&self, i: usize) -> f64 {
+        self.shares[i]
+    }
+}
+
+/// Sweep-Line über x, ruft `visit(i, j)` (`i < j`) für jedes überlappende
+/// Rechteckpaar auf, ohne alle Paare vorab zu sammeln. `ControlFlow::Break`
+/// bricht sofort ab.
+pub(crate) fn sweep_overlapping_pairs(
+    rects: &[Rect],
+    mut visit: impl FnMut(usize, usize) -> ControlFlow<()>,
+) -> ControlFlow<()> {
+    let mut order: Vec<usize> = (0..rects.len()).collect();
+    order.sort_by(|&a, &b| rects[a].x.total_cmp(&rects[b].x).then(a.cmp(&b)));
+    let mut active: Vec<usize> = Vec::new();
+    for &k in &order {
+        let r = &rects[k];
+        let rx = f64::from(r.x);
+        let ry = f64::from(r.y);
+        let rb = bottom_f64(r);
+        active.retain(|&a| right_f64(&rects[a]) > rx);
+        for &a in &active {
+            if f64::from(rects[a].y) < rb && ry < bottom_f64(&rects[a]) {
+                visit(a.min(k), a.max(k))?;
+            }
+        }
+        active.push(k);
+    }
+    ControlFlow::Continue(())
 }
 
 /// Alle Paare `(i, j)`, `i < j`, deren Rechtecke sich überlappen (echte
 /// Schnittfläche; bloßes Berühren zählt nicht).
 ///
-/// Sweep-Line über x: Die Rechtecke werden nach linker Kante sortiert, eine
-/// aktive Liste hält die, deren rechte Kante noch hinter der aktuellen linken
-/// liegt; nur diese werden auf y geprüft. Die Ausgabe ist aufsteigend nach
-/// `(i, j)` sortiert, damit der Bericht deterministisch bleibt.
+/// Die Ausgabe ist aufsteigend nach `(i, j)` sortiert, damit der Bericht
+/// deterministisch bleibt.
+#[cfg(test)]
 pub(crate) fn overlapping_pairs(rects: &[Rect]) -> Vec<(usize, usize)> {
-    let mut order: Vec<usize> = (0..rects.len()).collect();
-    order.sort_by(|&a, &b| rects[a].x.total_cmp(&rects[b].x).then(a.cmp(&b)));
-    let mut active: Vec<usize> = Vec::new();
     let mut out = Vec::new();
-    for &k in &order {
-        let r = &rects[k];
-        active.retain(|&a| right(&rects[a]) > r.x);
-        for &a in &active {
-            if rects[a].y < bottom(r) && r.y < bottom(&rects[a]) {
-                out.push((a.min(k), a.max(k)));
-            }
-        }
-        active.push(k);
-    }
+    let _ = sweep_overlapping_pairs(rects, |i, j| {
+        out.push((i, j));
+        ControlFlow::Continue(())
+    });
     out.sort_unstable();
     out
 }
@@ -208,6 +409,8 @@ mod tests {
         assert!(css_to_device_rect(r(0.0, 0.0, 0.0, 5.0), 1.0, 10, 10).is_none());
         assert!(css_to_device_rect(r(f32::INFINITY, 0.0, 5.0, 5.0), 1.0, 10, 10).is_none());
         assert!(css_to_device_rect(ok, 1.0, 0, 10).is_none());
+        assert!(!rect_ok(&r(0.0, 0.0, 2.0e20, 2.0e20)));
+        assert!(!rect_ok(&r(f32::MAX, 0.0, 10.0, 10.0)));
     }
 
     #[test]
@@ -266,5 +469,28 @@ mod tests {
         assert!(t.related(0, 1));
         assert!(!t.related(0, 2));
         assert_eq!(t.ancestors(3).count(), 4); // endet trotz Selbstbezug
+    }
+
+    #[test]
+    fn tree_timestamps_decide_ancestry_in_o1() {
+        let b = |id: &str, p: Option<&str>| {
+            let mut v = VisualBox::new(id, r(0.0, 0.0, 10.0, 10.0));
+            v.parent_id = p.map(str::to_string);
+            v
+        };
+        let boxes = [
+            b("root", None),
+            b("a", Some("root")),
+            b("a1", Some("a")),
+            b("b", Some("root")),
+        ];
+        let t = Tree::new(&boxes);
+        assert!(t.is_ancestor(0, 1));
+        assert!(t.is_ancestor(0, 2));
+        assert!(t.is_ancestor(1, 2));
+        assert!(!t.is_ancestor(2, 1));
+        assert!(!t.is_ancestor(1, 3));
+        assert!(t.is_ancestor_or_self(1, 1));
+        assert!(!t.related(1, 1));
     }
 }

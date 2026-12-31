@@ -143,13 +143,13 @@ fn parts(v: &str) -> Vec<&str> {
 /// Eine Zeitangabe in Millisekunden: `0.3s`, `300ms`, `.01ms`.
 fn time_ms(t: &str) -> Option<f64> {
     let t = t.trim().to_ascii_lowercase();
-    if let Some(n) = t.strip_suffix("ms") {
-        n.parse().ok()
-    } else if let Some(n) = t.strip_suffix('s') {
-        n.parse::<f64>().ok().map(|s| s * 1000.0)
+    let ms = if let Some(n) = t.strip_suffix("ms") {
+        n.parse::<f64>().ok()?
     } else {
-        None
-    }
+        let n = t.strip_suffix('s')?;
+        n.parse::<f64>().ok()? * 1000.0
+    };
+    ms.is_finite().then_some(ms)
 }
 
 const TIMING_FUNCTIONS: &[&str] = &[
@@ -951,45 +951,95 @@ fn condition(media: &[&str]) -> Condition {
     }
 }
 
+/// Ergebnis beim Auswerten einer Drehung (`transform`/`rotate`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum ParsedAngle {
+    /// Gültige, berechnete Drehung um die Z-Achse in Grad.
+    Degrees(f64),
+    /// Gültiger (oder möglicherweise gültiger) Wert, den diese Stufe nicht
+    /// auswertet (z. B. `var(...)`, `calc(...)`, schräge `rotate3d`-Achse).
+    Unknown,
+    /// Nach CSS-Syntax ungültiger Wert (z. B. `infdeg`, `NaN`, fehlende Einheit),
+    /// den Browser verwerfen.
+    Invalid,
+}
+
+fn parse_css_angle(angle: &str) -> ParsedAngle {
+    let angle = angle.trim().to_ascii_lowercase();
+    if angle.contains('(') {
+        return ParsedAngle::Unknown;
+    }
+    if let Some(deg) = crate::probes::angle_degrees(&angle) {
+        return ParsedAngle::Degrees(deg);
+    }
+    ParsedAngle::Invalid
+}
+
 /// Die Drehung um die Z-Achse, die ein `transform` bewirkt, in Grad.
-/// Verschiebung, Skalierung, Neigung und Perspektive drehen nicht; `None`:
-/// ein Wert, den diese Stufe nicht auswertet.
-fn transform_angle(value: &str) -> Option<f64> {
+/// Verschiebung, Skalierung, Neigung und Perspektive drehen nicht.
+fn transform_angle(value: &str) -> ParsedAngle {
     let value = value.trim().to_ascii_lowercase();
     if value == "none" {
-        return Some(0.0);
+        return ParsedAngle::Degrees(0.0);
     }
     let mut total = 0.0;
     let mut rest = value.as_str();
     while let Some(open) = rest.find('(') {
         let name = rest[..open].trim();
-        let close = open + rest[open..].find(')')?;
+        let Some(rel_close) = rest[open..].find(')') else {
+            return ParsedAngle::Invalid;
+        };
+        let close = open + rel_close;
         let args: Vec<&str> = rest[open + 1..close].split(',').map(str::trim).collect();
-        let numbers = || -> Option<Vec<f64>> { args.iter().map(|a| a.parse().ok()).collect() };
-        total += match name {
-            "rotate" | "rotatez" => crate::probes::angle_degrees(args.first()?)?,
+        let numbers = || -> Option<Vec<f64>> {
+            args.iter()
+                .map(|a| a.parse::<f64>().ok().filter(|v| v.is_finite()))
+                .collect()
+        };
+        let delta = match name {
+            "rotate" | "rotatez" => match args.as_slice() {
+                [arg] => match parse_css_angle(arg) {
+                    ParsedAngle::Degrees(d) => d,
+                    other => return other,
+                },
+                _ => return ParsedAngle::Invalid,
+            },
             "rotatex" | "rotatey" => 0.0,
             "rotate3d" => {
                 let [x, y, z, angle] = args.as_slice() else {
-                    return None;
+                    return ParsedAngle::Invalid;
                 };
-                let axis: Vec<f64> = [x, y, z]
+                if [x, y, z, angle].iter().any(|a| a.contains('(')) {
+                    return ParsedAngle::Unknown;
+                }
+                let Some(axis) = [x, y, z]
                     .iter()
-                    .map(|v| v.parse().ok())
-                    .collect::<Option<_>>()?;
-                let angle = crate::probes::angle_degrees(angle)?;
+                    .map(|v| v.parse::<f64>().ok().filter(|f| f.is_finite()))
+                    .collect::<Option<Vec<f64>>>()
+                else {
+                    return ParsedAngle::Invalid;
+                };
+                let angle = match parse_css_angle(angle) {
+                    ParsedAngle::Degrees(d) => d,
+                    other => return other,
+                };
                 if axis[0] == 0.0 && axis[1] == 0.0 && axis[2] != 0.0 {
                     angle * axis[2].signum()
                 } else if axis[2] == 0.0 {
                     0.0
                 } else {
-                    return None;
+                    return ParsedAngle::Unknown;
                 }
             }
             "matrix" | "matrix3d" => {
-                let m = numbers()?;
+                if args.iter().any(|a| a.contains('(')) {
+                    return ParsedAngle::Unknown;
+                }
+                let Some(m) = numbers() else {
+                    return ParsedAngle::Invalid;
+                };
                 if m.len() != if name == "matrix" { 6 } else { 16 } {
-                    return None;
+                    return ParsedAngle::Invalid;
                 }
                 m[1].atan2(m[0]).to_degrees()
             }
@@ -1000,40 +1050,60 @@ fn transform_angle(value: &str) -> Option<f64> {
             {
                 0.0
             }
-            _ => return None,
+            _ => return ParsedAngle::Unknown,
         };
+        total += delta;
+        if !total.is_finite() {
+            return ParsedAngle::Invalid;
+        }
         rest = &rest[close + 1..];
     }
-    rest.trim().is_empty().then_some(total)
+    if rest.trim().is_empty() {
+        ParsedAngle::Degrees(total)
+    } else {
+        ParsedAngle::Unknown
+    }
 }
 
 /// Die Drehung um die Z-Achse, die die Eigenschaft `rotate` bewirkt
 /// (CSS Transforms 2 §5.2), in Grad.
-fn rotate_angle(value: &str) -> Option<f64> {
+fn rotate_angle(value: &str) -> ParsedAngle {
+    if value.contains('(') {
+        return ParsedAngle::Unknown;
+    }
     let tokens: Vec<String> = value
         .split_whitespace()
         .map(str::to_ascii_lowercase)
         .collect();
     let tokens: Vec<&str> = tokens.iter().map(String::as_str).collect();
     match tokens.as_slice() {
-        ["none"] => Some(0.0),
-        [angle] | ["z", angle] => crate::probes::angle_degrees(angle),
-        ["x" | "y", _] => Some(0.0),
+        ["none"] => ParsedAngle::Degrees(0.0),
+        [angle] | ["z", angle] => parse_css_angle(angle),
+        ["x" | "y", angle] => match parse_css_angle(angle) {
+            ParsedAngle::Degrees(_) => ParsedAngle::Degrees(0.0),
+            other => other,
+        },
         [x, y, z, angle] => {
-            let axis: Vec<f64> = [x, y, z]
+            let Some(axis) = [x, y, z]
                 .iter()
-                .map(|v| v.parse().ok())
-                .collect::<Option<_>>()?;
-            let angle = crate::probes::angle_degrees(angle)?;
+                .map(|v| v.parse::<f64>().ok().filter(|f| f.is_finite()))
+                .collect::<Option<Vec<f64>>>()
+            else {
+                return ParsedAngle::Invalid;
+            };
+            let angle = match parse_css_angle(angle) {
+                ParsedAngle::Degrees(d) => d,
+                other => return other,
+            };
             if axis[0] == 0.0 && axis[1] == 0.0 && axis[2] != 0.0 {
-                Some(angle * axis[2].signum())
+                ParsedAngle::Degrees(angle * axis[2].signum())
             } else if axis[2] == 0.0 {
-                Some(0.0)
+                ParsedAngle::Degrees(0.0)
             } else {
-                None
+                ParsedAngle::Unknown
             }
         }
-        _ => None,
+        _ => ParsedAngle::Invalid,
     }
 }
 
@@ -1109,18 +1179,25 @@ pub(crate) fn orientation_locked<D: Document>(
     locale: Locale,
     out: &mut Vec<Finding>,
 ) {
-    let property = |r: &Styled<'_>, name: &str| {
-        declaration(r.rule.declarations, name).map(|d| Set {
-            value: d.value.clone(),
-            important: d.important,
-            place: r.place(d),
-        })
+    let property = |r: &Styled<'_>, name: &str, valid: fn(&str) -> bool| {
+        r.rule
+            .declarations
+            .iter()
+            .filter(|d| d.name == name && valid(&d.value))
+            .max_by_key(|d| d.important)
+            .map(|d| Set {
+                value: d.value.clone(),
+                important: d.important,
+                place: r.place(d),
+            })
     };
     let turns: Vec<Turn> = styled(sheets)
         .filter_map(|r| {
             let condition = condition(&r.rule.context.media);
-            let transform = property(&r, "transform");
-            let rotate = property(&r, "rotate");
+            let transform = property(&r, "transform", |v| {
+                transform_angle(v) != ParsedAngle::Invalid
+            });
+            let rotate = property(&r, "rotate", |v| rotate_angle(v) != ParsedAngle::Invalid);
             (!matches!(condition, Condition::Never | Condition::Other)
                 && (transform.is_some() || rotate.is_some()))
             .then(|| Turn {
@@ -1163,10 +1240,23 @@ pub(crate) fn orientation_locked<D: Document>(
                     .flatten()
                     .filter_map(|(_, place)| place.clone()),
             );
-            Some(
-                transform.map_or(Some(0.0), |(v, _)| transform_angle(&v))?
-                    + rotate.map_or(Some(0.0), |(v, _)| rotate_angle(&v))?,
-            )
+            let t = match transform {
+                None => 0.0,
+                Some((v, _)) => match transform_angle(&v) {
+                    ParsedAngle::Degrees(d) => d,
+                    ParsedAngle::Invalid => 0.0,
+                    ParsedAngle::Unknown => return None,
+                },
+            };
+            let r = match rotate {
+                None => 0.0,
+                Some((v, _)) => match rotate_angle(&v) {
+                    ParsedAngle::Degrees(d) => d,
+                    ParsedAngle::Invalid => 0.0,
+                    ParsedAngle::Unknown => return None,
+                },
+            };
+            Some(t + r)
         };
         let certain = matching
             .iter()
@@ -1226,6 +1316,19 @@ pub(crate) fn orientation_locked<D: Document>(
 
 // --- text/justified, text/line-height-tight -----------------------------------
 
+/// Trennt ein abschließendes `!important` (auch mit Leerraum wie `! important`) ab.
+fn strip_important(v: &str) -> Option<&str> {
+    let v = v.trim();
+    let split = v.len().checked_sub(9)?;
+    if !v.get(split..)?.eq_ignore_ascii_case("important") {
+        return None;
+    }
+    v.get(..split)?
+        .trim_end()
+        .strip_suffix('!')
+        .map(str::trim_end)
+}
+
 /// Die Angabe einer Eigenschaft im `style`-Attribut, samt `!important`.
 fn in_style_attribute<'a, N: Node<'a>>(n: N, property: &str) -> Option<(String, bool)> {
     n.attr("style")?
@@ -1235,8 +1338,8 @@ fn in_style_attribute<'a, N: Node<'a>>(n: N, property: &str) -> Option<(String, 
         .filter(|(k, _)| k.trim().eq_ignore_ascii_case(property))
         .map(|(_, v)| {
             let v = v.trim();
-            match v.to_ascii_lowercase().strip_suffix("!important") {
-                Some(without) => (v[..without.len()].trim().to_string(), true),
+            match strip_important(v) {
+                Some(without) => (without.to_string(), true),
                 None => (v.to_string(), false),
             }
         })
@@ -1302,10 +1405,12 @@ fn rules_for(sheets: &[Stylesheet], property: &str) -> Vec<Applied> {
 /// Zeilenhöhe als Faktor der Schriftgröße, wenn ohne Schriftgröße bestimmbar.
 fn line_factor(v: &str) -> Option<f64> {
     let v = v.trim().to_ascii_lowercase();
-    if let Some(p) = v.strip_suffix('%') {
-        return p.parse::<f64>().ok().map(|p| p / 100.0);
-    }
-    v.strip_suffix("em").unwrap_or(&v).parse().ok()
+    let factor = if let Some(p) = v.strip_suffix('%') {
+        p.parse::<f64>().ok()? / 100.0
+    } else {
+        v.strip_suffix("em").unwrap_or(&v).parse::<f64>().ok()?
+    };
+    (factor.is_finite() && factor >= 0.0).then_some(factor)
 }
 
 /// 1.4.8 (AAA): Absätze im Blocksatz oder mit Zeilenhöhe unter 1,5.
@@ -1407,11 +1512,7 @@ fn important_in_style<'a, N: Node<'a>>(n: N, property: &str) -> Option<String> {
         .rev()
         .filter_map(|d| d.split_once(':'))
         .filter(|(k, _)| k.trim().eq_ignore_ascii_case(property))
-        .find_map(|(_, v)| {
-            let v = v.trim();
-            let without = v.to_ascii_lowercase().strip_suffix("!important")?.len();
-            Some(v[..without].trim().to_string())
-        })
+        .find_map(|(_, v)| strip_important(v).map(str::to_string))
 }
 
 /// Der eigene Wert eines Elements für eine nicht vererbte Eigenschaft.
@@ -1434,37 +1535,91 @@ fn own<'a, N: Node<'a>>(e: N, property: &str, rules: &[Applied]) -> Option<Strin
     })
 }
 
-/// Ein Abstand als Vielfaches der Schriftgröße; `None`, wenn er sich ohne
-/// Layout nicht bestimmen lässt.
-fn spacing_factor(property: &str, v: &str, font_px: Option<f64>) -> Option<f64> {
+/// Ergebnis beim Auswerten eines Textabstands.
+enum SpacingFactor {
+    /// Gültiger Wert mit bestimmtem Vielfachem der Schriftgröße.
+    Known(f64),
+    /// Gültiger (oder ohne Layout offener) Wert, dessen Faktor sich ohne
+    /// Layout nicht bestimmen lässt (z. B. `px` bei unbekannter Schriftgröße,
+    /// `vw`, `calc(...)`).
+    Unknown,
+    /// Nach CSS ungültiger Wert (nicht endliche Zahl wie `-infem` oder negative
+    /// `line-height`), den Browser verwerfen.
+    Invalid,
+}
+
+/// Ein Abstand als Vielfaches der Schriftgröße.
+fn spacing_factor(property: &str, v: &str, font_px: Option<f64>) -> SpacingFactor {
     let v = v.trim().to_ascii_lowercase();
     let line = property == "line-height";
     match v.as_str() {
         // `normal` ist bei Zeilenhöhe etwa 1,2, bei Zeichen- und Wortabstand 0.
-        "normal" | "initial" => return Some(if line { 1.2 } else { 0.0 }),
-        "0" => return Some(0.0),
+        "normal" | "initial" => return SpacingFactor::Known(if line { 1.2 } else { 0.0 }),
+        "0" => return SpacingFactor::Known(0.0),
         _ => {}
     }
     if line {
         if let Ok(x) = v.parse::<f64>() {
-            return Some(x);
+            return if x.is_finite() && x >= 0.0 {
+                SpacingFactor::Known(x)
+            } else {
+                SpacingFactor::Invalid
+            };
         }
-        if let Some(percent) = v.strip_suffix('%') {
-            return percent.parse::<f64>().ok().map(|p| p / 100.0);
+        if let Some(percent) = v.strip_suffix('%')
+            && let Ok(p) = percent.parse::<f64>()
+        {
+            return if p.is_finite() && p >= 0.0 {
+                SpacingFactor::Known(p / 100.0)
+            } else {
+                SpacingFactor::Invalid
+            };
         }
     }
-    if let Some(r) = v.strip_suffix("rem") {
-        return r
-            .parse::<f64>()
-            .ok()
-            .zip(font_px)
-            .map(|(r, f)| r * 16.0 / f);
+    if let Some(r) = v.strip_suffix("rem")
+        && let Ok(r) = r.parse::<f64>()
+    {
+        if !r.is_finite() || (line && r < 0.0) {
+            return SpacingFactor::Invalid;
+        }
+        return match font_px {
+            Some(f) => SpacingFactor::Known(r * 16.0 / f),
+            None => SpacingFactor::Unknown,
+        };
     }
-    if let Some(e) = v.strip_suffix("em") {
-        return e.parse().ok();
+    if let Some(e) = v.strip_suffix("em")
+        && let Ok(e) = e.parse::<f64>()
+    {
+        return if e.is_finite() && (!line || e >= 0.0) {
+            SpacingFactor::Known(e)
+        } else {
+            SpacingFactor::Invalid
+        };
     }
-    let px = v.strip_suffix("px")?.parse::<f64>().ok()?;
-    font_px.map(|f| px / f)
+    if let Some(px) = v.strip_suffix("px")
+        && let Ok(px) = px.parse::<f64>()
+    {
+        if !px.is_finite() || (line && px < 0.0) {
+            return SpacingFactor::Invalid;
+        }
+        return match font_px {
+            Some(f) => SpacingFactor::Known(px / f),
+            None => SpacingFactor::Unknown,
+        };
+    }
+    if let Ok(x) = v.parse::<f64>() {
+        // Eine bloße Zahl ohne Einheit (außer `0` und `line-height`) oder
+        // nicht endliche Rust-Werte (`inf`, `-inf`, `nan`) sind ungültiges CSS.
+        if !x.is_finite() || !line {
+            return SpacingFactor::Invalid;
+        }
+    }
+    // Auch andere negative Längen bei `line-height` (z. B. `-1ch`, `-2vw`) sind
+    // nach CSS ungültig; `calc(...)` bleibt offen (`Unknown`).
+    if line && v.starts_with('-') {
+        return SpacingFactor::Invalid;
+    }
+    SpacingFactor::Unknown
 }
 
 /// 1.4.12: Ein Abstand im `style`-Attribut mit `!important` unter dem Wert,
@@ -1514,12 +1669,15 @@ pub(crate) fn spacing_important<D: Document>(
                 Some((f, _)) => f
                     .trim()
                     .strip_suffix("px")
-                    .and_then(|p| p.trim().parse().ok()),
+                    .and_then(|p| p.trim().parse::<f64>().ok())
+                    .filter(|px| px.is_finite() && *px > 0.0),
             };
-            let factor = spacing_factor(property, &v, font_px);
-            if factor.is_some_and(|f| f >= minimum) {
-                continue;
-            }
+            let factor = match spacing_factor(property, &v, font_px) {
+                SpacingFactor::Invalid => continue,
+                SpacingFactor::Known(f) if f >= minimum => continue,
+                SpacingFactor::Known(f) => Some(f),
+                SpacingFactor::Unknown => None,
+            };
             let lineage = || std::iter::once(n).chain(a11y_dom::ancestors(n));
             let out_of_flow = lineage().any(|e| {
                 own(e, "position", &positions).is_some_and(|p| {

@@ -104,7 +104,10 @@ scripted:
 - `None` means that no name follows from the markup, not that a browser exposes
   none. A name is what a screen reader is given, not what it says.
 
-A host that has computed styles can call `name_rendered` instead of `name`.
+A host that has computed styles can call `name_rendered` and
+`description_rendered` instead of `name` and `description` (or use
+[`a11y-static`](https://crates.io/crates/a11y-static), which wires
+`html5-parser`, `style-cascade`, `accname` and `a11y-rules` together).
 
 ### Where it was checked
 

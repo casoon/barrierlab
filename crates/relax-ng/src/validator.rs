@@ -229,12 +229,61 @@ pub fn validate_with_options<E: Element>(
     root: &E,
     options: ValidationOptions,
 ) -> Result<Vec<ValidationError<E::Location>>, DatatypeError> {
-    let validator = StreamValidator::<usize>::with_recovery(
+    let mut validator = StreamValidator::<usize>::with_recovery(
         schema,
         registry,
         options.recover_after_unexpected_element,
     )?;
-    Ok(drive(validator, root))
+    Ok(drive(&mut validator, root))
+}
+
+/// A reusable tree validator bound to a [`CompiledSchema`] and
+/// [`DatatypeRegistry`].
+///
+/// Unlike [`validate`] / [`Schema::validate`](crate::Schema::validate), which
+/// build a fresh pattern interner and derivative cache per call, [`Validator`]
+/// checks datatype support once at construction and reuses its interned
+/// patterns and derivative memos across any number of documents.
+///
+/// # Thread safety
+///
+/// `Validator` is `!Send` and `!Sync` because its internal derivative cache
+/// uses `Rc`. [`CompiledSchema`], [`Schema`](crate::Schema), and
+/// [`DatatypeRegistry`] are `Send + Sync`, so each worker thread in a pool
+/// should create and reuse its own `Validator` borrowing the shared schema and
+/// registry.
+pub struct Validator<'s> {
+    inner: StreamValidator<'s, usize>,
+}
+
+impl<'s> Validator<'s> {
+    /// Creates a reusable validator for `schema` and `registry`, checking
+    /// upfront that every datatype in `schema` is supported by `registry`.
+    pub fn new(
+        schema: &'s CompiledSchema,
+        registry: &'s DatatypeRegistry,
+    ) -> Result<Self, DatatypeError> {
+        Ok(Self {
+            inner: StreamValidator::new(schema, registry)?,
+        })
+    }
+
+    /// Validates `root` against the bound schema, keeping interned patterns
+    /// and derivative memos warm for subsequent documents.
+    pub fn validate<E: Element>(&mut self, root: &E) -> Vec<ValidationError<E::Location>> {
+        self.validate_with_options(root, ValidationOptions::default())
+    }
+
+    /// [`Self::validate`] with [`ValidationOptions`].
+    pub fn validate_with_options<E: Element>(
+        &mut self,
+        root: &E,
+        options: ValidationOptions,
+    ) -> Vec<ValidationError<E::Location>> {
+        self.inner
+            .set_recover(options.recover_after_unexpected_element);
+        drive(&mut self.inner, root)
+    }
 }
 
 /// A single validation problem, with the path of element names from the
@@ -344,20 +393,14 @@ struct Open<E: Element> {
 /// location is read from the element as soon as the finding exists, while
 /// that element is still open.
 fn drive<E: Element>(
-    mut validator: StreamValidator<'_, usize>,
+    validator: &mut StreamValidator<'_, usize>,
     root: &E,
 ) -> Vec<ValidationError<E::Location>> {
+    validator.reset();
     let mut locations: Vec<Option<E::Location>> = Vec::new();
     let mut stack: Vec<Open<E>> = Vec::new();
     let mut serial = 0;
-    enter(
-        &mut validator,
-        root,
-        &mut stack,
-        &mut locations,
-        None,
-        serial,
-    );
+    enter(validator, root, &mut stack, &mut locations, None, serial);
 
     while let Some(top) = stack.last_mut() {
         match top.children.next() {
@@ -365,7 +408,7 @@ fn drive<E: Element>(
                 validator
                     .end_element()
                     .expect("the walk emits balanced events");
-                resolve_locations(&validator, root, &stack, &mut locations);
+                resolve_locations(validator, root, &stack, &mut locations);
                 stack.pop();
             }
             Some(Content::Text(text)) => {
@@ -376,7 +419,7 @@ fn drive<E: Element>(
             Some(Content::Element(child)) => {
                 serial += 1;
                 enter(
-                    &mut validator,
+                    validator,
                     root,
                     &mut stack,
                     &mut locations,
@@ -388,7 +431,7 @@ fn drive<E: Element>(
     }
 
     validator
-        .finish()
+        .finish_and_reset()
         .expect("the walk emits one complete element")
         .into_iter()
         .zip(locations)
@@ -1759,6 +1802,139 @@ mod tests {
                 (ValidationErrorKind::UnexpectedElement(name("c")), Some("c")),
                 (ValidationErrorKind::MissingContent, Some("a")),
             ]
+        );
+    }
+
+    #[test]
+    fn reusable_validator_matches_one_shot_across_documents_and_recovery_modes() {
+        let source = SchemaSource::new(RECOVERY_SCHEMA, "memory:/r.rnc", SchemaSyntax::Compact);
+        let compiled_schema = crate::Schema::compile(&source, &NoResolver).unwrap();
+        let reg = registry();
+        let mut reusable = compiled_schema.validator(&reg).unwrap();
+
+        let docs = [
+            doc(vec![item(), item()]),
+            doc(vec![TestElement::new("other").attr("bogus", "1")]),
+            doc(vec![
+                item(),
+                TestElement::new("other")
+                    .attr("id", "x")
+                    .child(TestElement::new("title"))
+                    .child(TestElement::new("junk")),
+            ]),
+            doc(vec![TestElement::new("c")]),
+        ];
+
+        for (i, d) in docs.iter().enumerate() {
+            assert_eq!(
+                reusable.validate(d),
+                compiled_schema.validate(&reg, d).unwrap(),
+                "plain doc {i}"
+            );
+            assert_eq!(
+                reusable.validate_with_options(d, recovering()),
+                compiled_schema
+                    .validate_with_options(&reg, d, recovering())
+                    .unwrap(),
+                "recovering doc {i}"
+            );
+        }
+    }
+
+    #[test]
+    fn compact_value_inherits_default_namespace_for_unprefixed_qname() {
+        let compiled = schema(
+            r#"default namespace = "urn:def"
+               start = element root { xsd:QName "item" }"#,
+        );
+        let reg = registry();
+        let ok_doc = TestElement::new_namespaced("urn:def", "root")
+            .xmlns("p", "urn:def")
+            .text("p:item");
+        let wrong_ns_doc = TestElement::new_namespaced("urn:def", "root").text("item");
+        assert!(validate(&compiled, &reg, &ok_doc).unwrap().is_empty());
+        assert!(!validate(&compiled, &reg, &wrong_ns_doc).unwrap().is_empty());
+    }
+
+    #[test]
+    fn custom_library_non_matching_value_literal_is_not_a_fatal_datatype_error() {
+        // RELAX NG §6.2.8: a `<value>` literal that the known datatype library
+        // considers non-matching simply never matches at validation time — it
+        // must not abort `validate` with `Err(DatatypeError)` when another
+        // branch (such as `text`) can match the document.
+        let compiled = xml_schema(
+            r#"<element xmlns="http://relaxng.org/ns/structure/1.0" name="foo">
+                 <choice>
+                   <text/>
+                   <value type="non-empty-string" datatypeLibrary="http://whattf.org/datatype-draft"/>
+                 </choice>
+               </element>"#,
+        );
+        let mut reg = DatatypeRegistry::new();
+        reg.register(
+            "http://whattf.org/datatype-draft",
+            DummyNonEmptyStringLibrary,
+        );
+        let doc = TestElement::new("foo").text("hello");
+        assert!(validate(&compiled, &reg, &doc).unwrap().is_empty());
+
+        // Without the `text` fallback, validation still runs cleanly and
+        // reports a normal validation finding rather than `Err(DatatypeError)`.
+        let strict = xml_schema(
+            r#"<element xmlns="http://relaxng.org/ns/structure/1.0" name="foo">
+                 <value type="non-empty-string" datatypeLibrary="http://whattf.org/datatype-draft"/>
+               </element>"#,
+        );
+        let findings = validate(&strict, &reg, &doc).expect("known library and type");
+        assert!(!findings.is_empty());
+
+        // Custom library with a type whose `matches` always returns false:
+        // `text | w:never "x"` must validate `<r>ok</r>` via the `text` branch.
+        struct NeverMatches;
+        impl DatatypeLibrary for NeverMatches {
+            fn validate_params(
+                &self,
+                type_name: &str,
+                _params: &[(&str, &str)],
+            ) -> Result<(), String> {
+                if type_name == "never" {
+                    Ok(())
+                } else {
+                    Err(format!("unknown type `{type_name}`"))
+                }
+            }
+            fn matches(
+                &self,
+                _type_name: &str,
+                _params: &[(&str, &str)],
+                _value: &str,
+                _context: &DatatypeContext,
+            ) -> bool {
+                false
+            }
+            fn values_equal(
+                &self,
+                _type_name: &str,
+                _schema_value: &str,
+                _schema_context: &DatatypeContext,
+                _doc_value: &str,
+                _doc_context: &DatatypeContext,
+            ) -> bool {
+                false
+            }
+        }
+
+        let choice_schema = schema(
+            r#"datatypes w = "urn:w"
+               start = element r { text | w:never "x" }"#,
+        );
+        let mut custom_reg = DatatypeRegistry::new();
+        custom_reg.register("urn:w", NeverMatches);
+        let ok = TestElement::new("r").text("hello");
+        assert!(
+            validate(&choice_schema, &custom_reg, &ok)
+                .expect("known library and type must not error")
+                .is_empty()
         );
     }
 }

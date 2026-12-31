@@ -375,3 +375,199 @@ fn variable_patterns_and_variables_in_contexts() {
     .unwrap_err();
     assert!(error.to_string().contains("XPST0008"), "{error}");
 }
+
+// Regression R1: equal-length `<name path="..."/>` expressions in both xslt and xslt2.
+#[test]
+fn name_path_equal_length_works_in_xslt_and_xslt2() {
+    let doc = RoxmlDoc::parse("<r><a/><b/><c/></r>");
+    for binding in ["xslt", "xslt2"] {
+        let s = parse(&format!(
+            r#"<schema xmlns="http://purl.oclc.org/dsdl/schematron" queryBinding="{binding}">
+                <pattern>
+                    <rule context="r">
+                        <assert test="false()"><name path="a"/> <name path="b"/> <name path="c"/></assert>
+                    </rule>
+                </pattern>
+            </schema>"#
+        ))
+        .unwrap();
+        let reports = evaluate(&s, &doc).unwrap();
+        assert_eq!(reports.len(), 1, "{binding}");
+        assert_eq!(reports[0].message, "a b c", "{binding}");
+    }
+}
+
+// Regression R2 & R3: abstract pattern parameter substitution inside string literals and before `:`.
+#[test]
+fn abstract_pattern_substitutes_inside_strings_and_qname_prefixes() {
+    let s = parse(
+        r#"<schema xmlns="http://purl.oclc.org/dsdl/schematron" queryBinding="xslt2">
+            <ns prefix="p" uri="urn:p"/>
+            <pattern abstract="true" id="tpl">
+                <rule context="$ns:$el">
+                    <assert test="@typ = '$wert'">wrong typ</assert>
+                </rule>
+            </pattern>
+            <pattern is-a="tpl" id="inst">
+                <param name="ns" value="p"/>
+                <param name="el" value="r"/>
+                <param name="wert" value="x"/>
+            </pattern>
+        </schema>"#,
+    )
+    .unwrap();
+
+    let ok_doc = RoxmlDoc::parse(r#"<p:r xmlns:p="urn:p" typ="x"/>"#);
+    assert!(evaluate(&s, &ok_doc).unwrap().is_empty());
+
+    let bad_doc = RoxmlDoc::parse(r#"<p:r xmlns:p="urn:p" typ="y"/>"#);
+    let reports = evaluate(&s, &bad_doc).unwrap();
+    assert_eq!(reports.len(), 1);
+    assert_eq!(reports[0].message, "wrong typ");
+}
+
+// Regression R5 & R6: `xsl:function` sees `<let>`s from schema, active phase, and all active
+// patterns, updated live as each `<let>` is evaluated in sequence without stale leftovers.
+#[test]
+fn xsl_function_globals_cover_active_patterns_and_live_let_evaluation() {
+    let doc = RoxmlDoc::parse("<r/>");
+    let fn_decl = format!(
+        r#"<ns prefix="f" uri="urn:f"/>
+        <xsl:function {XSL} name="f:g" as="xs:integer"><xsl:sequence select="$v"/></xsl:function>"#
+    );
+
+    // R5: pattern p1 declares v=7, pattern p2 calls f:g().
+    let s_r5 = parse(&format!(
+        r#"<schema xmlns="http://purl.oclc.org/dsdl/schematron" queryBinding="xslt2">
+            {fn_decl}
+            <pattern id="p1">
+                <let name="v" value="7"/>
+                <rule context="r"><assert test="true()">ok</assert></rule>
+            </pattern>
+            <pattern id="p2">
+                <rule context="r"><assert test="f:g() = 7">expected 7, got <value-of select="f:g()"/></assert></rule>
+            </pattern>
+        </schema>"#
+    ))
+    .unwrap();
+    assert!(evaluate(&s_r5, &doc).unwrap().is_empty());
+
+    // R6a: pattern `<let>` calling f:g() after an earlier `<let>` in the same pattern.
+    let s_r6a = parse(&format!(
+        r#"<schema xmlns="http://purl.oclc.org/dsdl/schematron" queryBinding="xslt2">
+            {fn_decl}
+            <pattern id="p1">
+                <let name="v" value="7"/>
+                <let name="w" value="f:g()"/>
+                <rule context="r"><assert test="$w = 7">expected 7, got <value-of select="$w"/></assert></rule>
+            </pattern>
+        </schema>"#
+    ))
+    .unwrap();
+    assert!(evaluate(&s_r6a, &doc).unwrap().is_empty());
+
+    // R6b: phase `<let>` calling f:g() referencing schema-wide v=3 (and shadowed phase v=4).
+    let s_r6b = parse(&format!(
+        r#"<schema xmlns="http://purl.oclc.org/dsdl/schematron" queryBinding="xslt2" defaultPhase="ph">
+            {fn_decl}
+            <let name="v" value="3"/>
+            <phase id="ph">
+                <let name="from_schema" value="f:g()"/>
+                <let name="v" value="4"/>
+                <let name="from_phase" value="f:g()"/>
+                <active pattern="p1"/>
+            </phase>
+            <pattern id="p1">
+                <rule context="r">
+                    <assert test="$from_schema = 3 and $from_phase = 4">got <value-of select="$from_schema"/>/<value-of select="$from_phase"/></assert>
+                </rule>
+            </pattern>
+        </schema>"#
+    ))
+    .unwrap();
+    assert!(evaluate(&s_r6b, &doc).unwrap().is_empty());
+
+    // R6c: pattern shadowing (p1 has v=1, p2 has v=2 and w=f:g()) must yield 2, never stale 1.
+    let s_r6c = parse(&format!(
+        r#"<schema xmlns="http://purl.oclc.org/dsdl/schematron" queryBinding="xslt2">
+            {fn_decl}
+            <pattern id="p1">
+                <let name="v" value="1"/>
+                <rule context="r"><assert test="f:g() = 1">p1 got <value-of select="f:g()"/></assert></rule>
+            </pattern>
+            <pattern id="p2">
+                <let name="v" value="2"/>
+                <let name="w" value="f:g()"/>
+                <rule context="r"><assert test="$w = 2 and f:g() = 2">p2 got <value-of select="$w"/>/<value-of select="f:g()"/></assert></rule>
+            </pattern>
+        </schema>"#
+    ))
+    .unwrap();
+    assert!(evaluate(&s_r6c, &doc).unwrap().is_empty());
+
+    // R6d: schema-wide `<let>` calling f:g() reading an earlier schema-wide `<let>`.
+    let s_r6d = parse(&format!(
+        r#"<schema xmlns="http://purl.oclc.org/dsdl/schematron" queryBinding="xslt2">
+            {fn_decl}
+            <let name="v" value="5"/>
+            <let name="w" value="f:g()"/>
+            <pattern id="p1">
+                <rule context="r"><assert test="$w = 5">expected 5, got <value-of select="$w"/></assert></rule>
+            </pattern>
+        </schema>"#
+    ))
+    .unwrap();
+    assert!(evaluate(&s_r6d, &doc).unwrap().is_empty());
+}
+
+// Regression R7: absolute contexts with top-level whitespace stay linear on 4000 nodes.
+#[test]
+fn absolute_context_with_whitespace_is_linear_on_4000_nodes() {
+    let xml = format!("<r>{}</r>", "<a/>".repeat(4000));
+    let doc = RoxmlDoc::parse(&xml);
+
+    for ctx in ["/r/a [true()]", "/r / a"] {
+        let s = parse(&format!(
+            r#"<schema xmlns="http://purl.oclc.org/dsdl/schematron" queryBinding="xslt2">
+                <pattern>
+                    <rule context="{ctx}">
+                        <assert test="true()">ok</assert>
+                    </rule>
+                </pattern>
+            </schema>"#
+        ))
+        .unwrap();
+        let start = std::time::Instant::now();
+        let trace = schematron_engine::evaluate_trace(&s, &doc).unwrap();
+        let elapsed = start.elapsed();
+        let fired = trace
+            .iter()
+            .filter(|e| matches!(e, schematron_engine::Event::FiredRule { .. }))
+            .count();
+        assert_eq!(fired, 4000, "{ctx}");
+        // Quadratic behavior took > 1s in release and > 15s in debug; linear finishes in ms.
+        assert!(
+            elapsed < std::time::Duration::from_secs(2),
+            "{ctx} took {elapsed:?} on 4000 nodes"
+        );
+    }
+}
+
+// Regression R10a: top-level `|` inside `if`/`for` must not be split out as a separate branch.
+#[test]
+fn context_if_else_union_does_not_split_else_branch() {
+    let doc = RoxmlDoc::parse("<r><a/><b/><c/></r>");
+    let s = parse(
+        r#"<schema xmlns="http://purl.oclc.org/dsdl/schematron" queryBinding="xslt2">
+            <pattern>
+                <rule context="if (true()) then a else b | c">
+                    <report test="true()"><name/></report>
+                </rule>
+            </pattern>
+        </schema>"#,
+    )
+    .unwrap();
+    let reports = evaluate(&s, &doc).unwrap();
+    let names: Vec<_> = reports.iter().map(|r| r.message.as_str()).collect();
+    assert_eq!(names, ["a"]);
+}

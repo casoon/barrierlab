@@ -19,21 +19,18 @@ impl TreeBuilder {
                     if namespace.as_deref() == Some(HTML_NAMESPACE) && name == &tag.name
             );
             if is_match {
-                self.with_option_pop_hook(|this| {
-                    this.open_elements
-                        .generate_implied_end_tags(&this.document, Some(tag.name.as_str()));
-                    // "If node is not the current node, then this is a
-                    // parse error."
-                    if this.open_elements.current_node() != Some(node) {
-                        this.error(ParseErrorKind::ImpliedEndTagWithUnclosedElements, position);
+                self.generate_implied_end_tags(Some(tag.name.as_str()));
+                // "If node is not the current node, then this is a
+                // parse error."
+                if self.open_elements.current_node() != Some(node) {
+                    self.error(ParseErrorKind::ImpliedEndTagWithUnclosedElements, position);
+                }
+                loop {
+                    let popped = self.pop_open_element();
+                    if popped == Some(node) {
+                        break;
                     }
-                    loop {
-                        let popped = this.open_elements.pop();
-                        if popped == Some(node) {
-                            break;
-                        }
-                    }
-                });
+                }
                 return;
             }
             if is_special(&self.document, node) {
@@ -73,7 +70,7 @@ impl TreeBuilder {
                     |entry| matches!(entry, FormattingEntry::Element(node) if *node == current),
                 );
             if is_subject && !is_active_formatting_element {
-                self.open_elements.pop();
+                self.pop_open_element();
                 return;
             }
         }
@@ -156,7 +153,7 @@ impl TreeBuilder {
                 // formattingElement, drop it from the active formatting
                 // elements list, and stop.
                 loop {
-                    let popped = self.open_elements.pop();
+                    let popped = self.pop_open_element();
                     if popped == Some(formatting_element) {
                         break;
                     }
@@ -243,8 +240,8 @@ impl TreeBuilder {
                 };
 
                 // Step 4.13.6
-                let node_tag = self.tag_token_for(node);
-                let new_node = self.create_element_for_token(&node_tag, HTML_NAMESPACE, None);
+                let mut node_tag = self.tag_token_for(node);
+                let new_node = self.create_element_for_token(&mut node_tag, HTML_NAMESPACE, None);
                 self.active_formatting_elements.entries[node_afe_index] =
                     FormattingEntry::Element(new_node);
                 let stack_index = self
@@ -306,9 +303,9 @@ impl TreeBuilder {
             }
 
             // Step 4.20
-            let formatting_element_tag = self.tag_token_for(formatting_element);
+            let mut formatting_element_tag = self.tag_token_for(formatting_element);
             let new_formatting_element =
-                self.create_element_for_token(&formatting_element_tag, HTML_NAMESPACE, None);
+                self.create_element_for_token(&mut formatting_element_tag, HTML_NAMESPACE, None);
 
             // Step 4.21
             let furthest_block_children: Vec<_> = self.document.children(furthest_block).collect();

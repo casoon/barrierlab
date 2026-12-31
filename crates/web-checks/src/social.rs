@@ -63,7 +63,10 @@ pub fn is_valid_twitter_card(value: &str) -> bool {
 /// relative `og:image`-Werte nicht gegen die Seite auf.
 pub fn is_absolute_url(value: &str) -> bool {
     let v = value.trim();
-    v.starts_with("https://") || v.starts_with("http://")
+    v.get(..8)
+        .is_some_and(|p| p.eq_ignore_ascii_case("https://"))
+        || v.get(..7)
+            .is_some_and(|p| p.eq_ignore_ascii_case("http://"))
 }
 
 #[cfg(test)]

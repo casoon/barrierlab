@@ -3,7 +3,11 @@ name = "relax-ng"
 version = "0.2.13"
 edition = "2024"
 rust-version = "1.88"
-description = "A pure-Rust RELAX NG schema parser and validator"
+description = "RELAX NG (.rnc and .rng) schema compiler and validator in safe Rust: tree validation and bounded-memory XML event streaming."
+readme = "README.md"
+homepage.workspace = true
+keywords = ["relaxng", "relax-ng", "xml", "schema", "validation"]
+categories = ["parser-implementations", "encoding", "web-programming"]
 license = "MIT"
 repository.workspace = true
 
@@ -18,3 +22,7 @@ serialize = []
 regex = "1"
 roxmltree = "0.21.1"
 unicode-ident = "1"
+
+[[bench]]
+name = "validate"
+harness = false

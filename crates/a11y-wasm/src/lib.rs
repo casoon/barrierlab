@@ -139,7 +139,16 @@ impl Scan {
         font_size_px: Vec<f32>,
         font_weight: Vec<u16>,
         flags: Vec<u8>,
-    ) {
+    ) -> Result<(), JsValue> {
+        rendering::check_rendering(
+            self.arena.len(),
+            &color,
+            &background,
+            &font_size_px,
+            &font_weight,
+            &flags,
+        )
+        .map_err(|msg| invalid("rendering", msg))?;
         self.rendering = Some(RenderingColumns {
             color,
             background,
@@ -147,6 +156,7 @@ impl Scan {
             font_weight,
             flags,
         });
+        Ok(())
     }
 
     /// Lässt den Regelbestand über der Arena laufen.
@@ -172,6 +182,14 @@ impl Scan {
         bounds: Vec<f32>,
     ) -> Result<(), JsValue> {
         rendering::check_layout(version, &flags).map_err(|msg| invalid("layout", msg))?;
+        let n = self.arena.len();
+        if flags.len() != n
+            || order.len() != n
+            || min_width_px.len() != n
+            || bounds.len() != n.saturating_mul(4)
+        {
+            return Err(invalid("layout", "column length mismatch".into()));
+        }
         self.layout = Some(LayoutColumns {
             flags,
             order,
@@ -294,7 +312,17 @@ impl Scan {
     /// Der Bericht, bevor er über die Grenze geht — auch ohne WASM prüfbar.
     fn report(&self) -> a11y_report::Report {
         match &self.rendering {
-            Some(spalten) => {
+            Some(spalten)
+                if rendering::check_rendering(
+                    self.arena.len(),
+                    &spalten.color,
+                    &spalten.background,
+                    &spalten.font_size_px,
+                    &spalten.font_weight,
+                    &spalten.flags,
+                )
+                .is_ok() =>
+            {
                 let mut host = RenderArena::new(&self.arena, spalten);
                 #[cfg(feature = "probes")]
                 {
@@ -307,7 +335,7 @@ impl Scan {
             }
             // Derselbe Host-Typ mit leeren Spalten: Über `SemanticArena` stünde
             // jede Regel ein zweites Mal im Artefakt.
-            None => {
+            _ => {
                 let leer = RenderingColumns::default();
                 a11y_rules::run_with_semantics(&RenderArena::new(&self.arena, &leer))
             }
@@ -574,6 +602,43 @@ mod tests {
                 .sum::<usize>()
         );
         assert_eq!(report.summary.pass, 0);
+    }
+
+    /// Regression #423: mismatched rendering column lengths on `Scan` must not
+    /// silently mark `contrast/text-insufficient` as passed.
+    #[test]
+    fn scan_mit_ungleichen_rendering_spalten_meldet_contrast_als_not_run() {
+        let arena = build(|b| {
+            b.open("html")
+                .attr("lang", "en")
+                .open("body")
+                .open("p")
+                .text("Low contrast")
+                .close()
+                .close()
+                .close();
+        });
+        let n = arena.len();
+        let scan = Scan {
+            arena,
+            rendering: Some(RenderingColumns {
+                color: vec![0x9999_99ff; 1],
+                background: vec![0xffff_ffff; n],
+                font_size_px: vec![16.0; n],
+                font_weight: vec![400; n],
+                flags: vec![4; n],
+            }),
+            layout: None,
+            #[cfg(feature = "probes")]
+            probes: ProbeColumns::default(),
+        };
+        let report = scan.report();
+        let contrast = report
+            .rule_runs
+            .iter()
+            .find(|r| r.rule_id == "contrast/text-insufficient")
+            .unwrap();
+        assert!(!contrast.did_run(), "{contrast:?}");
     }
 
     /// `withScopes` erreicht den Bericht: dieselbe ID zweimal ist ein Duplikat,

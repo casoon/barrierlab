@@ -146,6 +146,10 @@ impl Node {
         self.end
     }
 
+    pub(crate) fn set_end_position(&mut self, end: Option<Position>) {
+        self.end = end;
+    }
+
     fn new(kind: NodeKind, position: Option<Position>) -> Self {
         Node {
             kind,
@@ -223,17 +227,6 @@ impl Document {
     /// names an unrelated node. Only pass ids obtained from this document.
     pub fn node(&self, id: NodeId) -> &Node {
         &self.nodes[id.index()]
-    }
-
-    /// Records the end of the start tag on every element that was created
-    /// from the start tag token beginning at the given byte offset.
-    pub(crate) fn set_start_tag_ends(&mut self, ends: &[(usize, Position)]) {
-        let by_start: std::collections::HashMap<usize, Position> = ends.iter().copied().collect();
-        for node in &mut self.nodes {
-            if let (NodeKind::Element { .. }, Some(start)) = (&node.kind, node.position) {
-                node.end = by_start.get(&start.byte_offset).copied();
-            }
-        }
     }
 
     /// Mutable access to a node — used by `tree_builder` to append to an
@@ -373,6 +366,14 @@ impl Document {
         reference: Option<NodeId>,
         new_node: NodeId,
     ) {
+        if reference == Some(new_node) {
+            debug_assert_eq!(
+                self.node(new_node).parent,
+                Some(parent),
+                "insert_before's reference node must already be a child of parent"
+            );
+            return;
+        }
         self.remove(new_node);
         match reference {
             None => {
@@ -791,5 +792,40 @@ mod tests {
         assert_eq!(document.node(clone).position, None);
         // The original is untouched.
         assert_eq!(document.children(original).collect::<Vec<_>>(), vec![text]);
+    }
+
+    #[test]
+    fn insert_before_self_is_a_no_op() {
+        let mut document = Document::new();
+        let root = document.root();
+        let first = document.new_node(
+            NodeKind::Text {
+                content: "a".to_owned(),
+            },
+            None,
+        );
+        let second = document.new_node(
+            NodeKind::Text {
+                content: "b".to_owned(),
+            },
+            None,
+        );
+        let third = document.new_node(
+            NodeKind::Text {
+                content: "c".to_owned(),
+            },
+            None,
+        );
+        document.append_child(root, first);
+        document.append_child(root, second);
+        document.append_child(root, third);
+
+        document.insert_before(root, Some(second), second);
+
+        assert_eq!(
+            document.children(root).collect::<Vec<_>>(),
+            vec![first, second, third]
+        );
+        assert_eq!(document.parent(second), Some(root));
     }
 }

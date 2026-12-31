@@ -225,6 +225,12 @@ struct Leser {
     tiefe: u32,
 }
 
+/// CSS-Leerraum nach CSS Syntax Level 3 §4.2: Leerzeichen, Tab, Zeilenumbruch
+/// (`\n`, `\r`, `\x0C`), kein Unicode-NBSP (`\u{00A0}`).
+fn is_css_whitespace(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0C')
+}
+
 impl Leser {
     /// `None` jenseits von [`MAX_SCHACHTELUNG`].
     fn neu(text: &str, tiefe: u32) -> Option<Self> {
@@ -241,10 +247,21 @@ impl Leser {
 
     fn leer(&mut self) -> bool {
         let start = self.i;
-        while self.sieh().is_some_and(char::is_whitespace) {
+        while self.sieh().is_some_and(is_css_whitespace) {
             self.i += 1;
         }
         self.i > start
+    }
+
+    /// Ein einzelner CSS-Leerraum beendet eine Hex-Escape-Folge (CSS Syntax 3 §4.3.7).
+    fn schlucke_escape_leerraum(&mut self) {
+        if self.sieh().is_some_and(is_css_whitespace) {
+            if self.sieh() == Some('\r') && self.z.get(self.i + 1) == Some(&'\n') {
+                self.i += 2;
+            } else {
+                self.i += 1;
+            }
+        }
     }
 
     /// Ein Bezeichner, mit CSS-Escapes (`\\[`, `\\31 0`; CSS Syntax §4.3.7).
@@ -264,10 +281,7 @@ impl Leser {
                         }
                         let hex: String = self.z[start..self.i].iter().collect();
                         let cp = u32::from_str_radix(&hex, 16).ok()?;
-                        // Ein Leerzeichen beendet die Escape-Folge.
-                        if self.sieh().is_some_and(char::is_whitespace) {
-                            self.i += 1;
-                        }
+                        self.schlucke_escape_leerraum();
                         out.push(
                             char::from_u32(cp)
                                 .filter(|&c| c != '\0')
@@ -431,12 +445,52 @@ impl Leser {
         let wert = match self.sieh()? {
             q @ ('"' | '\'') => {
                 self.i += 1;
-                let start = self.i;
-                while self.sieh().is_some_and(|c| c != q) {
-                    self.i += 1;
+                let mut w = String::new();
+                let mut geschlossen = false;
+                while let Some(c) = self.sieh() {
+                    if c == q {
+                        self.i += 1;
+                        geschlossen = true;
+                        break;
+                    }
+                    if c == '\\' {
+                        self.i += 1;
+                        let esc = self.sieh()?;
+                        if matches!(esc, '\n' | '\r' | '\x0C') {
+                            if esc == '\r' && self.z.get(self.i + 1) == Some(&'\n') {
+                                self.i += 2;
+                            } else {
+                                self.i += 1;
+                            }
+                        } else if esc.is_ascii_hexdigit() {
+                            let start = self.i;
+                            while self.i - start < 6
+                                && self.sieh().is_some_and(|h| h.is_ascii_hexdigit())
+                            {
+                                self.i += 1;
+                            }
+                            let mut cp = 0u32;
+                            for &d in &self.z[start..self.i] {
+                                cp = cp * 16 + d.to_digit(16)?;
+                            }
+                            self.schlucke_escape_leerraum();
+                            w.push(
+                                char::from_u32(cp)
+                                    .filter(|&c| c != '\0')
+                                    .unwrap_or('\u{FFFD}'),
+                            );
+                        } else {
+                            w.push(esc);
+                            self.i += 1;
+                        }
+                    } else {
+                        w.push(c);
+                        self.i += 1;
+                    }
                 }
-                let w: String = self.z[start..self.i].iter().collect();
-                self.i += 1;
+                if !geschlossen {
+                    return None;
+                }
                 w
             }
             _ => self.name()?,
@@ -444,7 +498,13 @@ impl Leser {
         self.leer();
         let mut gross_klein_egal = false;
         if let Some(f) = self.sieh().filter(|c| c.is_alphabetic()) {
-            gross_klein_egal = f.eq_ignore_ascii_case(&'i');
+            if f.eq_ignore_ascii_case(&'i') {
+                gross_klein_egal = true;
+            } else if f.eq_ignore_ascii_case(&'s') {
+                gross_klein_egal = false;
+            } else {
+                return None;
+            }
             self.i += 1;
             self.leer();
         }
@@ -468,7 +528,8 @@ impl Leser {
             let start = self.i;
             // Klammern in Zeichenketten, Attributklammern und Escapes
             // schließen das Argument nicht.
-            let mut tiefe = 1;
+            let mut klammer = 1u32;
+            let mut eckig = 0u32;
             let mut anfuehrung = None;
             while let Some(c) = self.sieh() {
                 match (anfuehrung, c) {
@@ -476,11 +537,12 @@ impl Leser {
                     (Some(q), _) if c == q => anfuehrung = None,
                     (Some(_), _) => {}
                     (None, '"' | '\'') => anfuehrung = Some(c),
-                    (None, '(' | '[') => tiefe += 1,
-                    (None, ']') => tiefe -= 1,
-                    (None, ')') => {
-                        tiefe -= 1;
-                        if tiefe == 0 {
+                    (None, '[') => eckig += 1,
+                    (None, ']') => eckig = eckig.saturating_sub(1),
+                    (None, '(') if eckig == 0 => klammer += 1,
+                    (None, ')') if eckig == 0 => {
+                        klammer -= 1;
+                        if klammer == 0 {
                             break;
                         }
                     }
@@ -488,7 +550,10 @@ impl Leser {
                 }
                 self.i += 1;
             }
-            let arg: String = self.z[start..self.i.min(self.z.len())].iter().collect();
+            if klammer != 0 {
+                return None;
+            }
+            let arg: String = self.z[start..self.i].iter().collect();
             self.i += 1;
             Some(arg)
         } else {
@@ -541,25 +606,23 @@ fn nth_typ(a: i64, b: i64, letzter: bool) -> Einfach {
 
 /// `an+b` (CSS Syntax Level 3 §6): `odd`, `even`, `3`, `n`, `-n+3`, `2n + 1`.
 fn an_plus_b(text: &str) -> Option<(i64, i64)> {
-    let t: String = text
-        .to_ascii_lowercase()
-        .chars()
-        .filter(|c| !c.is_whitespace())
-        .collect();
-    match t.as_str() {
-        "odd" => return Some((2, 1)),
-        "even" => return Some((2, 0)),
-        _ => {}
+    let t = text.trim();
+    if t.eq_ignore_ascii_case("odd") {
+        return Some((2, 1));
+    }
+    if t.eq_ignore_ascii_case("even") {
+        return Some((2, 0));
     }
     let zahl = |z: &str| -> Option<i64> {
         let ziffern = z.strip_prefix(['+', '-']).unwrap_or(z);
-        (!ziffern.is_empty() && ziffern.chars().all(|c| c.is_ascii_digit()))
+        (!ziffern.is_empty() && ziffern.bytes().all(|c| c.is_ascii_digit()))
             .then(|| z.parse().ok())?
     };
-    let Some(n) = t.find('n') else {
-        return zahl(&t).map(|b| (0, b));
+    let Some(n) = t.bytes().position(|b| b == b'n' || b == b'N') else {
+        return zahl(t).map(|b| (0, b));
     };
-    let (vor, nach) = (&t[..n], &t[n + 1..]);
+    let (vor, nach) = (&t[..n], t[n + 1..].trim_start());
+    // Zwischen Faktor/Vorzeichen und `n` darf kein Leerraum stehen (`2 n` ist ungültig).
     let a = match vor {
         "" | "+" => 1,
         "-" => -1,
@@ -568,19 +631,74 @@ fn an_plus_b(text: &str) -> Option<(i64, i64)> {
     let b = if nach.is_empty() {
         0
     } else {
-        // Nach `n` muss ein Vorzeichen stehen.
-        nach.starts_with(['+', '-']).then_some(())?;
-        zahl(nach)?
+        let sign = nach.as_bytes()[0];
+        if sign != b'+' && sign != b'-' {
+            return None;
+        }
+        let digits = nach[1..].trim_start();
+        if digits.is_empty() || !digits.bytes().all(|c| c.is_ascii_digit()) {
+            return None;
+        }
+        let abs: i128 = digits.parse().ok()?;
+        let signed = if sign == b'-' { -abs } else { abs };
+        i64::try_from(signed).ok()?
     };
     Some((a, b))
+}
+
+/// Findet das Schlüsselwort `of` auf oberster Ebene von `:nth-child(… of S)`.
+fn split_nth_of(arg: &str) -> Option<(&str, &str)> {
+    let bytes = arg.as_bytes();
+    let mut klammer = 0u32;
+    let mut eckig = 0u32;
+    let mut anf: Option<u8> = None;
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == b'\\' {
+            i = (i + 2).min(bytes.len());
+            continue;
+        }
+        if let Some(q) = anf {
+            if b == q {
+                anf = None;
+            }
+            i += 1;
+            continue;
+        }
+        match b {
+            b'"' | b'\'' => anf = Some(b),
+            b'[' => eckig += 1,
+            b']' => eckig = eckig.saturating_sub(1),
+            b'(' if eckig == 0 => klammer += 1,
+            b')' if eckig == 0 => klammer = klammer.saturating_sub(1),
+            _ if klammer == 0
+                && eckig == 0
+                && i > 0
+                && bytes[i - 1].is_ascii_whitespace()
+                && bytes
+                    .get(i..i + 2)
+                    .is_some_and(|w| w.eq_ignore_ascii_case(b"of"))
+                && bytes.get(i + 2).is_some_and(|next| {
+                    next.is_ascii_whitespace() || matches!(next, b'.' | b'[' | b'#' | b':' | b'*')
+                }) =>
+            {
+                return Some((&arg[..i], arg[i + 2..].trim()));
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    None
 }
 
 /// Das Argument von `:nth-*()`; `of S` nur, wenn `von_tiefe` sagt, wie tief
 /// `S` steckt.
 fn nth(arg: &str, letzter: bool, typ: bool, von_tiefe: Option<u32>) -> Einfach {
-    let (formel, von) = match (arg.to_ascii_lowercase().find(" of "), von_tiefe) {
-        (Some(i), Some(tiefe)) => (&arg[..i], Some(liste(arg[i + 4..].trim(), tiefe))),
-        _ => (arg, None),
+    let (formel, von) = match (split_nth_of(arg), von_tiefe) {
+        (Some((f, rest)), Some(tiefe)) => (f, Some(liste(rest, tiefe))),
+        (Some(_), None) => return Einfach::Unbekannt,
+        (None, _) => (arg, None),
     };
     let Some((a, b)) = an_plus_b(formel) else {
         return Einfach::Unbekannt;
@@ -610,8 +728,12 @@ fn elementkinder<'a, N: Node<'a>>(n: N) -> impl Iterator<Item = N> + 'a {
     n.children().filter(|k| k.kind() == NodeKind::Element)
 }
 
+fn element_parent<'a, N: Node<'a>>(n: N) -> Option<N> {
+    n.parent().filter(|p| p.kind() == NodeKind::Element)
+}
+
 fn geschwister_davor<'a, N: Node<'a>>(n: N) -> Vec<N> {
-    let Some(p) = n.parent() else {
+    let Some(p) = element_parent(n) else {
         return Vec::new();
     };
     let mut davor = Vec::new();
@@ -622,6 +744,26 @@ fn geschwister_davor<'a, N: Node<'a>>(n: N) -> Vec<N> {
         davor.push(k);
     }
     davor
+}
+
+fn direktes_geschwister_davor<'a, N: Node<'a>>(n: N) -> Option<N> {
+    let p = element_parent(n)?;
+    let mut prev = None;
+    for k in elementkinder(p) {
+        if k.id() == n.id() {
+            return prev;
+        }
+        prev = Some(k);
+    }
+    None
+}
+
+fn contains_ignore_ascii_case(haystack: &str, needle: &str) -> bool {
+    let nb = needle.as_bytes();
+    haystack
+        .as_bytes()
+        .windows(nb.len())
+        .any(|w| w.eq_ignore_ascii_case(nb))
 }
 
 fn einfach<'a, N: Node<'a>>(n: N, e: &Einfach, m: Mode) -> Match {
@@ -641,31 +783,93 @@ fn einfach<'a, N: Node<'a>>(n: N, e: &Einfach, m: Mode) -> Match {
             let Some(ist) = n.attr(name) else {
                 return Match::No;
             };
-            let (ist, wert) = if *gross_klein_egal {
-                (ist.to_lowercase(), wert.to_lowercase())
-            } else {
-                (ist.to_string(), wert.clone())
-            };
+            let ci = *gross_klein_egal;
+            let ib = ist.as_bytes();
+            let wb = wert.as_bytes();
             ja(match op {
                 AttrOp::Da => true,
-                AttrOp::Gleich => ist == wert,
-                AttrOp::Wort => ist.split_ascii_whitespace().any(|w| w == wert),
-                AttrOp::Bindestrich => ist == wert || ist.starts_with(&format!("{wert}-")),
-                AttrOp::Anfang => !wert.is_empty() && ist.starts_with(&wert),
-                AttrOp::Ende => !wert.is_empty() && ist.ends_with(&wert),
-                AttrOp::Teil => !wert.is_empty() && ist.contains(&wert),
+                AttrOp::Gleich => {
+                    if ci {
+                        ist.eq_ignore_ascii_case(wert)
+                    } else {
+                        ist == wert
+                    }
+                }
+                AttrOp::Wort => {
+                    !wert.is_empty()
+                        && !wb.iter().any(u8::is_ascii_whitespace)
+                        && ist.split_ascii_whitespace().any(|w| {
+                            if ci {
+                                w.eq_ignore_ascii_case(wert)
+                            } else {
+                                w == wert
+                            }
+                        })
+                }
+                AttrOp::Bindestrich => {
+                    if ci {
+                        ist.eq_ignore_ascii_case(wert)
+                            || (ib.len() > wb.len()
+                                && ib[wb.len()] == b'-'
+                                && ib[..wb.len()].eq_ignore_ascii_case(wb))
+                    } else {
+                        ist == wert
+                            || (ib.len() > wb.len()
+                                && ib[wb.len()] == b'-'
+                                && ist.starts_with(wert.as_str()))
+                    }
+                }
+                AttrOp::Anfang => {
+                    !wb.is_empty()
+                        && ib.len() >= wb.len()
+                        && if ci {
+                            ib[..wb.len()].eq_ignore_ascii_case(wb)
+                        } else {
+                            ist.starts_with(wert.as_str())
+                        }
+                }
+                AttrOp::Ende => {
+                    !wb.is_empty()
+                        && ib.len() >= wb.len()
+                        && if ci {
+                            ib[ib.len() - wb.len()..].eq_ignore_ascii_case(wb)
+                        } else {
+                            ist.ends_with(wert.as_str())
+                        }
+                }
+                AttrOp::Teil => {
+                    !wb.is_empty()
+                        && if ci {
+                            contains_ignore_ascii_case(ist, wert)
+                        } else {
+                            ist.contains(wert.as_str())
+                        }
+                }
             })
         }
         Einfach::Nicht(l) => komplex_liste(n, l, m).nicht(),
         Einfach::Hat(l) => hat(n, l, m),
         Einfach::Eines(l) | Einfach::Wo(l) => komplex_liste(n, l, m),
-        Einfach::Wurzel => ja(n.parent().is_none_or(|p| p.kind() != NodeKind::Element)),
-        Einfach::ErstesKind => ja(geschwister_davor(n).is_empty()),
-        Einfach::LetztesKind => ja(n
-            .parent()
-            .and_then(|p| elementkinder(p).last())
-            .is_some_and(|l| l.id() == n.id())),
-        Einfach::EinzigesKind => ja(n.parent().is_some_and(|p| elementkinder(p).count() == 1)),
+        Einfach::Wurzel => ja(element_parent(n).is_none()),
+        // Selectors Level 4 §13.3: elternlose Elemente (wie `<html>`) gelten
+        // als einziges Element einer einelementigen Geschwisterliste (1 von 1).
+        Einfach::ErstesKind => ja(match n.parent() {
+            Some(p) => elementkinder(p)
+                .next()
+                .is_some_and(|first| first.id() == n.id()),
+            None => true,
+        }),
+        Einfach::LetztesKind => ja(match n.parent() {
+            Some(p) => elementkinder(p).last().is_some_and(|l| l.id() == n.id()),
+            None => true,
+        }),
+        Einfach::EinzigesKind => ja(match n.parent() {
+            Some(p) => {
+                let mut kids = elementkinder(p);
+                kids.next().is_some_and(|first| first.id() == n.id()) && kids.next().is_none()
+            }
+            None => true,
+        }),
         Einfach::OnlyOfType => nth_abgleich(n, 0, 1, false, true, None, m)
             .und(nth_abgleich(n, 0, 1, true, true, None, m)),
         Einfach::Leer => ja(n.children().all(|k| {
@@ -743,7 +947,8 @@ fn nth_abgleich<'a, N: Node<'a>>(
         if a == 0 {
             pos == b
         } else {
-            (pos - b) % a == 0 && (pos - b) / a >= 0
+            let diff = pos - b;
+            diff % a == 0 && diff / a >= 0
         }
     };
     let mut moegliche = ((sicher + 1)..=(sicher + unsicher + 1)).filter(|&p| trifft(p));
@@ -1021,52 +1226,92 @@ fn zustand<'a, N: Node<'a>>(n: N, z: &str, m: Mode) -> Match {
 /// `:has()`. Das linke Ende jedes relativen Selektors hängt mit seinem
 /// Kombinator am Bezugselement (Selectors 4 §4.5).
 fn hat<'a, N: Node<'a>>(n: N, l: &[(Kombinator, Komplex)], m: Mode) -> Match {
-    l.iter()
-        .map(|(k, kx)| {
-            let kandidaten: Vec<N> = match k {
-                Kombinator::Kind if kx.davor.is_empty() => elementkinder(n).collect(),
-                Kombinator::Kind | Kombinator::Nachfahre => descendants(n)
-                    .filter(|d| d.kind() == NodeKind::Element)
-                    .collect(),
-                Kombinator::Nachbar | Kombinator::Geschwister => {
-                    let folgende = n
-                        .parent()
-                        .into_iter()
-                        .flat_map(elementkinder)
-                        .skip_while(|c| c.id() != n.id())
-                        .skip(1);
-                    if !kx.davor.is_empty() {
-                        folgende
-                            .flat_map(self_and_descendants)
-                            .filter(|d| d.kind() == NodeKind::Element)
-                            .collect()
-                    } else if *k == Kombinator::Nachbar {
-                        folgende.take(1).collect()
-                    } else {
-                        folgende.collect()
+    let mut gesamt = Match::No;
+    for (k, kx) in l {
+        let anker = Some((*k, n.id()));
+        let mut zweig = Match::No;
+        let mut pruefe = |c: N| {
+            zweig = zweig.oder(komplex_ab(c, kx, anker, m));
+            zweig == Match::Yes
+        };
+        match k {
+            Kombinator::Kind if kx.davor.is_empty() => {
+                for c in elementkinder(n) {
+                    if pruefe(c) {
+                        return Match::Yes;
                     }
                 }
-            };
-            let anker = Some((*k, n.id()));
-            kandidaten
-                .into_iter()
-                .map(|c| komplex_ab(c, kx, anker, m))
-                .fold(Match::No, Match::oder)
-        })
-        .fold(Match::No, Match::oder)
+            }
+            Kombinator::Kind | Kombinator::Nachfahre => {
+                for c in descendants(n).filter(|d| d.kind() == NodeKind::Element) {
+                    if pruefe(c) {
+                        return Match::Yes;
+                    }
+                }
+            }
+            Kombinator::Nachbar | Kombinator::Geschwister => {
+                let folgende = element_parent(n)
+                    .into_iter()
+                    .flat_map(elementkinder)
+                    .skip_while(|c| c.id() != n.id())
+                    .skip(1);
+                if !kx.davor.is_empty() {
+                    for c in folgende
+                        .flat_map(self_and_descendants)
+                        .filter(|d| d.kind() == NodeKind::Element)
+                    {
+                        if pruefe(c) {
+                            return Match::Yes;
+                        }
+                    }
+                } else if *k == Kombinator::Nachbar {
+                    for c in folgende.take(1) {
+                        if pruefe(c) {
+                            return Match::Yes;
+                        }
+                    }
+                } else {
+                    for c in folgende {
+                        if pruefe(c) {
+                            return Match::Yes;
+                        }
+                    }
+                }
+            }
+        }
+        gesamt = gesamt.oder(zweig);
+    }
+    gesamt
 }
 
 fn zusammen<'a, N: Node<'a>>(n: N, z: &Zusammengesetzt, m: Mode) -> Match {
-    z.iter().fold(Match::Yes, |t, e| t.und(einfach(n, e, m)))
+    let mut acc = Match::Yes;
+    for e in z {
+        acc = acc.und(einfach(n, e, m));
+        if acc == Match::No {
+            return Match::No;
+        }
+    }
+    acc
 }
 
 /// Steht `n` in der Beziehung `k` zum Element `anker` links von ihm?
 fn verwandt<'a, N: Node<'a>>(n: N, k: Kombinator, anker: NodeId) -> bool {
     match k {
-        Kombinator::Kind => n.parent().is_some_and(|p| p.id() == anker),
+        Kombinator::Kind => element_parent(n).is_some_and(|p| p.id() == anker),
         Kombinator::Nachfahre => a11y_dom::ancestors(n).any(|p| p.id() == anker),
-        Kombinator::Nachbar => geschwister_davor(n).last().is_some_and(|g| g.id() == anker),
-        Kombinator::Geschwister => geschwister_davor(n).iter().any(|g| g.id() == anker),
+        Kombinator::Nachbar => direktes_geschwister_davor(n).is_some_and(|g| g.id() == anker),
+        Kombinator::Geschwister => element_parent(n).is_some_and(|p| {
+            for g in elementkinder(p) {
+                if g.id() == n.id() {
+                    return false;
+                }
+                if g.id() == anker {
+                    return true;
+                }
+            }
+            false
+        }),
     }
 }
 
@@ -1090,6 +1335,9 @@ fn kette<'a, N: Node<'a>>(
             *t = t.und(zusammen(*c, z, m));
         }
         naechste.retain(|(_, t)| *t != Match::No);
+        if naechste.is_empty() {
+            return Match::No;
+        }
         stand = naechste;
     }
     stand
@@ -1136,7 +1384,7 @@ fn links_davon<'a, N: Node<'a>>(stand: &[(N, Match)], k: Kombinator) -> Vec<(N, 
                     .all(merke);
             }
             Kombinator::Nachbar => {
-                if let Some(g) = geschwister_davor(n).pop() {
+                if let Some(g) = direktes_geschwister_davor(n) {
                     merke(g);
                 }
             }
@@ -1166,9 +1414,14 @@ fn komplex<'a, N: Node<'a>>(n: N, k: &Komplex, m: Mode) -> Match {
 }
 
 fn komplex_liste<'a, N: Node<'a>>(n: N, l: &[Komplex], m: Mode) -> Match {
-    l.iter()
-        .map(|k| komplex(n, k, m))
-        .fold(Match::No, Match::oder)
+    let mut acc = Match::No;
+    for k in l {
+        acc = acc.oder(komplex(n, k, m));
+        if acc == Match::Yes {
+            return Match::Yes;
+        }
+    }
+    acc
 }
 
 /// Spezifität nach Selectors Level 4 §17: (Ids, Klassen/Attribute/Pseudoklassen,
@@ -1291,6 +1544,18 @@ impl Selector {
     /// Ließ sich der Text lesen?
     pub fn is_valid(&self) -> bool {
         self.0.is_some()
+    }
+
+    /// Trifft der Selektor garantiert nie ein Dokument-Element (z. B. `:host`)?
+    pub(crate) fn is_never(&self) -> bool {
+        self.0.as_deref().is_some_and(|l| {
+            !l.is_empty()
+                && l.iter().all(|k| {
+                    k.subjekt
+                        .iter()
+                        .any(|e| matches!(e, Einfach::Nie | Einfach::PseudoElement))
+                })
+        })
     }
 
     /// Trifft die Liste dieses Element?

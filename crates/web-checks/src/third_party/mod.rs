@@ -192,16 +192,18 @@ pub(crate) fn split_url(url: &str) -> Option<(String, &str)> {
     let url = url.trim();
     let after_scheme = match url.find("://") {
         Some(i)
-            if url[..i]
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c)) =>
+            if i > 0
+                && url[..i]
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c)) =>
         {
             &url[i + 3..]
         }
         _ => url.strip_prefix("//")?,
     };
+    // WHATWG URL treats `\` like `/` as an authority delimiter in special schemes.
     let end = after_scheme
-        .find(['/', '?', '#'])
+        .find(['/', '\\', '?', '#'])
         .unwrap_or(after_scheme.len());
     let (authority, rest) = after_scheme.split_at(end);
     let rest = rest.split('#').next().unwrap_or("");

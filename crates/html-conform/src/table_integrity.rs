@@ -144,7 +144,7 @@ impl Checker {
             "tr" => table.start_row(),
             "tbody" | "thead" | "tfoot" => table.start_row_group(name, findings),
             "col" => table.start_col(clamp_span(attributes), location),
-            "colgroup" => table.start_col_group(clamp_span(attributes)),
+            "colgroup" => table.start_col_group(clamp_span(attributes), location),
             _ => {}
         }
     }
@@ -291,8 +291,13 @@ impl RowGroup {
         self.insertion_point = 0;
         self.next_old_cell = 0;
         self.row_had_cells = false;
-        self.cells_on_current_row = self.cells_in_effect.clone();
-        self.cells_on_current_row.sort_by_key(|cell| cell.left);
+        self.cells_on_current_row.clear();
+        for cell in &self.cells_in_effect {
+            let pos = self
+                .cells_on_current_row
+                .partition_point(|existing| existing.left <= cell.left);
+            self.cells_on_current_row.insert(pos, cell.clone());
+        }
     }
 
     /// `RowGroup.findInsertionPoint`.
@@ -496,6 +501,7 @@ struct Table {
     state: State,
     suppressed_starts: u32,
     pending_col_group_span: i64,
+    pending_col_group_location: Option<SourceLocation>,
     columns: Columns,
     group: Option<RowGroup>,
 }
@@ -506,6 +512,7 @@ impl Default for Table {
             state: State::default(),
             suppressed_starts: 0,
             pending_col_group_span: 0,
+            pending_col_group_location: None,
             columns: Columns::new(),
             group: None,
         }
@@ -659,7 +666,7 @@ impl Table {
         }
     }
 
-    fn start_col_group(&mut self, span: i64) {
+    fn start_col_group(&mut self, span: i64, location: Option<SourceLocation>) {
         if self.need_suppress_start() {
             return;
         }
@@ -668,10 +675,12 @@ impl Table {
                 self.columns.hard_width = true;
                 self.columns.column_count = 0;
                 self.pending_col_group_span = span;
+                self.pending_col_group_location = location;
                 self.state = State::InColgroup;
             }
             State::InTableColsSeen => {
                 self.pending_col_group_span = span;
+                self.pending_col_group_location = location;
                 self.state = State::InColgroup;
             }
             _ => self.suppressed_starts = 1,
@@ -683,6 +692,7 @@ impl Table {
             return;
         }
         if self.state == State::InColgroup {
+            let location = self.pending_col_group_location.take();
             if self.pending_col_group_span != 0 {
                 // A `colgroup` with no `col` children establishes its own
                 // columns; a negative pending span is vnu's marker for an
@@ -690,7 +700,7 @@ impl Table {
                 let right = self.columns.column_count + self.pending_col_group_span.abs();
                 self.columns.append(ColumnRange {
                     element: "colgroup",
-                    location: None,
+                    location,
                     left: self.columns.column_count,
                     right,
                 });
@@ -793,14 +803,21 @@ fn clamp_span(attributes: &[Attribute]) -> i64 {
 /// despite the comment above it in vnu's source). `None` on error, which
 /// stands in for vnu's `Integer.MIN_VALUE`.
 fn parse_integer(value: Option<&str>) -> Option<i32> {
-    let rest = value?.trim_start_matches([' ', '\t', '\n', '\r']);
-    let digits = rest.strip_prefix('-').unwrap_or(rest);
+    let rest = value?.trim_start_matches([' ', '\t', '\x0c', '\n', '\r']);
+    let (neg, digits) = match rest.strip_prefix('-') {
+        Some(d) => (true, d),
+        None => (false, rest),
+    };
     if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
     }
-    // `Integer.parseInt` throws on overflow, which vnu also maps to the
-    // error value.
-    rest.parse().ok()
+    match rest.parse::<i32>() {
+        Ok(n) => Some(n),
+        // Positive digit-only overflow clamps to `MAX_COLSPAN` / `MAX_ROWSPAN`
+        // downstream rather than falling back to the `-1` ("implied 1") sentinel.
+        Err(_) if !neg => Some(i32::MAX),
+        Err(_) => None,
+    }
 }
 
 /// `AttributeUtil.parseNonNegativeInteger`: -1 on error or a negative value.

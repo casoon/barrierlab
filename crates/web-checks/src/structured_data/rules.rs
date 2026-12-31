@@ -281,7 +281,74 @@ pub fn assess_node(
     {
         results.extend(assess_review_snippet_host(node_index, schema_type, content));
     }
+    if has_unresolved_reference(content) {
+        for result in &mut results {
+            reconcile_unresolved_references(content, result);
+        }
+    }
     results
+}
+
+fn has_unresolved_reference(value: &Value) -> bool {
+    match value {
+        Value::Array(items) => items.iter().any(has_unresolved_reference),
+        Value::Object(map) => {
+            map.get(super::parse::UNRESOLVED_BUDGET_KEY)
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+                || map.values().any(has_unresolved_reference)
+        }
+        _ => false,
+    }
+}
+
+fn requirement_hits_unresolved(content: &Value, requirement: &str) -> bool {
+    requirement.split('|').any(|branch| {
+        let trimmed = branch.trim();
+        let end = trimmed
+            .as_bytes()
+            .iter()
+            .position(|&b| matches!(b, b'.' | b'[' | b' ' | b'='))
+            .unwrap_or(trimmed.len());
+        content
+            .get(&trimmed[..end])
+            .is_some_and(has_unresolved_reference)
+    })
+}
+
+/// „Lief nicht" ist nicht „bestanden" — und auch kein Fehlalarm: berührt eine
+/// fehlende Pflicht- oder Empfehlungsangabe einen wegen des Budgets
+/// unaufgelösten `@id`-Verweis, lässt sich die Bewertung nicht abschließen
+/// (`NotEvaluated`).
+fn reconcile_unresolved_references(content: &Value, result: &mut SchemaRuleAssessment) {
+    if result.requirement_status == SchemaRequirementStatus::MissingRequiredProperties
+        && result
+            .missing_required
+            .iter()
+            .any(|req| requirement_hits_unresolved(content, req))
+    {
+        result.requirement_status = SchemaRequirementStatus::NotEvaluated;
+        result.missing_required.clear();
+        result.missing_recommended.clear();
+        result.quality_score = None;
+        return;
+    }
+    if result
+        .missing_recommended
+        .iter()
+        .any(|req| requirement_hits_unresolved(content, req))
+    {
+        if result.requirement_status == SchemaRequirementStatus::RecommendationsOnly {
+            result.requirement_status = SchemaRequirementStatus::NotEvaluated;
+            result.missing_recommended.clear();
+            result.quality_score = None;
+        } else {
+            result
+                .missing_recommended
+                .retain(|req| !requirement_hits_unresolved(content, req));
+            result.quality_score = None;
+        }
+    }
 }
 
 fn assess_profile(
@@ -1733,10 +1800,13 @@ fn collect_relative_urls(
     match value {
         Value::String(s) if expect_url => {
             let trimmed = s.trim();
-            if !trimmed.is_empty()
-                && !trimmed.starts_with("https://")
-                && !trimmed.starts_with("http://")
-            {
+            let b = trimmed.as_bytes();
+            let is_http = b
+                .get(..8)
+                .is_some_and(|p| p.eq_ignore_ascii_case(b"https://"))
+                || b.get(..7)
+                    .is_some_and(|p| p.eq_ignore_ascii_case(b"http://"));
+            if !trimmed.is_empty() && !is_http {
                 out.push((prefix.to_string(), trimmed.to_string()));
             }
         }

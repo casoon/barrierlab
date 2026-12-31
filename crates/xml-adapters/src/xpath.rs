@@ -3,6 +3,7 @@ use std::cmp::Ordering;
 use xpath_eval::{Document, ExpandedName, Node, NodeKind};
 
 use crate::Position;
+use crate::position::PosCursor;
 
 const XML_NAMESPACE: &str = "http://www.w3.org/XML/1998/namespace";
 
@@ -57,7 +58,8 @@ impl XmlDoc {
     /// for hosts that need other parsing options.
     pub fn from_roxmltree(document: &roxmltree::Document<'_>) -> Self {
         let mut nodes = vec![Data::new(NodeKind::Root, None)];
-        add_children(&mut nodes, 0, document.root());
+        let mut cursor = PosCursor::new(document.input_text());
+        add_children(&mut nodes, 0, document.root(), &mut cursor);
         XmlDoc(nodes)
     }
 }
@@ -139,6 +141,15 @@ impl<'a> Node<'a> for XmlNode<'a> {
         let d = self.data();
         match d.kind {
             NodeKind::Root | NodeKind::Element => {
+                if d.children.is_empty() {
+                    return f("");
+                }
+                if let [only] = d.children.as_slice() {
+                    let child = &(self.0).0[*only];
+                    if child.kind == NodeKind::Text {
+                        return f(child.text.as_deref().unwrap_or_default());
+                    }
+                }
                 let mut out = String::new();
                 collect_text(self.0, self.1, &mut out);
                 f(&out)
@@ -166,12 +177,19 @@ impl<'a> Node<'a> for XmlNode<'a> {
 }
 
 fn collect_text(doc: &XmlDoc, idx: usize, out: &mut String) {
-    for &c in &doc.0[idx].children {
-        let d = &doc.0[c];
-        match d.kind {
-            NodeKind::Text => out.push_str(d.text.as_deref().unwrap_or_default()),
-            NodeKind::Element => collect_text(doc, c, out),
-            _ => {}
+    let mut stack: Vec<std::slice::Iter<'_, usize>> = vec![doc.0[idx].children.iter()];
+    while let Some(iter) = stack.last_mut() {
+        if let Some(&c) = iter.next() {
+            let d = &doc.0[c];
+            match d.kind {
+                NodeKind::Text => out.push_str(d.text.as_deref().unwrap_or_default()),
+                NodeKind::Element if !d.children.is_empty() => {
+                    stack.push(d.children.iter());
+                }
+                _ => {}
+            }
+        } else {
+            stack.pop();
         }
     }
 }
@@ -198,8 +216,19 @@ fn push(
     nodes.len() - 1
 }
 
-fn add_children(nodes: &mut Vec<Data>, parent: usize, x: roxmltree::Node<'_, '_>) {
-    for c in x.children() {
+fn add_children<'a, 'input>(
+    nodes: &mut Vec<Data>,
+    root_parent: usize,
+    root_node: roxmltree::Node<'a, 'input>,
+    cursor: &mut PosCursor<'input>,
+) {
+    let mut stack: Vec<(usize, roxmltree::Children<'a, 'input>)> =
+        vec![(root_parent, root_node.children())];
+    while let Some(&mut (parent, ref mut iter)) = stack.last_mut() {
+        let Some(c) = iter.next() else {
+            stack.pop();
+            continue;
+        };
         match c.node_type() {
             roxmltree::NodeType::Element => {
                 let tag = c.tag_name();
@@ -210,7 +239,7 @@ fn add_children(nodes: &mut Vec<Data>, parent: usize, x: roxmltree::Node<'_, '_>
                     Some(name(tag.namespace(), tag.name())),
                     None,
                 );
-                nodes[idx].position = Some(Position::of(c));
+                nodes[idx].position = Some(cursor.advance_to(c.range().start));
                 nodes[parent].children.push(idx);
                 // XPath 1.0 §5.4: every element has the `xml` namespace
                 // node; roxmltree does not report it.
@@ -223,6 +252,11 @@ fn add_children(nodes: &mut Vec<Data>, parent: usize, x: roxmltree::Node<'_, '_>
                 );
                 nodes[idx].namespaces.push(i);
                 for n in c.namespaces() {
+                    // `xmlns=""` undeclares the default namespace rather than
+                    // creating a namespace node with an empty URI (XPath 1.0 §5.4).
+                    if n.uri().is_empty() {
+                        continue;
+                    }
                     let i = push(
                         nodes,
                         idx,
@@ -242,11 +276,21 @@ fn add_children(nodes: &mut Vec<Data>, parent: usize, x: roxmltree::Node<'_, '_>
                     );
                     nodes[idx].attributes.push(i);
                 }
-                add_children(nodes, idx, c);
+                stack.push((idx, c.children()));
             }
             roxmltree::NodeType::Text => {
-                let t = c.text().unwrap_or_default().to_owned();
-                let i = push(nodes, parent, NodeKind::Text, None, Some(t));
+                let t = c.text().unwrap_or_default();
+                if t.is_empty() {
+                    continue;
+                }
+                if let Some(&last_child) = nodes[parent].children.last()
+                    && nodes[last_child].kind == NodeKind::Text
+                    && let Some(existing) = nodes[last_child].text.as_mut()
+                {
+                    existing.push_str(t);
+                    continue;
+                }
+                let i = push(nodes, parent, NodeKind::Text, None, Some(t.to_owned()));
                 nodes[parent].children.push(i);
             }
             roxmltree::NodeType::Comment => {
@@ -267,5 +311,65 @@ fn add_children(nodes: &mut Vec<Data>, parent: usize, x: roxmltree::Node<'_, '_>
             }
             roxmltree::NodeType::Root => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use xpath_eval::{EvaluationContext, Value, evaluate, parse};
+
+    #[test]
+    fn default_namespace_undeclaration_and_empty_cdata_are_handled_per_xpath_data_model() {
+        let doc =
+            XmlDoc::parse(r#"<a xmlns="urn:outer"><b xmlns=""><![CDATA[]]></b></a>"#).unwrap();
+        let ctx = EvaluationContext::new(doc.root());
+        // `<b>` has only `xml` on its namespace axis, not an empty-URI default binding.
+        let ns_count = evaluate(&parse("count(/node()/b/namespace::*)").unwrap(), &ctx).unwrap();
+        assert_eq!(ns_count, Value::Number(1.0));
+        // Empty CDATA produces no empty text node.
+        let text_count = evaluate(&parse("count(//b/text())").unwrap(), &ctx).unwrap();
+        assert_eq!(text_count, Value::Number(0.0));
+    }
+
+    #[test]
+    fn deep_xml_tree_builds_and_reads_string_value_without_stack_overflow() {
+        // 1. Test `XmlDoc::parse` (`add_children`) within roxmltree's own recursion limit:
+        let depth = 128;
+        let mut xml = String::with_capacity(depth * 7 + 10);
+        for _ in 0..depth {
+            xml.push_str("<a>");
+        }
+        xml.push_str("leaf");
+        for _ in 0..depth {
+            xml.push_str("</a>");
+        }
+        let parsed = XmlDoc::parse(&xml).unwrap();
+        assert_eq!(parsed.root().string_value(), "leaf");
+
+        // 2. Test `collect_text` directly on a 10,000-deep `XmlDoc` arena (guaranteed no recursion!):
+        let arena_depth = 10_000;
+        let mut nodes = Vec::with_capacity(arena_depth + 2);
+        nodes.push(Data::new(NodeKind::Root, None));
+        for i in 0..arena_depth {
+            let idx = push(
+                &mut nodes,
+                i,
+                NodeKind::Element,
+                Some(name(None, "a")),
+                None,
+            );
+            nodes[i].children.push(idx);
+        }
+        let leaf = push(
+            &mut nodes,
+            arena_depth,
+            NodeKind::Text,
+            None,
+            Some("deep-leaf".to_owned()),
+        );
+        nodes[arena_depth].children.push(leaf);
+        let deep_doc = XmlDoc(nodes);
+        assert_eq!(deep_doc.root().string_value(), "deep-leaf");
     }
 }

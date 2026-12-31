@@ -140,34 +140,34 @@ impl TreeBuilder {
     /// tag").
     pub(super) fn create_element_for_token(
         &mut self,
-        tag: &TagToken,
+        tag: &mut TagToken,
         namespace: &str,
         position: Option<Position>,
     ) -> NodeId {
+        let raw_attributes = std::mem::take(&mut tag.attributes);
         let attributes = if namespace == HTML_NAMESPACE {
-            tag.attributes
-                .iter()
-                .cloned()
-                .map(Attribute::from)
-                .collect()
+            raw_attributes.into_iter().map(Attribute::from).collect()
         } else {
-            adjust_attributes_for_foreign_element(tag, namespace)
+            adjust_attributes_for_foreign_element(raw_attributes, namespace)
         };
         let element = self.document.new_node(
             NodeKind::Element {
-                name: tag.name.clone(),
+                name: std::mem::take(&mut tag.name),
                 namespace: Some(namespace.to_owned()),
                 attributes,
             },
             position,
         );
-        if namespace == HTML_NAMESPACE && tag.name == "template" {
+        if position.is_some() {
+            self.document
+                .node_mut(element)
+                .set_end_position(tag.end_position);
+        }
+        if namespace == HTML_NAMESPACE
+            && matches!(&self.document.node(element).kind, NodeKind::Element { name, .. } if name == "template")
+        {
             // Every `template` element gets its "template contents"
-            // fragment created alongside it (not deferred to whichever
-            // insertion-mode rule happens to insert content into it) —
-            // see `NodeKind::DocumentFragment`'s doc comment and
-            // `appropriate_place_for_inserting_a_node`'s redirect step,
-            // which is what actually routes real children here.
+            // fragment created alongside it.
             let content = self.document.new_node(NodeKind::DocumentFragment, None);
             self.document.append_child(element, content);
         }
@@ -210,7 +210,7 @@ impl TreeBuilder {
     /// far, but part of the algorithm's real signature).
     pub(super) fn insert_foreign_element(
         &mut self,
-        tag: &TagToken,
+        tag: &mut TagToken,
         namespace: &str,
         only_add_to_element_stack: bool,
         position: Option<Position>,
@@ -228,25 +228,17 @@ impl TreeBuilder {
     /// the HTML namespace, actually placing it in the tree.
     pub(super) fn insert_html_element(
         &mut self,
-        tag: &TagToken,
+        tag: &mut TagToken,
         position: Option<Position>,
     ) -> NodeId {
         self.insert_foreign_element(tag, HTML_NAMESPACE, false, position)
     }
 
     /// §13.2.6.2's "generic raw text element parsing algorithm"/"generic
-    /// RCDATA element parsing algorithm" — always invoked for a start tag
-    /// token (`<title>`/`<textarea>` → RCDATA, `<style>`/`<xmp>`/
-    /// `<iframe>`/`<noembed>`/`<noframes>` → RAWTEXT). This crate's
-    /// tree-builder never holds the tokenizer itself (kept decoupled —
-    /// tree_builder.rs only depends on tokenizer's plain data types
-    /// otherwise), so instead of switching it directly, this returns the
-    /// [`ExternalState`] the caller must feed to
-    /// [`Tokenizer::switch_to`](crate::tokenizer::Tokenizer::switch_to)
-    /// right after this returns.
+    /// RCDATA element parsing algorithm".
     pub(super) fn generic_text_element_parsing_algorithm(
         &mut self,
-        tag: &TagToken,
+        tag: &mut TagToken,
         kind: GenericTextElementKind,
         position: Option<Position>,
     ) -> (NodeId, ExternalState) {
@@ -262,9 +254,7 @@ impl TreeBuilder {
     }
 
     /// Rebuilds an equivalent `TagToken` from an already-inserted
-    /// element's current (immutable-once-parsed) name and attributes —
-    /// used by "reconstruct the active formatting elements" to recreate
-    /// a formatting element via [`insert_html_element`](Self::insert_html_element).
+    /// element's current (immutable-once-parsed) name and attributes.
     pub(super) fn tag_token_for(&self, node: NodeId) -> TagToken {
         let NodeKind::Element {
             name, attributes, ..
@@ -282,22 +272,27 @@ impl TreeBuilder {
                     value: attribute.value.clone(),
                 })
                 .collect(),
+            end_position: None,
         }
     }
 
     /// "Insert a character" (§13.2.6.1): appends to the last child if
-    /// it's already a text node, otherwise creates a new one. Also
-    /// implements the "insertion location is inside a Document node"
-    /// guard (character data is silently dropped there — the DOM never
-    /// allows Text children of the Document node).
+    /// it's already a text node, otherwise creates a new one.
     pub(super) fn insert_character(&mut self, c: char, position: Option<Position>) {
+        let mut buf = [0u8; 4];
+        self.insert_str(c.encode_utf8(&mut buf), position);
+    }
+
+    /// Bulk form of [`insert_character`](Self::insert_character) for
+    /// coalesced `TokenKind::Text` slices.
+    pub(super) fn insert_str(&mut self, s: &str, position: Option<Position>) {
+        if s.is_empty() {
+            return;
+        }
         let location = self.appropriate_place_for_inserting_a_node(None);
         if location.parent == self.document.root() {
             return;
         }
-        // "If there is a Text node immediately before insertionLocation" —
-        // that's the previous sibling of `before` (append case: `before`
-        // is None, so it's the parent's last child instead).
         let node_immediately_before = match location.before {
             Some(before) => self.document.prev_sibling(before),
             None => self.document.last_child(location.parent),
@@ -305,12 +300,12 @@ impl TreeBuilder {
         if let Some(node) = node_immediately_before
             && let NodeKind::Text { content } = &mut self.document.node_mut(node).kind
         {
-            content.push(c);
+            content.push_str(s);
             return;
         }
         let text = self.document.new_node(
             NodeKind::Text {
-                content: c.to_string(),
+                content: s.to_owned(),
             },
             position,
         );
@@ -461,10 +456,10 @@ impl TreeBuilder {
     /// formatting elements, insert an HTML element for the token,
     /// immediately pop it back off, acknowledge the token's self-closing
     /// flag, and mark the frameset-ok flag "not ok".
-    pub(super) fn insert_void_element(&mut self, tag: &TagToken, position: Option<Position>) {
+    pub(super) fn insert_void_element(&mut self, tag: &mut TagToken, position: Option<Position>) {
         self.reconstruct_the_active_formatting_elements();
         self.insert_html_element(tag, position);
-        self.open_elements.pop();
+        self.pop_open_element();
         self.acknowledge_self_closing_flag();
         self.frameset_ok = false;
     }

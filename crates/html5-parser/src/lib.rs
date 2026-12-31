@@ -8,6 +8,10 @@
 
 #![forbid(unsafe_code)]
 
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
+
 mod document;
 mod entities;
 mod tokenizer;
@@ -65,22 +69,52 @@ pub fn parse(input: &str) -> ParseResult {
     let mut tokenizer = Tokenizer::starting_at(text, input.len() - text.len());
     let mut tree_builder = TreeBuilder::new();
     while let Some(token) = tokenizer.next() {
-        if let Some(state) = tree_builder.process_token(&token.kind, token.position) {
+        if let Some(state) = tree_builder.process_token_owned(token.kind, token.position) {
             tokenizer.switch_to(state);
         }
         tokenizer.set_in_foreign_content(tree_builder.is_in_foreign_content());
     }
     tree_builder.stop_parsing();
-    let start_tag_ends = tokenizer.take_start_tag_ends();
     let mut errors = tokenizer.take_errors();
     errors.append(&mut tree_builder.take_errors());
-    // Stable, so two errors reported at the same position keep their
-    // relative order (tokenizer-first, matching the order the stages
-    // actually observe a given token).
-    errors.sort_by_key(|error| error.position.byte_offset);
-    let mut document = tree_builder.into_document();
-    document.set_start_tag_ends(&start_tag_ends);
+    // Stable O(n log n) merge sort so two errors reported at the same position
+    // keep their relative order (tokenizer-first) without pulling core's large
+    // generic driftsort machinery into WASM builds.
+    stable_sort_errors_by_offset(&mut errors);
+    let document = tree_builder.into_document();
     ParseResult { document, errors }
+}
+
+fn stable_sort_errors_by_offset(errors: &mut Vec<ParseError>) {
+    let n = errors.len();
+    if n <= 1 {
+        return;
+    }
+    let mut scratch = Vec::with_capacity(n);
+    let mut width = 1;
+    while width < n {
+        scratch.clear();
+        let mut start = 0;
+        while start < n {
+            let mid = (start + width).min(n);
+            let end = (mid + width).min(n);
+            let (mut l, mut r) = (start, mid);
+            while l < mid && r < end {
+                if errors[l].position.byte_offset <= errors[r].position.byte_offset {
+                    scratch.push(errors[l]);
+                    l += 1;
+                } else {
+                    scratch.push(errors[r]);
+                    r += 1;
+                }
+            }
+            scratch.extend_from_slice(&errors[l..mid]);
+            scratch.extend_from_slice(&errors[r..end]);
+            start = end;
+        }
+        std::mem::swap(errors, &mut scratch);
+        width *= 2;
+    }
 }
 
 #[cfg(test)]
@@ -178,8 +212,8 @@ mod tests {
             document.node(root_children[0]).kind,
             NodeKind::Doctype {
                 name: Some("html".to_owned()),
-                public_identifier: Some(String::new()),
-                system_identifier: Some(String::new()),
+                public_identifier: None,
+                system_identifier: None,
             }
         );
 
@@ -725,8 +759,8 @@ mod tests {
             document.node(root_children[0]).kind,
             NodeKind::Doctype {
                 name: Some("html".to_owned()),
-                public_identifier: Some(String::new()),
-                system_identifier: Some(String::new()),
+                public_identifier: None,
+                system_identifier: None,
             }
         );
         let html = root_children[1];

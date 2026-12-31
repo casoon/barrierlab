@@ -1,63 +1,73 @@
 # schematron-engine
 
-A pure-Rust implementation of [ISO Schematron](https://www.iso.org/standard/74240.html)
-— parses a Schematron `.sch` schema (`pattern`/`rule`/`assert`/`report`
-structure) and evaluates it against a document, producing structured
-assertion results (which rules fired, passed, or failed, with their
-messages).
+Validates XML against [ISO Schematron](https://www.iso.org/standard/74240.html)
+rules (ISO/IEC 19757-3) in safe Rust (`#![forbid(unsafe_code)]`), without Java
+and without an XSLT processor, and writes the result as findings or as SVRL.
+
+It runs the published rule sets for European e-invoices: EN 16931 (UBL and CII),
+Peppol BIS Billing 3.0, and XRechnung 3.0 (UBL and CII).
+[What was run and what came out](https://casoon.github.io/barrierlab/docs/packages/schematron-engine/).
+It has been checked on example invoices per rule set, not on the full official
+test suites. Parsed XPath 1.0/2.0 expressions and rule contexts are cached
+lazily on `Schema`, so validating batches of documents reuses the compiled
+expression pool across `evaluate` calls.
 
 Generic and standalone — not tied to HTML, XML parsing, or any specific
-document type. Callers provide their own parsed document via a trait; XPath
-`test="..."` expressions are evaluated using
-[`xpath-eval`](https://github.com/casoon/barrierlab/tree/main/crates/xpath-eval), a separate crate, so
-that XPath evaluation stays independently reusable outside of Schematron.
-
-## Scope and the name "engine"
-
-Two-stage goal, deliberately in that order:
-
-1. **First:** implement the subset of ISO Schematron that `html-conform`
-   actually needs for its assertion layer — enough `pattern`/`rule`/
-   `assert`/`report` handling to run its rule set, nothing speculative.
-2. **Then:** full ISO Schematron conformance — `phase` selection, `<let>`
-   variable bindings, `<value-of>` message interpolation, abstract
-   patterns/`extends`, diagnostics. (Rule conflict resolution — "first
-   matching rule per pattern wins" — is not a stage-1 placeholder awaiting
-   a `priority` attribute; checked against the ISO grammar, `rule` has no
-   such attribute, so that behavior already is stage 2's final semantics.)
-
-## Status
-
-Both stages are complete: schema parsing, evaluation against a document,
-`<let>` variable bindings, `phase` selection, `<value-of>` message
-interpolation, abstract patterns/`extends`, and diagnostics, plus
-referential-integrity checking (duplicate/unknown ids) and hardened
-structural validation on top — see "Support matrix" below for exactly
-what's covered and what's explicitly out of scope.
+document type. Callers provide their own parsed document via `xpath_eval::Document`/`Node`
+(to validate XML text, add [`xml-adapters`](https://crates.io/crates/xml-adapters)); XPath
+expressions are evaluated using
+[`xpath-eval`](https://github.com/casoon/barrierlab/tree/main/crates/xpath-eval).
 
 ## Usage
+
+Using [`xml-adapters`](https://crates.io/crates/xml-adapters) to validate XML text:
+
+```rust,ignore
+use schematron_engine::{evaluate, parse};
+use xml_adapters::XmlDoc;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let schema = parse(
+        r#"<schema xmlns="http://purl.oclc.org/dsdl/schematron" queryBinding="xslt2">
+            <pattern>
+                <rule context="line">
+                    <assert id="R1" test="xs:decimal(@net) ge 0">net amount must not be negative</assert>
+                </rule>
+            </pattern>
+        </schema>"#,
+    )?;
+    let invoice = XmlDoc::parse(r#"<invoice><line net="10.00"/><line net="-1.00"/></invoice>"#)?;
+
+    let reports = evaluate(&schema, &invoice)?;
+    assert_eq!(reports.len(), 1);
+    println!("{}", reports[0].message);
+    Ok(())
+}
+```
+
+Or generically over any custom `xpath_eval::Document` implementation:
 
 ```rust
 use schematron_engine::{evaluate, parse};
 use xpath_eval::Document;
 
-# fn example<D: Document>(document: &D) -> Result<(), Box<dyn std::error::Error>> {
-let schema = parse(
-    r#"<schema xmlns="http://purl.oclc.org/dsdl/schematron">
-        <pattern>
-            <rule context="item">
-                <assert test="@id">item must have an id attribute</assert>
-            </rule>
-        </pattern>
-    </schema>"#,
-)?;
+fn validate<D: Document>(document: &D) -> Result<(), Box<dyn std::error::Error>> {
+    let schema = parse(
+        r#"<schema xmlns="http://purl.oclc.org/dsdl/schematron">
+            <pattern>
+                <rule context="item">
+                    <assert test="@id">item must have an id attribute</assert>
+                </rule>
+            </pattern>
+        </schema>"#,
+    )?;
 
-let reports = evaluate(&schema, document)?;
-for report in &reports {
-    println!("{:?}: {}", report.kind, report.message);
+    let reports = evaluate(&schema, document)?;
+    for report in &reports {
+        println!("{:?}: {}", report.kind, report.message);
+    }
+    Ok(())
 }
-# Ok(())
-# }
 ```
 
 This crate never parses XML itself — `document` above is anything
@@ -81,10 +91,8 @@ resolves to.
 
 ## Support matrix
 
-Both ISO Schematron stages this crate set out to implement (see "Scope and
-the name..." above) are complete. What's explicitly **not** supported, and
-what happens when a schema uses it anyway — surfaced as an error rather
-than silently doing the wrong thing:
+What is supported, and what is explicitly **not** supported — surfaced as an
+error rather than silently doing the wrong thing:
 
 | Construct | Behavior |
 |---|---|

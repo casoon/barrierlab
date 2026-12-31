@@ -7,6 +7,13 @@ Accessibility rules, generic over the document model from
 One rule set, several surfaces: build time, CI/crawl and the live page — with
 identical rule IDs and identical JSON.
 
+> **Looking to audit HTML strings or a live browser page out of the box?** Use
+> [`a11y-static`](https://crates.io/crates/a11y-static) (HTML + CSS text in,
+> `Report` out — parser, `accname` and `style-cascade` pre-wired) or
+> [`@casoon/a11y-wasm`](https://www.npmjs.com/package/@casoon/a11y-wasm) /
+> [`a11y-wasm`](https://crates.io/crates/a11y-wasm) inside the browser. Depend on
+> `a11y-rules` directly when integrating your own custom DOM or accessibility tree.
+
 ## "Did not run" is not "passed"
 
 `run` runs with what the host provides and records for every rule whether it

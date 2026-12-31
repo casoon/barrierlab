@@ -18,6 +18,10 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
+
 use std::ops::Range;
 
 /// Numeric type flag, as used by [`Token::Number`] and
@@ -123,110 +127,142 @@ pub enum Token {
     Eof,
 }
 
-/// Preprocesses the input stream per spec §3.3 ("Preprocessing the
-/// input stream"):
+/// Decodes one preprocessed code point (spec §3.3) starting at `pos` in
+/// `input`, returning the code point and the number of raw UTF-8 bytes it
+/// occupies in `input`:
 ///
-/// - CR, FF, and CRLF are normalized to a single LF.
-/// - U+0000 NULL is replaced with U+FFFD REPLACEMENT CHARACTER.
+/// - CR, FF, and CRLF are normalized to a single LF (`\r\n` spans 2 bytes).
+/// - U+0000 NULL is replaced with U+FFFD REPLACEMENT CHARACTER (1 byte).
 ///
-/// The spec also requires replacing lone surrogates with U+FFFD, but
-/// that step is a no-op here: `input` is a Rust `&str`, which is
-/// guaranteed to be valid UTF-8, and surrogate code points cannot
-/// occur in valid UTF-8. There is no surrogate case to handle.
-fn preprocess(input: &str) -> String {
-    let mut out = String::with_capacity(input.len());
-    let mut chars = input.chars().peekable();
-    while let Some(c) = chars.next() {
-        match c {
-            '\r' => {
-                if chars.peek() == Some(&'\n') {
-                    chars.next();
+/// Lone surrogates cannot occur in a valid Rust `&str`.
+#[inline]
+fn preprocessed_at(input: &str, bytes: &[u8], pos: usize) -> Option<(char, usize)> {
+    let &b = bytes.get(pos)?;
+    if b < 0x80 {
+        let (c, len) = match b {
+            b'\r' => {
+                if bytes.get(pos + 1) == Some(&b'\n') {
+                    ('\n', 2)
+                } else {
+                    ('\n', 1)
                 }
-                out.push('\n');
             }
-            '\u{000C}' => out.push('\n'),
-            '\u{0000}' => out.push('\u{FFFD}'),
-            other => out.push(other),
-        }
+            0x0C => ('\n', 1),
+            0x00 => ('\u{FFFD}', 1),
+            other => (other as char, 1),
+        };
+        Some((c, len))
+    } else {
+        let c = input[pos..].chars().next()?;
+        Some((c, c.len_utf8()))
     }
-    out
 }
 
 /// Spec §4.2: "letter" is an uppercase or lowercase ASCII letter.
+#[inline]
 fn is_letter(c: char) -> bool {
     c.is_ascii_alphabetic()
 }
 
 /// Spec §4.2: "non-ASCII code point" is any code point >= U+0080.
+#[inline]
 fn is_non_ascii(c: char) -> bool {
     !c.is_ascii()
 }
 
 /// Spec §4.2: "ident-start code point".
+#[inline]
 fn is_ident_start(c: char) -> bool {
     is_letter(c) || is_non_ascii(c) || c == '_'
 }
 
 /// Spec §4.2: "ident code point".
+#[inline]
 fn is_ident_code_point(c: char) -> bool {
     is_ident_start(c) || c.is_ascii_digit() || c == '-'
 }
 
 /// Spec §4.2: "non-printable code point".
+#[inline]
 fn is_non_printable(c: char) -> bool {
     matches!(c, '\u{0000}'..='\u{0008}' | '\u{000B}' | '\u{000E}'..='\u{001F}' | '\u{007F}')
 }
 
-/// Spec §4.2: "whitespace" (newline, tab, or space; CR/FF have already
-/// been normalized away by [`preprocess`]).
+/// Spec §4.2: "whitespace" (newline, tab, or space; CR/FF are normalized
+/// on the fly by [`preprocessed_at`]).
+#[inline]
 fn is_whitespace(c: char) -> bool {
     matches!(c, '\n' | '\t' | ' ')
 }
 
+#[inline]
+fn is_raw_whitespace_byte(b: u8) -> bool {
+    matches!(b, b' ' | b'\t' | b'\n' | b'\r' | 0x0C)
+}
+
+#[inline]
 fn is_surrogate(value: u32) -> bool {
     (0xD800..=0xDFFF).contains(&value)
 }
 
-/// A tokenizer over a preprocessed input stream, per spec §4.3.
-///
-/// Implements [`Iterator`], yielding tokens in order and ending with a
-/// single [`Token::Eof`], after which it yields `None`.
-pub struct Tokenizer {
-    input: Vec<char>,
+/// Zero-copy tokenizer over a borrowed `&str`, decoding spec §3.3
+/// preprocessing on the fly while tracking raw byte offsets in `input`.
+struct BorrowedTokenizer<'a> {
+    input: &'a str,
+    bytes: &'a [u8],
     pos: usize,
     done: bool,
 }
 
-impl Tokenizer {
-    /// Creates a tokenizer over `input`, applying the spec §3.3
-    /// preprocessing step (newline normalization, NULL replacement) up
-    /// front.
-    pub fn new(input: &str) -> Self {
+impl<'a> BorrowedTokenizer<'a> {
+    #[inline]
+    fn new(input: &'a str) -> Self {
         Self {
-            input: preprocess(input).chars().collect(),
+            input,
+            bytes: input.as_bytes(),
             pos: 0,
             done: false,
         }
     }
 
-    fn peek_n(&self, n: usize) -> Option<char> {
-        self.input.get(self.pos + n).copied()
+    #[inline]
+    fn peek(&self) -> Option<char> {
+        preprocessed_at(self.input, self.bytes, self.pos).map(|(c, _)| c)
     }
 
-    fn peek(&self) -> Option<char> {
-        self.peek_n(0)
+    #[inline]
+    fn peek_n(&self, n: usize) -> Option<char> {
+        let mut idx = self.pos;
+        for _ in 0..n {
+            let (_, len) = preprocessed_at(self.input, self.bytes, idx)?;
+            idx += len;
+        }
+        preprocessed_at(self.input, self.bytes, idx).map(|(c, _)| c)
+    }
+
+    #[inline]
+    fn bump(&mut self) {
+        if let Some((_, len)) = preprocessed_at(self.input, self.bytes, self.pos) {
+            self.pos += len;
+        }
     }
 
     /// Consumes as much whitespace as possible. Shared substep of several
     /// spec algorithms (not itself a named spec algorithm).
+    #[inline]
     fn skip_whitespace(&mut self) {
-        while matches!(self.peek(), Some(w) if is_whitespace(w)) {
-            self.pos += 1;
+        while let Some(&b) = self.bytes.get(self.pos) {
+            if is_raw_whitespace_byte(b) {
+                self.pos += 1;
+            } else {
+                break;
+            }
         }
     }
 
     /// Spec §4.3.8: "Check if two code points are a valid escape",
     /// applied to the two code points starting at `offset`.
+    #[inline]
     fn is_valid_escape_at(&self, offset: usize) -> bool {
         match self.peek_n(offset) {
             Some('\\') => !matches!(self.peek_n(offset + 1), Some('\n')),
@@ -236,6 +272,7 @@ impl Tokenizer {
 
     /// Spec §4.3.9: "Check if three code points would start an ident
     /// sequence", applied starting at `offset`.
+    #[inline]
     fn starts_ident_sequence(&self, offset: usize) -> bool {
         match self.peek_n(offset) {
             Some('-') => match self.peek_n(offset + 1) {
@@ -250,6 +287,7 @@ impl Tokenizer {
 
     /// Spec §4.3.10: "Check if three code points would start a
     /// number", applied starting at `offset`.
+    #[inline]
     fn starts_number(&self, offset: usize) -> bool {
         match self.peek_n(offset) {
             Some('+') | Some('-') => match self.peek_n(offset + 1) {
@@ -264,17 +302,19 @@ impl Tokenizer {
     }
 
     /// Spec §4.3.2: "Consume comments". Comments produce no token.
+    #[inline]
     fn consume_comments(&mut self) {
-        while self.peek() == Some('/') && self.peek_n(1) == Some('*') {
+        while self.bytes.get(self.pos) == Some(&b'/') && self.bytes.get(self.pos + 1) == Some(&b'*')
+        {
             self.pos += 2;
             loop {
-                match self.peek() {
+                match self.bytes.get(self.pos) {
                     None => return, // parse error: EOF inside comment
-                    Some('*') if self.peek_n(1) == Some('/') => {
+                    Some(&b'*') if self.bytes.get(self.pos + 1) == Some(&b'/') => {
                         self.pos += 2;
                         break;
                     }
-                    _ => self.pos += 1,
+                    Some(_) => self.pos += 1,
                 }
             }
         }
@@ -285,22 +325,20 @@ impl Tokenizer {
     fn consume_escaped_code_point(&mut self) -> char {
         match self.peek() {
             Some(c) if c.is_ascii_hexdigit() => {
-                let mut hex = String::new();
-                hex.push(c);
+                let mut value = c.to_digit(16).unwrap_or(0);
                 self.pos += 1;
                 for _ in 0..5 {
-                    match self.peek() {
-                        Some(h) if h.is_ascii_hexdigit() => {
-                            hex.push(h);
+                    match self.bytes.get(self.pos) {
+                        Some(&b) if b.is_ascii_hexdigit() => {
+                            value = value * 16 + (b as char).to_digit(16).unwrap_or(0);
                             self.pos += 1;
                         }
                         _ => break,
                     }
                 }
                 if matches!(self.peek(), Some(w) if is_whitespace(w)) {
-                    self.pos += 1;
+                    self.bump();
                 }
-                let value = u32::from_str_radix(&hex, 16).unwrap_or(0);
                 if value == 0 || is_surrogate(value) || value > 0x10FFFF {
                     '\u{FFFD}'
                 } else {
@@ -308,7 +346,7 @@ impl Tokenizer {
                 }
             }
             Some(c) => {
-                self.pos += 1;
+                self.bump();
                 c
             }
             None => '\u{FFFD}', // parse error: EOF
@@ -317,12 +355,34 @@ impl Tokenizer {
 
     /// Spec §4.3.11: "Consume an ident sequence".
     fn consume_ident_sequence(&mut self) -> String {
-        let mut result = String::new();
+        let start = self.pos;
+        while let Some(&b) = self.bytes.get(self.pos) {
+            if b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b >= 0x80 {
+                self.pos += 1;
+            } else {
+                break;
+            }
+        }
+        if !matches!(self.bytes.get(self.pos), Some(0x00 | b'\\')) {
+            return self.input[start..self.pos].to_owned();
+        }
+        let mut result = self.input[start..self.pos].to_owned();
         loop {
+            let seg_start = self.pos;
+            while let Some(&b) = self.bytes.get(self.pos) {
+                if b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b >= 0x80 {
+                    self.pos += 1;
+                } else {
+                    break;
+                }
+            }
+            if self.pos > seg_start {
+                result.push_str(&self.input[seg_start..self.pos]);
+            }
             match self.peek() {
                 Some(c) if is_ident_code_point(c) => {
                     result.push(c);
-                    self.pos += 1;
+                    self.bump();
                 }
                 Some('\\') if self.is_valid_escape_at(0) => {
                     self.pos += 1;
@@ -335,56 +395,43 @@ impl Tokenizer {
         result
     }
 
-    /// Spec §4.3.12: "Consume a number". Returns the (grammar-exact)
-    /// representation string together with its type flag.
-    ///
-    /// The representation is parsed with `str::parse::<f64>`, which
-    /// implements the same sign/integer/fraction/exponent semantics
-    /// as spec §4.3.13 ("Convert a string to a number") for any
-    /// string this algorithm can produce.
+    /// Spec §4.3.12: "Consume a number". Slices the raw ASCII number
+    /// representation directly from `self.input` without intermediate
+    /// `String` allocation.
     fn consume_number(&mut self) -> (f64, NumericType) {
-        let mut repr = String::new();
+        let start = self.pos;
         let mut type_flag = NumericType::Integer;
 
-        if matches!(self.peek(), Some('+') | Some('-')) {
-            repr.push(self.peek().unwrap());
+        if matches!(self.bytes.get(self.pos), Some(b'+' | b'-')) {
             self.pos += 1;
         }
-        while matches!(self.peek(), Some(c) if c.is_ascii_digit()) {
-            repr.push(self.peek().unwrap());
+        while matches!(self.bytes.get(self.pos), Some(b) if b.is_ascii_digit()) {
             self.pos += 1;
         }
-        if self.peek() == Some('.') && matches!(self.peek_n(1), Some(c) if c.is_ascii_digit()) {
-            repr.push('.');
-            self.pos += 1;
+        if self.bytes.get(self.pos) == Some(&b'.')
+            && matches!(self.bytes.get(self.pos + 1), Some(b) if b.is_ascii_digit())
+        {
+            self.pos += 2;
             type_flag = NumericType::Number;
-            while matches!(self.peek(), Some(c) if c.is_ascii_digit()) {
-                repr.push(self.peek().unwrap());
+            while matches!(self.bytes.get(self.pos), Some(b) if b.is_ascii_digit()) {
                 self.pos += 1;
             }
         }
-        if matches!(self.peek(), Some('e') | Some('E')) {
-            let has_sign = matches!(self.peek_n(1), Some('+') | Some('-'));
+        if matches!(self.bytes.get(self.pos), Some(b'e' | b'E')) {
+            let has_sign = matches!(self.bytes.get(self.pos + 1), Some(b'+' | b'-'));
             let digit_offset = if has_sign { 2 } else { 1 };
-            if matches!(self.peek_n(digit_offset), Some(c) if c.is_ascii_digit()) {
-                repr.push(self.peek().unwrap());
-                self.pos += 1;
-                if has_sign {
-                    repr.push(self.peek().unwrap());
-                    self.pos += 1;
-                }
+            if matches!(self.bytes.get(self.pos + digit_offset), Some(b) if b.is_ascii_digit()) {
+                self.pos += digit_offset + 1;
                 type_flag = NumericType::Number;
-                while matches!(self.peek(), Some(c) if c.is_ascii_digit()) {
-                    repr.push(self.peek().unwrap());
+                while matches!(self.bytes.get(self.pos), Some(b) if b.is_ascii_digit()) {
                     self.pos += 1;
                 }
             }
         }
 
-        // `repr` is only reached via `starts_number`, which guarantees
-        // a syntactically valid CSS number literal, so this always
-        // parses.
-        let value = repr
+        // Only reached via `starts_number`, which guarantees a syntactically
+        // valid ASCII CSS number literal.
+        let value = self.input[start..self.pos]
             .parse::<f64>()
             .expect("consume_number produced a valid number literal");
         (value, type_flag)
@@ -400,7 +447,7 @@ impl Tokenizer {
                 type_flag,
                 unit,
             }
-        } else if self.peek() == Some('%') {
+        } else if self.bytes.get(self.pos) == Some(&b'%') {
             self.pos += 1;
             Token::Percentage { value }
         } else {
@@ -422,7 +469,7 @@ impl Tokenizer {
                     self.pos += 1;
                     self.consume_escaped_code_point();
                 }
-                _ => self.pos += 1,
+                _ => self.bump(),
             }
         }
     }
@@ -459,7 +506,7 @@ impl Tokenizer {
                     return Token::BadUrl;
                 }
                 Some(c) if is_non_printable(c) => {
-                    self.pos += 1; // parse error
+                    self.bump(); // parse error
                     self.consume_bad_url_remnants();
                     return Token::BadUrl;
                 }
@@ -476,7 +523,7 @@ impl Tokenizer {
                 }
                 Some(c) => {
                     value.push(c);
-                    self.pos += 1;
+                    self.bump();
                 }
             }
         }
@@ -485,12 +532,12 @@ impl Tokenizer {
     /// Spec §4.3.4: "Consume an ident-like token".
     fn consume_ident_like_token(&mut self) -> Token {
         let s = self.consume_ident_sequence();
-        if s.eq_ignore_ascii_case("url") && self.peek() == Some('(') {
+        if s.eq_ignore_ascii_case("url") && self.bytes.get(self.pos) == Some(&b'(') {
             self.pos += 1;
             while matches!(self.peek(), Some(a) if is_whitespace(a))
                 && matches!(self.peek_n(1), Some(b) if is_whitespace(b))
             {
-                self.pos += 1;
+                self.bump();
             }
             let starts_quoted = matches!(self.peek(), Some('"') | Some('\''))
                 || (matches!(self.peek(), Some(a) if is_whitespace(a))
@@ -500,7 +547,7 @@ impl Tokenizer {
             } else {
                 self.consume_url_token()
             }
-        } else if self.peek() == Some('(') {
+        } else if self.bytes.get(self.pos) == Some(&b'(') {
             self.pos += 1;
             Token::Function(s)
         } else {
@@ -511,8 +558,40 @@ impl Tokenizer {
     /// Spec §4.3.5: "Consume a string token", with `ending` as the
     /// ending code point.
     fn consume_string_token(&mut self, ending: char) -> Token {
-        let mut value = String::new();
+        let ending_byte = ending as u8;
+        let start = self.pos;
+        while let Some(&b) = self.bytes.get(self.pos) {
+            if b != ending_byte && b != b'\\' && b != b'\n' && b != b'\r' && b != 0x0C && b != 0x00
+            {
+                self.pos += 1;
+            } else {
+                break;
+            }
+        }
+        if self.bytes.get(self.pos) == Some(&ending_byte) {
+            let s = self.input[start..self.pos].to_owned();
+            self.pos += 1;
+            return Token::String(s);
+        }
+        let mut value = self.input[start..self.pos].to_owned();
         loop {
+            let seg_start = self.pos;
+            while let Some(&b) = self.bytes.get(self.pos) {
+                if b != ending_byte
+                    && b != b'\\'
+                    && b != b'\n'
+                    && b != b'\r'
+                    && b != 0x0C
+                    && b != 0x00
+                {
+                    self.pos += 1;
+                } else {
+                    break;
+                }
+            }
+            if self.pos > seg_start {
+                value.push_str(&self.input[seg_start..self.pos]);
+            }
             match self.peek() {
                 Some(c) if c == ending => {
                     self.pos += 1;
@@ -524,7 +603,7 @@ impl Tokenizer {
                     self.pos += 1;
                     match self.peek() {
                         None => {}
-                        Some('\n') => self.pos += 1,
+                        Some('\n') => self.bump(),
                         Some(_) => {
                             let ch = self.consume_escaped_code_point();
                             value.push(ch);
@@ -533,7 +612,7 @@ impl Tokenizer {
                 }
                 Some(c) => {
                     value.push(c);
-                    self.pos += 1;
+                    self.bump();
                 }
             }
         }
@@ -595,7 +674,9 @@ impl Tokenizer {
             Some('-') => {
                 if self.starts_number(0) {
                     self.consume_numeric_token()
-                } else if self.peek_n(1) == Some('-') && self.peek_n(2) == Some('>') {
+                } else if self.bytes.get(self.pos + 1) == Some(&b'-')
+                    && self.bytes.get(self.pos + 2) == Some(&b'>')
+                {
                     self.pos += 3;
                     Token::Cdc
                 } else if self.starts_ident_sequence(0) {
@@ -622,9 +703,9 @@ impl Tokenizer {
                 Token::Semicolon
             }
             Some('<') => {
-                if self.peek_n(1) == Some('!')
-                    && self.peek_n(2) == Some('-')
-                    && self.peek_n(3) == Some('-')
+                if self.bytes.get(self.pos + 1) == Some(&b'!')
+                    && self.bytes.get(self.pos + 2) == Some(&b'-')
+                    && self.bytes.get(self.pos + 3) == Some(&b'-')
                 {
                     self.pos += 4;
                     Token::Cdo
@@ -669,16 +750,17 @@ impl Tokenizer {
             Some(c) if c.is_ascii_digit() => self.consume_numeric_token(),
             Some(c) if is_ident_start(c) => self.consume_ident_like_token(),
             Some(c) => {
-                self.pos += 1;
+                self.bump();
                 Token::Delim(c)
             }
         }
     }
 }
 
-impl Iterator for Tokenizer {
+impl Iterator for BorrowedTokenizer<'_> {
     type Item = Token;
 
+    #[inline]
     fn next(&mut self) -> Option<Token> {
         if self.done {
             return None;
@@ -691,11 +773,60 @@ impl Iterator for Tokenizer {
     }
 }
 
+/// A tokenizer over an input stream, per spec §4.3.
+///
+/// Implements [`Iterator`], yielding tokens in order and ending with a
+/// single [`Token::Eof`], after which it yields `None`.
+pub struct Tokenizer {
+    input: Box<str>,
+    pos: usize,
+    done: bool,
+}
+
+impl Tokenizer {
+    /// Creates a tokenizer over `input`, applying spec §3.3 preprocessing
+    /// (newline normalization, NULL replacement) lazily as tokens are read.
+    pub fn new(input: &str) -> Self {
+        Self {
+            input: input.into(),
+            pos: 0,
+            done: false,
+        }
+    }
+}
+
+impl Iterator for Tokenizer {
+    type Item = Token;
+
+    fn next(&mut self) -> Option<Token> {
+        if self.done {
+            return None;
+        }
+        let mut borrowed = BorrowedTokenizer {
+            input: &self.input,
+            bytes: self.input.as_bytes(),
+            pos: self.pos,
+            done: self.done,
+        };
+        let token = borrowed.next();
+        self.pos = borrowed.pos;
+        self.done = borrowed.done;
+        token
+    }
+}
+
+/// Upper bound on the initial `Vec::with_capacity` pre-allocation in
+/// [`tokenize`], so a multi-megabyte input with very few tokens (such as a
+/// single huge comment or string) does not over-reserve tens of megabytes.
+const MAX_INITIAL_CAPACITY: usize = 65_536;
+
 /// Tokenizes `input` into a `Vec<Token>`, ending with a single
-/// [`Token::Eof`]. Convenience wrapper around [`Tokenizer`] for
-/// callers that don't need streaming/lazy tokenization.
+/// [`Token::Eof`]. Runs directly over the borrowed `&str` without an
+/// intermediate preprocessing allocation.
 pub fn tokenize(input: &str) -> Vec<Token> {
-    Tokenizer::new(input).collect()
+    let mut out = Vec::with_capacity((input.len() / 4 + 1).min(MAX_INITIAL_CAPACITY));
+    out.extend(BorrowedTokenizer::new(input));
+    out
 }
 
 /// Tokenizes `input` like [`tokenize`] and yields each token with the byte
@@ -716,34 +847,16 @@ pub fn tokenize(input: &str) -> Vec<Token> {
 /// assert_eq!(&css[13..17], "\\62 ");
 /// ```
 pub fn tokenize_with_spans(input: &str) -> impl Iterator<Item = (Token, Range<usize>)> {
-    let mut tokenizer = Tokenizer::new(input);
-    // The place in `input` that `tokenizer.pos` stands for, moved along.
-    let (mut pos, mut byte) = (0, 0);
-    let bytes = input.as_bytes();
-    let mut offset_of = move |to: usize| {
-        while pos < to {
-            byte += match bytes[byte] {
-                // CR LF is the one case where preprocessing merges code points.
-                b'\r' if bytes.get(byte + 1) == Some(&b'\n') => 2,
-                // Otherwise the UTF-8 length, read off the first byte.
-                0x00..0x80 => 1,
-                0x80..0xE0 => 2,
-                0xE0..0xF0 => 3,
-                _ => 4,
-            };
-            pos += 1;
-        }
-        byte
-    };
+    let mut tokenizer = BorrowedTokenizer::new(input);
     std::iter::from_fn(move || {
         if tokenizer.done {
             return None;
         }
         // Skipped here so that a token does not start at the comment before it.
         tokenizer.consume_comments();
-        let start = offset_of(tokenizer.pos);
+        let start = tokenizer.pos;
         let token = tokenizer.next()?;
-        Some((token, start..offset_of(tokenizer.pos)))
+        Some((token, start..tokenizer.pos))
     })
 }
 
@@ -984,6 +1097,21 @@ mod tests {
         assert_eq!(
             tokens("\u{0000}"),
             vec![Token::Ident("\u{FFFD}".into()), Token::Eof]
+        );
+    }
+
+    #[test]
+    fn tokenize_caps_initial_capacity_on_huge_few_token_input() {
+        let mut input = String::with_capacity(4 * 1024 * 1024 + 16);
+        input.push_str("/*");
+        input.extend(std::iter::repeat_n('a', 4 * 1024 * 1024));
+        input.push_str("*/a");
+        let toks = tokenize(&input);
+        assert_eq!(toks, vec![Token::Ident("a".into()), Token::Eof]);
+        assert!(
+            toks.capacity() <= MAX_INITIAL_CAPACITY,
+            "capacity {} exceeded cap {MAX_INITIAL_CAPACITY}",
+            toks.capacity()
         );
     }
 }

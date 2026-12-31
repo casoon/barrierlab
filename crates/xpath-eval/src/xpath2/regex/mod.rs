@@ -245,20 +245,22 @@ fn parse_replacement(replacement: &str, groups: usize) -> Result<Vec<Piece>, Reg
 /// pattern are removed, except inside a character class. A backslash does not
 /// protect a following whitespace character (`hello\ sworld` is `hello\sworld`).
 fn strip_whitespace(pattern: &str) -> String {
-    let mut out = String::new();
+    let mut out = String::with_capacity(pattern.len());
     let mut depth = 0usize;
-    let mut chars = pattern.chars();
-    while let Some(c) = chars.next() {
+    let mut escaped = false;
+    for c in pattern.chars() {
+        if matches!(c, ' ' | '\t' | '\n' | '\r') && depth == 0 {
+            continue;
+        }
+        if escaped {
+            out.push(c);
+            escaped = false;
+            continue;
+        }
         match c {
-            ' ' | '\t' | '\n' | '\r' if depth == 0 => {}
             '\\' => {
                 out.push(c);
-                if let Some(next) = chars.next() {
-                    if depth == 0 && matches!(next, ' ' | '\t' | '\n' | '\r') {
-                        continue;
-                    }
-                    out.push(next);
-                }
+                escaped = true;
             }
             '[' => {
                 depth += 1;
@@ -289,5 +291,15 @@ mod tests {
         let small = Regex::new("a", "").unwrap();
         assert!(small.program.budget(10) < re.program.budget(1_000_000));
         assert!(re.program.budget(usize::MAX / 2) <= 2_000_000_000);
+    }
+
+    #[test]
+    fn strip_whitespace_tracks_escapes_across_stripped_spaces_and_classes() {
+        // `\ [a b]` -> whitespace removed first -> `\[ab]` (literal `[`, not char class!)
+        assert_eq!(strip_whitespace(r"\ [a b]"), r"\[ab]");
+        // `\\ [a b]` -> `\\[a b]` (escaped backslash, then real char class preserving space)
+        assert_eq!(strip_whitespace(r"\\ [a b]"), r"\\[a b]");
+        // `[\] a]` -> escaped `]` inside char class keeps depth > 0 so space is preserved
+        assert_eq!(strip_whitespace(r"[\] a]"), r"[\] a]");
     }
 }

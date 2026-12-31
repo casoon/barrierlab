@@ -832,3 +832,39 @@ fn inert_overlay_is_not_content_outside() {
         ["drawer"]
     );
 }
+
+/// Regression #423: deeply nested elements must not overflow a 2 MiB stack in
+/// `landmarks::has_content`.
+#[test]
+fn deeply_nested_content_outside_does_not_overflow_stack() {
+    let handle = std::thread::Builder::new()
+        .stack_size(2 * 1024 * 1024)
+        .spawn(|| {
+            let mut b = Arena::builder()
+                .open("html")
+                .attr("lang", "en")
+                .open("head")
+                .open("title")
+                .text("T")
+                .close()
+                .close()
+                .open("body");
+            for _ in 0..5_000 {
+                b = b.open("div");
+            }
+            b = b.text("deep");
+            for _ in 0..5_000 {
+                b = b.close();
+            }
+            let doc = b.close().close().build();
+            let host = WithSemantics {
+                doc: &doc,
+                ids: IdIndex::build(doc.root()),
+                chrome: false,
+            };
+            let report = a11y_rules::run_with_semantics(&host);
+            assert_eq!(count(&report, "landmarks/content-outside"), 1);
+        })
+        .expect("spawn thread");
+    handle.join().expect("should not overflow 2 MiB stack");
+}

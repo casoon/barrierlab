@@ -85,7 +85,7 @@ impl TreeBuilder {
     /// "in body"'s own end-tag rules.
     pub(super) fn pop_until_one_of_popped(&mut self, names: &[&str]) {
         loop {
-            let popped = self.open_elements.pop();
+            let popped = self.pop_open_element();
             let is_match = popped.is_some_and(|node| {
                 names
                     .iter()
@@ -165,8 +165,7 @@ impl TreeBuilder {
     /// popped) is still open and about to be closed implicitly.
     /// `position` is the position of the token that triggered the close.
     pub(super) fn close_a_p_element(&mut self, position: Position) {
-        self.open_elements
-            .generate_implied_end_tags(&self.document, Some("p"));
+        self.generate_implied_end_tags(Some("p"));
         let current_node_is_p = self
             .open_elements
             .current_node()
@@ -179,11 +178,7 @@ impl TreeBuilder {
 
     /// True if `node` — a *specific* element, by identity rather than
     /// by tag name — is reachable from the current node without
-    /// crossing a default-scope boundary. Needed by "in body"'s
-    /// `</form>` rule (§13.2.6.4.7), which tracks a specific `form`
-    /// element via the form element pointer rather than searching by
-    /// name (there's normally at most one open `form` at a time, but
-    /// the spec phrases the check node-identity-first regardless).
+    /// crossing a default-scope boundary.
     pub(super) fn has_node_in_scope(&self, node: NodeId) -> bool {
         for &entry in self.open_elements.entries.iter().rev() {
             if entry == node {
@@ -196,7 +191,7 @@ impl TreeBuilder {
                 continue;
             };
             let namespace = namespace.as_deref().unwrap_or("");
-            if element_type_matches(DEFAULT_SCOPE, namespace, name) {
+            if is_in_default_scope(namespace, name) {
                 return false;
             }
         }
@@ -204,10 +199,7 @@ impl TreeBuilder {
     }
 
     /// "Clear the stack back to a table context" (§13.2.6.4.9) and its
-    /// "table body"/"table row" siblings (§13.2.6.4.13/.14) all share
-    /// this exact shape: pop while the current node's tag name isn't in
-    /// `names`. Each of the three real callers passes its own fixed
-    /// boundary list.
+    /// "table body"/"table row" siblings (§13.2.6.4.13/.14).
     pub(super) fn clear_stack_back_to_context(&mut self, names: &[&str]) {
         while let Some(current) = self.open_elements.current_node() {
             if names
@@ -216,7 +208,7 @@ impl TreeBuilder {
             {
                 break;
             }
-            self.open_elements.pop();
+            self.pop_open_element();
         }
     }
 

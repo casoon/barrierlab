@@ -317,7 +317,7 @@ pub fn collect_types(blocks: &[Block]) -> Vec<String> {
         found.extend(node.types.iter().cloned());
         collect_nested(&node.content, &mut found);
     }
-    found.sort_unstable();
+    super::parse::heapsort_by(&mut found, |a, b| a.cmp(b));
     found.dedup();
     found
 }

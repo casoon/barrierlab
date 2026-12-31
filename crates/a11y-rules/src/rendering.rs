@@ -223,9 +223,42 @@ fn span(front: Color, sample: &[f64]) -> Option<(f64, f64)> {
         .iter()
         .map(|l| ratio_lum(front, l.clamp(0.0, 1.0)))
         .collect();
-    v.sort_by(f64::total_cmp);
+    sort_f64(&mut v);
     let quantile = |q: f64| v[((v.len() as f64 * q) as usize).min(v.len() - 1)];
     Some((quantile(0.5), quantile(0.4)))
+}
+
+fn sort_f64(slice: &mut [f64]) {
+    let len = slice.len();
+    if len < 2 {
+        return;
+    }
+    let mut start = len / 2;
+    let mut end = len;
+    while end > 1 {
+        if start > 0 {
+            start -= 1;
+        } else {
+            end -= 1;
+            slice.swap(end, 0);
+        }
+        let mut root = start;
+        loop {
+            let mut child = root * 2 + 1;
+            if child >= end {
+                break;
+            }
+            if child + 1 < end && slice[child].total_cmp(&slice[child + 1]).is_lt() {
+                child += 1;
+            }
+            if slice[root].total_cmp(&slice[child]).is_lt() {
+                slice.swap(root, child);
+                root = child;
+            } else {
+                break;
+            }
+        }
+    }
 }
 
 /// Misst den Kontrast eines Elements, das selbst Text trägt. `None`, wenn es

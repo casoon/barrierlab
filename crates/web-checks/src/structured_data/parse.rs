@@ -3,6 +3,12 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+/// Interner Marker auf einem unaufgelösten `@id`-Verweis, der wegen
+/// ausgeschöpftem seitenweitem Kopierbudget nicht expandiert wurde.
+/// Beginnt mit `@`, damit `validate_vocabulary` und `relative_url_fields`
+/// ihn ignorieren; `assess_node` erkennt daran `NotEvaluated`.
+pub(crate) const UNRESOLVED_BUDGET_KEY: &str = "@unresolved_reference";
+
 /// Ein `<script type="application/ld+json">`, gelesen und zerlegt.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Block {
@@ -174,10 +180,9 @@ fn normalize_root(value: &Value, context_inherited: bool, block: &mut Block) {
 pub fn has_schema_org_context(context: Option<&Value>) -> bool {
     match context {
         Some(Value::String(value)) => {
-            matches!(
-                value.trim_end_matches('/'),
-                "https://schema.org" | "http://schema.org"
-            )
+            let v = value.trim().trim_end_matches('/');
+            v.eq_ignore_ascii_case("https://schema.org")
+                || v.eq_ignore_ascii_case("http://schema.org")
         }
         Some(Value::Array(values)) => values
             .iter()
@@ -206,8 +211,11 @@ pub fn extract_types(node: &Value) -> Vec<String> {
 /// Nur die `@type`-Einträge, die als volle schema.org-IRI dastehen.
 fn schema_org_iri_types(node: &Value) -> Vec<String> {
     let iri = |v: &&str| {
-        let v = v.trim();
-        v.starts_with("https://schema.org/") || v.starts_with("http://schema.org/")
+        let b = v.trim().as_bytes();
+        b.get(..19)
+            .is_some_and(|p| p.eq_ignore_ascii_case(b"https://schema.org/"))
+            || b.get(..18)
+                .is_some_and(|p| p.eq_ignore_ascii_case(b"http://schema.org/"))
     };
     match node.get("@type") {
         Some(Value::String(value)) => Some(value.as_str())
@@ -249,6 +257,60 @@ pub struct DuplicateType {
     pub blocks: Vec<usize>,
 }
 
+/// Ergebnis von [`resolve_references_checked`]: aufgelöste Knoten je Block
+/// sowie Diagnose, ob das seitenweite Kopierbudget für `@id`-Verweise
+/// erschöpft wurde.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ResolvedReferences {
+    /// Aufgelöste Knoten in derselben Gliederung `(Block, Knoten)` wie [`Block::nodes`].
+    pub blocks: Vec<Vec<Value>>,
+    /// `true`, wenn das seitenweite Kopierbudget erschöpft war und mindestens
+    /// ein bekannter `@id`-Verweis unaufgelöst blieb.
+    pub budget_exhausted: bool,
+    /// Anzahl der bekannten `@id`-Verweise, die wegen des Budgets nicht
+    /// aufgelöst wurden.
+    pub unresolved_count: usize,
+    /// Je `(Block, Knoten)`, ob in diesem Knoten mindestens ein bekannter
+    /// `@id`-Verweis wegen des Budgets unaufgelöst blieb.
+    pub truncated_nodes: Vec<Vec<bool>>,
+}
+
+impl ResolvedReferences {
+    /// Blieb im Knoten `(block, node)` ein bekannter `@id`-Verweis wegen des
+    /// Budgets unaufgelöst?
+    pub fn is_node_truncated(&self, block: usize, node: usize) -> bool {
+        self.truncated_nodes
+            .get(block)
+            .and_then(|nodes| nodes.get(node))
+            .copied()
+            .unwrap_or(false)
+    }
+}
+
+/// Maximale Verschachtelung aufgelöster Verweise.
+const MAX_REFERENCE_DEPTH: usize = 4;
+/// Seitenweites Budget geklonter JSON-Einheiten (Knoten, Objekteinträge und
+/// anteilige String-Größe) über alle Blöcke hinweg — erlaubt große flache
+/// Listen (z. B. 1.500+ `@id`-Einträge), begrenzt aber exponentielle
+/// `@id`-DAGs auf wenige MiB.
+const MAX_CLONED_UNITS: usize = 131_072;
+
+/// Schätzt die Kopierkosten eines JSON-Werts in Einheiten (~32–64 Byte/Einheit).
+pub(crate) fn value_cost(value: &Value) -> usize {
+    match value {
+        Value::Null | Value::Bool(_) | Value::Number(_) => 1,
+        Value::String(s) => 1usize.saturating_add(s.len() / 32),
+        Value::Array(items) => items
+            .iter()
+            .fold(1usize, |acc, item| acc.saturating_add(value_cost(item))),
+        Value::Object(map) => map.iter().fold(1usize, |acc, (k, v)| {
+            acc.saturating_add(1)
+                .saturating_add(k.len() / 32)
+                .saturating_add(value_cost(v))
+        }),
+    }
+}
+
 /// Die Knoten der Blöcke mit aufgelösten Verweisen, in derselben Gliederung
 /// (Block, Knoten) wie [`Block::nodes`].
 ///
@@ -257,85 +319,246 @@ pub struct DuplicateType {
 /// Angaben: `"mainEntity": {"@id": "#person"}` sieht dann den Namen der
 /// Person. Was am Verweis selbst steht, hat Vorrang. Die erste Definition
 /// einer `@id` gilt. Verweise ohne Knoten bleiben, wie sie sind; ein Knoten
-/// wird nie in sich selbst aufgelöst, und die Tiefe ist begrenzt, damit
-/// Kreise enden. Die Knoten der Blöcke selbst bleiben unverändert.
+/// wird nie in sich selbst aufgelöst, und Tiefe sowie seitenweites
+/// Kopierbudget sind begrenzt, damit Kreise und DAG-Bomben enden. Die Knoten
+/// der Blöcke selbst bleiben unverändert.
+///
+/// Wer wissen muss, ob das seitenweite Kopierbudget erschöpft war, nutzt
+/// [`resolve_references_checked`].
 pub fn resolve_references(blocks: &[Block]) -> Vec<Vec<Value>> {
-    let mut index: Vec<(&str, &Value)> = Vec::new();
-    for node in blocks.iter().flat_map(|block| &block.nodes) {
-        if let Some(id) = node.content.get("@id").and_then(Value::as_str) {
-            if !index.iter().any(|(known, _)| *known == id) {
-                index.push((id, &node.content));
+    resolve_references_checked(blocks).blocks
+}
+
+/// Wie [`resolve_references`], liefert aber zusätzlich zurück, ob das
+/// seitenweite Kopierbudget erschöpft wurde ([`ResolvedReferences`]).
+///
+/// Die Auflösung arbeitet ebenenweise (Breitensuche über alle Knoten der
+/// Seite): Direkte Verweise (Tiefe 1) werden überall zuerst aufgelöst, bevor
+/// tiefere Verschachtelungen eines DAGs das seitenweite Budget aufbrauchen
+/// können. Ein bekannter `@id`-Verweis, für den kein Budget mehr reicht, wird
+/// intern markiert, sodass [`assess_node`](super::assess_node) ihn als
+/// `NotEvaluated` statt als fehlendes Pflichtfeld wertet.
+pub fn resolve_references_checked(blocks: &[Block]) -> ResolvedReferences {
+    // Sortierter Vec-Index: erste Definition je `@id` gewinnt (O(N log N)).
+    let mut raw_index: Vec<(&str, &Value, usize)> = Vec::new();
+    let mut order = 0usize;
+    for block in blocks {
+        for node in &block.nodes {
+            if let Some(id) = node.content.get("@id").and_then(Value::as_str) {
+                raw_index.push((id, &node.content, order));
             }
+            order += 1;
         }
     }
-    blocks
+    heapsort_by(&mut raw_index, |a, b| (a.0, a.2).cmp(&(b.0, b.2)));
+    let mut index: Vec<(&str, &Value, usize)> = Vec::new();
+    for (id, content, _) in raw_index {
+        if index.last().is_none_or(|&(prev, _, _)| prev != id) {
+            index.push((id, content, value_cost(content)));
+        }
+    }
+
+    let mut blocks_out: Vec<Vec<Value>> = blocks
         .iter()
         .map(|block| {
             block
                 .nodes
                 .iter()
-                .map(|node| {
-                    let mut seen: Vec<&str> = node
-                        .content
-                        .get("@id")
-                        .and_then(Value::as_str)
-                        .into_iter()
-                        .collect();
-                    let mut content = node.content.clone();
-                    resolve_children(&mut content, &index, &mut seen);
-                    content
-                })
+                .map(|node| node.content.clone())
                 .collect()
         })
-        .collect()
+        .collect();
+    let mut truncated_nodes: Vec<Vec<bool>> = blocks
+        .iter()
+        .map(|block| vec![false; block.nodes.len()])
+        .collect();
+
+    if index.is_empty() {
+        return ResolvedReferences {
+            blocks: blocks_out,
+            budget_exhausted: false,
+            unresolved_count: 0,
+            truncated_nodes,
+        };
+    }
+
+    let mut state = ResolveState {
+        index: &index,
+        remaining_budget: MAX_CLONED_UNITS,
+        budget_exhausted: false,
+        unresolved_count: 0,
+        expanded_any: false,
+    };
+    let mut seen: Vec<&str> = Vec::with_capacity(MAX_REFERENCE_DEPTH);
+
+    for target_depth in 0..MAX_REFERENCE_DEPTH {
+        state.expanded_any = false;
+        for (b_idx, block_nodes) in blocks_out.iter_mut().enumerate() {
+            for (n_idx, content) in block_nodes.iter_mut().enumerate() {
+                seen.clear();
+                if let Some(id) = blocks[b_idx].nodes[n_idx]
+                    .content
+                    .get("@id")
+                    .and_then(Value::as_str)
+                {
+                    seen.push(id);
+                }
+                resolve_children_at_level(
+                    content,
+                    &mut seen,
+                    0,
+                    target_depth,
+                    &mut truncated_nodes[b_idx][n_idx],
+                    &mut state,
+                );
+            }
+        }
+        if !state.expanded_any {
+            break;
+        }
+    }
+
+    ResolvedReferences {
+        blocks: blocks_out,
+        budget_exhausted: state.budget_exhausted,
+        unresolved_count: state.unresolved_count,
+        truncated_nodes,
+    }
 }
 
-/// Maximale Verschachtelung aufgelöster Verweise.
-const MAX_REFERENCE_DEPTH: usize = 4;
-
-/// Löst die Werte eines Knotens auf; `@id` und `@context` am Knoten selbst bleiben.
-fn resolve_children<'a>(node: &mut Value, index: &[(&'a str, &'a Value)], seen: &mut Vec<&'a str>) {
-    if let Value::Object(object) = node {
-        for (key, value) in object.iter_mut() {
-            if key != "@context" && key != "@id" {
-                resolve_value(value, index, seen);
+/// Kompakter In-Place-Heapsort (O(N log N) ohne std::slice::sort-Overhead).
+pub(crate) fn heapsort_by<T, F: FnMut(&T, &T) -> std::cmp::Ordering>(slice: &mut [T], mut cmp: F) {
+    let len = slice.len();
+    if len < 2 {
+        return;
+    }
+    let mut start = len / 2;
+    let mut end = len;
+    while end > 1 {
+        if start > 0 {
+            start -= 1;
+        } else {
+            end -= 1;
+            slice.swap(end, 0);
+        }
+        let mut root = start;
+        loop {
+            let mut child = root * 2 + 1;
+            if child >= end {
+                break;
+            }
+            if child + 1 < end && cmp(&slice[child], &slice[child + 1]).is_lt() {
+                child += 1;
+            }
+            if cmp(&slice[root], &slice[child]).is_lt() {
+                slice.swap(root, child);
+                root = child;
+            } else {
+                break;
             }
         }
     }
 }
 
-fn resolve_value<'a>(value: &mut Value, index: &[(&'a str, &'a Value)], seen: &mut Vec<&'a str>) {
+fn lookup_id<'a>(
+    index: &[(&'a str, &'a Value, usize)],
+    id: &str,
+) -> Option<(&'a str, &'a Value, usize)> {
+    let mut lo = 0;
+    let mut hi = index.len();
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        match index[mid].0.cmp(id) {
+            std::cmp::Ordering::Less => lo = mid + 1,
+            std::cmp::Ordering::Greater => hi = mid,
+            std::cmp::Ordering::Equal => return Some(index[mid]),
+        }
+    }
+    None
+}
+
+struct ResolveState<'a> {
+    index: &'a [(&'a str, &'a Value, usize)],
+    remaining_budget: usize,
+    budget_exhausted: bool,
+    unresolved_count: usize,
+    expanded_any: bool,
+}
+
+fn resolve_children_at_level<'a>(
+    node: &mut Value,
+    seen: &mut Vec<&'a str>,
+    depth: usize,
+    target_depth: usize,
+    truncated: &mut bool,
+    state: &mut ResolveState<'a>,
+) {
+    if let Value::Object(object) = node {
+        for (key, value) in object.iter_mut() {
+            if key != "@context" && key != "@id" && key != UNRESOLVED_BUDGET_KEY {
+                resolve_value_at_level(value, seen, depth, target_depth, truncated, state);
+            }
+        }
+    }
+}
+
+fn resolve_value_at_level<'a>(
+    value: &mut Value,
+    seen: &mut Vec<&'a str>,
+    depth: usize,
+    target_depth: usize,
+    truncated: &mut bool,
+    state: &mut ResolveState<'a>,
+) {
     match value {
         Value::Array(items) => {
             for item in items {
-                resolve_value(item, index, seen);
+                resolve_value_at_level(item, seen, depth, target_depth, truncated, state);
             }
         }
         Value::Object(object) => {
+            if object.contains_key(UNRESOLVED_BUDGET_KEY) {
+                return;
+            }
             let target = object
                 .get("@id")
                 .and_then(Value::as_str)
                 .filter(|id| seen.len() < MAX_REFERENCE_DEPTH && !seen.contains(id))
-                .and_then(|id| {
-                    index
-                        .iter()
-                        .find(|(known, _)| *known == id)
-                        .map(|(known, target)| (*known, *target))
-                });
-            if let Some((id, target)) = target {
-                seen.push(id);
+                .and_then(|id| lookup_id(state.index, id));
+            if let Some((id, target, target_cost)) = target {
+                if depth < target_depth {
+                    seen.push(id);
+                    resolve_children_at_level(
+                        value,
+                        seen,
+                        depth + 1,
+                        target_depth,
+                        truncated,
+                        state,
+                    );
+                    seen.pop();
+                    return;
+                }
+                if target_cost > state.remaining_budget {
+                    state.budget_exhausted = true;
+                    state.unresolved_count += 1;
+                    *truncated = true;
+                    object.insert(UNRESOLVED_BUDGET_KEY.to_string(), Value::Bool(true));
+                    return;
+                }
+                state.remaining_budget -= target_cost;
+                state.expanded_any = true;
                 let mut merged = target.clone();
-                resolve_children(&mut merged, index, seen);
-                resolve_children(value, index, seen);
-                seen.pop();
-                if let (Value::Object(merged), Value::Object(own)) = (&mut merged, &mut *value) {
-                    for (key, own_value) in std::mem::take(own) {
-                        merged.insert(key, own_value);
+                if let (Value::Object(merged_map), Value::Object(own_map)) =
+                    (&mut merged, &mut *value)
+                {
+                    for (key, own_value) in std::mem::take(own_map) {
+                        merged_map.insert(key, own_value);
                     }
                 }
                 *value = merged;
             } else {
-                resolve_children(value, index, seen);
+                resolve_children_at_level(value, seen, depth, target_depth, truncated, state);
             }
         }
         _ => {}
@@ -623,5 +846,195 @@ mod tests {
         let before = blocks.clone();
         let _ = resolve_references(&blocks);
         assert_eq!(blocks, before);
+    }
+
+    #[test]
+    fn profile_page_with_over_1024_id_references_resolves_main_entity() {
+        let mut graph = Vec::with_capacity(1_030);
+        let about: Vec<Value> = (0..1_025)
+            .map(|i| json!({"@id": format!("#t{i}")}))
+            .collect();
+        graph.push(json!({
+            "@type": "ProfilePage",
+            "about": about,
+            "mainEntity": {"@id": "#person"}
+        }));
+        graph.push(json!({
+            "@type": "Person",
+            "@id": "#person",
+            "name": "Ada Lovelace"
+        }));
+        for i in 0..1_025 {
+            graph.push(json!({"@type": "Thing", "@id": format!("#t{i}"), "name": format!("T{i}")}));
+        }
+        let text = json!({"@context": "https://schema.org", "@graph": graph}).to_string();
+        let blocks = parse_blocks(&[text]);
+        let res = resolve_references_checked(&blocks);
+        assert!(!res.budget_exhausted);
+        assert_eq!(res.unresolved_count, 0);
+        assert_eq!(res.blocks[0][0]["mainEntity"]["name"], "Ada Lovelace");
+
+        let assessments = crate::structured_data::assess_node(
+            0,
+            "ProfilePage",
+            &res.blocks[0][0],
+            crate::structured_data::ProductRuleContext::Indeterminate,
+        );
+        assert_eq!(
+            assessments[0].requirement_status,
+            crate::structured_data::SchemaRequirementStatus::MeetsRequiredProperties
+        );
+        assert!(assessments[0].missing_required.is_empty());
+    }
+
+    #[test]
+    fn item_list_with_1500_id_items_resolves_completely() {
+        let mut graph = Vec::with_capacity(1_501);
+        let refs: Vec<Value> = (0..1_500)
+            .map(|i| json!({"@id": format!("#item-{i}")}))
+            .collect();
+        graph.push(json!({
+            "@type": "ItemList",
+            "itemListElement": refs
+        }));
+        for i in 0..1_500 {
+            graph.push(json!({
+                "@type": "ListItem",
+                "@id": format!("#item-{i}"),
+                "position": i + 1,
+                "url": format!("https://example.com/item/{i}")
+            }));
+        }
+        let text = json!({"@context": "https://schema.org", "@graph": graph}).to_string();
+        let blocks = parse_blocks(&[text]);
+        let res = resolve_references_checked(&blocks);
+        assert!(!res.budget_exhausted);
+        assert_eq!(res.unresolved_count, 0);
+        let items = res.blocks[0][0]["itemListElement"].as_array().unwrap();
+        assert_eq!(items.len(), 1_500);
+        assert_eq!(items[1_499]["position"], 1_500);
+        assert_eq!(items[1_499]["url"], "https://example.com/item/1499");
+
+        let assessments = crate::structured_data::assess_node(
+            0,
+            "ItemList",
+            &res.blocks[0][0],
+            crate::structured_data::ProductRuleContext::Indeterminate,
+        );
+        assert_eq!(
+            assessments[0].requirement_status,
+            crate::structured_data::SchemaRequirementStatus::MeetsRequiredProperties
+        );
+        assert!(assessments[0].missing_required.is_empty());
+    }
+
+    #[test]
+    fn dag_bomb_stays_bounded_reports_budget_and_avoids_false_positives() {
+        // 5 KB DAG bomb (`amp 5 32 2000` style): 5 roots -> 32 refs -> 32 refs -> 2000-element leaf,
+        // alongside a ProfilePage with a valid `@id` `mainEntity`.
+        let leaf_array: Vec<u8> = vec![0; 2_000];
+        let refs_to_leaf: Vec<Value> = (0..32).map(|_| json!({"@id": "#leaf"})).collect();
+        let refs_to_n2: Vec<Value> = (0..32).map(|_| json!({"@id": "#n2"})).collect();
+        let refs_to_n1: Vec<Value> = (0..32).map(|_| json!({"@id": "#n1"})).collect();
+
+        let mut graph = vec![
+            json!({"@type": "Thing", "@id": "#leaf", "data": leaf_array}),
+            json!({"@type": "Thing", "@id": "#n2", "items": refs_to_leaf}),
+            json!({"@type": "Thing", "@id": "#n1", "items": refs_to_n2}),
+        ];
+        for i in 0..5 {
+            graph.push(json!({"@type": "Thing", "name": format!("root-{i}"), "items": refs_to_n1}));
+        }
+        let profile_idx = graph.len();
+        graph.push(json!({
+            "@type": "ProfilePage",
+            "mainEntity": {"@id": "#person"}
+        }));
+        graph.push(json!({
+            "@type": "Person",
+            "@id": "#person",
+            "name": "Ada"
+        }));
+
+        let text = json!({"@context": "https://schema.org", "@graph": graph}).to_string();
+        assert!(
+            text.len() < 12_000,
+            "compact bomb input: {} bytes",
+            text.len()
+        );
+
+        let blocks = parse_blocks(&[text]);
+        let input_cost: usize = blocks[0].nodes.iter().map(|n| value_cost(&n.content)).sum();
+        let res = resolve_references_checked(&blocks);
+        assert!(
+            res.budget_exhausted,
+            "DAG bomb must trip document-wide budget"
+        );
+        assert!(res.unresolved_count > 0);
+
+        let total_output_cost: usize = res.blocks[0].iter().map(value_cost).sum();
+        assert!(
+            total_output_cost <= input_cost + MAX_CLONED_UNITS + 16_384,
+            "total resolved JSON cost must stay bounded: {total_output_cost}"
+        );
+
+        // Because BFS resolves depth-1 references first, the unrelated ProfilePage
+        // still gets its `mainEntity` resolved cleanly.
+        let profile_assessments = crate::structured_data::assess_node(
+            profile_idx,
+            "ProfilePage",
+            &res.blocks[0][profile_idx],
+            crate::structured_data::ProductRuleContext::Indeterminate,
+        );
+        assert_eq!(
+            profile_assessments[0].requirement_status,
+            crate::structured_data::SchemaRequirementStatus::MeetsRequiredProperties
+        );
+    }
+
+    #[test]
+    fn budget_truncated_main_entity_is_not_evaluated_instead_of_false_missing() {
+        // Depth-1 budget exhaustion: huge `#huge` (50,000 elements) referenced 4 times
+        // before `mainEntity: {"@id": "#person"}` so even `#person` cannot be expanded.
+        let huge_payload: Vec<u8> = vec![0; 50_000];
+        let text = json!({
+            "@context": "https://schema.org",
+            "@graph": [
+                {"@type": "Thing", "@id": "#huge", "payload": huge_payload},
+                {
+                    "@type": "ProfilePage",
+                    "about": [
+                        {"@id": "#huge"},
+                        {"@id": "#huge"},
+                        {"@id": "#huge"},
+                        {"@id": "#huge"}
+                    ],
+                    "mainEntity": {"@id": "#person"}
+                },
+                {
+                    "@type": "Person",
+                    "@id": "#person",
+                    "name": "Ada"
+                }
+            ]
+        })
+        .to_string();
+        let blocks = parse_blocks(&[text]);
+        let res = resolve_references_checked(&blocks);
+        assert!(res.budget_exhausted);
+        assert!(res.is_node_truncated(0, 1));
+
+        let assessments = crate::structured_data::assess_node(
+            1,
+            "ProfilePage",
+            &res.blocks[0][1],
+            crate::structured_data::ProductRuleContext::Indeterminate,
+        );
+        // Must NOT falsely report `mainEntity.name` missing!
+        assert_ne!(
+            assessments[0].requirement_status,
+            crate::structured_data::SchemaRequirementStatus::MissingRequiredProperties
+        );
+        assert!(assessments[0].missing_required.is_empty());
     }
 }

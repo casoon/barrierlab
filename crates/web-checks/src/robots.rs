@@ -274,7 +274,7 @@ pub fn classify_bot(user_agent: &str) -> BotClass {
     if user_agent.trim() == "*" {
         return BotClass::Wildcard;
     }
-    let ua = user_agent.to_lowercase();
+    let ua = user_agent.to_ascii_lowercase();
 
     let mut best: Option<(usize, BotClass)> = None;
     for (pat, class) in known_bots() {
@@ -288,6 +288,32 @@ pub fn classify_bot(user_agent: &str) -> BotClass {
     best.map_or(BotClass::Unknown, |(_, class)| class)
 }
 
+/// Normalisiert ein `User-agent`-Produkttoken nach Googles robots.txt-Spezifikation:
+/// schneidet optionale `/version`-Suffixe und angehängte `*`-Platzhalter ab.
+fn normalize_agent_token(ua: &str) -> String {
+    let trimmed = ua.trim();
+    if trimmed == "*" {
+        return "*".to_string();
+    }
+    let without_version = trimmed.split('/').next().unwrap_or(trimmed).trim();
+    let without_wild = without_version.trim_end_matches('*').trim();
+    without_wild.to_ascii_lowercase()
+}
+
+/// Obergrenze für geklonte Regeleinträge in Mehr-Agenten-Blöcken (Schutz gegen
+/// quadratische Speicherverstärkung bei M Agenten × R Regeln).
+const MAX_CLONED_RULE_ENTRIES: usize = 65_536;
+/// Obergrenze für geklonte Regelbytes in Mehr-Agenten-Blöcken (~4 MiB).
+const MAX_CLONED_RULE_BYTES: usize = 4 * 1024 * 1024;
+
+fn dedup_preserve_order(items: &mut Vec<String>) {
+    if items.len() < 2 {
+        return;
+    }
+    let mut seen = std::collections::HashSet::with_capacity(items.len());
+    items.retain(|s| seen.insert(s.clone()));
+}
+
 /// Parst eine robots.txt.
 ///
 /// Unbekannte Direktiven werden übergangen. Ein Block endet erst mit dem
@@ -299,6 +325,10 @@ pub fn classify_bot(user_agent: &str) -> BotClass {
 /// Agenten, die unmittelbar vor ihr stehen.
 ///
 /// Ein U+FEFF am Anfang gilt als Byte Order Mark und wird überlesen.
+///
+/// Zum Schutz gegen quadratische Speicherverstärkung in Mehr-Agenten-Blöcken
+/// werden doppelte Einträge innerhalb eines Blocks zusammengeführt und
+/// zusätzliche Regelkopien dateiweit begrenzt.
 pub fn parse(text: &str) -> RobotsTxt {
     let mut robots = RobotsTxt::default();
     let mut agents: Vec<(String, Option<u32>)> = Vec::new();
@@ -308,20 +338,73 @@ pub fn parse(text: &str) -> RobotsTxt {
     let mut delay_from = 0;
     let mut saw_delay = false;
     let mut saw_rule = false;
+    let mut cloned_entries_left = MAX_CLONED_RULE_ENTRIES;
+    let mut cloned_bytes_left = MAX_CLONED_RULE_BYTES;
 
-    let abschliessen = |agents: &mut Vec<(String, Option<u32>)>,
-                        allows: &mut Vec<String>,
-                        disallows: &mut Vec<String>,
-                        saw_rule: &mut bool,
-                        groups: &mut Vec<Group>| {
-        for (agent, crawl_delay) in agents.drain(..) {
-            groups.push(Group {
-                bot_class: classify_bot(&agent),
-                user_agent: agent,
-                allows: allows.clone(),
-                disallows: disallows.clone(),
-                crawl_delay,
-            });
+    let mut abschliessen = |agents: &mut Vec<(String, Option<u32>)>,
+                            allows: &mut Vec<String>,
+                            disallows: &mut Vec<String>,
+                            saw_rule: &mut bool,
+                            groups: &mut Vec<Group>| {
+        if agents.is_empty() {
+            allows.clear();
+            disallows.clear();
+            *saw_rule = false;
+            return;
+        }
+        dedup_preserve_order(allows);
+        dedup_preserve_order(disallows);
+        // Doppelte identische (User-agent, Crawl-delay)-Zeilen im selben Block zusammenführen.
+        if agents.len() > 1 {
+            let mut seen_agents = std::collections::HashSet::with_capacity(agents.len());
+            agents.retain(|entry| seen_agents.insert(entry.clone()));
+        }
+
+        let block_entries = allows.len() + disallows.len();
+        let block_bytes: usize = allows.iter().chain(disallows.iter()).map(String::len).sum();
+
+        let total = agents.len();
+        for (idx, (agent, crawl_delay)) in agents.drain(..).enumerate() {
+            let is_last = idx + 1 == total;
+            if is_last {
+                // Letzter Agent übernimmt die Vektoren ohne Kopie.
+                groups.push(Group {
+                    bot_class: classify_bot(&agent),
+                    user_agent: agent,
+                    allows: std::mem::take(allows),
+                    disallows: std::mem::take(disallows),
+                    crawl_delay,
+                });
+            } else if block_entries == 0 {
+                groups.push(Group {
+                    bot_class: classify_bot(&agent),
+                    user_agent: agent,
+                    allows: Vec::new(),
+                    disallows: Vec::new(),
+                    crawl_delay,
+                });
+            } else if block_entries <= cloned_entries_left && block_bytes <= cloned_bytes_left {
+                cloned_entries_left -= block_entries;
+                cloned_bytes_left -= block_bytes;
+                groups.push(Group {
+                    bot_class: classify_bot(&agent),
+                    user_agent: agent,
+                    allows: allows.clone(),
+                    disallows: disallows.clone(),
+                    crawl_delay,
+                });
+            } else {
+                // Kopierbudget erschöpft: diesen Agenten noch per Move versorgen
+                // und weitere Kopien im pathologischen Block beenden.
+                groups.push(Group {
+                    bot_class: classify_bot(&agent),
+                    user_agent: agent,
+                    allows: std::mem::take(allows),
+                    disallows: std::mem::take(disallows),
+                    crawl_delay,
+                });
+                break;
+            }
         }
         allows.clear();
         disallows.clear();
@@ -341,7 +424,7 @@ pub fn parse(text: &str) -> RobotsTxt {
         let Some(trenner) = line.find(':') else {
             continue;
         };
-        let key = line[..trenner].trim().to_lowercase();
+        let key = line[..trenner].trim().to_ascii_lowercase();
         let value = line[trenner + 1..].trim().to_string();
 
         match key.as_str() {
@@ -452,7 +535,7 @@ impl RobotsTxt {
     /// die spezifischste passende Gruppe (längster Präfix-Treffer, mehrere Gruppen
     /// desselben Agenten zusammengeführt), sonst Fallback auf `*`.
     pub fn effective_group(&self, user_agent: &str) -> Option<Group> {
-        let ua_lower = user_agent.trim().to_ascii_lowercase();
+        let ua_lower = normalize_agent_token(user_agent);
         let mut best_len: usize = 0;
         let mut matched: Vec<&Group> = Vec::new();
 
@@ -460,7 +543,7 @@ impl RobotsTxt {
             if g.bot_class == BotClass::Wildcard {
                 continue;
             }
-            let pat = g.user_agent.trim().to_ascii_lowercase();
+            let pat = normalize_agent_token(&g.user_agent);
             if pat.is_empty() {
                 continue;
             }
@@ -871,5 +954,31 @@ mod tests {
         let d = vec![String::new()];
         let a: Vec<String> = Vec::new();
         assert!(!path_is_disallowed(&d, &a, "/irgendwas"));
+    }
+
+    #[test]
+    fn quadratischer_mehr_agenten_block_bleibt_im_speicher_begrenzt() {
+        let mut text = String::new();
+        for i in 0..800 {
+            text.push_str(&format!("User-agent: bot{i}\n"));
+        }
+        for i in 0..800 {
+            text.push_str(&format!("Disallow: /path-{i:04}/some-long-segment/\n"));
+        }
+        let robots = parse(&text);
+        let total_rules: usize = robots
+            .groups
+            .iter()
+            .map(|g| g.allows.len() + g.disallows.len())
+            .sum();
+        assert!(
+            total_rules <= MAX_CLONED_RULE_ENTRIES + 800,
+            "expanded rules should stay bounded, got {total_rules}"
+        );
+        // Jeder übernommene Agent behält den vollständigen Regelsatz (keine abgeschnittenen Regeln).
+        assert!(!robots.groups.is_empty());
+        for g in &robots.groups {
+            assert_eq!(g.disallows.len(), 800);
+        }
     }
 }

@@ -23,7 +23,9 @@ const KURZSCHREIBWEISEN: &[&str] = &[
     "font",
     "border",
     "border-top",
+    "border-right",
     "border-bottom",
+    "border-left",
     "border-style",
     "border-width",
     "border-color",
@@ -300,11 +302,13 @@ pub(crate) fn expand(name: &str, value: &str) -> Vec<(String, Expanded)> {
                 ("font-family".into(), set(familie)),
             ]
         }
-        "border" | "border-top" | "border-bottom" => {
+        "border" | "border-top" | "border-right" | "border-bottom" | "border-left" => {
             let seiten: &[&str] = match name {
-                "border" => &["top", "bottom"],
+                "border" => &["top", "right", "bottom", "left"],
                 "border-top" => &["top"],
-                _ => &["bottom"],
+                "border-right" => &["right"],
+                "border-bottom" => &["bottom"],
+                _ => &["left"],
             };
             let teile: Vec<(&str, Expanded)> = if hat_var {
                 vec![
@@ -345,14 +349,23 @@ pub(crate) fn expand(name: &str, value: &str) -> Vec<(String, Expanded)> {
         "border-style" | "border-width" | "border-color" => {
             let art = &name["border-".len()..];
             let t = if hat_var { Vec::new() } else { tokens(v) };
-            let (oben, unten) = match t.as_slice() {
-                [a] | [a, _] => (set(*a), set(*a)),
-                [a, _, c] | [a, _, c, _] => (set(*a), set(*c)),
-                _ => (Expanded::Unknown, Expanded::Unknown),
+            let (oben, rechts, unten, links) = match t.as_slice() {
+                [a] => (set(*a), set(*a), set(*a), set(*a)),
+                [a, b] => (set(*a), set(*b), set(*a), set(*b)),
+                [a, b, c] => (set(*a), set(*b), set(*c), set(*b)),
+                [a, b, c, d] => (set(*a), set(*b), set(*c), set(*d)),
+                _ => (
+                    Expanded::Unknown,
+                    Expanded::Unknown,
+                    Expanded::Unknown,
+                    Expanded::Unknown,
+                ),
             };
             vec![
                 (format!("border-top-{art}"), oben),
+                (format!("border-right-{art}"), rechts),
                 (format!("border-bottom-{art}"), unten),
+                (format!("border-left-{art}"), links),
             ]
         }
         "outline" => {

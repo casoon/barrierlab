@@ -62,7 +62,7 @@ the rule sets use:
 | `xs:untypedAtomic` | `String` | what atomizing a node gives: there is no schema, no node has a type annotation |
 | `xs:string`, `xs:boolean` | `String`, `bool` | |
 | `xs:integer` | `i128` | overflow raises `FOAR0002` instead of wrapping; a literal or cast beyond 128 bits (39 digits) is *unsupported*. 128 instead of 64 bits because the XRechnung IBAN check reads a number of 24 digits |
-| `xs:decimal` | own `Decimal`, `i128` mantissa and scale | exact, 38 digits, no new dependency; `div` keeps 18 fractional digits (F&O §6.2.4); an operation that does not fit raises `FOAR0002` |
+| `xs:decimal` | own `Decimal`, `i128` mantissa and scale (`U384` intermediate math) | exact, 38 digits, no new dependency; comparison and `div` align mantissas in 384-bit arithmetic (`div` keeps at least 18 fractional digits, preserving `dividend.scale - divisor.scale` up to 38 digits, F&O §6.2.4); an operation whose result does not fit raises `FOAR0002` |
 | `xs:double` | `f64` | |
 | `xs:date` | year, month, day | no timezone: a date with timezone is *unsupported*, not silently compared |
 
@@ -94,8 +94,9 @@ table in `src/xpath2/functions.rs`).
 
 - `xs:decimal` holds at most 38 digits (fraction digits included). A literal,
   cast or constructor beyond that is `Unsupported`; an operation whose result
-  does not fit is `FOAR0002`; `div` keeps 18 fractional digits, fewer if the
-  scaled dividend does not fit.
+  does not fit is `FOAR0002`; `div` keeps at least 18 fractional digits
+  (`min(38, max(18, dividend.scale - divisor.scale))`), fewer only if the
+  quotient does not fit in 38 digits.
 - `xs:integer` is 128-bit (39 digits); overflow is `FOAR0002`, a longer literal or string cast is `Unsupported`.
 - Variables: the 2.0 evaluator reads `EvaluationContext::sequence_variables` (a variable bound to a sequence with its atomic types) first, then the 1.0 `variables` hook (a 1.0 value becomes a sequence of one item). `sequence_to_string` renders a sequence the way `value-of` does: atomized, joined by one space.
 - Nesting (both modes): the parser rejects an expression whose syntax tree would be

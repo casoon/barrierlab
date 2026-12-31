@@ -9,20 +9,21 @@ anti-aliasing detection (in the spirit of `pixelmatch`, reimplemented), SSIM ove
 - Builds for `wasm32-unknown-unknown`.
 
 ```rust
-use pixel_diff::{diff, DiffOptions, PixelRect, RgbaImage};
+use pixel_diff::{DiffOptions, PixelRect, RgbaImage, diff};
 
-# let (w, h) = (4, 4);
-# let a = RgbaImage::transparent(w, h).unwrap();
-# let b = a.clone();
-let opts = DiffOptions {
-    ignore_regions: vec![PixelRect::new(0, 0, 100, 20)], // e.g. a clock
-    cluster_distance: Some(8),
-    compute_ssim: true,
-    ..DiffOptions::default()
-};
-let result = diff(a.as_view(), b.as_view(), &opts)?;
-println!("{} pixels, {} regions", result.diff_pixels, result.clusters.len());
-# Ok::<(), pixel_diff::PixelError>(())
+fn main() -> Result<(), pixel_diff::PixelError> {
+    let a = RgbaImage::transparent(200, 100)?;
+    let b = a.clone();
+    let opts = DiffOptions {
+        ignore_regions: vec![PixelRect::new(0, 0, 100, 20)], // e.g. a clock
+        cluster_distance: Some(8),
+        compute_ssim: true,
+        ..DiffOptions::default()
+    };
+    let result = diff(a.as_view(), b.as_view(), &opts)?;
+    println!("{} pixels, {} regions", result.diff_pixels, result.clusters.len());
+    Ok(())
+}
 ```
 
 ## Visual regression test
@@ -94,14 +95,12 @@ let options = DiffOptions {
 
 `diff` does not compare the pixels in these regions: they count in
 `ignored_pixels`, not in `diff_pixels` or `aa_pixels`, are left out of
-`diff_ratio` and the clusters, and are painted in `mask_color` in the diff
-image. Two things still read them:
-
-- Anti-aliasing detection looks at the 3x3 neighbourhood, so ignored content can
-  decide how a changed pixel right next to a region is classified.
-  `include_aa: true` turns the detection off.
-- `DiffResult::ssim` (with `compute_ssim`) covers the whole image. For an SSIM
-  without the regions call `ssim_ignoring(a, b, &options.ignore_regions)`.
+`diff_ratio`, `DiffResult::ssim` (via `ssim_ignoring`) and the clusters, and
+are painted in `mask_color` in the diff image. Anti-aliasing detection still
+looks at the 3x3 neighbourhood, so ignored content can decide how a changed
+pixel right next to a region is classified (`include_aa: true` turns the
+detection off). For a whole-image SSIM that includes masked regions, call
+`ssim(a, b)` directly.
 
 If the regions cover the whole image, `diff_ratio` is `0.0` and the check above
 passes; compare `ignored_pixels` with `total_pixels` to catch that.

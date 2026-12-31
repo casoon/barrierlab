@@ -187,12 +187,60 @@ fn malformed_xml_is_reported() {
     for xml in [
         "<urlset><url><loc>https://x.test/</url></urlset>",
         "<urlset><url><loc>https://x.test/?a=1&b=2</loc></url></urlset>",
+        "<?xml version=\"1.0\"?><urlset><!foo><url><loc>https://x.test/</loc></url></urlset>",
+        "<urlset><!foo><url><loc>https://x.test/</loc></url></urlset>",
+        "<urlset><!foo>",
     ] {
         assert!(
             matches!(parse(xml), Err(Error::Malformed { .. })),
             "{xml}: {:?}",
             parse(xml)
         );
+    }
+}
+
+#[test]
+fn every_truncation_point_with_and_without_bom_is_reported_as_truncated() {
+    let base = concat!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
+        "<!-- comment -->",
+        "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">",
+        "<url><loc>https://example.com/?a=1&amp;b=&#50;&#x33;&uuml;</loc>",
+        "<lastmod>2026-12-31</lastmod></url>",
+        "<url><loc><![CDATA[https://example.com/ü]]></loc></url>",
+        "</urlset>"
+    );
+    assert!(parse(base).is_ok());
+
+    let with_bom = format!("\u{feff}{base}");
+    assert!(parse(&with_bom).is_ok());
+
+    for (label, doc) in [("no_bom", base), ("with_bom", with_bom.as_str())] {
+        let root_start = doc.find("<urlset").unwrap();
+        for (byte_idx, _) in doc.char_indices() {
+            if byte_idx == 0 {
+                continue;
+            }
+            let prefix = &doc[..byte_idx];
+            let res = parse(prefix);
+            if byte_idx > root_start {
+                assert_eq!(
+                    res,
+                    Err(Error::Truncated),
+                    "{label}: cut at byte {byte_idx} ({prefix:?})"
+                );
+            } else {
+                // Before `<urlset`, a complete declaration/comment with no root
+                // is `NotASitemap { root: None }`; a cut inside markup is `Truncated`.
+                assert!(
+                    matches!(
+                        res,
+                        Err(Error::Truncated | Error::NotASitemap { root: None })
+                    ),
+                    "{label}: unexpected error before root at byte {byte_idx} ({prefix:?}): {res:?}"
+                );
+            }
+        }
     }
 }
 

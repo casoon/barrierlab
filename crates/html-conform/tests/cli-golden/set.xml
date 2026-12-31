@@ -8,7 +8,7 @@
       <failure message="an unknown named character reference" type="parser.html5">invalid.html at 8:15: an unknown named character reference</failure>
     </testcase>
     <testcase classname="invalid.html" name="parser.html5 at 8:21">
-      <failure message="an implied &quot;p&quot; end tag with elements still open" type="parser.html5">invalid.html at 8:21: an implied &quot;p&quot; end tag with elements still open</failure>
+      <failure message="an end tag or implied end tag with elements still open" type="parser.html5">invalid.html at 8:21: an end tag or implied end tag with elements still open</failure>
     </testcase>
     <testcase classname="invalid.html" name="parser.html5 at 8:25">
       <failure message="a stray end tag with no matching open element" type="parser.html5">invalid.html at 8:25: a stray end tag with no matching open element</failure>

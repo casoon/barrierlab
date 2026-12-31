@@ -25,7 +25,12 @@ fn split_ws_set(value: &str) -> impl Iterator<Item = &str> {
     value.split(is_whitespace).filter(|token| !token.is_empty())
 }
 
-/// `w:custom-element-name` (`CustomElementName.java`).
+/// `w:custom-element-name` (`CustomElementName.java`, WHATWG HTML §4.13.3).
+///
+/// Current WHATWG HTML §4.13.3 defines a valid custom element name as a valid
+/// element local name (no NUL, ASCII whitespace, `/`, or `>`) that starts with
+/// an ASCII lowercase letter, contains `-`, contains no ASCII uppercase
+/// letters, and is not one of the eight prohibited names.
 pub(crate) fn check_custom_element_name(value: &str) -> Result<(), String> {
     const PROHIBITED_NAMES: &[&str] = &[
         "annotation-xml",
@@ -612,6 +617,11 @@ pub(crate) const JAVASCRIPT_MIME_TYPES: &[&str] = &[
 /// special case: for the fixed set of JS type/subtype pairs, no trailing
 /// parameters are allowed at all.
 pub(crate) fn check_script_type(value: &str) -> Result<(), String> {
+    if value.ends_with(is_whitespace) {
+        return Err(format!(
+            "script type must not contain trailing whitespace: {value:?}"
+        ));
+    }
     let mut chars = value.chars().peekable();
 
     let media_type = take_mime_token(&mut chars);
@@ -627,7 +637,9 @@ pub(crate) fn check_script_type(value: &str) -> Result<(), String> {
     }
 
     let full_type = format!("{media_type}/{subtype}");
-    let is_js_type = JAVASCRIPT_MIME_TYPES.contains(&full_type.as_str());
+    let is_js_type = JAVASCRIPT_MIME_TYPES
+        .iter()
+        .any(|m| m.eq_ignore_ascii_case(&full_type));
 
     if chars.peek().is_none() {
         return Ok(());
@@ -640,6 +652,9 @@ pub(crate) fn check_script_type(value: &str) -> Result<(), String> {
     }
 
     loop {
+        while chars.peek().is_some_and(|&c| is_whitespace(c)) {
+            chars.next();
+        }
         match chars.next() {
             Some(';') => {}
             Some(c) => {
@@ -750,6 +765,18 @@ mod tests {
     #[test]
     fn custom_element_name_accepts_valid_name() {
         assert!(check_custom_element_name("my-element").is_ok());
+        assert!(check_custom_element_name("andy-custom:menu").is_ok());
+        assert!(check_custom_element_name("my-bad$").is_ok());
+        assert!(check_custom_element_name("my-→").is_ok());
+        assert!(check_custom_element_name("my-b$").is_ok());
+    }
+
+    #[test]
+    fn custom_element_name_rejects_invalid_local_name_characters() {
+        assert!(check_custom_element_name("my-a/b").is_err());
+        assert!(check_custom_element_name("my-a>b").is_err());
+        assert!(check_custom_element_name("my-a b").is_err());
+        assert!(check_custom_element_name("my-a\0b").is_err());
     }
 
     #[test]
@@ -902,16 +929,23 @@ mod tests {
     #[test]
     fn script_type_accepts_plain_javascript() {
         assert!(check_script_type("text/javascript").is_ok());
+        assert!(check_script_type("TEXT/JAVASCRIPT").is_ok());
     }
 
     #[test]
-    fn script_type_rejects_javascript_with_params() {
+    fn script_type_rejects_javascript_with_params_or_trailing_whitespace() {
         assert!(check_script_type("text/javascript;charset=utf-8").is_err());
+        assert!(check_script_type("text/javascript ; charset=utf-8").is_err());
+        assert!(check_script_type("TEXT/JAVASCRIPT;charset=utf-8").is_err());
+        assert!(check_script_type("text/javascript ").is_err());
+        assert!(check_script_type("text/plain ").is_err());
+        assert!(check_script_type("text/plain; charset=utf-8 ").is_err());
     }
 
     #[test]
     fn script_type_accepts_non_js_type_with_params() {
         assert!(check_script_type("text/plain;charset=utf-8").is_ok());
+        assert!(check_script_type("text/plain ; charset=utf-8").is_ok());
     }
 
     #[test]

@@ -1,9 +1,12 @@
 //! The internal host: structure from `html5_parser::Document` (via
 //! `a11y-dom`), semantics from `accname`, rendering from `style-cascade`.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+
 use a11y_dom::{
-    ColorPairs, ComputedStyle, Document, GeneratedImage, Layout, Node, NodeKind, Rect, Rendering,
-    Semantics, ancestors,
+    ColorPairs, ComputedStyle, Document, GeneratedImage, Layout, Node, NodeId, NodeKind, Rect,
+    Rendering, Semantics, ancestors,
 };
 use a11y_rules::per_tab_reachable;
 use accname::IdIndex;
@@ -19,6 +22,10 @@ pub(crate) struct Host<'a> {
     cascade: Cascade,
     /// Styles are known to be incomplete: no colour is claimed.
     incomplete: bool,
+    display_none_chain: RefCell<HashMap<NodeId, bool>>,
+    rendered_cache: RefCell<HashMap<NodeId, bool>>,
+    style_cache: RefCell<HashMap<NodeId, ComputedStyle>>,
+    name_cache: RefCell<HashMap<NodeId, Option<String>>>,
 }
 
 impl<'a> Host<'a> {
@@ -35,7 +42,42 @@ impl<'a> Host<'a> {
             ids: IdIndex::build(root),
             incomplete: missing_sheets || !cascade.unresolved_imports().is_empty(),
             cascade,
+            display_none_chain: RefCell::default(),
+            rendered_cache: RefCell::default(),
+            style_cache: RefCell::default(),
+            name_cache: RefCell::default(),
         }
+    }
+
+    fn has_display_none_chain(&self, node: Html5Node<'_>) -> bool {
+        let start = if node.kind() == NodeKind::Element {
+            Some(node)
+        } else {
+            node.parent().filter(|p| p.kind() == NodeKind::Element)
+        };
+        let Some(start) = start else {
+            return false;
+        };
+        let mut uncached = Vec::new();
+        let mut cur = Some(start);
+        let mut hidden = false;
+        while let Some(el) = cur {
+            if let Some(&cached) = self.display_none_chain.borrow().get(&el.id()) {
+                hidden = cached;
+                break;
+            }
+            uncached.push(el);
+            cur = el.parent().filter(|p| p.kind() == NodeKind::Element);
+        }
+        for el in uncached.into_iter().rev() {
+            hidden = hidden
+                || matches!(
+                    self.cascade.specified(el, "display"),
+                    Specified::Set(v) if v.trim().eq_ignore_ascii_case("none")
+                );
+            self.display_none_chain.borrow_mut().insert(el.id(), hidden);
+        }
+        hidden
     }
 
     pub(crate) fn unresolved_imports(&self) -> &[String] {
@@ -96,17 +138,22 @@ impl<'a> Host<'a> {
             .iter()
             .filter(|(count, _)| count != "infinite")
             .try_fold(0.0_f64, |longest, (count, duration)| {
-                let active = seconds(duration)? * count.parse::<f64>().ok()?;
+                let iters = count
+                    .parse::<f64>()
+                    .ok()
+                    .filter(|n| n.is_finite() && *n >= 0.0)?;
+                let active = seconds(duration)? * iters;
                 Some(longest.max(active))
             })
     }
 }
 
 fn seconds(value: &str) -> Option<f64> {
-    match value.strip_suffix("ms") {
+    let val = match value.strip_suffix("ms") {
         Some(ms) => ms.parse::<f64>().ok().map(|ms| ms / 1000.0),
         None => value.strip_suffix('s')?.parse().ok(),
-    }
+    }?;
+    (val.is_finite() && val >= 0.0).then_some(val)
 }
 
 impl Document for Host<'_> {
@@ -126,11 +173,18 @@ impl Semantics for Host<'_> {
     }
 
     fn accessible_name<'n>(&'n self, node: Self::N<'n>) -> Option<String> {
-        accname::name_rendered(self, node, &self.ids)
+        if let Some(cached) = self.name_cache.borrow().get(&node.id()) {
+            return cached.clone();
+        }
+        let computed = accname::name_rendered(self, node, &self.ids);
+        self.name_cache
+            .borrow_mut()
+            .insert(node.id(), computed.clone());
+        computed
     }
 
     fn accessible_description<'n>(&'n self, node: Self::N<'n>) -> Option<String> {
-        accname::description(node, &self.ids)
+        accname::description_rendered(self, node, &self.ids)
     }
 
     /// `aria-hidden="true"` or `inert` on the node or an ancestor. The
@@ -145,23 +199,30 @@ impl Semantics for Host<'_> {
 
 impl Rendering for Host<'_> {
     fn computed_style<'n>(&'n self, node: Self::N<'n>) -> Option<ComputedStyle> {
-        (node.kind() == NodeKind::Element).then(|| {
-            let mut style = self.cascade.computed_style(node);
-            if self.incomplete {
-                // A missing sheet may set any colour: claim none, so the
-                // contrast rules come out undetermined instead of passed.
-                // `display` and `visibility` stay: hiding still works.
-                style.color = None;
-                style.background_color = None;
-                style.own_background_color = None;
-                style.border_top_color = None;
-                // It may also set `appearance: none`: only a value the known
-                // sheets give is claimed, so without one the control rules
-                // did not run instead of passing.
-                style.appearance = style.appearance.filter(|a| a == "none");
-            }
-            style
-        })
+        if node.kind() != NodeKind::Element {
+            return None;
+        }
+        if let Some(cached) = self.style_cache.borrow().get(&node.id()) {
+            return Some(cached.clone());
+        }
+        let mut style = self.cascade.computed_style(node);
+        if self.incomplete {
+            // A missing sheet may set any colour: claim none, so the
+            // contrast rules come out undetermined instead of passed.
+            // `display` and `visibility` stay: hiding still works.
+            style.color = None;
+            style.background_color = None;
+            style.own_background_color = None;
+            style.border_top_color = None;
+            // It may also set `appearance: none`: only a value the known
+            // sheets give is claimed, so without one the control rules
+            // did not run instead of passing.
+            style.appearance = style.appearance.filter(|a| a == "none");
+        }
+        self.style_cache
+            .borrow_mut()
+            .insert(node.id(), style.clone());
+        Some(style)
     }
 
     /// The lower bound of a viewport-dependent font size, such as the `MIN`
@@ -203,15 +264,25 @@ impl Rendering for Host<'_> {
     fn is_rendered<'n>(&'n self, node: Self::N<'n>) -> bool {
         // Only the two values: `computed_style` also walks the ancestors for the
         // colours, which made this cubic in the nesting depth.
-        let is = |n: Html5Node<'_>, prop: &str, values: &[&str]| {
-            self.value(n, prop)
-                .flatten()
-                .is_some_and(|v| values.contains(&v.as_str()))
+        if let Some(&cached) = self.rendered_cache.borrow().get(&node.id()) {
+            return cached;
+        }
+        let rendered = if self.has_display_none_chain(node) {
+            false
+        } else {
+            let el = if node.kind() == NodeKind::Element {
+                Some(node)
+            } else {
+                node.parent().filter(|p| p.kind() == NodeKind::Element)
+            };
+            !el.is_some_and(|e| {
+                self.value(e, "visibility")
+                    .flatten()
+                    .is_some_and(|v| matches!(v.as_str(), "hidden" | "collapse"))
+            })
         };
-        !is(node, "visibility", &["hidden", "collapse"])
-            && !std::iter::once(node)
-                .chain(ancestors(node))
-                .any(|n| is(n, "display", &["none"]))
+        self.rendered_cache.borrow_mut().insert(node.id(), rendered);
+        rendered
     }
 
     /// The common "screen reader only" patterns, on the node or an ancestor

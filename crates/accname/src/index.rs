@@ -31,17 +31,16 @@ impl<'a, N: Node<'a>> IdIndex<'a, N> {
             if n.kind() != NodeKind::Element {
                 continue;
             }
-            if let Some(id) = n.attr("id") {
-                if !id.is_empty() {
-                    nach_id.entry(scoped_id(n, id)).or_insert(n);
-                }
+            if let Some(id) = n.attr("id")
+                && !id.is_empty()
+            {
+                nach_id.entry(scoped_id(n, id)).or_insert(n);
             }
-            if n.is_element("label") {
-                if let Some(target) = n.attr("for") {
-                    if !target.is_empty() {
-                        labels.entry(scoped_id(n, target)).or_default().push(n);
-                    }
-                }
+            if n.is_element("label")
+                && let Some(target) = n.attr("for")
+                && !target.is_empty()
+            {
+                labels.entry(scoped_id(n, target)).or_default().push(n);
             }
         }
 

@@ -29,17 +29,11 @@ impl TreeBuilder {
     ///   start tag" instead, exactly as intended.
     pub(super) fn process_token_in_body(
         &mut self,
-        kind: &TokenKind,
+        kind: &mut TokenKind<'_>,
         position: Position,
     ) -> TokenOutcome {
         match kind {
             TokenKind::Character(c) => {
-                if self.skip_next_line_feed {
-                    self.skip_next_line_feed = false;
-                    if *c == '\n' {
-                        return TokenOutcome::Consumed(None);
-                    }
-                }
                 if *c == '\0' {
                     return TokenOutcome::Consumed(None);
                 }
@@ -50,14 +44,23 @@ impl TreeBuilder {
                 }
                 TokenOutcome::Consumed(None)
             }
+            TokenKind::Text(text) => {
+                let s = *text;
+                self.reconstruct_the_active_formatting_elements();
+                self.insert_str(s, Some(position));
+                if !is_all_whitespace(s) {
+                    self.frameset_ok = false;
+                }
+                TokenOutcome::Consumed(None)
+            }
             TokenKind::Comment(data) => {
-                self.insert_comment(data.clone(), Some(position));
+                self.insert_comment(std::mem::take(data), Some(position));
                 TokenOutcome::Consumed(None)
             }
             TokenKind::ProcessingInstruction(pi) => {
                 self.insert_processing_instruction(
-                    pi.target.clone(),
-                    pi.data.clone(),
+                    std::mem::take(&mut pi.target),
+                    std::mem::take(&mut pi.data),
                     Some(position),
                 );
                 TokenOutcome::Consumed(None)
@@ -275,8 +278,7 @@ impl TreeBuilder {
                 let mut node = self.open_elements.current_node();
                 while let Some(current) = node {
                     if self.node_has_html_name(current, "li") {
-                        self.open_elements
-                            .generate_implied_end_tags(&self.document, Some("li"));
+                        self.generate_implied_end_tags(Some("li"));
                         // §13.2.6.4.7 "li" start tag, step 4.
                         self.check_current_node_is(&["li"], position);
                         self.pop_until_one_of_popped(&["li"]);
@@ -305,15 +307,13 @@ impl TreeBuilder {
                 let mut node = self.open_elements.current_node();
                 while let Some(current) = node {
                     if self.node_has_html_name(current, "dd") {
-                        self.open_elements
-                            .generate_implied_end_tags(&self.document, Some("dd"));
+                        self.generate_implied_end_tags(Some("dd"));
                         self.check_current_node_is(&["dd"], position);
                         self.pop_until_one_of_popped(&["dd"]);
                         break;
                     }
                     if self.node_has_html_name(current, "dt") {
-                        self.open_elements
-                            .generate_implied_end_tags(&self.document, Some("dt"));
+                        self.generate_implied_end_tags(Some("dt"));
                         self.check_current_node_is(&["dt"], position);
                         self.pop_until_one_of_popped(&["dt"]);
                         break;
@@ -353,8 +353,7 @@ impl TreeBuilder {
                 {
                     // "...then run these substeps: Parse error."
                     self.error(ParseErrorKind::NestedButton, position);
-                    self.open_elements
-                        .generate_implied_end_tags(&self.document, None);
+                    self.generate_implied_end_tags(None);
                     self.pop_until_one_of_popped(&["button"]);
                 }
                 self.reconstruct_the_active_formatting_elements();
@@ -403,8 +402,7 @@ impl TreeBuilder {
                     self.error(ParseErrorKind::StrayEndTag, position);
                     return TokenOutcome::Consumed(None);
                 }
-                self.open_elements
-                    .generate_implied_end_tags(&self.document, None);
+                self.generate_implied_end_tags(None);
                 // "If the current node is not an HTML element with the
                 // same tag name as that of the token, then this is a
                 // parse error."
@@ -422,8 +420,7 @@ impl TreeBuilder {
                         self.error(ParseErrorKind::StrayEndTag, position);
                         return TokenOutcome::Consumed(None);
                     }
-                    self.open_elements
-                        .generate_implied_end_tags(&self.document, None);
+                    self.generate_implied_end_tags(None);
                     self.check_current_node_is(&["form"], position);
                     self.pop_until_one_of_popped(&["form"]);
                 } else {
@@ -438,8 +435,7 @@ impl TreeBuilder {
                         self.error(ParseErrorKind::StrayEndTag, position);
                         return TokenOutcome::Consumed(None);
                     }
-                    self.open_elements
-                        .generate_implied_end_tags(&self.document, None);
+                    self.generate_implied_end_tags(None);
                     // "If the current node is not node, then this is a
                     // parse error."
                     if self.open_elements.current_node() != Some(node) {
@@ -459,12 +455,13 @@ impl TreeBuilder {
                     // error; insert an HTML element for a 'p' start tag
                     // token with no attributes."
                     self.error(ParseErrorKind::EndTagPWithoutPInButtonScope, position);
-                    let p_tag = TagToken {
+                    let mut p_tag = TagToken {
                         name: "p".to_owned(),
                         self_closing: false,
                         attributes: vec![],
+                        end_position: None,
                     };
-                    self.insert_html_element(&p_tag, None);
+                    self.insert_html_element(&mut p_tag, None);
                 }
                 self.close_a_p_element(position);
                 let _ = tag;
@@ -479,8 +476,7 @@ impl TreeBuilder {
                     self.error(ParseErrorKind::StrayEndTag, position);
                     return TokenOutcome::Consumed(None);
                 }
-                self.open_elements
-                    .generate_implied_end_tags(&self.document, Some("li"));
+                self.generate_implied_end_tags(Some("li"));
                 self.check_current_node_is(&["li"], position);
                 self.pop_until_one_of_popped(&["li"]);
                 TokenOutcome::Consumed(None)
@@ -494,8 +490,7 @@ impl TreeBuilder {
                     self.error(ParseErrorKind::StrayEndTag, position);
                     return TokenOutcome::Consumed(None);
                 }
-                self.open_elements
-                    .generate_implied_end_tags(&self.document, Some(tag.name.as_str()));
+                self.generate_implied_end_tags(Some(tag.name.as_str()));
                 self.check_current_node_is(&[tag.name.as_str()], position);
                 self.pop_until_one_of_popped(&[tag.name.as_str()]);
                 TokenOutcome::Consumed(None)
@@ -512,8 +507,7 @@ impl TreeBuilder {
                     self.error(ParseErrorKind::StrayEndTag, position);
                     return TokenOutcome::Consumed(None);
                 }
-                self.open_elements
-                    .generate_implied_end_tags(&self.document, None);
+                self.generate_implied_end_tags(None);
                 // Same tag name as the *token*, not just any heading.
                 self.check_current_node_is(&[tag.name.as_str()], position);
                 self.pop_until_one_of_popped(&headings);
@@ -629,8 +623,7 @@ impl TreeBuilder {
                     self.error(ParseErrorKind::StrayEndTag, position);
                     return TokenOutcome::Consumed(None);
                 }
-                self.open_elements
-                    .generate_implied_end_tags(&self.document, None);
+                self.generate_implied_end_tags(None);
                 self.check_current_node_is(&[tag.name.as_str()], position);
                 self.pop_until_one_of_popped(&[tag.name.as_str()]);
                 self.active_formatting_elements.clear_up_to_last_marker();
@@ -654,12 +647,13 @@ impl TreeBuilder {
                 // act as described in the next entry; i.e. act as if
                 // this was a 'br' start tag token with no attributes."
                 self.error(ParseErrorKind::EndTagBr, position);
-                let br_tag = TagToken {
+                let mut br_tag = TagToken {
                     name: "br".to_owned(),
                     self_closing: false,
                     attributes: vec![],
+                    end_position: None,
                 };
-                self.insert_void_element(&br_tag, Some(position));
+                self.insert_void_element(&mut br_tag, Some(position));
                 let _ = tag;
                 TokenOutcome::Consumed(None)
             }
@@ -686,15 +680,15 @@ impl TreeBuilder {
                     self.error(ParseErrorKind::StrayStartTag, position);
                     self.pop_until_one_of_popped(&["select"]);
                 }
-                self.reconstruct_the_active_formatting_elements();
-                self.insert_html_element(tag, Some(position));
-                self.open_elements.pop();
-                self.acknowledge_self_closing_flag();
                 let is_hidden_type = tag
                     .attributes
                     .iter()
                     .find(|attribute| attribute.name == "type")
                     .is_some_and(|attribute| attribute.value.eq_ignore_ascii_case("hidden"));
+                self.reconstruct_the_active_formatting_elements();
+                self.insert_html_element(tag, Some(position));
+                self.open_elements.pop();
+                self.acknowledge_self_closing_flag();
                 if !is_hidden_type {
                     self.frameset_ok = false;
                 }
@@ -719,8 +713,7 @@ impl TreeBuilder {
                     .open_elements
                     .has_element_in_scope(&self.document, "select")
                 {
-                    self.open_elements
-                        .generate_implied_end_tags(&self.document, None);
+                    self.generate_implied_end_tags(None);
                     if self
                         .open_elements
                         .has_element_in_scope(&self.document, "option")
@@ -741,11 +734,9 @@ impl TreeBuilder {
                 // §13.2.6.4.7: "Parse error. Change the token's tag name
                 // to 'img' and reprocess it. (Don't ask.)"
                 self.error(ParseErrorKind::StartTagImage, position);
-                let img_tag = TagToken {
-                    name: "img".to_owned(),
-                    ..tag.clone()
-                };
-                self.process_token_in_body(&TokenKind::StartTag(img_tag), position)
+                tag.name.clear();
+                tag.name.push_str("img");
+                self.process_token_in_body(kind, position)
             }
             TokenKind::StartTag(tag) if tag.name == "textarea" => {
                 let (_, state) = self.generic_text_element_parsing_algorithm(
@@ -809,61 +800,55 @@ impl TreeBuilder {
                 TokenOutcome::Consumed(None)
             }
             TokenKind::StartTag(tag) if tag.name == "option" => {
-                self.with_option_pop_hook(|this| {
-                    if this
+                if self
+                    .open_elements
+                    .has_element_in_scope(&self.document, "select")
+                {
+                    self.generate_implied_end_tags(Some("optgroup"));
+                    // "If the stack of open elements has an option
+                    // element in scope, then this is a parse error."
+                    if self
                         .open_elements
-                        .has_element_in_scope(&this.document, "select")
+                        .has_element_in_scope(&self.document, "option")
                     {
-                        this.open_elements
-                            .generate_implied_end_tags(&this.document, Some("optgroup"));
-                        // "If the stack of open elements has an option
-                        // element in scope, then this is a parse error."
-                        if this
-                            .open_elements
-                            .has_element_in_scope(&this.document, "option")
-                        {
-                            this.error(ParseErrorKind::OptionInScope, position);
-                        }
-                    } else if this
-                        .open_elements
-                        .current_node()
-                        .is_some_and(|node| this.node_has_html_name(node, "option"))
-                    {
-                        this.open_elements.pop();
+                        self.error(ParseErrorKind::OptionInScope, position);
                     }
-                });
+                } else if self
+                    .open_elements
+                    .current_node()
+                    .is_some_and(|node| self.node_has_html_name(node, "option"))
+                {
+                    self.pop_open_element();
+                }
                 self.reconstruct_the_active_formatting_elements();
                 self.insert_html_element(tag, Some(position));
                 TokenOutcome::Consumed(None)
             }
             TokenKind::StartTag(tag) if tag.name == "optgroup" => {
-                self.with_option_pop_hook(|this| {
-                    if this
+                if self
+                    .open_elements
+                    .has_element_in_scope(&self.document, "select")
+                {
+                    self.generate_implied_end_tags(None);
+                    // "If the stack of open elements has an option
+                    // element in scope or has an optgroup element in
+                    // scope, then this is a parse error."
+                    if self
                         .open_elements
-                        .has_element_in_scope(&this.document, "select")
-                    {
-                        this.open_elements
-                            .generate_implied_end_tags(&this.document, None);
-                        // "If the stack of open elements has an option
-                        // element in scope or has an optgroup element in
-                        // scope, then this is a parse error."
-                        if this
+                        .has_element_in_scope(&self.document, "option")
+                        || self
                             .open_elements
-                            .has_element_in_scope(&this.document, "option")
-                            || this
-                                .open_elements
-                                .has_element_in_scope(&this.document, "optgroup")
-                        {
-                            this.error(ParseErrorKind::OptionInScope, position);
-                        }
-                    } else if this
-                        .open_elements
-                        .current_node()
-                        .is_some_and(|node| this.node_has_html_name(node, "option"))
+                            .has_element_in_scope(&self.document, "optgroup")
                     {
-                        this.open_elements.pop();
+                        self.error(ParseErrorKind::OptionInScope, position);
                     }
-                });
+                } else if self
+                    .open_elements
+                    .current_node()
+                    .is_some_and(|node| self.node_has_html_name(node, "option"))
+                {
+                    self.pop_open_element();
+                }
                 self.reconstruct_the_active_formatting_elements();
                 self.insert_html_element(tag, Some(position));
                 TokenOutcome::Consumed(None)
@@ -873,8 +858,7 @@ impl TreeBuilder {
                     .open_elements
                     .has_element_in_scope(&self.document, "ruby")
                 {
-                    self.open_elements
-                        .generate_implied_end_tags(&self.document, None);
+                    self.generate_implied_end_tags(None);
                 }
                 // "If the current node is not now a ruby element, this
                 // is a parse error."
@@ -887,8 +871,7 @@ impl TreeBuilder {
                     .open_elements
                     .has_element_in_scope(&self.document, "ruby")
                 {
-                    self.open_elements
-                        .generate_implied_end_tags(&self.document, Some("rtc"));
+                    self.generate_implied_end_tags(Some("rtc"));
                 }
                 // "If the current node is not now a rtc element or a
                 // ruby element, this is a parse error."
@@ -954,26 +937,16 @@ impl TreeBuilder {
     /// mode at all, see "in body"'s own `plaintext` arm).
     pub(super) fn process_token_text(
         &mut self,
-        kind: &TokenKind,
+        kind: &mut TokenKind<'_>,
         position: Position,
     ) -> TokenOutcome {
         match kind {
             TokenKind::Character(c) => {
-                // "In body"'s `<textarea>` start-tag rule sets
-                // `skip_next_line_feed` (same flag `<pre>`/`<listing>`
-                // use) *before* switching to this very mode — so the
-                // character token it's meant to catch (a leading LF,
-                // ignored "as an authoring convenience") always arrives
-                // here, never back in "in body". Same check, same
-                // unconditional clear (checked once, for the immediate
-                // next token only) as "in body"'s own Character arm.
-                if self.skip_next_line_feed {
-                    self.skip_next_line_feed = false;
-                    if *c == '\n' {
-                        return TokenOutcome::Consumed(None);
-                    }
-                }
                 self.insert_character(*c, Some(position));
+                TokenOutcome::Consumed(None)
+            }
+            TokenKind::Text(text) => {
+                self.insert_str(text, Some(position));
                 TokenOutcome::Consumed(None)
             }
             TokenKind::Eof => {
@@ -983,7 +956,7 @@ impl TreeBuilder {
                 // of open elements. ..." (the already-started flag has
                 // no effect here — this crate executes no scripts).
                 self.error(ParseErrorKind::EofInTextMode, position);
-                self.open_elements.pop();
+                self.pop_open_element();
                 self.insertion_mode = self.original_insertion_mode.take().expect(
                     "\"text\" mode is only entered via \
                      generic_text_element_parsing_algorithm, which always records \
@@ -998,7 +971,7 @@ impl TreeBuilder {
                 // checkpoints, the speculative parser, document.write()
                 // re-entrancy, script nesting level) is stripped out —
                 // this crate never executes scripts.
-                self.open_elements.pop();
+                self.pop_open_element();
                 self.insertion_mode = self.original_insertion_mode.take().expect(
                     "\"text\" mode is only entered via \
                      generic_text_element_parsing_algorithm, which always records \

@@ -3,9 +3,13 @@ name = "csp-parse"
 version = "0.1.2"
 edition = "2024"
 rust-version = "1.88"
-description = "A parser for the Content Security Policy (CSP) directive grammar"
+description = "Content Security Policy (CSP Level 3) parser: reads a Content-Security-Policy header into directives, sources, nonces and hashes, and Subresource Integrity (SRI) hashes"
 license = "MIT"
 repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["csp", "security-headers", "http-headers", "sri", "parser"]
+categories = ["parser-implementations", "web-programming"]
 
 [lints]
 workspace = true

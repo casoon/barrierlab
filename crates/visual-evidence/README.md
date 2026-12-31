@@ -14,23 +14,26 @@ a byte-stable manifest with SHA-256 hashes.
 ```rust
 use visual_evidence::*;
 
-let shot = RgbaImage::transparent(200, 100)?;
-let finding = PixelRect::new(40, 30, 60, 20);
+fn main() -> Result<(), EvidenceError> {
+    let shot = RgbaImage::transparent(200, 100)?;
+    let finding = PixelRect::new(40, 30, 60, 20);
 
-let crop = crop_with_padding(shot.as_view(), finding, 8)?;
-let overlay = render_overlay(shot.as_view(), &[Annotation {
-    rect: finding,
-    stroke: RgbaColor::rgb(220, 38, 38),
-    stroke_width: 2,
-    fill: Some(RgbaColor::new(220, 38, 38, 48)),
-    badge_index: Some(1),
-}]);
+    let crop = crop_with_padding(shot.as_view(), finding, 8)?;
+    let overlay = render_overlay(shot.as_view(), &[Annotation {
+        rect: finding,
+        stroke: RgbaColor::rgb(220, 38, 38),
+        stroke_width: 2,
+        fill: Some(RgbaColor::new(220, 38, 38, 48)),
+        badge_index: Some(1),
+    }]);
 
-let mut manifest = EvidenceManifest::from_screenshot(shot.as_view());
-manifest.items.push(EvidenceItem::from_crop("contrast:1", finding, &crop));
-let json = manifest.to_json()?;
-# let _ = overlay;
-# Ok::<(), EvidenceError>(())
+    let mut manifest = EvidenceManifest::from_screenshot(shot.as_view());
+    manifest.items.push(EvidenceItem::from_crop("contrast:1", finding, &crop));
+    let json = manifest.to_json()?;
+    assert_eq!(overlay.width, shot.width);
+    assert!(!json.is_empty());
+    Ok(())
+}
 ```
 
 ## Features

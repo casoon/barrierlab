@@ -7,6 +7,11 @@ Rules are written once and run over different substrates: static HTML from a
 build, a Chrome driven over CDP, the DOM of a live page. This crate defines what
 they have in common — and, more importantly, how they differ.
 
+> **Tip:** To audit HTML + CSS strings directly without implementing these traits
+> yourself, use [`a11y-static`](https://crates.io/crates/a11y-static); for in-page
+> browser auditing use [`a11y-wasm`](https://crates.io/crates/a11y-wasm). Implement
+> `a11y-dom`'s traits when connecting your own parser, renderer or CDP pipeline.
+
 ## The tree is DOM-shaped
 
 `Node` models tags, attributes, text and hierarchy, not roles and accessible

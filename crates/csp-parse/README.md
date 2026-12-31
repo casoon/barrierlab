@@ -1,17 +1,14 @@
 # csp-parse
 
-A pure-Rust implementation of the [Content Security Policy Level 3](https://www.w3.org/TR/CSP3/)
-directive grammar — parses a serialized CSP (or a comma-separated list of
-policies, as sent in the `Content-Security-Policy` HTTP header) and
-reports whether it is syntactically valid, with structured access to its
-directives and their values.
+Parses a `Content-Security-Policy` header ([CSP Level 3](https://www.w3.org/TR/CSP3/))
+into policies, directives and source expressions, and tells you which parts are
+not valid. No dependencies.
 
-Generic and standalone — not tied to HTML, a specific host language, or
-any particular consumer. Nothing in the API assumes a particular caller:
-it's equally usable for validating/linting a CSP header or `<meta>` tag,
-building a CSP config editor or security scanner, checking a policy in
-CI, or any other tool that needs to know whether a CSP string is
-well-formed and what it actually says.
+Use it to lint a policy in CI, to build a CSP editor or to read the policy of a
+page you scan. It does not decide whether a request would be blocked; for that,
+use [`content-security-policy`](https://crates.io/crates/content-security-policy).
+`parse_hash_expression` also reads the hashes of `integrity` attributes
+(Subresource Integrity).
 
 ## Usage
 
@@ -59,14 +56,11 @@ exported as its own building block so callers that only need to
 validate/parse SRI hash expressions can use it directly, without
 depending on the rest of this crate's CSP-specific parsing.
 
-## Status
+## Conformance
 
-Phases 02–07 implemented (generic directive splitting, source-list
-grammar, directive registry, spec-example/edge-case sweep, public API
-docs, licensing/compliance). Published on crates.io. No official CSP grammar-only
-testsuite exists to vendor (web-platform-tests' CSP tests are
-browser-enforcement tests, not syntax tests); conformance confidence
-instead comes from the per-phase test matrices plus
+No official CSP grammar-only testsuite exists to vendor (web-platform-tests'
+CSP tests are browser-enforcement tests, not syntax tests); conformance
+confidence instead comes from the unit test matrices plus
 `tests/spec_examples.rs`.
 
 ## Package name and versioning

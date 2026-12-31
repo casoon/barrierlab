@@ -5,6 +5,20 @@ Alle nennenswerten Änderungen an `stylesheet-parse` stehen hier. Das Format fol
 
 ## [Unreleased]
 
+### Breaking
+
+- **CSS Nesting (`Stylesheet::style_rules`):** Deklarationen, die nach einer verschachtelten Regel stehen, werden in `Stylesheet::style_rules` nun als eigene `Scoped`-Einträge in Quellreihenfolge hinter der verschachtelten Regel geliefert (`CSSNestedDeclarations`, CSS Nesting §4.2), statt vor sie gezogen zu werden; Zahl und Reihenfolge der zurückgegebenen Regeln ändern sich entsprechend. Direkte Deklarationen in verschachtelten `@media`-/Gruppenregeln behalten die Selektorliste der Elternregel statt `:is(…)`.
+- **Gleichheit (`StyleRule`):** `PartialEq` berücksichtigt nun auch die Verschränkung zwischen Deklarationen und verschachtelten Regeln sowie implizite Elternregeln, sodass zwei `StyleRule`-Werte nur dann als gleich gelten, wenn sie auch dasselbe `style_rules()`-Ergebnis liefern.
+
+### Changed
+
+- **Performance:** Zeilen- und Spaltenpositionen (`advance`) werden in `parse_stylesheet` nur an echten Regel- und Deklarationsanfängen fortgeschrieben; die Serialisierung vermeidet Zwischen-`String`s.
+
+### Fixed
+
+- **Deklarationen:** Werte von Nicht-Custom-Properties, die nur aus einem `{}`-Block auf oberster Ebene bestehen (z. B. `color: {}`), werden verworfen (CSS Syntax §5.5.6 lässt den Block syntaktisch als ganzen Wert zu, keine Standard-Eigenschaftsgrammatik akzeptiert ihn).
+- **Robustheit:** Nachträgliches Ändern der öffentlichen Felder `StyleRule::declarations` oder `StyleRule::nested` (z. B. `declarations.clear()`) führt in `Stylesheet::style_rules` nicht mehr zu einem Index-Panic.
+
 ## [0.2.1] - 2026-12-29
 
 ### Fixed

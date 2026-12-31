@@ -18,6 +18,8 @@
 //! `src/datatypes/mod.rs` for the `w:*` custom datatype library
 //! [`DATATYPE_REGISTRY`] registers.
 
+#[cfg(not(target_arch = "wasm32"))]
+use std::cell::RefCell;
 use std::sync::LazyLock;
 
 use relax_ng::Schema;
@@ -85,6 +87,15 @@ static DATATYPE_REGISTRY: LazyLock<relax_ng::DatatypeRegistry> = LazyLock::new(|
     registry
 });
 
+#[cfg(not(target_arch = "wasm32"))]
+thread_local! {
+    static HTML5_VALIDATOR: RefCell<Option<Result<relax_ng::Validator<'static>, String>>> =
+        const { RefCell::new(None) };
+    #[cfg(feature = "rdfa-lite")]
+    static RDFA_LITE_VALIDATOR: RefCell<Option<Result<relax_ng::Validator<'static>, String>>> =
+        const { RefCell::new(None) };
+}
+
 /// Validates `document`'s root element (see
 /// [`crate::infoset::NormalizedHtmlDocument::root_element`]) against the
 /// vendored HTML5 schema.
@@ -97,7 +108,32 @@ static DATATYPE_REGISTRY: LazyLock<relax_ng::DatatypeRegistry> = LazyLock::new(|
 pub(crate) fn validate_document(
     document: &crate::infoset::NormalizedHtmlDocument,
 ) -> Result<Vec<relax_ng::ValidationError<crate::finding::SourceLocation>>, String> {
-    validate_against(html5_schema(), document)
+    let Some(root) = document.root_element() else {
+        return Ok(Vec::new());
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        HTML5_VALIDATOR.with(|slot| {
+            let mut borrow = slot.borrow_mut();
+            let entry = borrow.get_or_insert_with(|| {
+                let schema = html5_schema().map_err(str::to_owned)?;
+                schema
+                    .validator(&DATATYPE_REGISTRY)
+                    .map_err(|e| e.to_string())
+            });
+            match entry {
+                Ok(validator) => Ok(validator.validate(&root)),
+                Err(err) => Err(err.clone()),
+            }
+        })
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        let schema = html5_schema().map_err(str::to_owned)?;
+        schema
+            .validate(&DATATYPE_REGISTRY, &root)
+            .map_err(|e| e.to_string())
+    }
 }
 
 /// [`validate_document`] against the `html5-rdfalite` preset.
@@ -105,20 +141,32 @@ pub(crate) fn validate_document(
 pub(crate) fn validate_document_rdfa_lite(
     document: &crate::infoset::NormalizedHtmlDocument,
 ) -> Result<Vec<relax_ng::ValidationError<crate::finding::SourceLocation>>, String> {
-    validate_against(RDFA_LITE_SCHEMA.as_ref().map_err(String::as_str), document)
-}
-
-fn validate_against(
-    schema: Result<&'static Schema, &'static str>,
-    document: &crate::infoset::NormalizedHtmlDocument,
-) -> Result<Vec<relax_ng::ValidationError<crate::finding::SourceLocation>>, String> {
-    let schema = schema.map_err(str::to_owned)?;
     let Some(root) = document.root_element() else {
         return Ok(Vec::new());
     };
-    schema
-        .validate(&DATATYPE_REGISTRY, &root)
-        .map_err(|error| error.to_string())
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        RDFA_LITE_VALIDATOR.with(|slot| {
+            let mut borrow = slot.borrow_mut();
+            let entry = borrow.get_or_insert_with(|| {
+                let schema = RDFA_LITE_SCHEMA.as_ref().map_err(Clone::clone)?;
+                schema
+                    .validator(&DATATYPE_REGISTRY)
+                    .map_err(|e| e.to_string())
+            });
+            match entry {
+                Ok(validator) => Ok(validator.validate(&root)),
+                Err(err) => Err(err.clone()),
+            }
+        })
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        let schema = RDFA_LITE_SCHEMA.as_ref().map_err(Clone::clone)?;
+        schema
+            .validate(&DATATYPE_REGISTRY, &root)
+            .map_err(|e| e.to_string())
+    }
 }
 
 /// The rule id of every finding this layer reports.
@@ -288,7 +336,7 @@ mod tests {
             if crate::parse::nesting_depth(parsed.document()) > crate::MAX_NESTING_DEPTH {
                 continue;
             }
-            let document = crate::infoset::normalize(parsed.document(), parsed.source());
+            let document = crate::infoset::normalize(parsed.document());
             let Some(root) = document.root_element() else {
                 continue;
             };
@@ -364,7 +412,7 @@ mod tests {
             if crate::parse::nesting_depth(parsed.document()) > crate::MAX_NESTING_DEPTH {
                 continue;
             }
-            let document = crate::infoset::normalize(parsed.document(), parsed.source());
+            let document = crate::infoset::normalize(parsed.document());
             let Some(root) = document.root_element() else {
                 continue;
             };
@@ -429,7 +477,7 @@ mod tests {
             if crate::parse::nesting_depth(parsed.document()) > crate::MAX_NESTING_DEPTH {
                 continue;
             }
-            let document = crate::infoset::normalize(parsed.document(), parsed.source());
+            let document = crate::infoset::normalize(parsed.document());
             let Some(root) = document.root_element() else {
                 continue;
             };

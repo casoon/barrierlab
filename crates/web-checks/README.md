@@ -14,6 +14,18 @@ Two rules keep it small:
    host — they differ there and are localized. Here you get data and predicates
    a host turns into findings.
 
+```rust
+use web_checks::robots::{self, BlockScope};
+
+let robots = robots::parse("User-agent: *\nDisallow: /admin/\n\nUser-agent: GPTBot\nDisallow: /\n");
+
+let gptbot = robots.effective_group("GPTBot").unwrap();
+assert!(matches!(gptbot.block_scope(), BlockScope::Full));
+
+let other = robots.effective_group("ClaudeBot").unwrap(); // falls back to `*`
+assert!(matches!(other.block_scope(), BlockScope::Partial(_)));
+```
+
 ## Scope
 
 - `robots` — robots.txt grammar, bot classification, longest-match path rules.

@@ -7,14 +7,34 @@ in the git history only.
 
 ## [Unreleased]
 
+### Changed
+
+- **Performance:** zero-allocation streaming tokenization over `&str` with coalesced `Text(&str)`
+  data runs, direct `end_position` tracking on start-tag tokens, move-based tree-builder token
+  dispatch, and jump-table tag classification (~70+ MiB/s wall-clock throughput in
+  `benches/parse.rs`).
+- **DOCTYPE:** `NodeKind::Doctype` now yields `None` instead of `Some("")` for omitted `PUBLIC`
+  and `SYSTEM` identifiers in `<!DOCTYPE html>`, distinguishing absent identifiers from explicit
+  empty quotes (`Some("")`).
+- **Parse errors:** `ParseErrorKind::ImpliedEndTagWithUnclosedElements` `Display` text changed from
+  `"an implied \"p\" end tag with elements still open"` to
+  `"an end tag or implied end tag with elements still open"`.
+
 ### Fixed
 
 - **Foreign content:** `</p>` and `</br>` inside `mtext`, `mi`, `mo`, `mn`, `ms`, `desc`, `title`,
   `foreignObject` or an HTML `annotation-xml` are processed by the rules of the insertion mode. The
   parser used to loop on them forever and allocate without end, as with `<math><mtext>x</p>`.
-- **Character references:** a `&` followed by the beginning of a name, as in `<a href="?x=1&t">`, no longer
-  swallows the character after it. A quote was lost that way and with it the link and the rest of the
-  document; in text, `a&b<b>` turned the tag into text. An unknown name such as `&t;` is now reported.
+- **Character references:** a `&` followed by the beginning of a name, as in `<a href="?x=1&t">`, no
+  longer swallows the character after it. A quote was lost that way and with it the link and the
+  rest of the document; in text, `a&b<b>` turned the tag into text. Unknown names such as `&t;`
+  report `UnknownNamedCharacterReference`, and CRLF normalization skips only the immediate LF of a
+  CR/LF pair.
+- **Tree construction:** a newline that does not immediately follow `<pre>`/`<listing>`/`<textarea>`
+  (such as `<pre><b></b>\nx`) is preserved instead of being stripped, `<selectedcontent>` closes an
+  implicitly open `<option>` smoothly via `pop_open_element`, non-whitespace text in `"in column
+  group"` inside `<template>` no longer discards subsequent ASCII whitespace, and
+  `Document::insert_before` guards against self-insertion cycles.
 
 ## [0.5.3] - 2026-12-29
 

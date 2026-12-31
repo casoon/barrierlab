@@ -75,12 +75,11 @@ pub(crate) fn check_language(value: &str) -> Result<(), String> {
         return Ok(());
     }
 
-    let lower_str = value.to_ascii_lowercase();
-    if lower_str == "mo"
-        || lower_str == "bat-smg"
-        || lower_str == "zzz"
-        || lower_str.starts_with("zzz-")
-        || lower_str == "ja-jpan"
+    if lower == "mo"
+        || lower == "bat-smg"
+        || lower == "zzz"
+        || lower.starts_with("zzz-")
+        || lower == "ja-jpan"
     {
         return Err(format!("Bad value \"{value}\" for attribute \"lang\"."));
     }
@@ -145,9 +144,8 @@ pub(crate) fn check_language(value: &str) -> Result<(), String> {
     }
     let mut pos = 1usize;
 
-    // Optional extlang: exactly one 3-letter alphabetic subtag. Recognized
-    // structurally only — no extlang/prefix registry lookup.
-    if pos < subtags.len() {
+    // Optional extlang: 3-letter alphabetic subtag (only after 2- or 3-letter primary, BCP 47 §2.2.2).
+    if primary.len() <= 3 && pos < subtags.len() {
         let sub = subtags[pos];
         if sub.len() == 3 && sub.chars().all(|c| c.is_ascii_alphabetic()) {
             pos += 1;
@@ -172,8 +170,9 @@ pub(crate) fn check_language(value: &str) -> Result<(), String> {
         }
     }
 
-    // Zero or more variants: 5-8 alphanumeric characters, or exactly 4
-    // characters starting with a digit.
+    // Zero or more unique variants (BCP 47 §2.2.5): 5-8 alphanumeric characters,
+    // or exactly 4 characters starting with a digit.
+    let mut seen_variants: Vec<&str> = Vec::new();
     while pos < subtags.len() {
         let sub = subtags[pos];
         let is_long_variant =
@@ -182,15 +181,20 @@ pub(crate) fn check_language(value: &str) -> Result<(), String> {
             && sub.chars().all(|c| c.is_ascii_alphanumeric())
             && sub.chars().next().is_some_and(|c| c.is_ascii_digit());
         if is_long_variant || is_short_variant {
+            if seen_variants.contains(&sub) {
+                return Err(format!("Duplicate variant subtag '{sub}' in '{value}'."));
+            }
+            seen_variants.push(sub);
             pos += 1;
         } else {
             break;
         }
     }
 
-    // Zero or more extension sequences (singleton + 1..N subtags of length
+    // Zero or more unique extension sequences (singleton + 1..N subtags of length
     // 2-8), optionally followed by a trailing private-use ("x") sequence
     // running to the end of the tag.
+    let mut seen_singletons: Vec<&str> = Vec::new();
     while pos < subtags.len() {
         let singleton = subtags[pos];
         if singleton.len() != 1 {
@@ -222,6 +226,12 @@ pub(crate) fn check_language(value: &str) -> Result<(), String> {
                 "Invalid extension singleton '{singleton}': must be alphanumeric."
             ));
         }
+        if seen_singletons.contains(&singleton) {
+            return Err(format!(
+                "Duplicate extension singleton '{singleton}' in '{value}'."
+            ));
+        }
+        seen_singletons.push(singleton);
 
         let singleton_pos = pos;
         pos += 1;

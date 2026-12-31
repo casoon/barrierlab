@@ -6,17 +6,36 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+### Changed
+
+- **Performance:** merged all 11 Schematron assertion files into one precompiled `Schema`, reused a
+  thread-local `relax_ng::Validator` across checks, added zero-allocation ASCII/borrowed NFC
+  fast-paths, streaming attribute iteration, $O(N)$ iterative `element_paths`, and lazy start-tag
+  range indexing only when findings require element spans.
+
 ### Fixed
 
 - **Parser:** a document with `</p>` or `</br>` inside a text element of MathML or SVG, such as
   `<math><mtext>x</p>`, no longer keeps the check from returning.
+- **Parser:** the content after an attribute such as `href="?x=1&t"` is checked. It used to be lost,
+  together with the element itself.
 - **Media queries:** a feature name with a character outside ASCII near its fourth byte, as in
   `media="(größe)"`, is reported instead of causing a panic. So is a doctype with such a public
   identifier.
 - **Media queries:** a deeply nested condition in `media` or `sizes`, such as thousands of `(`, no longer
   overflows the stack.
-- **Parser:** the content after an attribute such as `href="?x=1&t"` is checked. It used to be lost,
-  together with the element itself.
+- **DOCTYPE:** `<!DOCTYPE html PUBLIC "">` and `<!DOCTYPE html SYSTEM "">` with empty quoted
+  identifiers are rejected as non-conforming instead of treated as absent identifiers.
+- **Datatypes:** `srcset` uses a character-level WHATWG descriptor parser (handling data URLs with
+  commas and rejecting trailing garbage or `1.0x` width descriptors), URL authority checks inspect
+  only the leading `scheme://authority`, `<script type>` matches JavaScript MIME essences
+  case-insensitively while rejecting trailing whitespace and allowing optional whitespace before
+  `;` on non-JavaScript MIME types, and BCP 47 language tags reject duplicate variants and
+  singleton extensions.
+- **CSP & tables:** `<meta http-equiv="Content-Security-Policy">` skips inert `<template>` subtrees
+  while checking declarative shadow roots (`<template shadowrootmode="open"|"closed">`), and
+  `tables.integrity` preserves `<colgroup>` source positions, trims form-feed whitespace, and
+  clamps span arithmetic without overflow.
 
 ## [0.10.3] - 2026-12-29
 

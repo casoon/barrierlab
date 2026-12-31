@@ -5,6 +5,19 @@ Alle nennenswerten Änderungen an `web-checks` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Added
+
+- **structured_data:** `resolve_references_checked` (mit `ResolvedReferences`) meldet ausdrücklich, ob das seitenweite Kopierbudget für `@id`-Verweise erschöpft war (`budget_exhausted`, `unresolved_count`, `truncated_nodes`).
+
+### Changed
+
+- **Performance:** `structured_data::resolve_references` nutzt einen sortierten `Vec`-Index ($O(N \log N)$) und löst Verweise ebenenweise (Breitensuche) mit einem seitenweiten Kopierbudget auf (Schutz gegen exponentielle `@id`-DAGs bei gleichzeitig vollständiger Auflösung großer flacher Listen); die Tippfehler-Suche in `vocab` arbeitet mit allokationsfreier, längen- und schwellwertbegrenzter Levenshtein-Distanz auf dem Stack.
+
+### Fixed
+
+- **structured_data:** Berührt eine fehlende Pflicht- oder Empfehlungsangabe einen wegen ausgeschöpftem Budget unaufgelösten `@id`-Verweis, meldet `assess_node` `NotEvaluated` statt eines fehlenden Pflichtfelds.
+- **robots, URLs & Sitemap:** `effective_group` normalisiert `User-agent`-Tokens mit `/version` oder angehängtem `*` (nach Googles `robots.txt`-Spezifikation, nicht RFC 9309 §2.2.1); `robots::parse` dedupliziert doppelte Regeln/Agenten im Block und begrenzt Regelkopien in Mehr-Agenten-Blöcken gegen quadratische Speicherverstärkung; `third_party::split_url` behandelt `\` nach WHATWG-URL-Standard wie `/` als Authority-Trenner; URL-Schemaprüfungen in `social::is_absolute_url`, `structured_data::relative_url_fields` und `@context` vergleichen `http(s)://` unabhängig von Groß-/Kleinschreibung; `sitemap::parse` trennt ein führendes UTF-8-BOM vor dem Lesen ab, erkennt am Eingabeende abgeschnittene Markup-/Referenzpräfixe als `Error::Truncated` und meldet echte Syntaxfehler vor dem Eingabeende (wie `<!foo>`) als `Error::Malformed`.
+
 ## [0.15.0] - 2026-12-29
 
 ### Breaking

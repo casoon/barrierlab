@@ -270,11 +270,7 @@ mod insertion_algorithm_tests {
     use crate::tree_builder::{HTML_NAMESPACE, InsertionLocation, TreeBuilder};
 
     fn tag(name: &str) -> TagToken {
-        TagToken {
-            name: name.to_owned(),
-            self_closing: false,
-            attributes: vec![],
-        }
+        TagToken::synthesized(name)
     }
 
     /// Mirrors what the "before html" insertion mode (not yet
@@ -309,7 +305,7 @@ mod insertion_algorithm_tests {
     fn insert_html_element_nests_under_the_current_node() {
         let mut builder = TreeBuilder::new();
         let html = bootstrap_html(&mut builder);
-        let body = builder.insert_html_element(&tag("body"), None);
+        let body = builder.insert_html_element(&mut tag("body"), None);
 
         assert_eq!(
             builder.document.children(html).collect::<Vec<_>>(),
@@ -330,11 +326,11 @@ mod insertion_algorithm_tests {
     fn generic_rcdata_element_parsing_algorithm() {
         let mut builder = TreeBuilder::new();
         bootstrap_html(&mut builder);
-        let body = builder.insert_html_element(&tag("body"), None);
+        let body = builder.insert_html_element(&mut tag("body"), None);
         builder.insertion_mode = crate::tree_builder::InsertionMode::InBody;
 
         let (title, external_state) = builder.generic_text_element_parsing_algorithm(
-            &tag("title"),
+            &mut tag("title"),
             crate::tree_builder::GenericTextElementKind::Rcdata,
             None,
         );
@@ -359,11 +355,11 @@ mod insertion_algorithm_tests {
     fn generic_rawtext_element_parsing_algorithm() {
         let mut builder = TreeBuilder::new();
         bootstrap_html(&mut builder);
-        builder.insert_html_element(&tag("head"), None);
+        builder.insert_html_element(&mut tag("head"), None);
         builder.insertion_mode = crate::tree_builder::InsertionMode::InHead;
 
         let (style, external_state) = builder.generic_text_element_parsing_algorithm(
-            &tag("style"),
+            &mut tag("style"),
             crate::tree_builder::GenericTextElementKind::RawText,
             None,
         );
@@ -431,7 +427,7 @@ mod insertion_algorithm_tests {
     fn insert_character_after_an_element_creates_a_new_text_node() {
         let mut builder = TreeBuilder::new();
         let html = bootstrap_html(&mut builder);
-        builder.insert_html_element(&tag("body"), None);
+        builder.insert_html_element(&mut tag("body"), None);
         builder.open_elements.pop();
         builder.insert_character('x', None);
 
@@ -472,7 +468,7 @@ mod insertion_algorithm_tests {
     fn foster_parenting_inserts_before_the_table_not_inside_it() {
         let mut builder = TreeBuilder::new();
         let html = bootstrap_html(&mut builder);
-        let table = builder.insert_html_element(&tag("table"), None);
+        let table = builder.insert_html_element(&mut tag("table"), None);
         builder.foster_parenting = true;
         // A character token processed while the current node is `table`
         // (a foster-parenting target) must land *before* the table, as a
@@ -499,7 +495,7 @@ mod insertion_algorithm_tests {
         // enabled and the current node is a foster-parenting target
         // (`tbody`) — falls back to inserting inside the topmost stack
         // element.
-        builder.insert_html_element(&tag("tbody"), None);
+        builder.insert_html_element(&mut tag("tbody"), None);
         builder.foster_parenting = true;
         builder.insert_character('x', None);
 
@@ -612,11 +608,7 @@ mod active_formatting_elements_tests {
     }
 
     fn tag(name: &str) -> TagToken {
-        TagToken {
-            name: name.to_owned(),
-            self_closing: false,
-            attributes: vec![],
-        }
+        TagToken::synthesized(name)
     }
 
     fn bootstrap_html(builder: &mut TreeBuilder) -> NodeId {
@@ -638,7 +630,7 @@ mod active_formatting_elements_tests {
     fn reconstruct_does_nothing_when_the_list_is_empty() {
         let mut builder = TreeBuilder::new();
         bootstrap_html(&mut builder);
-        builder.insert_html_element(&tag("body"), None);
+        builder.insert_html_element(&mut tag("body"), None);
         let stack_before = builder.open_elements.current_node();
 
         builder.reconstruct_the_active_formatting_elements();
@@ -650,8 +642,8 @@ mod active_formatting_elements_tests {
     fn reconstruct_does_nothing_when_the_last_entry_is_still_open() {
         let mut builder = TreeBuilder::new();
         bootstrap_html(&mut builder);
-        builder.insert_html_element(&tag("body"), None);
-        let b = builder.insert_html_element(&tag("b"), None);
+        builder.insert_html_element(&mut tag("body"), None);
+        let b = builder.insert_html_element(&mut tag("b"), None);
         builder
             .active_formatting_elements
             .push(&builder.document, b);
@@ -667,8 +659,8 @@ mod active_formatting_elements_tests {
     fn reconstruct_reopens_a_single_implicitly_closed_formatting_element() {
         let mut builder = TreeBuilder::new();
         bootstrap_html(&mut builder);
-        let body = builder.insert_html_element(&tag("body"), None);
-        let b = builder.insert_html_element(&tag("b"), None);
+        let body = builder.insert_html_element(&mut tag("body"), None);
+        let b = builder.insert_html_element(&mut tag("b"), None);
         builder
             .active_formatting_elements
             .push(&builder.document, b);
@@ -709,12 +701,12 @@ mod active_formatting_elements_tests {
     fn reconstruct_reopens_nested_formatting_elements_in_the_original_order() {
         let mut builder = TreeBuilder::new();
         bootstrap_html(&mut builder);
-        let body = builder.insert_html_element(&tag("body"), None);
-        let b = builder.insert_html_element(&tag("b"), None);
+        let body = builder.insert_html_element(&mut tag("body"), None);
+        let b = builder.insert_html_element(&mut tag("b"), None);
         builder
             .active_formatting_elements
             .push(&builder.document, b);
-        let i = builder.insert_html_element(&tag("i"), None);
+        let i = builder.insert_html_element(&mut tag("i"), None);
         builder
             .active_formatting_elements
             .push(&builder.document, i);
@@ -772,11 +764,7 @@ mod adoption_agency_tests {
     }
 
     fn tag(name: &str) -> TagToken {
-        TagToken {
-            name: name.to_owned(),
-            self_closing: false,
-            attributes: vec![],
-        }
+        TagToken::synthesized(name)
     }
 
     fn bootstrap_html(builder: &mut TreeBuilder) -> NodeId {
@@ -803,8 +791,8 @@ mod adoption_agency_tests {
         // tag would.
         let mut builder = TreeBuilder::new();
         bootstrap_html(&mut builder);
-        let body = builder.insert_html_element(&tag("body"), None);
-        let b = builder.insert_html_element(&tag("b"), None);
+        let body = builder.insert_html_element(&mut tag("body"), None);
+        let b = builder.insert_html_element(&mut tag("b"), None);
 
         builder.adoption_agency_algorithm(&tag("b"), pos());
 
@@ -820,9 +808,9 @@ mod adoption_agency_tests {
         // current node) — step 8's simple case.
         let mut builder = TreeBuilder::new();
         bootstrap_html(&mut builder);
-        let body = builder.insert_html_element(&tag("body"), None);
-        let p = builder.insert_html_element(&tag("p"), None);
-        let b = builder.insert_html_element(&tag("b"), None);
+        let body = builder.insert_html_element(&mut tag("body"), None);
+        let p = builder.insert_html_element(&mut tag("p"), None);
+        let b = builder.insert_html_element(&mut tag("b"), None);
         builder
             .active_formatting_elements
             .push(&builder.document, b);
@@ -845,12 +833,12 @@ mod adoption_agency_tests {
         // reaching `b`. Step 5 bails out entirely, parse error only.
         let mut builder = TreeBuilder::new();
         bootstrap_html(&mut builder);
-        builder.insert_html_element(&tag("body"), None);
-        let b = builder.insert_html_element(&tag("b"), None);
+        builder.insert_html_element(&mut tag("body"), None);
+        let b = builder.insert_html_element(&mut tag("b"), None);
         builder
             .active_formatting_elements
             .push(&builder.document, b);
-        let table = builder.insert_html_element(&tag("table"), None);
+        let table = builder.insert_html_element(&mut tag("table"), None);
 
         builder.adoption_agency_algorithm(&tag("b"), pos());
 
@@ -872,12 +860,12 @@ mod adoption_agency_tests {
         // wraps `div`'s former content, nested *inside* `div`.
         let mut builder = TreeBuilder::new();
         bootstrap_html(&mut builder);
-        let body = builder.insert_html_element(&tag("body"), None);
-        let b = builder.insert_html_element(&tag("b"), None);
+        let body = builder.insert_html_element(&mut tag("body"), None);
+        let b = builder.insert_html_element(&mut tag("b"), None);
         builder
             .active_formatting_elements
             .push(&builder.document, b);
-        let div = builder.insert_html_element(&tag("div"), None);
+        let div = builder.insert_html_element(&mut tag("div"), None);
         let inner_text = builder.document.new_node(
             NodeKind::Text {
                 content: "inner".to_owned(),
@@ -922,9 +910,9 @@ mod adoption_agency_tests {
     fn any_other_end_tag_pops_up_to_a_matching_ancestor() {
         let mut builder = TreeBuilder::new();
         bootstrap_html(&mut builder);
-        let body = builder.insert_html_element(&tag("body"), None);
-        let div = builder.insert_html_element(&tag("div"), None);
-        builder.insert_html_element(&tag("span"), None);
+        let body = builder.insert_html_element(&mut tag("body"), None);
+        let div = builder.insert_html_element(&mut tag("div"), None);
+        builder.insert_html_element(&mut tag("span"), None);
 
         builder.any_other_end_tag_in_body(&tag("div"), pos());
 
@@ -936,9 +924,9 @@ mod adoption_agency_tests {
     fn any_other_end_tag_gives_up_at_the_first_special_element() {
         let mut builder = TreeBuilder::new();
         bootstrap_html(&mut builder);
-        builder.insert_html_element(&tag("body"), None);
-        builder.insert_html_element(&tag("div"), None); // special: blocks the search
-        let span = builder.insert_html_element(&tag("span"), None);
+        builder.insert_html_element(&mut tag("body"), None);
+        builder.insert_html_element(&mut tag("div"), None); // special: blocks the search
+        let span = builder.insert_html_element(&mut tag("span"), None);
 
         // No `x` element exists anywhere on the stack.
         builder.any_other_end_tag_in_body(&tag("x"), pos());
@@ -967,7 +955,7 @@ mod insertion_mode_tests {
         name: Option<&str>,
         public_identifier: Option<&str>,
         system_identifier: Option<&str>,
-    ) -> TokenKind {
+    ) -> TokenKind<'static> {
         TokenKind::Doctype(DoctypeToken {
             name: name.map(str::to_owned),
             public_identifier: public_identifier.map(str::to_owned),
@@ -976,15 +964,11 @@ mod insertion_mode_tests {
         })
     }
 
-    fn start_tag(name: &str) -> TokenKind {
-        TokenKind::StartTag(TagToken {
-            name: name.to_owned(),
-            self_closing: false,
-            attributes: vec![],
-        })
+    fn start_tag(name: &str) -> TokenKind<'static> {
+        TokenKind::StartTag(TagToken::synthesized(name))
     }
 
-    fn start_tag_with_attrs(name: &str, attrs: &[(&str, &str)]) -> TokenKind {
+    fn start_tag_with_attrs(name: &str, attrs: &[(&str, &str)]) -> TokenKind<'static> {
         TokenKind::StartTag(TagToken {
             name: name.to_owned(),
             self_closing: false,
@@ -995,15 +979,12 @@ mod insertion_mode_tests {
                     value: value.to_owned(),
                 })
                 .collect(),
+            end_position: None,
         })
     }
 
-    fn end_tag(name: &str) -> TokenKind {
-        TokenKind::EndTag(TagToken {
-            name: name.to_owned(),
-            self_closing: false,
-            attributes: vec![],
-        })
+    fn end_tag(name: &str) -> TokenKind<'static> {
+        TokenKind::EndTag(TagToken::synthesized(name))
     }
 
     #[test]
@@ -1045,8 +1026,8 @@ mod insertion_mode_tests {
             builder.document.node(children[0]).kind,
             NodeKind::Doctype {
                 name: Some("html".to_owned()),
-                public_identifier: Some(String::new()),
-                system_identifier: Some(String::new()),
+                public_identifier: None,
+                system_identifier: None,
             }
         );
         assert_eq!(builder.quirks_mode, QuirksMode::NoQuirks);
@@ -1133,7 +1114,7 @@ mod insertion_mode_tests {
         let mut builder = TreeBuilder::new();
         builder.insertion_mode = InsertionMode::BeforeHtml;
 
-        let outcome = builder.process_token_before_html(&end_tag("br"), pos());
+        let outcome = builder.process_token_before_html(&mut end_tag("br"), pos());
 
         assert!(matches!(
             outcome,
@@ -1161,7 +1142,7 @@ mod insertion_mode_tests {
         assert_eq!(builder.insertion_mode, InsertionMode::BeforeHead);
 
         builder.process_token_before_head(
-            &start_tag_with_attrs("html", &[("lang", "de"), ("dir", "ltr")]),
+            &mut start_tag_with_attrs("html", &[("lang", "de"), ("dir", "ltr")]),
             pos(),
         );
 
@@ -1504,7 +1485,7 @@ mod insertion_mode_tests {
         // Called directly (not via the public `process_token` loop):
         // "Reprocess" would otherwise hand the same token to "in body",
         // not yet implemented.
-        let outcome = builder.process_token_after_head(&TokenKind::Character('x'), pos());
+        let outcome = builder.process_token_after_head(&mut TokenKind::Character('x'), pos());
 
         assert!(matches!(
             outcome,
@@ -2321,14 +2302,7 @@ mod insertion_mode_tests {
         // `in_body_character_sets_frameset_ok_and_ignores_nul`'s same
         // reasoning above.
         builder.frameset_ok = true;
-        let p = builder.insert_html_element(
-            &TagToken {
-                name: "p".to_owned(),
-                self_closing: false,
-                attributes: vec![],
-            },
-            None,
-        );
+        let p = builder.insert_html_element(&mut TagToken::synthesized("p"), None);
 
         builder.process_token(&start_tag("frameset"), pos());
 
@@ -2866,5 +2840,120 @@ mod insertion_mode_tests {
             builder.document.node(cloned_text).kind,
             builder.document.node(original_text).kind
         );
+    }
+
+    #[test]
+    fn closing_select_clones_implicitly_closed_option_into_selectedcontent() {
+        let parsed = crate::parse(
+            "<select><button><selectedcontent></selectedcontent></button><option>Hello</select>",
+        );
+        let root = parsed.document.root();
+        let mut found_selectedcontent_text = String::new();
+        let mut stack = vec![root];
+        while let Some(id) = stack.pop() {
+            if let NodeKind::Element { name, .. } = &parsed.document.node(id).kind
+                && name == "selectedcontent"
+            {
+                for child in parsed.document.children(id) {
+                    if let NodeKind::Text { content } = &parsed.document.node(child).kind {
+                        found_selectedcontent_text.push_str(content);
+                    }
+                }
+            }
+            for child in parsed.document.children(id) {
+                stack.push(child);
+            }
+        }
+        assert_eq!(found_selectedcontent_text, "Hello");
+    }
+
+    #[test]
+    fn skip_next_line_feed_clears_after_any_non_lf_token() {
+        let parsed_after_end = crate::parse("<pre></pre>\n<p>x</p>");
+        let root = parsed_after_end.document.root();
+        let html = parsed_after_end.document.children(root).next().unwrap();
+        let body = parsed_after_end.document.children(html).nth(1).unwrap();
+        let body_children: Vec<_> = parsed_after_end.document.children(body).collect();
+        assert!(body_children.iter().any(|&c| {
+            matches!(&parsed_after_end.document.node(c).kind, NodeKind::Text { content } if content == "\n")
+        }));
+
+        let parsed_nested = crate::parse("<pre><span>\nhello</span></pre>");
+        let html2 = parsed_nested
+            .document
+            .children(parsed_nested.document.root())
+            .next()
+            .unwrap();
+        let body2 = parsed_nested.document.children(html2).nth(1).unwrap();
+        let pre2 = parsed_nested.document.children(body2).next().unwrap();
+        let span2 = parsed_nested.document.children(pre2).next().unwrap();
+        let text2 = parsed_nested.document.children(span2).next().unwrap();
+        assert_eq!(
+            parsed_nested.document.node(text2).kind,
+            NodeKind::Text {
+                content: "\nhello".to_owned()
+            }
+        );
+    }
+
+    #[test]
+    fn doctype_distinguishes_missing_from_empty_public_and_system_identifiers() {
+        let plain = crate::parse("<!DOCTYPE html>");
+        let root1 = plain.document.root();
+        let dt1 = plain.document.children(root1).next().unwrap();
+        assert_eq!(
+            plain.document.node(dt1).kind,
+            NodeKind::Doctype {
+                name: Some("html".to_owned()),
+                public_identifier: None,
+                system_identifier: None,
+            }
+        );
+
+        let empty_pub = crate::parse(r#"<!DOCTYPE html PUBLIC "">"#);
+        let dt2 = empty_pub
+            .document
+            .children(empty_pub.document.root())
+            .next()
+            .unwrap();
+        assert_eq!(
+            empty_pub.document.node(dt2).kind,
+            NodeKind::Doctype {
+                name: Some("html".to_owned()),
+                public_identifier: Some(String::new()),
+                system_identifier: None,
+            }
+        );
+    }
+
+    #[test]
+    fn in_column_group_inside_template_preserves_whitespace_between_ignored_chars() {
+        let parsed = crate::parse("<!DOCTYPE html><template><col>a b</template>");
+        let doc = &parsed.document;
+        let head = doc
+            .children(doc.children(doc.root()).nth(1).unwrap())
+            .next()
+            .unwrap();
+        let template = doc.children(head).next().unwrap();
+        let fragment = doc.children(template).next().unwrap();
+        assert_eq!(doc.node(fragment).kind, NodeKind::DocumentFragment);
+        let children: Vec<_> = doc.children(fragment).collect();
+        assert_eq!(children.len(), 2, "expected <col> and whitespace text node");
+        assert!(matches!(
+            &doc.node(children[0]).kind,
+            NodeKind::Element { name, .. } if name == "col"
+        ));
+        assert_eq!(
+            doc.node(children[1]).kind,
+            NodeKind::Text {
+                content: " ".to_owned(),
+            }
+        );
+        let misplaced = parsed
+            .errors
+            .iter()
+            .filter(|e| e.kind == crate::ParseErrorKind::MisplacedTokenInTable)
+            .count();
+        assert_eq!(misplaced, 2);
     }
 }

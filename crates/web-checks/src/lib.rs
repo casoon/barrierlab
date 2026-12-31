@@ -69,3 +69,7 @@ pub mod social;
 pub mod structured_data;
 pub mod tech;
 pub mod third_party;
+
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;

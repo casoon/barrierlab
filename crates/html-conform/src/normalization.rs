@@ -27,20 +27,67 @@ use crate::{Finding, Severity, SourceLocation};
 pub(crate) const RULE_ID: &str = "text.normalization";
 
 pub(crate) fn findings(document: &Document) -> Vec<Finding> {
+    let nfc = ComposingNormalizerBorrowed::new_nfc();
     let mut findings = Vec::new();
     // Iterative: the tree may be as deep as `MAX_NESTING_DEPTH`.
     let mut stack = vec![document.root()];
     while let Some(id) = stack.pop() {
-        collect_runs(document, id, &mut findings);
-        let children: Vec<NodeId> = document.children(id).collect();
-        stack.extend(children.into_iter().rev());
+        collect_runs(document, id, &nfc, &mut findings);
+        let start = stack.len();
+        stack.extend(document.children(id));
+        stack[start..].reverse();
     }
     findings
 }
 
+enum TextRun<'a> {
+    Empty,
+    Borrowed(&'a str),
+    Owned(String),
+}
+
+impl<'a> TextRun<'a> {
+    fn as_str(&self) -> &str {
+        match self {
+            TextRun::Empty => "",
+            TextRun::Borrowed(s) => s,
+            TextRun::Owned(s) => s,
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.as_str().is_empty()
+    }
+
+    fn push(&mut self, next: &'a str) {
+        if next.is_empty() {
+            return;
+        }
+        match self {
+            TextRun::Empty => *self = TextRun::Borrowed(next),
+            TextRun::Borrowed(first) => {
+                let mut buf = String::with_capacity(first.len() + next.len());
+                buf.push_str(first);
+                buf.push_str(next);
+                *self = TextRun::Owned(buf);
+            }
+            TextRun::Owned(buf) => buf.push_str(next),
+        }
+    }
+
+    fn clear(&mut self) {
+        *self = TextRun::Empty;
+    }
+}
+
 /// Splits the direct children of `id` into text runs and checks each.
-fn collect_runs(document: &Document, id: NodeId, findings: &mut Vec<Finding>) {
-    let mut run = String::new();
+fn collect_runs(
+    document: &Document,
+    id: NodeId,
+    nfc: &ComposingNormalizerBorrowed<'_>,
+    findings: &mut Vec<Finding>,
+) {
+    let mut run = TextRun::Empty;
     let mut start: Option<SourceLocation> = None;
     for child in document.children(id) {
         let node = document.node(child);
@@ -53,19 +100,25 @@ fn collect_runs(document: &Document, id: NodeId, findings: &mut Vec<Finding>) {
                         byte_offset: position.byte_offset,
                     });
                 }
-                run.push_str(content);
+                run.push(content);
             }
             NodeKind::Comment { .. } => {}
-            _ => flush(&mut run, start, findings),
+            _ => flush(&mut run, start, nfc, findings),
         }
     }
-    flush(&mut run, start, findings);
+    flush(&mut run, start, nfc, findings);
 }
 
-fn flush(run: &mut String, location: Option<SourceLocation>, findings: &mut Vec<Finding>) {
-    let nfc = ComposingNormalizerBorrowed::new_nfc();
-    if !run.is_empty() && !nfc.is_normalized(run) {
-        let normalized = nfc.normalize(run);
+fn flush(
+    run: &mut TextRun<'_>,
+    location: Option<SourceLocation>,
+    nfc: &ComposingNormalizerBorrowed<'_>,
+    findings: &mut Vec<Finding>,
+) {
+    let text = run.as_str();
+    // Every ASCII string is trivially in Unicode Normalization Form C.
+    if !text.is_empty() && !text.is_ascii() && !nfc.is_normalized(text) {
+        let normalized = nfc.normalize(text);
         findings.push(Finding {
             rule_id: RULE_ID.to_owned(),
             severity: Severity::Warning,

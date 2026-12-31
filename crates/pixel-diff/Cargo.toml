@@ -7,7 +7,7 @@ license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 authors.workspace = true
-description = "Perceptual RGBA image diffing (YIQ pixelmatch, anti-aliasing, SSIM, ignore masks, diff clusters) in safe Rust."
+description = "Dependency-free RGBA8 image diffing in safe Rust (YIQ delta, anti-aliasing detection, SSIM, ignore masks and change clusters) for screenshot regression tests."
 categories = ["multimedia::images", "development-tools::testing"]
 keywords = ["pixelmatch", "image-diff", "ssim", "visual-regression", "screenshot"]
 readme = "README.md"
@@ -28,6 +28,10 @@ serde = { workspace = true, optional = true }
 name = "compare"
 required-features = ["png"]
 test = true
+
+[[bench]]
+name = "diff"
+harness = false
 
 [dev-dependencies]
 serde_json = { workspace = true }

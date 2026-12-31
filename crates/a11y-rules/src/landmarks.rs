@@ -239,19 +239,30 @@ fn skip_links<D: Semantics>(doc: &D) -> HashSet<NodeId> {
 /// Ob unter `n` (einschließlich) etwas steht, das als Inhalt zählt: Text oder
 /// ein benanntes Element einer [`CONTENT_ROLES`]. Sprunglinks zählen nicht.
 fn has_content<'n, D: Semantics>(doc: &'n D, n: D::N<'n>, jump: &HashSet<NodeId>) -> bool {
-    match n.kind() {
-        NodeKind::Text => !n.text().trim().is_empty(),
-        NodeKind::Element => {
-            if no_content(n) || n.has_attr("inert") || jump.contains(&n.id()) {
-                return false;
+    let mut stack = vec![n];
+    while let Some(cur) = stack.pop() {
+        match cur.kind() {
+            NodeKind::Text => {
+                if !cur.text().trim().is_empty() {
+                    return true;
+                }
             }
-            let is_named = doc
-                .role(n)
-                .is_some_and(|r| CONTENT_ROLES.contains(&r.as_str()))
-                && named(doc, n);
-            is_named || n.children().any(|k| has_content(doc, k, jump))
+            NodeKind::Element => {
+                if no_content(cur) || cur.has_attr("inert") || jump.contains(&cur.id()) {
+                    continue;
+                }
+                let is_named = doc
+                    .role(cur)
+                    .is_some_and(|r| CONTENT_ROLES.contains(&r.as_str()))
+                    && named(doc, cur);
+                if is_named {
+                    return true;
+                }
+                stack.extend(cur.children());
+            }
         }
     }
+    false
 }
 
 /// Inhalt außerhalb jeder Landmark. Wer per Landmark springt, erreicht ihn

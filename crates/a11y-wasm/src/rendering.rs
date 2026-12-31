@@ -59,6 +59,32 @@ pub struct RenderingColumns {
     pub flags: Vec<u8>,
 }
 
+/// Prüft, dass alle Tier-3-Spalten genau einen Eintrag je Arena-Knoten tragen.
+/// Zu kurze oder abweichende Spalten sind ein Fehler, kein stiller Erfolg.
+pub fn check_rendering(
+    node_count: usize,
+    color: &[u32],
+    background: &[u32],
+    font_size_px: &[f32],
+    font_weight: &[u16],
+    flags: &[u8],
+) -> Result<(), String> {
+    for (name, len) in [
+        ("color", color.len()),
+        ("background", background.len()),
+        ("font_size_px", font_size_px.len()),
+        ("font_weight", font_weight.len()),
+        ("flags", flags.len()),
+    ] {
+        if len != node_count {
+            return Err(format!(
+                "{name} length {len} does not match node count {node_count}"
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Formatversion der Layout-Spalten, die dieses Paket versteht. Ein Collector
 /// nennt sie bei `withLayout`; jede andere Version wird abgewiesen, statt die
 /// Bits falsch zu deuten. Neue Bits ab 8 gibt es nur mit einer höheren Version.
@@ -185,8 +211,10 @@ impl Semantics for RenderArena<'_> {
         self.semantik.name_source(node)
     }
 
+    /// Mit Stil gerechnet: Per `display: none` versteckte Teilbäume in
+    /// `aria-describedby`-Zielen tragen nichts bei, wie im Browser.
     fn accessible_description<'n>(&'n self, node: Self::N<'n>) -> Option<String> {
-        self.semantik.accessible_description(node)
+        accname::description_rendered(self, node, &self.semantik.ids)
     }
 
     fn is_ignored<'n>(&'n self, node: Self::N<'n>) -> bool {
@@ -202,10 +230,20 @@ impl Rendering for RenderArena<'_> {
         }
         let flags = self.spalten.flags[index];
         Some(ComputedStyle {
-            color: farbe(self.spalten.color[index]),
-            background_color: farbe(self.spalten.background[index]),
-            font_size_px: Some(self.spalten.font_size_px[index]).filter(|px| *px > 0.0),
-            font_weight: Some(self.spalten.font_weight[index]).filter(|w| *w > 0),
+            color: farbe(self.spalten.color.get(index).copied().unwrap_or(0)),
+            background_color: farbe(self.spalten.background.get(index).copied().unwrap_or(0)),
+            font_size_px: self
+                .spalten
+                .font_size_px
+                .get(index)
+                .copied()
+                .filter(|px| px.is_finite() && *px > 0.0),
+            font_weight: self
+                .spalten
+                .font_weight
+                .get(index)
+                .copied()
+                .filter(|w| *w > 0),
             display: Some(
                 if flags & FLAG_DISPLAY_NONE != 0 {
                     "none"
@@ -241,9 +279,15 @@ impl Rendering for RenderArena<'_> {
 
     /// Nur mit Layout-Spalten, und nur wo der Collector gemessen hat.
     fn bounds<'n>(&'n self, node: Self::N<'n>) -> Option<Rect> {
-        let i = node.id().0 as usize * 4;
+        let i = (node.id().0 as usize).checked_mul(4)?;
         let b = self.layout?.bounds.get(i..i + 4)?;
-        if b[2].is_nan() {
+        if !b[0].is_finite()
+            || !b[1].is_finite()
+            || !b[2].is_finite()
+            || !b[3].is_finite()
+            || b[2] < 0.0
+            || b[3] < 0.0
+        {
             return None;
         }
         Some(Rect {
@@ -261,10 +305,16 @@ impl Rendering for RenderArena<'_> {
         if f & LAYOUT_ERFASST == 0 {
             return None;
         }
+        let order = *spalten.order.get(i)?;
+        let min_width_px = spalten
+            .min_width_px
+            .get(i)
+            .copied()
+            .filter(|w| w.is_finite() && *w >= 0.0);
         Some(Layout {
             flex_reversed: Some(f & LAYOUT_UMGEKEHRT != 0),
-            order: Some(spalten.order[i]),
-            min_width_px: Some(spalten.min_width_px[i]),
+            order: Some(order),
+            min_width_px,
             cursor_pointer: Some(f & LAYOUT_ZEIGER != 0),
             infinite_animation: Some(f & LAYOUT_ENDLOS != 0),
             obscured: Some(f & LAYOUT_VERDECKT != 0),
@@ -582,6 +632,72 @@ mod tests {
         }
         let e = check_layout(LAYOUT_VERSION, &[1, 0x0100]).unwrap_err();
         assert!(e.contains("flags[1]") && e.contains("reserved"), "{e}");
+    }
+
+    #[test]
+    fn rendering_spaltenlaengen_werden_geprueft() {
+        assert!(check_rendering(3, &[0; 3], &[0; 3], &[16.0; 3], &[400; 3], &[4; 3]).is_ok());
+        let err = check_rendering(3, &[0; 1], &[0; 3], &[16.0; 3], &[400; 3], &[4; 3]).unwrap_err();
+        assert!(
+            err.contains("color") && err.contains("1") && err.contains("3"),
+            "{err}"
+        );
+    }
+
+    /// Regression #423: truncated rendering columns must never silently pass
+    /// `contrast/text-insufficient` with 0 findings.
+    #[test]
+    fn gekuerzte_farbspalte_ergibt_kein_stilles_bestehen() {
+        let arena = dokument();
+        let n = arena.len();
+        let s = RenderingColumns {
+            color: vec![0x9999_99ff; 1],
+            background: vec![0xffff_ffff; n],
+            font_size_px: vec![16.0; n],
+            font_weight: vec![400; n],
+            flags: vec![FLAG_ERFASST; n],
+        };
+        let report = a11y_rules::run_full(&RenderArena::new(&arena, &s));
+        let contrast_run = report
+            .rule_runs
+            .iter()
+            .find(|r| r.rule_id == "contrast/text-insufficient")
+            .unwrap();
+        assert!(!contrast_run.did_run(), "{contrast_run:?}");
+        assert!(
+            report
+                .findings
+                .iter()
+                .any(|f| f.rule_id == "contrast/text-undetermined")
+        );
+    }
+
+    /// Regression #423: `accessible_description` on `RenderArena` must respect
+    /// computed styles such as `display: none` inside the referenced element.
+    #[test]
+    fn accessible_description_respektiert_display_none() {
+        let arena = build(|b| {
+            b.open("body")
+                .open("div")
+                .attr("id", "d")
+                .text("ab")
+                .open("span")
+                .text("c")
+                .close()
+                .close()
+                .open("input")
+                .attr("aria-describedby", "d")
+                .close()
+                .close();
+        });
+        let span = elements_mit_tag(&arena, "span");
+        let input = a11y_dom::elements(&arena)
+            .find(|n| n.local_name() == "input")
+            .unwrap();
+        let mut s = spalten(arena.len(), 0, 0);
+        s.flags[span] |= FLAG_DISPLAY_NONE;
+        let host = RenderArena::new(&arena, &s);
+        assert_eq!(host.accessible_description(input).as_deref(), Some("ab"));
     }
 
     fn elements_mit_tag(arena: &Arena, tag: &str) -> usize {

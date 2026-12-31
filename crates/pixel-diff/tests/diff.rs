@@ -304,11 +304,58 @@ fn serde_roundtrip() {
 #[test]
 fn nan_background_alpha_is_rejected() {
     let a = solid(2, 2, WHITE);
-    let opts = DiffOptions {
-        background_alpha: f64::NAN,
-        ..DiffOptions::default()
-    };
-    assert!(diff(a.as_view(), a.as_view(), &opts).is_err());
+    for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -0.01, 1.01] {
+        let opts = DiffOptions {
+            background_alpha: bad,
+            ..DiffOptions::default()
+        };
+        assert_eq!(
+            diff(a.as_view(), a.as_view(), &opts).unwrap_err(),
+            PixelError::InvalidBackgroundAlpha,
+            "background_alpha = {bad}"
+        );
+    }
+}
+
+#[test]
+fn diff_ssim_respects_ignore_regions() {
+    let a = solid(64, 32, WHITE);
+    let mut b = a.clone();
+    // Timestamp banner at the top differs completely, rest is identical.
+    block(&mut b, PixelRect::new(0, 0, 64, 8), BLACK);
+
+    let unmasked = run(
+        &a,
+        &b,
+        &DiffOptions {
+            compute_ssim: true,
+            ..Default::default()
+        },
+    );
+    assert!(unmasked.ssim.unwrap() < 0.85);
+
+    let masked = run(
+        &a,
+        &b,
+        &DiffOptions {
+            compute_ssim: true,
+            ignore_regions: vec![PixelRect::new(0, 0, 64, 8)],
+            ..Default::default()
+        },
+    );
+    assert_eq!(masked.diff_pixels, 0);
+    assert_eq!(masked.ssim, Some(1.0));
+
+    let all_masked = run(
+        &a,
+        &b,
+        &DiffOptions {
+            compute_ssim: true,
+            ignore_regions: vec![PixelRect::new(0, 0, 64, 32)],
+            ..Default::default()
+        },
+    );
+    assert_eq!(all_masked.ssim, None);
 }
 
 #[test]

@@ -3,9 +3,10 @@ name = "html5-parser"
 version = "0.5.3"
 edition = "2024"
 rust-version = "1.88"
-description = "A Rust WHATWG HTML5 tokenizer and tree-construction implementation"
+description = "Dependency-free WHATWG HTML5 tokenizer and tree builder in safe Rust, with per-node source positions and typed parse errors for linters and validators."
 license = "MIT"
 repository.workspace = true
+homepage.workspace = true
 readme = "README.md"
 keywords = ["html5", "html", "parser", "tokenizer", "whatwg"]
 categories = ["parser-implementations", "web-programming"]
@@ -14,6 +15,10 @@ categories = ["parser-implementations", "web-programming"]
 # .dat fixtures otherwise bloats the published package. Excluded here
 # only; unaffected in the git repo/CI, where `cargo test` still needs it.
 exclude = ["tests/"]
+
+[[bench]]
+name = "parse"
+harness = false
 
 [lints]
 workspace = true

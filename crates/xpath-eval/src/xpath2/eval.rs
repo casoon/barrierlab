@@ -10,8 +10,9 @@ use super::atomic::{
 use super::{Item, Sequence, VersionedError, from_value, functions};
 use crate::ast::{Axis, NodeTest, QName};
 use crate::axes;
+use crate::cache::TestKey;
 use crate::document::{Node, NodeKind};
-use crate::eval::EvaluationContext;
+use crate::eval::{EvaluationContext, with_prefix_memo};
 use std::rc::Rc;
 
 const XML_NAMESPACE: &str = "http://www.w3.org/XML/1998/namespace";
@@ -25,19 +26,42 @@ pub(super) fn evaluate<'ctx, 'hook, N: Node<'ctx>>(
     expr: &Expr,
     ctx: &EvaluationContext<'ctx, 'hook, N>,
 ) -> Result<Sequence<N>, VersionedError> {
-    let env = Env {
-        ctx,
-        focus: (!ctx
-            .functions
-            .is_some_and(|functions| functions.no_context_item))
-        .then_some(Focus {
-            item: Item::Node(ctx.node),
-            position: ctx.position,
-            size: ctx.size,
-        }),
-        vars: None,
-    };
-    env.eval(expr)
+    with_prefix_memo(ctx, |ctx| {
+        let env = Env {
+            ctx,
+            focus: (!ctx
+                .functions
+                .is_some_and(|functions| functions.no_context_item))
+            .then_some(Focus {
+                item: Item::Node(ctx.node),
+                position: ctx.position,
+                size: ctx.size,
+            }),
+            vars: None,
+        };
+        env.eval(expr)
+    })
+}
+
+pub(super) fn evaluate_boolean<'ctx, 'hook, N: Node<'ctx>>(
+    expr: &Expr,
+    ctx: &EvaluationContext<'ctx, 'hook, N>,
+) -> Result<bool, VersionedError> {
+    with_prefix_memo(ctx, |ctx| {
+        let env = Env {
+            ctx,
+            focus: (!ctx
+                .functions
+                .is_some_and(|functions| functions.no_context_item))
+            .then_some(Focus {
+                item: Item::Node(ctx.node),
+                position: ctx.position,
+                size: ctx.size,
+            }),
+            vars: None,
+        };
+        env.truth(expr)
+    })
 }
 
 #[derive(Clone)]
@@ -163,6 +187,87 @@ impl Test {
             }
         }
     }
+
+    fn key(&self) -> Option<TestKey> {
+        Some(match self {
+            Test::Node => TestKey::Node,
+            Test::Kind(kind) | Test::AnyName(kind) => TestKey::Kind(*kind),
+            Test::ProcessingInstruction(Some(target)) => {
+                TestKey::ProcessingInstruction(target.clone())
+            }
+            Test::ProcessingInstruction(None) => TestKey::Kind(NodeKind::ProcessingInstruction),
+            Test::Namespace(kind, uri) => TestKey::NamespaceWildcard(*kind, uri.clone()),
+            Test::Name(kind, uri, local) => TestKey::Name(*kind, uri.clone(), local.clone()),
+        })
+    }
+}
+
+fn is_plain_descendant_or_self_step(expr: &Expr) -> bool {
+    matches!(
+        expr,
+        Expr::Step(AxisStep {
+            axis: Axis::DescendantOrSelf,
+            test: NodeTest::Node,
+            predicates,
+        }) if predicates.is_empty()
+    )
+}
+
+fn uses_focus_position(expr: &Expr) -> bool {
+    match expr {
+        Expr::Literal(_) | Expr::Variable(_) | Expr::ContextItem | Expr::Root => false,
+        Expr::Sequence(items) => items.iter().any(uses_focus_position),
+        Expr::Range(a, b)
+        | Expr::Or(a, b)
+        | Expr::And(a, b)
+        | Expr::General(a, _, b)
+        | Expr::Value(a, _, b)
+        | Expr::Node(a, _, b)
+        | Expr::Arithmetic(a, _, b)
+        | Expr::SetOperation(a, _, b) => uses_focus_position(a) || uses_focus_position(b),
+        Expr::Path(a, b) => uses_focus_position(a) || uses_focus_position(b),
+        Expr::If(c, t, e) => {
+            uses_focus_position(c) || uses_focus_position(t) || uses_focus_position(e)
+        }
+        Expr::For(bindings, body) | Expr::Quantified(_, bindings, body) => {
+            bindings.iter().any(|(_, s)| uses_focus_position(s)) || uses_focus_position(body)
+        }
+        Expr::Unary(_, e) | Expr::Cast(e, ..) => uses_focus_position(e),
+        Expr::Step(_) => false,
+        Expr::Filter(base, _) => uses_focus_position(base),
+        Expr::Call(name, args) => {
+            matches!(name.local.as_str(), "position" | "last")
+                || args.iter().any(uses_focus_position)
+        }
+    }
+}
+
+fn is_boolean_position_free(pred: &Expr) -> bool {
+    let always_bool = match pred {
+        Expr::Or(..)
+        | Expr::And(..)
+        | Expr::General(..)
+        | Expr::Value(..)
+        | Expr::Node(..)
+        | Expr::Quantified(..)
+        | Expr::Cast(.., true) => true,
+        Expr::Call(name, _) if name.prefix.is_none() => matches!(
+            name.local.as_str(),
+            "not"
+                | "boolean"
+                | "true"
+                | "false"
+                | "exists"
+                | "empty"
+                | "contains"
+                | "starts-with"
+                | "ends-with"
+                | "matches"
+                | "lang"
+        ),
+        _ => false,
+    };
+    always_bool && !uses_focus_position(pred)
 }
 
 fn axis_nodes<'a, N: Node<'a>>(axis: Axis, n: N) -> Vec<N> {
@@ -230,8 +335,8 @@ impl<'e, 'ctx, 'hook, N: Node<'ctx>> Env<'e, 'ctx, 'hook, N> {
     /// An unbound prefix is a static error (`XPST0081`), not a name that
     /// silently matches nothing.
     pub(super) fn resolve_prefix(&self, prefix: &str) -> Result<String, VersionedError> {
-        if let Some(uri) = self.ctx.namespaces.and_then(|lookup| lookup(prefix)) {
-            return Ok(uri);
+        if let Some(uri) = self.ctx.resolve(prefix) {
+            return Ok((*uri).to_owned());
         }
         match prefix {
             "xml" => Ok(XML_NAMESPACE.into()),
@@ -279,8 +384,8 @@ impl<'e, 'ctx, 'hook, N: Node<'ctx>> Env<'e, 'ctx, 'hook, N> {
             Expr::Arithmetic(a, op, b) => self.binary_arithmetic(a, *op, b),
             Expr::Unary(negative, operand) => self.unary(*negative, operand),
             Expr::SetOperation(a, op, b) => self.set_operation(a, *op, b),
-            Expr::Cast(operand, ty, optional, castable) => {
-                self.cast(operand, *ty, *optional, *castable)
+            Expr::Cast(operand, prefix, ty, optional, castable) => {
+                self.cast(operand, prefix, *ty, *optional, *castable)
             }
             Expr::Root => {
                 let node = self.context_node("`/`")?;
@@ -342,7 +447,10 @@ impl<'e, 'ctx, 'hook, N: Node<'ctx>> Env<'e, 'ctx, 'hook, N> {
     }
 
     pub(super) fn truth(&self, expr: &Expr) -> Result<bool, VersionedError> {
-        effective_boolean_value(&self.eval(expr)?)
+        match expr {
+            Expr::Or(..) | Expr::And(..) => self.logical(expr),
+            _ => effective_boolean_value(&self.eval(expr)?),
+        }
     }
 
     fn variable(&self, name: &QName) -> Result<Sequence<N>, VersionedError> {
@@ -551,11 +659,21 @@ impl<'e, 'ctx, 'hook, N: Node<'ctx>> Env<'e, 'ctx, 'hook, N> {
     /// §3.3.3: set operators work on nodes and return document order.
     fn set_operation(&self, a: &Expr, op: SetOp, b: &Expr) -> Result<Sequence<N>, VersionedError> {
         let left = nodes_only(self.eval(a)?, "XPTY0004", "a set operator")?;
-        let right = nodes_only(self.eval(b)?, "XPTY0004", "a set operator")?;
+        let mut right = nodes_only(self.eval(b)?, "XPTY0004", "a set operator")?;
         let mut result = match op {
             SetOp::Union => left.into_iter().chain(right).collect(),
-            SetOp::Intersect => left.into_iter().filter(|n| right.contains(n)).collect(),
-            SetOp::Except => left.into_iter().filter(|n| !right.contains(n)).collect(),
+            SetOp::Intersect => {
+                sort_nodes(&mut right);
+                left.into_iter()
+                    .filter(|n| contains_node(&right, *n))
+                    .collect()
+            }
+            SetOp::Except => {
+                sort_nodes(&mut right);
+                left.into_iter()
+                    .filter(|n| !contains_node(&right, *n))
+                    .collect()
+            }
         };
         sort_nodes(&mut result);
         Ok(result.into_iter().map(Item::Node).collect())
@@ -565,10 +683,18 @@ impl<'e, 'ctx, 'hook, N: Node<'ctx>> Env<'e, 'ctx, 'hook, N> {
     fn cast(
         &self,
         operand: &Expr,
+        prefix: &str,
         ty: AtomicType,
         optional: bool,
         castable: bool,
     ) -> Result<Sequence<N>, VersionedError> {
+        let ns = self.resolve_prefix(prefix)?;
+        if ns != XS_NAMESPACE {
+            return Err(VersionedError::Unsupported(format!(
+                "atomic type `{prefix}:{}`",
+                ty.local_name()
+            )));
+        }
         let atoms = atomize(&self.eval(operand)?);
         let attempt = match atoms.as_slice() {
             [] if optional => {
@@ -597,6 +723,15 @@ impl<'e, 'ctx, 'hook, N: Node<'ctx>> Env<'e, 'ctx, 'hook, N> {
     /// returned in document order without duplicates; all-atomic results are
     /// concatenated in order; a mixture is `XPTY0018`.
     fn path(&self, left: &Expr, right: &Expr) -> Result<Sequence<N>, VersionedError> {
+        if let Expr::Path(base, mid) = left
+            && is_plain_descendant_or_self_step(mid)
+            && let Expr::Step(step) = right
+            && step.axis == Axis::Child
+            && step.predicates.iter().all(is_boolean_position_free)
+        {
+            return self.fused_descendant_step(base, step);
+        }
+
         let nodes = nodes_only(self.eval(left)?, "XPTY0019", "the left side of `/`")?;
         let size = nodes.len();
         let mut results: Sequence<N> = Vec::new();
@@ -625,6 +760,44 @@ impl<'e, 'ctx, 'hook, N: Node<'ctx>> Env<'e, 'ctx, 'hook, N> {
             .collect();
         sort_nodes(&mut nodes);
         Ok(nodes.into_iter().map(Item::Node).collect())
+    }
+
+    fn fused_descendant_step(
+        &self,
+        base: &Expr,
+        step: &AxisStep,
+    ) -> Result<Sequence<N>, VersionedError> {
+        let base_nodes = nodes_only(self.eval(base)?, "XPTY0019", "the left side of `/`")?;
+        let test = self.resolve_test(&step.test, Axis::Descendant)?;
+        let mut candidates: Vec<N> = if let [only] = base_nodes.as_slice()
+            && only.kind() == NodeKind::Root
+            && let Some(cache) = self.ctx.cache
+            && let Some(key) = test.key()
+            && let Some(cached) = cache.descendants(*only, &key, |n| test.matches(n))
+        {
+            cached.iter().copied().collect()
+        } else {
+            let mut out = Vec::new();
+            for n in base_nodes {
+                out.extend(axes::descendant(n).filter(|&d| test.matches(d)));
+            }
+            sort_nodes(&mut out);
+            out
+        };
+        for predicate in &step.predicates {
+            let size = candidates.len();
+            let mut kept = Vec::new();
+            for (i, n) in candidates.into_iter().enumerate() {
+                if self
+                    .with_focus(Item::Node(n), i + 1, size)
+                    .truth(predicate)?
+                {
+                    kept.push(n);
+                }
+            }
+            candidates = kept;
+        }
+        Ok(candidates.into_iter().map(Item::Node).collect())
     }
 
     fn resolve_test(&self, test: &NodeTest, axis: Axis) -> Result<Test, VersionedError> {
@@ -706,4 +879,112 @@ fn predicate_holds<'ctx, N: Node<'ctx>>(
         return Ok(compare_values(number, &wanted)?.is_some_and(|o| o.is_eq()));
     }
     effective_boolean_value(result)
+}
+
+/// Checks node identity (`==`) in a slice sorted by `document_order`.
+/// Nodes from different documents may compare `Ordering::Equal` under
+/// `document_order` while remaining distinct (`!=`), so neighbors with
+/// equal `document_order` are scanned (XPath 2.0 §3.3.3).
+fn contains_node<'ctx, N: Node<'ctx>>(sorted: &[N], target: N) -> bool {
+    let Ok(idx) = sorted.binary_search_by(|r| r.document_order(target)) else {
+        return false;
+    };
+    if sorted[idx] == target {
+        return true;
+    }
+    for &node in sorted[..idx].iter().rev() {
+        if !node.document_order(target).is_eq() {
+            break;
+        }
+        if node == target {
+            return true;
+        }
+    }
+    for &node in &sorted[idx + 1..] {
+        if !node.document_order(target).is_eq() {
+            break;
+        }
+        if node == target {
+            return true;
+        }
+    }
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::document::fixture::build_roles;
+    use crate::{
+        Atomic, Document, EvaluationContext, Item, QName, XPathVersion, evaluate_versioned,
+        parse_versioned,
+    };
+
+    // XPath 2.0 §3.3.3: `intersect` and `except` compare by node identity, not
+    // merely by `document_order()` index, so nodes from two distinct documents
+    // never collide.
+    #[test]
+    fn intersect_and_except_distinguish_nodes_across_documents() {
+        let doc1 = build_roles();
+        let doc2 = build_roles();
+
+        let total_expr = parse_versioned("count(//*)", XPathVersion::V2).unwrap();
+        let total_nodes =
+            match evaluate_versioned(&total_expr, &EvaluationContext::new(doc1.root()))
+                .unwrap()
+                .as_slice()
+            {
+                [Item::Atomic(Atomic::Integer(n))] => *n,
+                other => panic!("expected integer count, got {other:?}"),
+            };
+        assert!(total_nodes > 2);
+
+        let other_nodes = vec![Item::Node(doc2.node(1)), Item::Node(doc2.node(2))];
+        let vars = |q: &QName| {
+            if q.prefix.is_none() && q.local == "o" {
+                Some(other_nodes.clone())
+            } else {
+                None
+            }
+        };
+        let mut ctx = EvaluationContext::new(doc1.root());
+        ctx.sequence_variables = Some(&vars);
+
+        let inter = parse_versioned("count(//* intersect $o)", XPathVersion::V2).unwrap();
+        assert_eq!(
+            evaluate_versioned(&inter, &ctx).unwrap(),
+            vec![Item::Atomic(Atomic::Integer(0))]
+        );
+
+        let exc = parse_versioned("count(//* except $o)", XPathVersion::V2).unwrap();
+        assert_eq!(
+            evaluate_versioned(&exc, &ctx).unwrap(),
+            vec![Item::Atomic(Atomic::Integer(total_nodes))]
+        );
+
+        // When `$o` mixes nodes from both documents sharing the same `document_order()`
+        // indices, only the node from `doc1` matches.
+        let mixed = vec![
+            Item::Node(doc2.node(1)),
+            Item::Node(doc1.node(1)),
+            Item::Node(doc2.node(2)),
+        ];
+        let vars_mixed = |q: &QName| {
+            if q.prefix.is_none() && q.local == "o" {
+                Some(mixed.clone())
+            } else {
+                None
+            }
+        };
+        let mut ctx_mixed = EvaluationContext::new(doc1.root());
+        ctx_mixed.sequence_variables = Some(&vars_mixed);
+
+        assert_eq!(
+            evaluate_versioned(&inter, &ctx_mixed).unwrap(),
+            vec![Item::Atomic(Atomic::Integer(1))]
+        );
+        assert_eq!(
+            evaluate_versioned(&exc, &ctx_mixed).unwrap(),
+            vec![Item::Atomic(Atomic::Integer(total_nodes - 1))]
+        );
+    }
 }

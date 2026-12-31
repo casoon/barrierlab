@@ -108,7 +108,7 @@ pub(super) const MATHML_ATTRIBUTE_ADJUSTMENTS: &[(&str, &str)] =
 /// matches; the foreign-attribute namespacing always applies,
 /// regardless of which foreign namespace this is.
 pub(super) fn adjust_attributes_for_foreign_element(
-    tag: &TagToken,
+    attributes: Vec<crate::tokenizer::Attribute>,
     namespace: &str,
 ) -> Vec<Attribute> {
     let name_adjustments: &[(&str, &str)] = if namespace == MATHML_NAMESPACE {
@@ -118,20 +118,23 @@ pub(super) fn adjust_attributes_for_foreign_element(
     } else {
         &[]
     };
-    tag.attributes
-        .iter()
+    attributes
+        .into_iter()
         .map(|attribute| {
-            let name = name_adjustments
+            let name = match name_adjustments
                 .iter()
                 .find(|&&(from, _)| from == attribute.name)
-                .map_or_else(|| attribute.name.clone(), |&(_, to)| to.to_owned());
+            {
+                Some(&(_, to)) => to.to_owned(),
+                None => attribute.name,
+            };
             let namespace = FOREIGN_ATTRIBUTE_NAMESPACES
                 .iter()
                 .find(|&&(from, _)| from == name)
                 .map(|&(_, ns)| ns.to_owned());
             Attribute {
                 name,
-                value: attribute.value.clone(),
+                value: attribute.value,
                 namespace,
             }
         })
@@ -238,7 +241,7 @@ impl TreeBuilder {
     /// The "stack of open elements is empty" case returns `false`
     /// (HTML content) implicitly, since [`adjusted_current_node`](Self::adjusted_current_node)
     /// is `None` then.
-    pub(super) fn should_process_as_foreign_content(&self, kind: &TokenKind) -> bool {
+    pub(super) fn should_process_as_foreign_content(&self, kind: &TokenKind<'_>) -> bool {
         let Some(node) = self.adjusted_current_node() else {
             return false;
         };
@@ -252,7 +255,7 @@ impl TreeBuilder {
                 {
                     return false;
                 }
-                TokenKind::Character(_) => return false,
+                TokenKind::Character(_) | TokenKind::Text(_) => return false,
                 _ => {}
             }
         }
@@ -262,7 +265,10 @@ impl TreeBuilder {
             return false;
         }
         if is_html_integration_point(&self.document, node)
-            && matches!(kind, TokenKind::StartTag(_) | TokenKind::Character(_))
+            && matches!(
+                kind,
+                TokenKind::StartTag(_) | TokenKind::Character(_) | TokenKind::Text(_)
+            )
         {
             return false;
         }
@@ -273,10 +279,7 @@ impl TreeBuilder {
     }
 
     /// Pops elements off the stack of open elements while the current
-    /// node is foreign content that isn't an integration point — the
-    /// shared "pop back out of foreign content" step used by both of
-    /// foreign content's implicit-close-and-reprocess cases (the block-
-    /// element start-tag group and the `br`/`p` end tags, §13.2.6.5).
+    /// node is foreign content that isn't an integration point.
     pub(super) fn pop_out_of_foreign_content(&mut self) {
         while let Some(current) = self.open_elements.current_node() {
             if is_mathml_text_integration_point(&self.document, current)
@@ -285,7 +288,7 @@ impl TreeBuilder {
             {
                 break;
             }
-            self.open_elements.pop();
+            self.pop_open_element();
         }
     }
 
@@ -301,7 +304,7 @@ impl TreeBuilder {
     /// been popped, by identity.
     pub(super) fn pop_until_node_popped(&mut self, target: NodeId) {
         loop {
-            let popped = self.open_elements.pop();
+            let popped = self.pop_open_element();
             if popped == Some(target) {
                 break;
             }
@@ -309,16 +312,9 @@ impl TreeBuilder {
     }
 
     /// "The rules for parsing tokens in foreign content" (§13.2.6.5).
-    /// Script-execution machinery (the speculative parser, script
-    /// nesting level, insertion-point save/restore, actually executing
-    /// SVG `<script>`) is entirely out of scope, same as everywhere
-    /// else in this crate — the `</script>` special case (whose real
-    /// purpose is running the script at exactly the right moment)
-    /// reduces to a plain pop once that's stripped out, same as the
-    /// generic "any other end tag" fallback right below it.
     pub(super) fn process_token_foreign_content(
         &mut self,
-        kind: &TokenKind,
+        kind: &mut TokenKind<'_>,
         position: Position,
     ) -> TokenOutcome {
         match kind {
@@ -335,14 +331,22 @@ impl TreeBuilder {
                 self.frameset_ok = false;
                 TokenOutcome::Consumed(None)
             }
+            TokenKind::Text(text) => {
+                let s = *text;
+                self.insert_str(s, Some(position));
+                if !is_all_whitespace(s) {
+                    self.frameset_ok = false;
+                }
+                TokenOutcome::Consumed(None)
+            }
             TokenKind::Comment(data) => {
-                self.insert_comment(data.clone(), Some(position));
+                self.insert_comment(std::mem::take(data), Some(position));
                 TokenOutcome::Consumed(None)
             }
             TokenKind::ProcessingInstruction(pi) => {
                 self.insert_processing_instruction(
-                    pi.target.clone(),
-                    pi.data.clone(),
+                    std::mem::take(&mut pi.target),
+                    std::mem::take(&mut pi.data),
                     Some(position),
                 );
                 TokenOutcome::Consumed(None)
@@ -423,27 +427,22 @@ impl TreeBuilder {
                     .adjusted_current_node()
                     .and_then(|node| self.namespace_of(node))
                     .expect("foreign content dispatch always has a foreign adjusted current node");
-                let adjusted_tag = if namespace == SVG_NAMESPACE {
-                    TagToken {
-                        name: adjust_svg_tag_name(&tag.name).to_owned(),
-                        ..tag.clone()
+                if namespace == SVG_NAMESPACE {
+                    let adjusted = adjust_svg_tag_name(&tag.name);
+                    if adjusted != tag.name {
+                        tag.name = adjusted.to_owned();
                     }
-                } else {
-                    tag.clone()
-                };
-                self.insert_foreign_element(&adjusted_tag, &namespace, false, Some(position));
-                if adjusted_tag.self_closing {
-                    // Both self-closing branches (SVG <script>, acting
-                    // as its own end tag below, vs. every other
-                    // element) reduce to the same pop once script
-                    // execution is stripped out.
-                    self.open_elements.pop();
+                }
+                let self_closing = tag.self_closing;
+                self.insert_foreign_element(tag, &namespace, false, Some(position));
+                if self_closing {
+                    self.pop_open_element();
                     self.acknowledge_self_closing_flag();
                 }
                 TokenOutcome::Consumed(None)
             }
             TokenKind::EndTag(tag) if tag.name == "script" && self.current_node_is_svg_script() => {
-                self.open_elements.pop();
+                self.pop_open_element();
                 TokenOutcome::Consumed(None)
             }
             TokenKind::EndTag(tag) => {

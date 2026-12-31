@@ -5,6 +5,10 @@ Alle nennenswerten Änderungen an `a11y-perception` stehen hier. Das Format folg
 
 ## [Unreleased]
 
+### Changed
+
+- **Performance:** `AXTree::from_nodes` verschiebt Knoten ohne `AXNode::clone` in die Map, und `node_by_backend_id` durchsucht `order` ohne Zwischenallokation eines Knotenvektors.
+
 ## [0.3.1] - 2026-12-27
 
 ### Fixed

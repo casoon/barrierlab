@@ -149,7 +149,15 @@ fn position<'a, N: Node<'a>>(node: N, name: &Option<ExpandedName>) -> usize {
         parent
             .children()
             .take_while(|&sibling| sibling != node)
-            .filter(|sibling| sibling.kind() == node.kind() && &sibling.expanded_name() == name)
+            .filter(|sibling| {
+                sibling.kind() == node.kind()
+                    && match name {
+                        Some(en) => {
+                            sibling.has_expanded_name(en.namespace_uri.as_deref(), &en.local_name)
+                        }
+                        None => sibling.expanded_name().is_none(),
+                    }
+            })
             .count()
             + 1
     })
@@ -191,7 +199,10 @@ fn name_test(name: Option<&ExpandedName>) -> String {
 }
 
 fn literal(value: &str) -> String {
-    if value.contains('\'') {
+    if value.contains('\'') && value.contains('"') {
+        let parts: Vec<String> = value.split('\'').map(|part| format!("'{part}'")).collect();
+        format!("concat({})", parts.join(", \"'\", "))
+    } else if value.contains('\'') {
         format!("\"{value}\"")
     } else {
         format!("'{value}'")

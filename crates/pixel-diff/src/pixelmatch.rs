@@ -194,18 +194,57 @@ pub fn diff(
     }
     let (w, h) = (a.width as usize, a.height as usize);
     let total_pixels = w as u64 * h as u64;
+
+    if !opts.emit_diff_image && a.data == b.data {
+        let ignored_pixels = if opts.ignore_regions.is_empty() {
+            0
+        } else {
+            build_mask(&opts.ignore_regions, a.width, a.height).1
+        };
+        let ssim = if opts.compute_ssim && ignored_pixels < total_pixels {
+            Some(1.0)
+        } else {
+            None
+        };
+        return Ok(DiffResult {
+            width: a.width,
+            height: a.height,
+            total_pixels,
+            ignored_pixels,
+            diff_pixels: 0,
+            aa_pixels: 0,
+            diff_ratio: 0.0,
+            ssim,
+            clusters: Vec::new(),
+            diff_image: None,
+        });
+    }
+
     let max_delta = MAX_YIQ_DELTA * opts.threshold * opts.threshold;
-    let (mask, ignored_pixels) = build_mask(&opts.ignore_regions, a.width, a.height);
+    let (mask, ignored_pixels) = if opts.ignore_regions.is_empty() {
+        (None, 0)
+    } else {
+        build_mask(&opts.ignore_regions, a.width, a.height)
+    };
 
     let mut out = if opts.emit_diff_image {
         Some(vec![0_u8; expected_len(a.width, a.height)?])
     } else {
         None
     };
-    let mut clusterer = opts.cluster_distance.map(Clusterer::new);
+    let mut clusterer = opts
+        .cluster_distance
+        .map(|d| Clusterer::new(a.width, a.height, d));
     let (mut diff_pixels, mut aa_pixels) = (0_u64, 0_u64);
 
     for y in 0..h {
+        let row_start = y * w * 4;
+        let row_end = row_start + w * 4;
+        let a_row = &a.data[row_start..row_end];
+        let b_row = &b.data[row_start..row_end];
+        if !opts.emit_diff_image && mask.is_none() && a_row == b_row {
+            continue;
+        }
         for x in 0..w {
             let idx = y * w + x;
             let pos = idx * 4;
@@ -213,6 +252,9 @@ pub fn diff(
                 if let Some(o) = out.as_mut() {
                     o[pos..pos + 4].copy_from_slice(&opts.mask_color);
                 }
+                continue;
+            }
+            if !opts.emit_diff_image && a.data[pos..pos + 4] == b.data[pos..pos + 4] {
                 continue;
             }
             let delta = color_delta(a.data, b.data, pos, pos, false);
@@ -248,7 +290,7 @@ pub fn diff(
         diff_pixels as f64 / compared as f64
     };
     let ssim = if opts.compute_ssim {
-        Some(crate::ssim(a, b)?)
+        crate::ssim::ssim_with_mask(a, b, mask.as_deref(), ignored_pixels)
     } else {
         None
     };

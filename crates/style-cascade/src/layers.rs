@@ -39,8 +39,8 @@ struct Node {
 
 pub(crate) struct LayerTree {
     nodes: Vec<Node>,
-    /// Block-Regel (Zeiger auf ihren Namen im Stylesheet) → Ebene.
-    blocks: HashMap<*const u8, Block>,
+    /// Block-Regel (Zeiger auf Namen und Präludium im Stylesheet) → Ebene.
+    blocks: HashMap<(usize, usize), Block>,
 }
 
 const ROOT: usize = 0;
@@ -114,7 +114,10 @@ impl LayerTree {
                             None => Block::Invalid,
                         }
                     };
-                    self.blocks.insert(g.name.as_ptr(), block);
+                    self.blocks.insert(
+                        (g.name.as_ptr() as usize, g.prelude.as_ptr() as usize),
+                        block,
+                    );
                     if let Block::Node(n) = block {
                         self.walk(&g.rules, n, cond, env);
                     }
@@ -138,8 +141,11 @@ impl LayerTree {
     /// `Err(())`: nicht bestimmbar.
     pub(crate) fn node_of(&self, groups: &[(&str, &str)]) -> Result<Option<usize>, ()> {
         let mut node = None;
-        for (name, _) in groups.iter().filter(|(n, _)| *n == "layer") {
-            match self.blocks.get(&name.as_ptr()) {
+        for (name, prelude) in groups.iter().filter(|(n, _)| *n == "layer") {
+            match self
+                .blocks
+                .get(&(name.as_ptr() as usize, prelude.as_ptr() as usize))
+            {
                 Some(Block::Node(i)) => node = Some(*i),
                 _ => return Err(()),
             }

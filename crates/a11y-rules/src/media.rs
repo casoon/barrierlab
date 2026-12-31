@@ -383,6 +383,18 @@ pub(crate) fn video_captions<D: Document>(doc: &D, locale: Locale, out: &mut Vec
 /// Höhe als Attribut 0 oder 1 (wie in auditmysite) oder ein Inline-Stil
 /// `display: none`. Ohne berechnete Stile ist das der einzige Hinweis darauf;
 /// craigslist.org lädt so einen Speicherrahmen, duckduckgo.com einen leeren.
+fn strip_important_inline(v: &str) -> &str {
+    let v = v.trim();
+    if let Some(split) = v.len().checked_sub(9)
+        && v.get(split..)
+            .is_some_and(|s| s.eq_ignore_ascii_case("important"))
+        && let Some(before_bang) = v.get(..split).and_then(|s| s.trim_end().strip_suffix('!'))
+    {
+        return before_bang.trim_end();
+    }
+    v
+}
+
 fn invisible_frame<'a, N: Node<'a>>(n: N) -> bool {
     let tiny = |a: &str| n.attr(a).is_some_and(|v| matches!(v.trim(), "0" | "1"));
     let hidden = n.attr("style").is_some_and(|s| {
@@ -391,10 +403,7 @@ fn invisible_frame<'a, N: Node<'a>>(n: N) -> bool {
             let name = parts.next().unwrap_or("").trim();
             let value = parts.next().unwrap_or("").trim();
             name.eq_ignore_ascii_case("display")
-                && value
-                    .trim_end_matches("!important")
-                    .trim()
-                    .eq_ignore_ascii_case("none")
+                && strip_important_inline(value).eq_ignore_ascii_case("none")
         })
     });
     (tiny("width") && tiny("height")) || hidden

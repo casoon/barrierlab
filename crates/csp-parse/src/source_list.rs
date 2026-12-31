@@ -196,7 +196,10 @@ fn is_host_char(b: u8) -> bool {
 fn parse_host_source(token: &str) -> Option<HostSource> {
     let mut rest = token;
     let mut scheme = None;
-    if let Some(pos) = rest.find("://") {
+    let first_slash = rest.find('/');
+    if let Some(pos) = rest.find("://")
+        && first_slash.is_none_or(|slash| pos < slash)
+    {
         let candidate = &rest[..pos];
         if !is_scheme(candidate) {
             return None;
@@ -552,5 +555,27 @@ mod tests {
         for token in ["1a:", "ht!tp:", "1a://example.com", "ht!tp://example.com"] {
             assert_eq!(sources(token)[0], None, "{token}");
         }
+    }
+
+    #[test]
+    fn host_without_scheme_whose_path_embeds_a_url_with_colon_slash_slash() {
+        let result = sources("res.cloudinary.com/demo/image/fetch/https://example.com/a.jpg");
+        assert_eq!(
+            result,
+            vec![Some(SourceExpression::Host(HostSource {
+                scheme: None,
+                host: HostPart::Named {
+                    wildcard_prefix: false,
+                    labels: vec![
+                        "res".to_string(),
+                        "cloudinary".to_string(),
+                        "com".to_string()
+                    ],
+                    trailing_dot: false,
+                },
+                port: None,
+                path: Some("/demo/image/fetch/https://example.com/a.jpg".to_string()),
+            }))]
+        );
     }
 }

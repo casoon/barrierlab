@@ -492,13 +492,25 @@ impl<'b> Cursor<'b> {
     }
 }
 
+/// Maximum nesting depth allowed for patterns or name classes loaded from `.rngc`,
+/// preventing stack overflow during validation or drop on crafted inputs.
+const MAX_LOADED_DEPTH: usize = 512;
+
+/// Maximum expanded node count of any single [`NameClass`] loaded from `.rngc`,
+/// preventing exponential blowup from DAG-shared name classes.
+const MAX_NAME_CLASS_NODES: usize = 65_536;
+
 struct Reader<'b> {
     cursor: Cursor<'b>,
     strings: Vec<String>,
     contexts: Vec<Arc<Context>>,
     names: Vec<Arc<NameClass>>,
+    name_depths: Vec<usize>,
+    name_sizes: Vec<usize>,
     lists: Vec<Arc<[Pattern]>>,
+    list_depths: Vec<usize>,
     patterns: Vec<Pattern>,
+    pattern_depths: Vec<usize>,
     refs: HashSet<u32>,
 }
 
@@ -531,8 +543,12 @@ impl Reader<'_> {
             strings: Vec::new(),
             contexts: Vec::new(),
             names: Vec::new(),
+            name_depths: Vec::new(),
+            name_sizes: Vec::new(),
             lists: Vec::new(),
+            list_depths: Vec::new(),
             patterns: Vec::new(),
+            pattern_depths: Vec::new(),
             refs: HashSet::new(),
         };
         reader.read()
@@ -566,14 +582,30 @@ impl Reader<'_> {
         )?))
     }
 
-    fn name_classes(&mut self) -> Result<Vec<NameClass>, LoadError> {
+    fn name_classes(&mut self) -> Result<(Vec<NameClass>, usize, usize), LoadError> {
         let count = self.cursor.count()?;
-        let mut classes = Vec::with_capacity(count);
+        let mut ids = Vec::with_capacity(count);
+        let mut max_depth = 0usize;
+        let mut total_nodes = 1usize;
         for _ in 0..count {
             let id = self.cursor.varint()?;
+            let &depth = at(&self.name_depths, id, "name class index out of range")?;
+            let &size = at(&self.name_sizes, id, "name class index out of range")?;
+            max_depth = max_depth.max(depth);
+            total_nodes = total_nodes.saturating_add(size);
+            if max_depth + 1 > MAX_LOADED_DEPTH {
+                return Err(LoadError::Invalid("name class is nested too deeply"));
+            }
+            if total_nodes > MAX_NAME_CLASS_NODES {
+                return Err(LoadError::Invalid("name class is too large"));
+            }
+            ids.push(id);
+        }
+        let mut classes = Vec::with_capacity(count);
+        for id in ids {
             classes.push((**at(&self.names, id, "name class index out of range")?).clone());
         }
-        Ok(classes)
+        Ok((classes, max_depth + 1, total_nodes))
     }
 
     fn reach_set(&mut self) -> Result<ReachNames<String>, LoadError> {
@@ -590,13 +622,20 @@ impl Reader<'_> {
         Ok((any, locals))
     }
 
-    fn list(&mut self) -> Result<Arc<[Pattern]>, LoadError> {
+    fn list(&mut self) -> Result<(Arc<[Pattern]>, usize), LoadError> {
         let id = self.cursor.varint()?;
-        Ok(Arc::clone(at(
-            &self.lists,
-            id,
-            "pattern list index out of range",
-        )?))
+        let list = Arc::clone(at(&self.lists, id, "pattern list index out of range")?);
+        let &depth = at(&self.list_depths, id, "pattern list index out of range")?;
+        Ok((list, depth))
+    }
+
+    fn push_pattern(&mut self, pattern: Pattern, depth: usize) -> Result<(), LoadError> {
+        if depth > MAX_LOADED_DEPTH {
+            return Err(LoadError::Invalid("pattern is nested too deeply"));
+        }
+        self.patterns.push(pattern);
+        self.pattern_depths.push(depth);
+        Ok(())
     }
 
     fn read(&mut self) -> Result<CompiledSchema, LoadError> {
@@ -637,7 +676,11 @@ impl Reader<'_> {
                 return Err(LoadError::Invalid("ref to an undefined definition"));
             }
         }
-        Ok(CompiledSchema { start, definitions })
+        let schema = CompiledSchema { start, definitions };
+        if !crate::simplify::check_compiled_recursion(&schema) {
+            return Err(LoadError::Invalid("illegal recursion in definitions"));
+        }
+        Ok(schema)
     }
 
     fn node(&mut self, tag: u8) -> Result<(), LoadError> {
@@ -671,42 +714,54 @@ impl Reader<'_> {
                     namespace,
                     context,
                 }));
+                self.name_depths.push(1);
+                self.name_sizes.push(1);
             }
             TAG_NAME_ANY => {
-                let except = self.name_classes()?;
+                let (except, depth, size) = self.name_classes()?;
                 let context = self.context_by_value()?;
                 self.names
                     .push(Arc::new(NameClass::Any { except, context }));
+                self.name_depths.push(depth);
+                self.name_sizes.push(size);
             }
             TAG_NAME_NS => {
                 let namespace = self.optional()?;
-                let except = self.name_classes()?;
+                let (except, depth, size) = self.name_classes()?;
                 let context = self.context_by_value()?;
                 self.names.push(Arc::new(NameClass::Namespace {
                     namespace,
                     except,
                     context,
                 }));
+                self.name_depths.push(depth);
+                self.name_sizes.push(size);
             }
             TAG_NAME_CHOICE => {
-                let options = self.name_classes()?;
+                let (options, depth, size) = self.name_classes()?;
                 self.names.push(Arc::new(NameClass::Choice(options)));
+                self.name_depths.push(depth);
+                self.name_sizes.push(size);
             }
             TAG_LIST => {
                 let count = self.cursor.count()?;
                 let mut patterns = Vec::with_capacity(count);
+                let mut max_depth = 0usize;
                 for _ in 0..count {
                     let id = self.cursor.varint()?;
+                    let &depth = at(&self.pattern_depths, id, "pattern index out of range")?;
+                    max_depth = max_depth.max(depth);
                     patterns.push(at(&self.patterns, id, "pattern index out of range")?.clone());
                 }
                 self.lists.push(patterns.into());
+                self.list_depths.push(max_depth);
             }
             TAG_ELEMENT | TAG_ATTRIBUTE => {
                 let id = self.cursor.varint()?;
                 let name = Arc::clone(at(&self.names, id, "name class index out of range")?);
-                let body = self.list()?;
+                let (body, body_depth) = self.list()?;
                 let context = self.context_arc()?;
-                self.patterns.push(if tag == TAG_ELEMENT {
+                let pattern = if tag == TAG_ELEMENT {
                     Pattern::Element {
                         name,
                         body,
@@ -718,21 +773,23 @@ impl Reader<'_> {
                         body,
                         context,
                     }
-                });
+                };
+                self.push_pattern(pattern, body_depth + 1)?;
             }
             TAG_GROUP | TAG_INTERLEAVE | TAG_CHOICE | TAG_ONE_OR_MORE | TAG_PATTERN_LIST => {
-                let list = self.list()?;
-                self.patterns.push(match tag {
+                let (list, list_depth) = self.list()?;
+                let pattern = match tag {
                     TAG_GROUP => Pattern::Group(list),
                     TAG_INTERLEAVE => Pattern::Interleave(list),
                     TAG_CHOICE => Pattern::Choice(list),
                     TAG_ONE_OR_MORE => Pattern::OneOrMore(list),
                     _ => Pattern::List(list),
-                });
+                };
+                self.push_pattern(pattern, list_depth + 1)?;
             }
-            TAG_EMPTY => self.patterns.push(Pattern::Empty),
-            TAG_NOT_ALLOWED => self.patterns.push(Pattern::NotAllowed),
-            TAG_TEXT => self.patterns.push(Pattern::Text),
+            TAG_EMPTY => self.push_pattern(Pattern::Empty, 1)?,
+            TAG_NOT_ALLOWED => self.push_pattern(Pattern::NotAllowed, 1)?,
+            TAG_TEXT => self.push_pattern(Pattern::Text, 1)?,
             TAG_DATA => {
                 let datatype = self.string()?;
                 let datatype_library = self.optional()?;
@@ -748,15 +805,18 @@ impl Reader<'_> {
                         context,
                     });
                 }
-                let except = self.list()?;
+                let (except, except_depth) = self.list()?;
                 let context = self.context_arc()?;
-                self.patterns.push(Pattern::Data {
-                    datatype,
-                    datatype_library,
-                    params,
-                    except,
-                    context,
-                });
+                self.push_pattern(
+                    Pattern::Data {
+                        datatype,
+                        datatype_library,
+                        params,
+                        except,
+                        context,
+                    },
+                    except_depth + 1,
+                )?;
             }
             TAG_VALUE => {
                 let value = self.string()?;
@@ -764,19 +824,22 @@ impl Reader<'_> {
                 let datatype_library = self.optional()?;
                 let namespace = self.optional()?;
                 let context = self.context_arc()?;
-                self.patterns.push(Pattern::Value {
-                    value,
-                    datatype,
-                    datatype_library,
-                    namespace,
-                    context,
-                });
+                self.push_pattern(
+                    Pattern::Value {
+                        value,
+                        datatype,
+                        datatype_library,
+                        namespace,
+                        context,
+                    },
+                    1,
+                )?;
             }
             TAG_REF => {
                 let id = self.cursor.varint()?;
                 let name = at(&self.strings, id, "string index out of range")?.clone();
                 self.refs.insert(id);
-                self.patterns.push(Pattern::Ref(name));
+                self.push_pattern(Pattern::Ref(name), 1)?;
             }
             _ => return Err(LoadError::Invalid("unknown node tag")),
         }
@@ -882,5 +945,142 @@ mod tests {
             LoadError::BadMagic
         );
         assert!(CompiledSchema::from_bytes(&[]).is_err());
+    }
+
+    #[test]
+    fn crafted_cyclic_rngc_is_rejected_without_stack_overflow() {
+        let mut raw = CompiledSchema {
+            start: Pattern::Ref("a".to_owned()),
+            definitions: Definitions::new(BTreeMap::from([
+                ("a".to_owned(), Pattern::Ref("b".to_owned())),
+                ("b".to_owned(), Pattern::Ref("a".to_owned())),
+            ])),
+        };
+        let bytes = raw.to_bytes().expect("serializes raw cyclic graph");
+        assert_eq!(
+            CompiledSchema::from_bytes(&bytes).unwrap_err(),
+            LoadError::Invalid("illegal recursion in definitions")
+        );
+
+        // Also reject unguarded cycles in definitions reachable only via recovery.
+        raw.start = Pattern::Empty;
+        let bytes = raw.to_bytes().expect("serializes");
+        assert_eq!(
+            CompiledSchema::from_bytes(&bytes).unwrap_err(),
+            LoadError::Invalid("illegal recursion in definitions")
+        );
+    }
+
+    #[test]
+    fn long_ref_chain_and_deep_groups_in_from_bytes_do_not_overflow_2mib_stack() {
+        const CHAIN_LEN: usize = 100_000;
+
+        let build_chain = |cyclic: bool| -> Vec<u8> {
+            let mut defs = Vec::with_capacity(CHAIN_LEN);
+            for i in 0..CHAIN_LEN {
+                let name = format!("d{i}");
+                let pattern = if i + 1 < CHAIN_LEN {
+                    Pattern::Ref(format!("d{}", i + 1))
+                } else if cyclic {
+                    Pattern::Ref("d0".to_owned())
+                } else {
+                    Pattern::Empty
+                };
+                defs.push((name, pattern, (false, Vec::new()), (false, Vec::new())));
+            }
+            let schema = CompiledSchema {
+                start: Pattern::Ref("d0".to_owned()),
+                definitions: Definitions::from_loaded(defs).expect("unique defs"),
+            };
+            schema.to_bytes().expect("serializes 100k chain")
+        };
+
+        let acyclic_bytes = build_chain(false);
+        let cyclic_bytes = build_chain(true);
+
+        // Hand-craft a valid-checksum `.rngc` with 100,000 nested `Group` nodes.
+        let deep_group_bytes = {
+            let mut out = Vec::new();
+            out.extend_from_slice(MAGIC);
+            out.push(FORMAT_VERSION);
+            varint(&mut out, 0); // 0 strings
+            let depth = 100_000_u32;
+            varint(&mut out, 1 + depth * 2); // 1 Empty + depth * (List + Group)
+            out.push(TAG_EMPTY); // pattern 0
+            for i in 0..depth {
+                out.push(TAG_LIST); // list i -> [pattern i]
+                varint(&mut out, 1);
+                varint(&mut out, i);
+                out.push(TAG_GROUP); // pattern i + 1 -> list i
+                varint(&mut out, i);
+            }
+            varint(&mut out, depth); // start = last group
+            varint(&mut out, 0); // 0 definitions
+            let sum = checksum(&out);
+            out.extend_from_slice(&sum.to_le_bytes());
+            out
+        };
+
+        // Hand-craft a valid-checksum `.rngc` with 30-level doubling NameClass::Choice.
+        let doubling_nc_bytes = {
+            let mut out = Vec::new();
+            out.extend_from_slice(MAGIC);
+            out.push(FORMAT_VERSION);
+            varint(&mut out, 1); // 1 string ("a")
+            varint(&mut out, 1);
+            out.push(b'a');
+            let levels = 30_u32;
+            varint(&mut out, 3 + levels); // context + base name + levels choices + empty
+            // node 0: context 0 (base_uri="", 0 ns, None, None, None)
+            out.push(TAG_CONTEXT);
+            varint(&mut out, 0);
+            varint(&mut out, 0);
+            varint(&mut out, 0);
+            varint(&mut out, 0);
+            varint(&mut out, 0);
+            // node 1: name 0 ("a", None, ctx 0)
+            out.push(TAG_NAME);
+            varint(&mut out, 0);
+            varint(&mut out, 0);
+            varint(&mut out, 0);
+            for i in 0..levels {
+                out.push(TAG_NAME_CHOICE); // name i + 1 = Choice([name i, name i])
+                varint(&mut out, 2);
+                varint(&mut out, i);
+                varint(&mut out, i);
+            }
+            out.push(TAG_EMPTY); // pattern 0
+            varint(&mut out, 0); // start = pattern 0
+            varint(&mut out, 0); // 0 definitions
+            let sum = checksum(&out);
+            out.extend_from_slice(&sum.to_le_bytes());
+            out
+        };
+
+        std::thread::Builder::new()
+            .stack_size(2 * 1024 * 1024)
+            .spawn(move || {
+                let loaded = CompiledSchema::from_bytes(&acyclic_bytes)
+                    .expect("acyclic 100k ref chain loads on 2 MiB stack");
+                assert_eq!(loaded.definition_count(), CHAIN_LEN);
+
+                assert_eq!(
+                    CompiledSchema::from_bytes(&cyclic_bytes).unwrap_err(),
+                    LoadError::Invalid("illegal recursion in definitions")
+                );
+
+                assert_eq!(
+                    CompiledSchema::from_bytes(&deep_group_bytes).unwrap_err(),
+                    LoadError::Invalid("pattern is nested too deeply")
+                );
+
+                assert_eq!(
+                    CompiledSchema::from_bytes(&doubling_nc_bytes).unwrap_err(),
+                    LoadError::Invalid("name class is too large")
+                );
+            })
+            .expect("spawn thread")
+            .join()
+            .expect("must not overflow 2 MiB stack");
     }
 }

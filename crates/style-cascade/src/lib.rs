@@ -30,3 +30,7 @@ pub use imports::{
 mod pairs;
 pub use pairs::{PaintLayer, compose_color_pairs, gradient_stops, shadow_colors};
 mod style;
+
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;

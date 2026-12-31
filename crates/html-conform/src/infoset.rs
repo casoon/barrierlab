@@ -219,6 +219,7 @@ fn foreign_disallowed_xmlns_prefix(name: &relax_ng::ExpandedName, value: &str) -
     Some(format!("xmlns:{prefix}"))
 }
 
+#[allow(dead_code)]
 fn schema_local_name(name: &ExpandedName) -> String {
     match (&name.namespace, name.local_name.split_once(':')) {
         (Some(_), Some((_, local))) => local.to_owned(),
@@ -311,9 +312,7 @@ impl<'a> NormalizedNode<'a> {
 /// itself synthesizes, e.g. an implied `<html>`/`<head>`/`<body>` —
 /// closes the "no source position available" gap this module's
 /// xmloxide-based predecessor had, resolved by the Phase 08 migration).
-pub(crate) fn normalize(document: &Document, source: &str) -> NormalizedHtmlDocument {
-    let _ = source;
-
+pub(crate) fn normalize(document: &Document) -> NormalizedHtmlDocument {
     // Reserve index 0 for the synthetic root before recursing, so every
     // top-level node's `parent` can point at it immediately.
     let mut nodes = vec![NodeData {
@@ -494,6 +493,7 @@ impl<'a> relax_ng::Element for NormalizedNode<'a> {
         match &self.data().kind {
             Kind::Element { name, .. } => {
                 if name.namespace.as_deref() == Some(XHTML_NAMESPACE)
+                    && name.local_name.as_bytes().contains(&b'-')
                     && crate::datatypes::structural::check_custom_element_name(&name.local_name)
                         .is_ok()
                 {
@@ -643,63 +643,72 @@ impl<'a> relax_ng::Element for NormalizedNode<'a> {
         let is_html_element = matches!(&self.data().kind, Kind::Element { name, .. }
             if name.namespace.as_deref() == Some(XHTML_NAMESPACE));
 
-        let raw: Vec<(relax_ng::ExpandedName, String)> = (*self)
-            .attribute_nodes()
-            .map(|attribute| match &attribute.data().kind {
-                Kind::Attribute { name, value } => (
-                    relax_ng::ExpandedName {
-                        namespace: name.namespace.clone(),
-                        local: schema_local_name(name),
-                    },
-                    value.clone(),
-                ),
-                Kind::Root | Kind::Element { .. } | Kind::Text { .. } | Kind::Comment { .. } => {
-                    unreachable!("NormalizedNode::attribute_nodes only ever yields Attribute nodes")
-                }
-            })
-            .collect();
-
-        let has_literal_xml_lang = raw
-            .iter()
-            .any(|(name, _)| name.namespace.is_none() && name.local == "xml:lang");
+        let has_literal_xml_lang = (*self).attribute_nodes().any(|attribute| {
+            matches!(
+                &attribute.data().kind,
+                Kind::Attribute { name, .. } if name.namespace.is_none() && name.local_name == "xml:lang"
+            )
+        });
 
         let split_xml_lang_name = || relax_ng::ExpandedName {
             namespace: Some(XML_NAMESPACE.to_owned()),
             local: "lang".to_owned(),
         };
 
-        raw.into_iter().filter_map(move |(name, value)| {
-            if is_html_element && name.namespace.is_none() && name.local.starts_with("xmlns:") {
-                Some((name, value))
-            } else if let Some(prefixed) = foreign_disallowed_xmlns_prefix(&name, &value) {
-                // HTML §13.1.2.3: on a foreign element the only `xmlns:*`
-                // allowed is `xmlns:xlink` with the XLink namespace. Any
-                // other one stays visible, as on HTML elements.
+        (*self).attribute_nodes().filter_map(move |attribute| {
+            let Kind::Attribute {
+                name: raw_name,
+                value: raw_value,
+            } = &attribute.data().kind
+            else {
+                unreachable!("NormalizedNode::attribute_nodes only ever yields Attribute nodes");
+            };
+            let local_str = match (&raw_name.namespace, raw_name.local_name.split_once(':')) {
+                (Some(_), Some((_, local))) => local,
+                _ => raw_name.local_name.as_str(),
+            };
+
+            if is_html_element && raw_name.namespace.is_none() && local_str.starts_with("xmlns:") {
                 Some((
                     relax_ng::ExpandedName {
                         namespace: None,
-                        local: prefixed,
+                        local: local_str.to_owned(),
                     },
-                    value,
+                    raw_value.clone(),
                 ))
-            } else if name.namespace.is_none() && name.local == "xml:lang" {
-                Some((split_xml_lang_name(), value))
-            } else if name.namespace.is_none() && name.local == "lang" {
+            } else if raw_name.namespace.is_none() && local_str == "xml:lang" {
+                Some((split_xml_lang_name(), raw_value.clone()))
+            } else if raw_name.namespace.is_none() && local_str == "lang" {
                 if has_literal_xml_lang {
                     None
                 } else {
-                    Some((split_xml_lang_name(), value))
+                    Some((split_xml_lang_name(), raw_value.clone()))
                 }
-            } else if name.namespace.as_deref() == Some(XMLNS_NAMESPACE)
-                || (name.namespace.is_none()
-                    && (name.local == "xmlns"
-                        || name.local.starts_with("xmlns:")
-                        || (name.local.starts_with("data-") && name.local.len() > "data-".len())
-                        || (is_th && name.local == "abbr")))
-            {
-                None
             } else {
-                Some((name, value))
+                let name = relax_ng::ExpandedName {
+                    namespace: raw_name.namespace.clone(),
+                    local: local_str.to_owned(),
+                };
+                if let Some(prefixed) = foreign_disallowed_xmlns_prefix(&name, raw_value) {
+                    Some((
+                        relax_ng::ExpandedName {
+                            namespace: None,
+                            local: prefixed,
+                        },
+                        raw_value.clone(),
+                    ))
+                } else if name.namespace.as_deref() == Some(XMLNS_NAMESPACE)
+                    || (name.namespace.is_none()
+                        && (name.local == "xmlns"
+                            || name.local.starts_with("xmlns:")
+                            || (name.local.starts_with("data-")
+                                && name.local.len() > "data-".len())
+                            || (is_th && name.local == "abbr")))
+                {
+                    None
+                } else {
+                    Some((name, raw_value.clone()))
+                }
             }
         })
     }
@@ -951,7 +960,7 @@ mod xpath_node_tests {
 
     fn normalize_html(html: &str) -> NormalizedHtmlDocument {
         let parsed = parse(html);
-        normalize(parsed.document(), parsed.source())
+        normalize(parsed.document())
     }
 
     /// The element children of `node`, in document order — filters out
@@ -1117,7 +1126,7 @@ mod tests {
 
     fn normalize_html(html: &str) -> NormalizedHtmlDocument {
         let parsed = parse(html);
-        normalize(parsed.document(), parsed.source())
+        normalize(parsed.document())
     }
 
     fn only_element<'a>(document: &'a NormalizedHtmlDocument) -> NormalizedNode<'a> {
@@ -1646,7 +1655,7 @@ mod element_adapter_tests {
 
     fn normalize_html(html: &str) -> NormalizedHtmlDocument {
         let parsed = parse(html);
-        normalize(parsed.document(), parsed.source())
+        normalize(parsed.document())
     }
 
     /// Finds the first descendant element (in document order, including

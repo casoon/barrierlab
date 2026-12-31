@@ -120,7 +120,7 @@ fn matrix_rotates(value: &str) -> Option<bool> {
     let numbers: Vec<f64> = inner
         .strip_suffix(')')?
         .split(',')
-        .map(|v| v.trim().parse().ok())
+        .map(|v| v.trim().parse::<f64>().ok().filter(|f| f.is_finite()))
         .collect::<Option<_>>()?;
     let (b, c) = (*numbers.get(b)?, *numbers.get(c)?);
     Some(b.abs() > 0.01 && (b + c).abs() < 0.01)
@@ -130,17 +130,20 @@ fn matrix_rotates(value: &str) -> Option<bool> {
 /// `0` ohne Einheit ist erlaubt. `None`: kein Winkel.
 pub(crate) fn angle_degrees(angle: &str) -> Option<f64> {
     let angle = angle.trim().to_ascii_lowercase();
-    if let Some(v) = angle.strip_suffix("deg") {
-        v.parse::<f64>().ok()
+    let degrees = if let Some(v) = angle.strip_suffix("deg") {
+        v.parse::<f64>().ok()?
     } else if let Some(v) = angle.strip_suffix("grad") {
-        Some(v.parse::<f64>().ok()? * 0.9)
+        v.parse::<f64>().ok()? * 0.9
     } else if let Some(v) = angle.strip_suffix("rad") {
-        Some(v.parse::<f64>().ok()?.to_degrees())
+        v.parse::<f64>().ok()?.to_degrees()
     } else if let Some(v) = angle.strip_suffix("turn") {
-        Some(v.parse::<f64>().ok()? * 360.0)
+        v.parse::<f64>().ok()? * 360.0
+    } else if angle.parse::<f64>().ok().is_some_and(|v| v == 0.0) {
+        0.0
     } else {
-        (angle.parse::<f64>().ok()? == 0.0).then_some(0.0)
-    }
+        return None;
+    };
+    degrees.is_finite().then_some(degrees)
 }
 
 /// Ob die Eigenschaft `rotate` um einen Winkel abseits eines Vielfachen von
@@ -156,7 +159,7 @@ fn rotate_turns(value: &str) -> Option<bool> {
         [x, y, z, angle] => {
             let axis: Vec<f64> = [x, y, z]
                 .iter()
-                .map(|v| v.parse().ok())
+                .map(|v| v.parse::<f64>().ok().filter(|f| f.is_finite()))
                 .collect::<Option<_>>()?;
             (*angle, axis[0] == 0.0 && axis[1] == 0.0 && axis[2] > 0.0)
         }
@@ -726,3 +729,23 @@ pub(crate) fn functions<D: Rendering>() -> [fn(&D, Locale, &mut Vec<Finding>); 6
 }
 
 const _: () = assert!(METAS.len() == 6);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn angle_and_matrix_reject_non_finite_floats() {
+        for bad in [
+            "infdeg", "-infdeg", "nandeg", "infgrad", "infrad", "infturn",
+        ] {
+            assert_eq!(angle_degrees(bad), None, "{bad}");
+            assert_eq!(rotate_turns(bad), None, "{bad}");
+        }
+        assert_eq!(angle_degrees("90deg"), Some(90.0));
+        assert_eq!(angle_degrees("0"), Some(0.0));
+        assert_eq!(matrix_rotates("matrix(inf, 1, -1, 0, 0, 0)"), None);
+        assert_eq!(matrix_rotates("matrix(0, nan, 0, 1, 0, 0)"), None);
+        assert_eq!(rotate_turns("0 0 inf 90deg"), None);
+    }
+}

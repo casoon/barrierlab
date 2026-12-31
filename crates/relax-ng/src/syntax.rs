@@ -1,15 +1,47 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::Arc;
 
 use roxmltree::Node;
 
+use crate::datatypes::XSD_DATATYPE_LIBRARY;
 use crate::grammar::{
     Combine, Context, Grammar, GrammarItem, NameClass, Param, Pattern, Root, SchemaDocument,
 };
 use crate::{SchemaSource, SchemaSyntax};
 
 const RNG_NAMESPACE: &str = "http://relaxng.org/ns/structure/1.0";
+const XML_NAMESPACE: &str = "http://www.w3.org/XML/1998/namespace";
+const XMLNS_NAMESPACE: &str = "http://www.w3.org/2000/xmlns";
+
+fn is_xmlns_uri(uri: &str) -> bool {
+    uri.trim_end_matches('/') == XMLNS_NAMESPACE
+}
+
+fn is_rnc_keyword(word: &str) -> bool {
+    matches!(
+        word,
+        "attribute"
+            | "default"
+            | "datatypes"
+            | "div"
+            | "element"
+            | "empty"
+            | "external"
+            | "grammar"
+            | "include"
+            | "inherit"
+            | "list"
+            | "mixed"
+            | "namespace"
+            | "notAllowed"
+            | "parent"
+            | "start"
+            | "string"
+            | "text"
+            | "token"
+    )
+}
 
 /// A schema's text isn't well-formed RELAX NG in its declared
 /// [`SchemaSyntax`] — malformed XML/compact-syntax tokens, an unknown
@@ -839,6 +871,9 @@ struct CompactParser {
     tokens: Vec<Token>,
     position: usize,
     context: Context,
+    datatypes: BTreeMap<String, String>,
+    inherited_ns: Option<String>,
+    inherit_prefixes: BTreeSet<String>,
     /// Patterns, name classes and grammars around the current token.
     depth: usize,
 }
@@ -859,20 +894,20 @@ impl CompactParser {
     /// overrides it.
     fn new(source: &SchemaSource, inherited_ns: Option<String>) -> Self {
         let mut context = initial_context(source, None, None);
-        context.default_namespace = inherited_ns;
+        context.default_namespace = inherited_ns.clone();
         context
             .namespaces
-            .insert("xml".into(), "http://www.w3.org/XML/1998/namespace".into());
-        context.namespaces.insert(
-            "xsd".into(),
-            "http://www.w3.org/2001/XMLSchema-datatypes".into(),
-        );
+            .insert("xml".into(), XML_NAMESPACE.into());
+        let datatypes = BTreeMap::from([("xsd".into(), XSD_DATATYPE_LIBRARY.into())]);
         Self {
-            tokens: decode_unicode_escapes(source.text())
+            tokens: prepare_compact_input(source.text())
                 .and_then(|text| lex(&text))
                 .unwrap_or_else(|error| vec![Token::Error(error)]),
             position: 0,
             context,
+            datatypes,
+            inherited_ns,
+            inherit_prefixes: BTreeSet::new(),
             depth: 0,
         }
     }
@@ -880,44 +915,98 @@ impl CompactParser {
         if let Some(Token::Error(message)) = self.tokens.first() {
             return Err(ParseError::new(message.clone()));
         }
-        self.skip_annotations()?;
         while self.peek_word("namespace")
             || self.peek_word("default")
             || self.peek_word("datatypes")
         {
             self.declaration()?;
-            self.skip_annotations()?;
         }
+        let before_leading = self.position;
+        let _ = self.parse_annotations()?;
         let root = if self.peek_word("grammar") {
             self.word("grammar")?;
-            Root::Grammar(self.grammar()?)
+            let grammar = self.grammar()?;
+            if self.peek_follow_annotation() {
+                return Err(ParseError::new(
+                    "following annotation is not allowed on a root pattern",
+                ));
+            }
+            Root::Grammar(grammar)
         } else if self.peek_word("start")
             || self.peek_word("include")
             || self.peek_word("div")
             || self.looks_like_definition()
-            || self.looks_like_standalone_annotation()
+            || (self.position == before_leading && self.looks_like_standalone_annotation())
         {
             Root::Grammar(self.grammar_contents(false)?)
         } else {
-            Root::Pattern(self.pattern()?)
+            self.position = before_leading;
+            Root::Pattern(self.top_level_pattern()?)
         };
         self.end()?;
         Ok(SchemaDocument { root })
     }
 
+    fn validate_namespace_binding(
+        prefix: Option<&str>,
+        uri: &str,
+        is_inherit: bool,
+    ) -> Result<(), ParseError> {
+        if let Some(prefix) = prefix {
+            if prefix == "xmlns" {
+                return Err(ParseError::new(
+                    "`xmlns` cannot be declared as a namespace prefix",
+                ));
+            }
+            if prefix == "xml" && (is_inherit || uri != XML_NAMESPACE) {
+                return Err(ParseError::new(
+                    "`xml` prefix must be bound to the XML namespace",
+                ));
+            }
+            if prefix != "xml" && !is_inherit && uri == XML_NAMESPACE {
+                return Err(ParseError::new(
+                    "only the `xml` prefix may be bound to the XML namespace",
+                ));
+            }
+        } else if !is_inherit && uri == XML_NAMESPACE {
+            return Err(ParseError::new(
+                "the XML namespace cannot be declared as the default namespace",
+            ));
+        }
+        if !is_inherit && is_xmlns_uri(uri) {
+            return Err(ParseError::new("the `xmlns` namespace URI cannot be bound"));
+        }
+        Ok(())
+    }
+
+    fn namespace_uri_literal(&mut self) -> Result<(String, bool), ParseError> {
+        if self.peek_word("inherit") {
+            self.word("inherit")?;
+            Ok((self.inherited_ns.clone().unwrap_or_default(), true))
+        } else {
+            Ok((self.string()?, false))
+        }
+    }
+
     fn declaration(&mut self) -> Result<(), ParseError> {
         if self.peek_word("namespace") {
             self.word("namespace")?;
-            let prefix = self.identifier()?;
+            let prefix = self.ncname_or_keyword()?;
             self.symbol('=')?;
-            let uri = self.string()?;
+            let (uri, is_inherit) = self.namespace_uri_literal()?;
+            Self::validate_namespace_binding(Some(&prefix), &uri, is_inherit)?;
+            if is_inherit {
+                self.inherit_prefixes.insert(prefix.clone());
+            } else {
+                self.inherit_prefixes.remove(&prefix);
+            }
             self.context.namespaces.insert(prefix, uri);
         } else if self.peek_word("datatypes") {
             self.word("datatypes")?;
-            let prefix = self.identifier()?;
+            let prefix = self.ncname_or_keyword()?;
             self.symbol('=')?;
             let uri = self.string()?;
-            self.context.namespaces.insert(prefix, uri);
+            self.datatypes.insert(prefix, uri);
         } else {
             self.word("default")?;
             self.word("namespace")?;
@@ -929,16 +1018,26 @@ impl CompactParser {
             // `mathml3-common.rnc`: `default namespace m = "..."`, then
             // `m:something` elsewhere) fails to resolve.
             let prefix = if self.peek_identifier() {
-                Some(self.identifier()?)
+                Some(self.ncname_or_keyword()?)
             } else {
                 None
             };
             self.symbol('=')?;
-            let uri = self.string()?;
+            let (uri, is_inherit) = self.namespace_uri_literal()?;
+            Self::validate_namespace_binding(prefix.as_deref(), &uri, is_inherit)?;
             if let Some(prefix) = prefix {
+                if is_inherit {
+                    self.inherit_prefixes.insert(prefix.clone());
+                } else {
+                    self.inherit_prefixes.remove(&prefix);
+                }
                 self.context.namespaces.insert(prefix, uri.clone());
             }
-            self.context.default_namespace = Some(uri);
+            self.context.default_namespace = if is_inherit {
+                self.inherited_ns.clone()
+            } else {
+                Some(uri)
+            };
         }
         Ok(())
     }
@@ -953,14 +1052,16 @@ impl CompactParser {
         self.descend()?;
         let mut items = Vec::new();
         while !(matches!(self.peek(), Token::End) || braces && self.peek_symbol('}')) {
-            self.skip_annotations()?;
-            if braces && self.peek_symbol('}') {
-                break;
-            }
             if self.looks_like_standalone_annotation() {
-                self.position += 1; // the `prefix:local` word itself
-                self.skip_balanced_brackets()?;
+                self.parse_annotation_element(false)?;
                 continue;
+            }
+            let has_annotations = self.peek_symbol('[');
+            let _ = self.parse_annotations()?;
+            if !has_annotations
+                && (matches!(self.peek(), Token::End) || braces && self.peek_symbol('}'))
+            {
+                break;
             }
             if self.peek_word("div") {
                 self.word("div")?;
@@ -989,7 +1090,12 @@ impl CompactParser {
                 continue;
             }
             let is_start = self.peek_word("start");
-            let name = self.identifier()?;
+            let name = if is_start {
+                self.word("start")?;
+                "start".to_owned()
+            } else {
+                self.unprefixed_identifier()?
+            };
             let combine = if self.peek_symbol('|') {
                 self.symbol('|')?;
                 self.symbol('=')?;
@@ -1020,10 +1126,24 @@ impl CompactParser {
         })
     }
 
+    fn top_level_pattern(&mut self) -> Result<Pattern, ParseError> {
+        let (pattern, invalid_at_root) = self.pattern_inner(true)?;
+        if invalid_at_root {
+            return Err(ParseError::new(
+                "annotation element is not allowed at the root of a pattern schema",
+            ));
+        }
+        Ok(pattern)
+    }
+
     fn pattern(&mut self) -> Result<Pattern, ParseError> {
+        Ok(self.pattern_inner(false)?.0)
+    }
+
+    fn pattern_inner(&mut self, top_level: bool) -> Result<(Pattern, bool), ParseError> {
         self.descend()?;
         let parenthesized = self.peek_symbol('(');
-        let mut pattern = self.choice()?;
+        let (mut pattern, mut invalid_at_root) = self.choice(top_level)?;
         // Here and not in `primary`, because `-` must not be mixed with other
         // operators: `string - "a" | "b"` is an error without parentheses.
         if !parenthesized
@@ -1031,75 +1151,85 @@ impl CompactParser {
             && self.peek_symbol('-')
         {
             self.symbol('-')?;
-            *except = Arc::from([self.primary()?]);
+            let (except_primary, _) = self.lead_annotated_primary(false)?;
+            *except = Arc::from([except_primary]);
+            let had_follow = self.parse_follow_annotations()?;
+            invalid_at_root = top_level && had_follow;
         }
         self.depth -= 1;
-        Ok(pattern)
+        Ok((pattern, invalid_at_root))
     }
-    /// Parses a left-associative `separator`-delimited sequence of
-    /// `parse_one`, collapsing a single value to itself and wrapping two or
-    /// more in `wrap` — shared by `choice`/`interleave`/`group` (over
-    /// `Pattern`) and `name_class` (over `NameClass`).
-    fn left_assoc<T>(
+    fn left_assoc_pattern(
         &mut self,
         separator: char,
-        mut parse_one: impl FnMut(&mut Self) -> Result<T, ParseError>,
-        wrap: impl FnOnce(Vec<T>) -> T,
-    ) -> Result<T, ParseError> {
-        let mut values = vec![parse_one(self)?];
+        top_level: bool,
+        mut parse_one: impl FnMut(&mut Self, bool) -> Result<(Pattern, bool), ParseError>,
+        wrap: impl FnOnce(Vec<Pattern>) -> Pattern,
+    ) -> Result<(Pattern, bool), ParseError> {
+        let first = parse_one(self, top_level)?;
+        if !self.peek_symbol(separator) {
+            return Ok(first);
+        }
+        let mut values = vec![first.0];
         while self.peek_symbol(separator) {
             self.symbol(separator)?;
-            values.push(parse_one(self)?);
+            values.push(parse_one(self, false)?.0);
         }
-        Ok(if values.len() == 1 {
-            values.pop().expect("one")
-        } else {
-            wrap(values)
-        })
+        Ok((wrap(values), false))
     }
-    fn choice(&mut self) -> Result<Pattern, ParseError> {
-        self.left_assoc('|', Self::interleave, |values| {
+    fn choice(&mut self, top_level: bool) -> Result<(Pattern, bool), ParseError> {
+        self.left_assoc_pattern('|', top_level, Self::interleave, |values| {
             Pattern::Choice(values.into())
         })
     }
-    fn interleave(&mut self) -> Result<Pattern, ParseError> {
-        self.left_assoc('&', Self::group, |values| {
+    fn interleave(&mut self, top_level: bool) -> Result<(Pattern, bool), ParseError> {
+        self.left_assoc_pattern('&', top_level, Self::group, |values| {
             Pattern::Interleave(values.into())
         })
     }
-    fn group(&mut self) -> Result<Pattern, ParseError> {
-        self.left_assoc(',', Self::postfix, |values| Pattern::Group(values.into()))
+    fn group(&mut self, top_level: bool) -> Result<(Pattern, bool), ParseError> {
+        self.left_assoc_pattern(',', top_level, Self::postfix, |values| {
+            Pattern::Group(values.into())
+        })
     }
-    fn postfix(&mut self) -> Result<Pattern, ParseError> {
-        let mut pattern = self.primary()?;
+    fn postfix(&mut self, top_level: bool) -> Result<(Pattern, bool), ParseError> {
+        let (mut pattern, mut invalid_at_root) = self.lead_annotated_primary(top_level)?;
+        let mut repeated = false;
         // At most one: `repeatedPrimary` repeats a `primary`, not itself.
         pattern = match self.peek() {
             Token::Symbol('?') => {
                 self.position += 1;
+                repeated = true;
                 Pattern::Optional(vec![pattern].into())
             }
             Token::Symbol('*') => {
                 self.position += 1;
+                repeated = true;
                 Pattern::ZeroOrMore(vec![pattern].into())
             }
             Token::Symbol('+') => {
                 self.position += 1;
+                repeated = true;
                 Pattern::OneOrMore(vec![pattern].into())
             }
             _ => pattern,
         };
-        self.skip_annotations()?;
-        Ok(pattern)
+        if repeated {
+            invalid_at_root = false;
+        }
+        let had_follow = self.parse_follow_annotations()?;
+        if top_level && had_follow {
+            invalid_at_root = true;
+        }
+        Ok((pattern, invalid_at_root))
+    }
+    fn lead_annotated_primary(&mut self, top_level: bool) -> Result<(Pattern, bool), ParseError> {
+        let has_elements = self.parse_annotations()?;
+        let pattern = self.primary()?;
+        let invalid_at_root = top_level && has_elements && matches!(pattern, Pattern::Value { .. });
+        Ok((pattern, invalid_at_root))
     }
     fn primary(&mut self) -> Result<Pattern, ParseError> {
-        // A leading `[ ... ]` annotation (RNC Annex C.1, e.g. `[
-        // a:defaultValue = "..." ]` before an `attribute`/`element`
-        // particle inside a `,`-separated group) — the trailing-position
-        // counterpart is `postfix`'s own `skip_annotations()` call after
-        // parsing the suffixed pattern; that one only covers what follows
-        // *this* particle, not what precedes the *next* one in a group,
-        // which is why this is needed here too and not redundant with it.
-        self.skip_annotations()?;
         if self.peek_symbol('(') {
             self.symbol('(')?;
             let value = self.pattern()?;
@@ -1153,7 +1283,7 @@ impl CompactParser {
         }
         if self.peek_word("parent") {
             self.word("parent")?;
-            return Ok(Pattern::ParentRef(self.identifier()?));
+            return Ok(Pattern::ParentRef(self.unprefixed_identifier()?));
         }
         for (word, pattern) in [
             ("empty", Pattern::Empty),
@@ -1170,7 +1300,7 @@ impl CompactParser {
                 value: self.string()?,
                 datatype: None,
                 datatype_library: None,
-                namespace: None,
+                namespace: self.context.default_namespace.clone(),
                 context: Arc::new(self.context.clone()),
             });
         }
@@ -1180,12 +1310,21 @@ impl CompactParser {
         let name = self.identifier()?;
         if matches!(self.peek(), Token::String(_)) {
             let value = self.string()?;
-            let (datatype, datatype_library) = self.datatype_parts(name);
+            let (datatype, datatype_library) = self.datatype_parts(name)?;
+            if datatype_library.as_deref() == Some(XSD_DATATYPE_LIBRARY)
+                && matches!(datatype.as_str(), "QName" | "NOTATION")
+                && let Some((prefix, _)) = value.trim_ascii().split_once(':')
+                && !self.context.namespaces.contains_key(prefix)
+            {
+                return Err(ParseError::new(format!(
+                    "undeclared namespace prefix `{prefix}` in `{datatype}` value `{value}`"
+                )));
+            }
             return Ok(Pattern::Value {
                 value,
                 datatype: Some(datatype),
                 datatype_library,
-                namespace: None,
+                namespace: self.context.default_namespace.clone(),
                 context: Arc::new(self.context.clone()),
             });
         }
@@ -1193,16 +1332,19 @@ impl CompactParser {
             self.symbol('{')?;
             let mut params = Vec::new();
             while !self.peek_symbol('}') {
-                let param = self.identifier()?;
+                let _ = self.parse_annotations()?;
+                let param = self.ncname_or_keyword()?;
                 self.symbol('=')?;
+                let value = self.string()?;
+                let _ = self.parse_follow_annotations()?;
                 params.push(Param {
                     name: param,
-                    value: self.string()?,
+                    value,
                     context: self.context.clone(),
                 });
             }
             self.symbol('}')?;
-            let (datatype, datatype_library) = self.datatype_parts(name);
+            let (datatype, datatype_library) = self.datatype_parts(name)?;
             return Ok(Pattern::Data {
                 datatype,
                 datatype_library,
@@ -1212,11 +1354,16 @@ impl CompactParser {
             });
         }
         if name.contains(':') {
-            let (datatype, datatype_library) = self.datatype_parts(name);
+            let (datatype, datatype_library) = self.datatype_parts(name)?;
             return Ok(self.simple_data(datatype, datatype_library));
         }
         if name == "string" || name == "token" {
             return Ok(self.simple_data(name, Some(String::new())));
+        }
+        if is_rnc_keyword(&name) {
+            return Err(ParseError::new(format!(
+                "unexpected keyword `{name}` in pattern position"
+            )));
         }
         Ok(Pattern::Ref(name))
     }
@@ -1239,66 +1386,93 @@ impl CompactParser {
     /// those still denote possible attribute names in that position.
     fn name_class(&mut self, is_attribute: bool) -> Result<NameClass, ParseError> {
         self.descend()?;
-        let class = self.left_assoc(
-            '|',
-            |parser| parser.name_class_atom(is_attribute),
-            NameClass::Choice,
-        )?;
+        let (first, had_except) = self.name_class_atom(is_attribute, true)?;
+        let class = if self.peek_symbol('|') {
+            if had_except {
+                self.depth -= 1;
+                return Err(ParseError::new(
+                    "cannot mix `-` and `|` in a name class without parentheses",
+                ));
+            }
+            let mut values = vec![first];
+            while self.peek_symbol('|') {
+                self.symbol('|')?;
+                let (next, _) = self.name_class_atom(is_attribute, false)?;
+                values.push(next);
+            }
+            NameClass::Choice(values)
+        } else {
+            first
+        };
+        let _ = self.parse_follow_annotations()?;
         self.depth -= 1;
         Ok(class)
     }
-    fn name_class_atom(&mut self, is_attribute: bool) -> Result<NameClass, ParseError> {
+    fn name_class_atom(
+        &mut self,
+        is_attribute: bool,
+        allow_except: bool,
+    ) -> Result<(NameClass, bool), ParseError> {
+        let _ = self.parse_annotations()?;
         let base = if self.peek_symbol('(') {
             self.symbol('(')?;
             let inner = self.name_class(is_attribute)?;
             self.symbol(')')?;
-            return Ok(inner);
+            let _ = self.parse_follow_annotations()?;
+            return Ok((inner, false));
         } else if self.peek_symbol('*') {
             self.symbol('*')?;
             NameClass::Any {
                 except: Vec::new(),
                 context: self.context.clone(),
             }
+        } else if let Some(prefix) = self.take_ns_wildcard_prefix() {
+            self.symbol('*')?;
+            let namespace = self.resolve_namespace_prefix(&prefix)?;
+            NameClass::Namespace {
+                namespace: Some(namespace),
+                except: Vec::new(),
+                context: self.context.clone(),
+            }
         } else {
             let lexical = self.identifier()?;
-            if lexical.ends_with(':') && self.peek_symbol('*') {
-                self.symbol('*')?;
-                let prefix = lexical.trim_end_matches(':');
-                let namespace = self.resolve_namespace_prefix(prefix)?;
-                NameClass::Namespace {
-                    namespace: Some(namespace),
-                    except: Vec::new(),
-                    context: self.context.clone(),
-                }
-            } else {
-                let (lexical, namespace) = self.resolve_compact_name(lexical, is_attribute)?;
-                NameClass::Name {
-                    lexical,
-                    namespace,
-                    context: self.context.clone(),
-                }
+            let (lexical, namespace) = self.resolve_compact_name(lexical, is_attribute)?;
+            NameClass::Name {
+                lexical,
+                namespace,
+                context: self.context.clone(),
             }
         };
-        if self.peek_symbol('-') {
+        let (result, had_except) = if self.peek_symbol('-') {
+            if !allow_except {
+                return Err(ParseError::new(
+                    "cannot mix `-` and `|` in a name class without parentheses",
+                ));
+            }
             self.symbol('-')?;
-            let except = self.name_class(is_attribute)?;
-            match base {
-                NameClass::Any { context, .. } => Ok(NameClass::Any {
+            self.descend()?;
+            let (except, _) = self.name_class_atom(is_attribute, true)?;
+            self.depth -= 1;
+            let result = match base {
+                NameClass::Any { context, .. } => NameClass::Any {
                     except: vec![except],
                     context,
-                }),
+                },
                 NameClass::Namespace {
                     namespace, context, ..
-                } => Ok(NameClass::Namespace {
+                } => NameClass::Namespace {
                     namespace,
                     except: vec![except],
                     context,
-                }),
-                _ => Err(ParseError::new("only wildcard name classes may use except")),
-            }
+                },
+                _ => return Err(ParseError::new("only wildcard name classes may use except")),
+            };
+            (result, true)
         } else {
-            Ok(base)
-        }
+            (base, false)
+        };
+        let _ = self.parse_follow_annotations()?;
+        Ok((result, had_except))
     }
     /// Resolves a namespace prefix (from `prefix:*` or `prefix:local`)
     /// against the schema's `namespace`/`datatypes` declarations, or
@@ -1337,7 +1511,7 @@ impl CompactParser {
         }
         self.word("inherit")?;
         self.symbol('=')?;
-        let prefix = self.identifier()?;
+        let prefix = self.ncname_or_keyword()?;
         resolve_namespace(
             &self.context.namespaces,
             &prefix,
@@ -1360,64 +1534,186 @@ impl CompactParser {
             .or_else(|| self.context.default_namespace.clone());
         Ok((href, inherit_namespace))
     }
-    fn datatype_parts(&self, name: String) -> (String, Option<String>) {
+    fn datatype_parts(&self, name: String) -> Result<(String, Option<String>), ParseError> {
         match name.split_once(':') {
-            Some((prefix, local)) => (
-                local.to_owned(),
-                self.context.namespaces.get(prefix).cloned(),
-            ),
-            None => (name, Some(String::new())),
+            Some((prefix, local)) => {
+                let uri = resolve_namespace(&self.datatypes, prefix, "unknown datatype prefix")?;
+                Ok((local.to_owned(), Some(uri)))
+            }
+            None if name == "string" || name == "token" => Ok((name, Some(String::new()))),
+            None => Err(ParseError::new(format!(
+                "unknown unprefixed datatype `{name}`"
+            ))),
         }
     }
-    fn skip_annotations(&mut self) -> Result<(), ParseError> {
-        while self.peek_symbol('[') {
-            self.skip_balanced_brackets()?;
+    fn resolve_annotation_prefix(&self, prefix: &str) -> Result<String, ParseError> {
+        if self.inherit_prefixes.contains(prefix) {
+            return Err(ParseError::new(format!(
+                "annotation prefix `{prefix}` cannot be bound to `inherit`"
+            )));
         }
-        Ok(())
+        let uri = resolve_namespace(
+            &self.context.namespaces,
+            prefix,
+            "unknown annotation namespace prefix",
+        )?;
+        if uri == "inherit" {
+            return Err(ParseError::new(format!(
+                "annotation prefix `{prefix}` cannot use `inherit`"
+            )));
+        }
+        Ok(uri)
     }
-    /// Consumes a single `[ ... ]` group starting at the current position
-    /// (which must be the opening `[`), tracking nesting depth so an
-    /// annotation's own `[`/`]` (e.g. a nested annotation, or a literal
-    /// `[`/`]` inside a string token) doesn't end the skip early. Shared by
-    /// [`Self::skip_annotations`] (leading `[ ... ]` annotations before a
-    /// component) and [`Self::grammar_contents`] (a standalone *foreign
-    /// element annotation* like `a:documentation [ ... ]`, which — unlike
-    /// the leading-bracket form — is itself a whole annotation, not a
-    /// prefix attached to a following component).
-    fn skip_balanced_brackets(&mut self) -> Result<(), ParseError> {
-        let mut depth = 0usize;
-        loop {
-            match self.peek() {
-                Token::Symbol('[') => {
-                    depth += 1;
-                    self.position += 1;
-                }
-                Token::Symbol(']') => {
-                    depth -= 1;
-                    self.position += 1;
-                    if depth == 0 {
-                        break;
+    fn parse_annotations(&mut self) -> Result<bool, ParseError> {
+        if !self.peek_symbol('[') {
+            return Ok(false);
+        }
+        self.symbol('[')?;
+        let mut seen_attrs = BTreeSet::new();
+        let mut seen_elements = false;
+        while !self.peek_symbol(']') {
+            if !self.peek_identifier() {
+                return Err(ParseError::new(
+                    "expected annotation attribute or element inside `[ ... ]`",
+                ));
+            }
+            match self.tokens.get(self.position + 1) {
+                Some(Token::Symbol('=')) => {
+                    if seen_elements {
+                        return Err(ParseError::new(
+                            "annotation attribute cannot follow an annotation element",
+                        ));
                     }
+                    let name = self.identifier()?;
+                    let Some((prefix, local)) = name.split_once(':') else {
+                        return Err(ParseError::new(
+                            "foreign annotation attribute must have a namespace prefix",
+                        ));
+                    };
+                    let uri = self.resolve_annotation_prefix(prefix)?;
+                    if uri.is_empty() || uri == RNG_NAMESPACE || is_xmlns_uri(&uri) {
+                        return Err(ParseError::new(format!(
+                            "annotation attribute `{name}` uses a disallowed namespace `{uri}`"
+                        )));
+                    }
+                    if !seen_attrs.insert((uri, local.to_owned())) {
+                        return Err(ParseError::new(format!(
+                            "duplicate annotation attribute `{name}`"
+                        )));
+                    }
+                    self.symbol('=')?;
+                    let _ = self.string()?;
                 }
-                Token::End => {
-                    return Err(ParseError::new("unterminated compact syntax annotation"));
+                Some(Token::Symbol('[')) => {
+                    seen_elements = true;
+                    self.parse_annotation_element(false)?;
                 }
-                _ => self.position += 1,
+                _ => {
+                    return Err(ParseError::new(
+                        "expected `=` or `[` after name in annotation",
+                    ));
+                }
             }
         }
+        self.symbol(']')?;
+        Ok(seen_elements)
+    }
+    fn parse_annotation_element(&mut self, nested: bool) -> Result<(), ParseError> {
+        self.descend()?;
+        let elem_name = self.identifier()?;
+        if let Some((prefix, _)) = elem_name.split_once(':') {
+            let uri = self.resolve_annotation_prefix(prefix)?;
+            if is_xmlns_uri(&uri) || (!nested && uri == RNG_NAMESPACE) {
+                return Err(ParseError::new(format!(
+                    "annotation element `{elem_name}` uses a disallowed namespace `{uri}`"
+                )));
+            }
+        }
+        self.symbol('[')?;
+        let mut seen_attrs = BTreeSet::new();
+        let mut seen_content = false;
+        while !self.peek_symbol(']') {
+            if matches!(self.peek(), Token::String(_)) {
+                seen_content = true;
+                let _ = self.string()?;
+            } else if self.peek_identifier() {
+                match self.tokens.get(self.position + 1) {
+                    Some(Token::Symbol('=')) => {
+                        if seen_content {
+                            return Err(ParseError::new(
+                                "annotation attribute cannot follow child elements or text",
+                            ));
+                        }
+                        let attr_name = self.identifier()?;
+                        let (uri, local) = match attr_name.split_once(':') {
+                            Some((prefix, local)) => {
+                                let uri = self.resolve_annotation_prefix(prefix)?;
+                                if is_xmlns_uri(&uri) {
+                                    return Err(ParseError::new(format!(
+                                        "annotation attribute `{attr_name}` cannot use the `xmlns` namespace"
+                                    )));
+                                }
+                                (uri, local.to_owned())
+                            }
+                            None => {
+                                if attr_name == "xmlns" {
+                                    return Err(ParseError::new(
+                                        "annotation attribute cannot be `xmlns`",
+                                    ));
+                                }
+                                (String::new(), attr_name.clone())
+                            }
+                        };
+                        if !seen_attrs.insert((uri, local)) {
+                            return Err(ParseError::new(format!(
+                                "duplicate annotation attribute `{attr_name}`"
+                            )));
+                        }
+                        self.symbol('=')?;
+                        let _ = self.string()?;
+                    }
+                    Some(Token::Symbol('[')) => {
+                        seen_content = true;
+                        self.parse_annotation_element(true)?;
+                    }
+                    _ => {
+                        return Err(ParseError::new("expected `=` or `[` in annotation element"));
+                    }
+                }
+            } else {
+                return Err(ParseError::new("unexpected token in annotation element"));
+            }
+        }
+        self.symbol(']')?;
+        self.depth -= 1;
         Ok(())
     }
+    fn peek_follow_annotation(&self) -> bool {
+        matches!(self.peek(), Token::FollowAnnotation)
+    }
+    fn parse_follow_annotations(&mut self) -> Result<bool, ParseError> {
+        let mut any = false;
+        while self.peek_follow_annotation() {
+            self.position += 1;
+            self.parse_annotation_element(false)?;
+            any = true;
+        }
+        Ok(any)
+    }
     /// Whether the current position is a *foreign element annotation*
-    /// used as its own standalone statement — `NCName ":" NCName "["
-    /// ... "]"` (RNC Annex C.2), e.g. `a:documentation [ "..." ]` — as
+    /// used as its own standalone statement — `foreignElementNameNotKeyword "["
+    /// ... "]"` (RNC §5), e.g. `a:documentation [ "..." ]` or `foo []` — as
     /// opposed to a `name = pattern`/`name |= pattern`/`name &= pattern`
-    /// definition. Distinguished by: the word contains a prefix colon
-    /// (`identifier()` alone can't tell a QName from a plain define name;
-    /// a bare define name is never colon-qualified in any of the vendored
-    /// schemas) *and* the following token is `[`, not an assignment
-    /// operator.
+    /// definition.
     fn looks_like_standalone_annotation(&self) -> bool {
-        matches!(self.peek(), Token::Word(word) if word.contains(':'))
+        let is_non_keyword_name = match self.peek() {
+            Token::Word(word) => {
+                !word.ends_with(':') && (word.contains(':') || !is_rnc_keyword(word))
+            }
+            Token::Quoted(_) => true,
+            _ => false,
+        };
+        is_non_keyword_name
             && matches!(self.tokens.get(self.position + 1), Some(Token::Symbol('[')))
     }
     fn peek(&self) -> &Token {
@@ -1462,12 +1758,50 @@ impl CompactParser {
         }
     }
     fn peek_identifier(&self) -> bool {
-        matches!(self.peek(), Token::Word(_) | Token::Quoted(_))
+        matches!(
+            self.peek(),
+            Token::Word(value) if !value.ends_with(':')
+        ) || matches!(self.peek(), Token::Quoted(_))
+    }
+    fn take_ns_wildcard_prefix(&mut self) -> Option<String> {
+        if let Token::Word(value) = self.peek()
+            && let Some(prefix) = value.strip_suffix(':')
+            && matches!(self.tokens.get(self.position + 1), Some(Token::Symbol('*')))
+        {
+            let prefix = prefix.to_owned();
+            self.position += 1;
+            Some(prefix)
+        } else {
+            None
+        }
     }
     fn identifier(&mut self) -> Result<String, ParseError> {
         self.expect_token(
             |token| match token {
-                Token::Word(value) | Token::Quoted(value) => Some(value.clone()),
+                Token::Word(value) if !value.ends_with(':') => Some(value.clone()),
+                Token::Quoted(value) => Some(value.clone()),
+                _ => None,
+            },
+            "identifier",
+        )
+    }
+    fn ncname_or_keyword(&mut self) -> Result<String, ParseError> {
+        self.expect_token(
+            |token| match token {
+                Token::Word(value) if !value.contains(':') => Some(value.clone()),
+                Token::Quoted(value) => Some(value.clone()),
+                _ => None,
+            },
+            "NCName",
+        )
+    }
+    fn unprefixed_identifier(&mut self) -> Result<String, ParseError> {
+        self.expect_token(
+            |token| match token {
+                Token::Word(value) if !value.contains(':') && !is_rnc_keyword(value) => {
+                    Some(value.clone())
+                }
+                Token::Quoted(value) => Some(value.clone()),
                 _ => None,
             },
             "identifier",
@@ -1499,12 +1833,33 @@ impl CompactParser {
         }
     }
     fn looks_like_definition(&self) -> bool {
-        self.peek_identifier()
+        let is_define_name = match self.peek() {
+            Token::Word(word) => !word.contains(':') && !is_rnc_keyword(word),
+            Token::Quoted(_) => true,
+            _ => false,
+        };
+        is_define_name
             && matches!(
                 self.tokens.get(self.position + 1),
                 Some(Token::Symbol('=')) | Some(Token::Symbol('|')) | Some(Token::Symbol('&'))
             )
     }
+}
+
+/// Sentinel representing a raw unescaped newline (after `\r\n` / `\r` / `\n`
+/// normalization, before `\x{...}` expansion) per RNC §2.3–§2.4. Raw NUL is
+/// illegal in XML 1.0 and rejected up front, so `'\0'` is unambiguous.
+const NEWLINE_SENTINEL: char = '\0';
+
+fn is_xml_char(c: char) -> bool {
+    matches!(
+        c,
+        '\t' | '\n' | '\r' | '\u{20}'..='\u{D7FF}' | '\u{E000}'..='\u{FFFD}' | '\u{10000}'..='\u{10FFFF}'
+    )
+}
+
+fn is_rnc_whitespace(c: char) -> bool {
+    matches!(c, NEWLINE_SENTINEL | ' ' | '\t' | '\n')
 }
 
 #[derive(Clone, Debug)]
@@ -1515,6 +1870,7 @@ enum Token {
     Quoted(String),
     String(String),
     Symbol(char),
+    FollowAnnotation,
     End,
     Error(String),
 }
@@ -1524,43 +1880,13 @@ fn lex(input: &str) -> Result<Vec<Token>, String> {
     let mut chars = input.chars().peekable();
     while let Some(character) = chars.next() {
         match character {
-            whitespace if whitespace.is_ascii_whitespace() => {}
+            whitespace if is_rnc_whitespace(whitespace) => {}
             '#' => {
-                while matches!(chars.peek(), Some(value) if *value != '\n') {
+                while matches!(chars.peek(), Some(value) if *value != NEWLINE_SENTINEL) {
                     chars.next();
                 }
             }
-            // RNC string literals can be double- *or* single-quoted (Compact
-            // Syntax §2.2/Appendix grammar: `literal ::= literalSegment
-            // ('~' literalSegment)*`, `literalSegment ::= '"' ... '"' |
-            // "'" ... "'"`, or tripled) — the vendored MathML schema's `length`
-            // datatype's regex `pattern` facet uses the single-quoted form
-            // specifically so the pattern's own literal `"` characters
-            // (none here, but backslashes/other RNC-special characters are
-            // common in regex facets) don't need escaping. Confirmed via
-            // `schema/mml3/mathml3-common.rnc`'s `length` definition,
-            // which previously tokenized as a run of stray `Word`/`Symbol`
-            // tokens instead of one `String`.
             quote @ ('"' | '\'') => {
-                // RNC compact syntax has exactly one string escape —
-                // `\x{XXXX}` (Unicode code point), fully consumed by
-                // `decode_unicode_escapes` *before* this lexer ever runs
-                // (see that function's own doc comment/call site). A
-                // literal `\` reaching this loop is therefore never the
-                // start of some other escape sequence — it's ordinary
-                // string content and must be pushed through as-is.
-                // Getting this wrong (treating `\` as "drop the
-                // backslash, keep only the next character" — this loop's
-                // prior behavior) silently corrupts any string containing
-                // a raw backslash, e.g. an XSD regex `pattern` facet's
-                // `\s`/`\d`: confirmed against `schema/mml3/*.rnc`'s
-                // MathML datatype patterns, which use exactly that and
-                // previously came out as bare `s`/`d`, breaking the
-                // regex at `Schema::validate` time with a confusing
-                // "invalid pattern facet" error nowhere near the real
-                // cause. A string ends at the next occurrence of its
-                // delimiter, so one or two of the *current* quote character
-                // can only stand inside a triple-quoted string.
                 let mut delimiter = String::from(quote);
                 while delimiter.len() < 3
                     && let Some(next) = chars.next_if_eq(&quote)
@@ -1569,26 +1895,38 @@ fn lex(input: &str) -> Result<Vec<Token>, String> {
                 }
                 let mut value = String::new();
                 // Two quotes are the empty string, already complete.
-                if delimiter.len() != 2 {
+                if delimiter.len() == 1 {
+                    loop {
+                        let next = chars.next().ok_or("unterminated string literal")?;
+                        if next == NEWLINE_SENTINEL {
+                            return Err("unescaped newline in string literal".into());
+                        }
+                        if next == quote {
+                            break;
+                        }
+                        value.push(next);
+                    }
+                } else if delimiter.len() == 3 {
                     while !value.ends_with(&delimiter) {
-                        value.push(chars.next().ok_or("unterminated string literal")?);
+                        let next = chars.next().ok_or("unterminated string literal")?;
+                        value.push(if next == NEWLINE_SENTINEL { '\n' } else { next });
                     }
                     value.truncate(value.len() - delimiter.len());
                 }
                 tokens.push(Token::String(value));
             }
+            '>' => {
+                if chars.next_if_eq(&'>').is_some() {
+                    tokens.push(Token::FollowAnnotation);
+                } else {
+                    return Err("unexpected `>` in compact syntax".into());
+                }
+            }
             '{' | '}' | '(' | ')' | '[' | ']' | ',' | '|' | '&' | '?' | '*' | '+' | '-' | '='
             | '~' => tokens.push(Token::Symbol(character)),
             _ => {
-                // `-` is a valid NCName character (used e.g. in
-                // `common.elem.flow` schemas' hyphenated names like
-                // `browsing-context`), so once a word has started it keeps
-                // consuming `-` like any other identifier character. Only a
-                // *leading* `-` (matched above, before a word has started)
-                // is the standalone `except` operator token — this matches
-                // the Compact Syntax spec's longest-match tokenization rule.
                 let mut value = String::from(character);
-                while matches!(chars.peek(), Some(next) if !next.is_ascii_whitespace() && !"{}()[],|&?*+=~\"'#".contains(*next))
+                while matches!(chars.peek(), Some(next) if !is_rnc_whitespace(*next) && !"{}()[],|&?*+=~\"'#>".contains(*next))
                 {
                     value.push(chars.next().unwrap());
                 }
@@ -1597,13 +1935,50 @@ fn lex(input: &str) -> Result<Vec<Token>, String> {
                     Some(name) => {
                         return Err(format!("expected a name after `\\`, found `{name}`"));
                     }
-                    None => Token::Word(value),
+                    None => {
+                        let valid_word = if let Some((prefix, local)) = value.split_once(':') {
+                            is_valid_ncname(prefix)
+                                && (is_valid_ncname(local)
+                                    || (local.is_empty() && chars.peek() == Some(&'*')))
+                        } else {
+                            is_valid_ncname(&value)
+                        };
+                        if !valid_word {
+                            return Err(format!("invalid identifier `{value}` in compact syntax"));
+                        }
+                        Token::Word(value)
+                    }
                 });
             }
         }
     }
     tokens.push(Token::End);
     Ok(tokens)
+}
+
+/// RNC §2.3–§2.4 character stream preparation:
+/// 1. Validates every raw character against XML 1.0 `Char` and normalizes raw
+///    `\r\n`, `\r`, and `\n` to [`NEWLINE_SENTINEL`].
+/// 2. Expands `\x+{HEX}` escapes, checking that each decoded scalar is also a
+///    valid XML 1.0 `Char` (leaving `\x{A}` as `'\n'` and `\x{D}` as `'\r'`,
+///    distinct from raw newlines).
+fn prepare_compact_input(input: &str) -> Result<String, String> {
+    let mut normalized = String::with_capacity(input.len());
+    let mut raw = input.chars().peekable();
+    while let Some(c) = raw.next() {
+        if !is_xml_char(c) {
+            return Err("invalid XML character in compact syntax".into());
+        }
+        match c {
+            '\r' => {
+                raw.next_if_eq(&'\n');
+                normalized.push(NEWLINE_SENTINEL);
+            }
+            '\n' => normalized.push(NEWLINE_SENTINEL),
+            other => normalized.push(other),
+        }
+    }
+    decode_unicode_escapes(&normalized)
 }
 
 /// Replaces each escape `\x{…}` by its character (section 2.4). Several `x`
@@ -1635,8 +2010,12 @@ fn decode_unicode_escapes(input: &str) -> Result<String, String> {
         }
         let scalar = u32::from_str_radix(&hexadecimal, 16)
             .map_err(|_| "invalid Unicode escape in compact syntax")?;
-        output
-            .push(char::from_u32(scalar).ok_or("invalid Unicode scalar value in compact syntax")?);
+        let decoded =
+            char::from_u32(scalar).ok_or("invalid Unicode scalar value in compact syntax")?;
+        if !is_xml_char(decoded) {
+            return Err("invalid XML character in Unicode escape".into());
+        }
+        output.push(decoded);
     }
     Ok(output)
 }
@@ -1692,9 +2071,10 @@ mod tests {
     #[test]
     fn compact_parser_supports_annotations_datatypes_and_inheritance() {
         let document = parse(&source(
-            r#"[ a:documentation [ "example" ] ]
+            r#"namespace a = "urn:annotations"
                namespace h = "urn:html"
                datatypes x = "urn:types"
+               [ a:documentation [ "example" ] ]
                include "base.rnc" inherit = h {
                  start = element h:root { x:number { min = "1" } - x:number "0" }
                }"#,
@@ -1816,7 +2196,8 @@ mod tests {
     #[test]
     fn compact_parser_accepts_leading_annotation_on_a_group_member() {
         parse(&source(
-            r#"element foo {
+            r#"namespace a = "urn:annotations"
+               element foo {
                  attribute a { text }?,
                  [ a:defaultValue = "x" ]
                  attribute b { text }?
@@ -2103,6 +2484,64 @@ mod tests {
         };
         assert_eq!(except.len(), 1);
         assert!(matches!(except[0], NameClass::Choice(ref choices) if choices.len() == 2));
+    }
+
+    #[test]
+    fn compact_parser_rejects_unparenthesized_choice_with_except_name_class() {
+        for invalid in [
+            "start = element * - a | b { empty }",
+            r#"namespace ns = "urn:ns" start = element ns:* - ns:a | ns:b { empty }"#,
+            "start = element a | * - b { empty }",
+            r#"namespace ns = "urn:ns" start = element ns:a | ns:* - ns:b { empty }"#,
+        ] {
+            assert!(
+                parse(&source(invalid, SchemaSyntax::Compact)).is_err(),
+                "must reject unparenthesized `-` mixed with `|`: {invalid}"
+            );
+        }
+
+        for valid in [
+            "start = element (* - a) | b { empty }",
+            "start = element * - (a | b) { empty }",
+            "start = element a | (* - b) { empty }",
+            r#"namespace ns = "urn:ns" start = element (* - ns:a) | ns:b { empty }"#,
+            r#"namespace ns = "urn:ns" start = element ns:* - (ns:a | ns:b) { empty }"#,
+        ] {
+            assert!(
+                parse(&source(valid, SchemaSyntax::Compact)).is_ok(),
+                "must accept parenthesized name class: {valid}"
+            );
+        }
+    }
+
+    #[test]
+    fn compact_parser_rejects_repeated_postfix_operators_and_checks_follow_annotations() {
+        for invalid in [
+            "element a { text** }",
+            "element a { text?+ }",
+            "element a { text?* }",
+            "element a { text++ }",
+            "element a { text?? }",
+            "element a { text+* }",
+            r#"namespace a = "urn:a" element r { text* [ a:b = "c" ] }"#,
+            r#"namespace a = "urn:a" element r { text* [ a:b = "c" ] + }"#,
+            r#"namespace a = "urn:a" element r { text* >> a:b [] + }"#,
+        ] {
+            assert!(
+                parse(&source(invalid, SchemaSyntax::Compact)).is_err(),
+                "must reject invalid repetition/annotation syntax: {invalid}"
+            );
+        }
+
+        for valid in [
+            r#"namespace a = "urn:a" element r { text* >> a:b [] }"#,
+            "element a { (text*)+ }",
+        ] {
+            assert!(
+                parse(&source(valid, SchemaSyntax::Compact)).is_ok(),
+                "must accept valid syntax: {valid}"
+            );
+        }
     }
 
     #[test]

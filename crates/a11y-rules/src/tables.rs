@@ -20,6 +20,7 @@ use a11y_dom::{
 use a11y_report::{Finding, Location, Severity};
 
 use crate::locale::{Locale, pick, tr};
+use crate::not_run;
 use crate::structure::explicit_role;
 
 fn at(id: NodeId) -> Location {
@@ -82,6 +83,7 @@ fn cells<'a, N: Node<'a>>(table: N) -> Cells<N> {
         empty_group: false,
     };
     let mut stack: Vec<N> = table.children().collect();
+    stack.reverse();
     while let Some(n) = stack.pop() {
         if n.kind() != NodeKind::Element || is_table(n) {
             continue;
@@ -93,9 +95,10 @@ fn cells<'a, N: Node<'a>>(table: N) -> Cells<N> {
         } else if is_row_group(n) && !n.children().any(is_row) {
             z.empty_group = true;
         }
+        let at = stack.len();
         stack.extend(n.children());
+        stack[at..].reverse();
     }
-    z.head.sort_by(|a, b| a.document_order(*b));
     z
 }
 
@@ -160,40 +163,35 @@ fn span<'a, N: Node<'a>>(n: N, attr: &str, max: usize) -> usize {
 /// Tabelle bilden je Folge eine eigene Gruppe. Verschachtelte Tabellen
 /// gehören nicht dazu.
 fn rows<'a, N: Node<'a>>(table: N) -> Vec<(N, usize)> {
-    fn walk<'a, N: Node<'a>>(
-        n: N,
-        group: &mut usize,
-        loose: &mut bool,
-        out: &mut Vec<(N, usize)>,
-        foot: &mut Vec<N>,
-    ) {
-        for k in n.children() {
-            if k.kind() != NodeKind::Element || is_table(k) {
+    let (mut group, mut loose) = (0usize, false);
+    let (mut out, mut foot) = (Vec::new(), Vec::new());
+    let mut stack: Vec<N> = table.children().collect();
+    stack.reverse();
+    while let Some(k) = stack.pop() {
+        if k.kind() != NodeKind::Element || is_table(k) {
+            continue;
+        }
+        if is_row(k) {
+            if !loose {
+                group += 1;
+                loose = true;
+            }
+            out.push((k, group));
+        } else if is_row_group(k) {
+            if k.is_element("tfoot") && explicit_role(k).is_none() {
+                foot.push(k);
                 continue;
             }
-            if is_row(k) {
-                if !*loose {
-                    *group += 1;
-                    *loose = true;
-                }
-                out.push((k, *group));
-            } else if is_row_group(k) {
-                if k.is_element("tfoot") && explicit_role(k).is_none() {
-                    foot.push(k);
-                    continue;
-                }
-                *group += 1;
-                *loose = false;
-                let g = *group;
-                out.extend(k.children().filter(|r| is_row(*r)).map(|r| (r, g)));
-            } else if !is_header_cell(k) && !is_data_cell(k) {
-                walk(k, group, loose, out, foot);
-            }
+            group += 1;
+            loose = false;
+            let g = group;
+            out.extend(k.children().filter(|r| is_row(*r)).map(|r| (r, g)));
+        } else if !is_header_cell(k) && !is_data_cell(k) {
+            let at = stack.len();
+            stack.extend(k.children());
+            stack[at..].reverse();
         }
     }
-    let (mut group, mut loose) = (0, false);
-    let (mut out, mut foot) = (Vec::new(), Vec::new());
-    walk(table, &mut group, &mut loose, &mut out, &mut foot);
     for f in foot {
         group += 1;
         out.extend(f.children().filter(|r| is_row(*r)).map(|r| (r, group)));
@@ -204,14 +202,18 @@ fn rows<'a, N: Node<'a>>(table: N) -> Vec<(N, usize)> {
 /// Die Zellen einer Zeile, ohne in Zellen, Zeilen oder Tabellen
 /// hinabzusteigen.
 fn row_cells<'a, N: Node<'a>>(row: N, out: &mut Vec<N>) {
-    for k in row.children() {
+    let mut stack: Vec<N> = row.children().collect();
+    stack.reverse();
+    while let Some(k) = stack.pop() {
         if k.kind() != NodeKind::Element || is_table(k) || is_row(k) {
             continue;
         }
         if is_header_cell(k) || is_data_cell(k) {
             out.push(k);
         } else {
-            row_cells(k, out);
+            let at = stack.len();
+            stack.extend(k.children());
+            stack[at..].reverse();
         }
     }
 }
@@ -234,12 +236,17 @@ fn is_empty_cell<'a, N: Node<'a>>(n: N) -> bool {
 /// Spaltengruppenköpfe (`scope="colgroup"`) stehen nie in der Liste: Ohne
 /// das Modell der `<colgroup>`-Elemente ist ihre Zuordnung nicht bestimmt,
 /// und ein Verstoß dort wäre geraten.
-fn unassigned<'a, N: Node<'a>>(table: N) -> Vec<N> {
+///
+/// Liefert `None`, wenn das Tabellenraster die Zellgrenze überschreitet und
+/// nicht aufgebaut wurde — „lief nicht" ist nicht „bestanden".
+fn unassigned<'a, N: Node<'a>>(table: N) -> Option<Vec<N>> {
     let rows = rows(table);
     let mut group_end: HashMap<usize, usize> = HashMap::new();
     for (y, (_, g)) in rows.iter().enumerate() {
         group_end.insert(*g, y + 1);
     }
+    const MAX_GRID_CELLS: usize = 100_000;
+    let mut allocated_cells = 0usize;
     let mut slots: Vec<Slot<N>> = Vec::new();
     let mut grid: Vec<Vec<Option<usize>>> = Vec::new();
     for (y, (row, g)) in rows.iter().enumerate() {
@@ -263,6 +270,13 @@ fn unassigned<'a, N: Node<'a>>(table: N) -> Vec<N> {
                 0 => rest,
                 h => h.min(rest),
             };
+            let cell_area = w.saturating_mul(h);
+            allocated_cells = allocated_cells.saturating_add(cell_area);
+            if allocated_cells > MAX_GRID_CELLS
+                || (y + h).saturating_mul(x + w) > MAX_GRID_CELLS * 4
+            {
+                return None;
+            }
             let i = slots.len();
             if grid.len() < y + h {
                 grid.resize(y + h, Vec::new());
@@ -402,14 +416,16 @@ fn unassigned<'a, N: Node<'a>>(table: N) -> Vec<N> {
             }
         }
     }
-    slots
-        .iter()
-        .zip(assigned)
-        .filter(|(s, a)| {
-            s.header && !a && s.scope != HeaderScope::ColGroup && !is_empty_cell(s.node)
-        })
-        .map(|(s, _)| s.node)
-        .collect()
+    Some(
+        slots
+            .iter()
+            .zip(assigned)
+            .filter(|(s, a)| {
+                s.header && !a && s.scope != HeaderScope::ColGroup && !is_empty_cell(s.node)
+            })
+            .map(|(s, _)| s.node)
+            .collect(),
+    )
 }
 
 // --- tables/header-without-data -------------------------------------------
@@ -429,12 +445,23 @@ fn unassigned<'a, N: Node<'a>>(table: N) -> Vec<N> {
 /// `FAIL` (auditmysite#654). Beleg für den Verstoß: auditmysite-Korpus
 /// `table_headers_no_data` und `table_grid_rows_unrendered` (`#header-only`).
 pub(crate) fn header_without_data<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
+    let mut grid_limit_exceeded = false;
     for t in elements(doc).filter(|n| is_table(*n)) {
         let z = cells(t);
         if z.head.is_empty() {
             continue;
         }
-        let lonely = if z.data > 0 { unassigned(t) } else { z.head };
+        let lonely = if z.data > 0 {
+            match unassigned(t) {
+                Some(v) => v,
+                None => {
+                    grid_limit_exceeded = true;
+                    continue;
+                }
+            }
+        } else {
+            z.head
+        };
         if lonely.is_empty() {
             continue;
         }
@@ -480,6 +507,16 @@ pub(crate) fn header_without_data<D: Document>(doc: &D, locale: Locale, out: &mu
                     .with_wcag(["1.3.1"])
                     .at(at(k.id())),
             );
+        }
+    }
+    if grid_limit_exceeded {
+        let reason = pick!(
+            locale,
+            "table grid exceeds the 100,000-cell analysis limit",
+            "Tabellenraster überschreitet die Analyse-Grenze von 100.000 Zellen",
+        );
+        for id in ["tables/header-without-data", "tables/data-undetermined"] {
+            out.push(not_run::note(id, reason));
         }
     }
 }
@@ -569,7 +606,7 @@ pub(crate) fn headers_attr<D: Document>(doc: &D, locale: Locale, out: &mut Vec<F
         }
         let invalid = headers.split_whitespace().find(|r| {
             ids.get(&scoped_id(cell, r)).is_none_or(|k| {
-                !is_header_cell(*k) || *k == cell || table.is_some_and(|t| table_of(*k) != Some(t))
+                !is_header_cell(*k) || *k == cell || table.is_none() || table_of(*k) != table
             })
         });
         let text = match (headers.trim().is_empty(), invalid) {

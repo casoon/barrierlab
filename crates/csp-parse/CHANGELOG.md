@@ -7,6 +7,16 @@ git history only.
 
 ## [Unreleased]
 
+### Breaking
+
+- **`report-to` (`ValueGrammar::Token`):** Single-token directives (`report-to`) now return `DirectiveValue::Token(None)` when given multiple whitespace-separated tokens (CSP3 §6.5.2).
+- **`require-trusted-types-for`:** Registered as `ValueGrammar::TokenList` (returning `DirectiveValue::TokenList`) instead of `ValueGrammar::Token`, matching Trusted Types §4.2.1 (`1#required-trusted-types-sink-group`), which allows multiple whitespace-separated sink-group tokens.
+- **`frame-ancestors`:** An empty `frame-ancestors` source list is now rejected as invalid by `ancestor_source_list_is_valid`.
+
+### Fixed
+
+- **Host sources:** `://` inside the URL path of a host source without an explicit scheme (such as `example.com/path://x`) is no longer mistaken for a scheme separator.
+
 ## [0.1.2] - 2026-12-25
 
 ### Fixed

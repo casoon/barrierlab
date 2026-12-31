@@ -143,35 +143,57 @@ impl TreeBuilder {
         }
     }
 
-    /// Runs `f`, then runs
+    /// Pops the current node off the stack of open elements, running
     /// [`maybe_clone_option_into_selectedcontent`](Self::maybe_clone_option_into_selectedcontent)
-    /// for every `option` element `f` popped off the stack of open
-    /// elements, in the order they were actually popped (most-recently-
-    /// popped first) — form-elements.html's real trigger for that hook
-    /// is simply "when an `option` element is popped", full stop,
-    /// regardless of *why*, but plumbing a callback through every
-    /// pop-driving helper (`generate_implied_end_tags`,
-    /// `pop_until_one_of_popped`, ...) down to a single `Vec::pop` call
-    /// would touch most of this file for cases this crate's corpus
-    /// doesn't exercise. Comparing the stack before/after instead keeps
-    /// the hook centralized at only the call sites that matter for
-    /// `<select>` content (see its own call sites) — not a fully general
-    /// interception of every possible pop, a deliberate practical scope.
-    pub(super) fn with_option_pop_hook<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
-        let before: Vec<NodeId> = self.open_elements.entries.clone();
-        let result = f(self);
-        let after_len = self.open_elements.entries.len();
-        // `f` is only ever passed pop-driving calls here (see call
-        // sites) — `after_len <= before.len()` always holds in
-        // practice, but this isn't the place to panic if that
-        // invariant is ever violated by a future caller.
-        if after_len <= before.len() {
-            for &node in before[after_len..].iter().rev() {
-                if self.node_has_html_name(node, "option") {
-                    self.maybe_clone_option_into_selectedcontent(node);
-                }
-            }
+    /// immediately whenever an HTML `option` element is popped
+    /// (form-elements.html §4.10.10: "when an `option` element is popped
+    /// off the stack of open elements"), without allocating or cloning
+    /// the stack.
+    #[inline]
+    pub(super) fn pop_open_element(&mut self) -> Option<NodeId> {
+        let popped = self.open_elements.pop()?;
+        if let NodeKind::Element {
+            name, namespace, ..
+        } = &self.document.node(popped).kind
+            && name == "option"
+            && namespace.as_deref() == Some(HTML_NAMESPACE)
+        {
+            self.maybe_clone_option_into_selectedcontent(popped);
         }
-        result
+        Some(popped)
+    }
+
+    /// "Generate implied end tags" (§13.2.6.3), firing [`pop_open_element`](Self::pop_open_element)
+    /// for each popped element so implicitly closed `<option>` elements
+    /// mirror into `<selectedcontent>`.
+    pub(super) fn generate_implied_end_tags(&mut self, exclude: Option<&str>) {
+        self.generate_implied_end_tags_where(is_implied_end_tag, exclude);
+    }
+
+    /// "Generate all implied end tags thoroughly" (§13.2.6.3).
+    pub(super) fn generate_implied_end_tags_thoroughly(&mut self) {
+        self.generate_implied_end_tags_where(is_implied_end_tag_thoroughly, None);
+    }
+
+    fn generate_implied_end_tags_where(
+        &mut self,
+        matches_list: fn(&str, &str) -> bool,
+        exclude: Option<&str>,
+    ) {
+        while let Some(node) = self.open_elements.current_node() {
+            let is_match = match &self.document.node(node).kind {
+                NodeKind::Element {
+                    name, namespace, ..
+                } => {
+                    let namespace = namespace.as_deref().unwrap_or("");
+                    Some(name.as_str()) != exclude && matches_list(namespace, name)
+                }
+                _ => false,
+            };
+            if !is_match {
+                break;
+            }
+            self.pop_open_element();
+        }
     }
 }

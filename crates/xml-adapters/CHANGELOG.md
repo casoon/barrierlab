@@ -5,6 +5,14 @@ Alle nennenswerten Änderungen an `xml-adapters` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Changed
+
+- **Performance:** Zeilen- und Spaltenpositionen (`XmlNode::position`) werden beim Aufbau von `XmlDoc` über einen linearen Byte-Cursor statt quadratischer `roxmltree::Document::text_pos_at`-Läufe bestimmt; `XmlNode::with_string_value` vermeidet Allokationen bei einfachen Textknoten, und der Baumaufbau läuft vollständig iterativ ohne Rekursionslimit.
+
+### Fixed
+
+- **Namensräume & Text:** Namensraum-Aufhebungen (`xmlns=""`) erzeugen keine leeren Namensraumknoten oder -bindungen mehr, und leere Textstücke (`<![CDATA[]]>`) spalten benachbarte Textknoten nicht mehr auf.
+
 ## [0.2.1] - 2026-12-25
 
 ### Fixed

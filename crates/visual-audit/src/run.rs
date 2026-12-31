@@ -3,6 +3,7 @@
 use a11y_report::{Finding, NotRun, Report, RuleRun};
 
 use crate::anomalies;
+use crate::geometry::Tree;
 use crate::layout;
 use crate::locale::{Locale, tr};
 use crate::model::VisualSnapshot;
@@ -21,7 +22,7 @@ pub(crate) enum Applic {
     Missing(String),
 }
 
-pub(crate) type GeometryRule = fn(&VisualSnapshot<'_>, Locale, &mut Vec<Finding>) -> Applic;
+pub(crate) type GeometryRule = fn(&VisualSnapshot<'_>, &Tree, Locale, &mut Vec<Finding>) -> Applic;
 pub(crate) type PixelRule =
     fn(&VisualSnapshot<'_>, &Pixels<'_>, Locale, &mut Vec<Finding>) -> Applic;
 
@@ -82,6 +83,7 @@ pub fn run(snapshot: &VisualSnapshot<'_>) -> Report {
 pub fn run_in(snapshot: &VisualSnapshot<'_>, locale: Locale) -> Report {
     let mut report = Report::new();
     let screenshot = check_screenshot(snapshot, locale);
+    let tree = (!snapshot.boxes.is_empty()).then(|| Tree::new(&snapshot.boxes));
 
     for (id, runner) in RUNNERS {
         let Some(meta) = METAS.iter().find(|m| m.id == *id) else {
@@ -121,7 +123,12 @@ pub fn run_in(snapshot: &VisualSnapshot<'_>, locale: Locale) -> Report {
         };
         let mut found = Vec::new();
         let applic = match (runner, pixels) {
-            (Runner::Geometry(f), _) => f(snapshot, locale, &mut found),
+            (Runner::Geometry(f), _) => {
+                let Some(t) = tree.as_ref() else {
+                    continue;
+                };
+                f(snapshot, t, locale, &mut found)
+            }
             (Runner::Pixel(f), Some(p)) => f(snapshot, p, locale, &mut found),
             // Pixelregeln brauchen `needs_screenshot`; die Tabelle ist per Test abgesichert.
             (Runner::Pixel(_), None) => Applic::Errored(tr!(

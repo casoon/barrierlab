@@ -366,6 +366,77 @@ fn remove_unreachable_definitions(start: &Pattern, definitions: &mut BTreeMap<St
 /// from `start` — a self-referencing `define` that's never used is dead
 /// code, not an infinite loop, and the spec test suite confirms it's
 /// still a *correct* schema.
+#[cfg(feature = "serialize")]
+pub(crate) fn check_compiled_recursion(schema: &CompiledSchema) -> bool {
+    let defs = &schema.definitions;
+    let count = defs.len();
+    let mut state = vec![0_u8; count];
+    let mut def_stamp = vec![0_u32; count];
+    let mut stamp = 0_u32;
+
+    let mut direct_refs = |pattern: &Pattern| -> Vec<usize> {
+        stamp += 1;
+        let mut refs = Vec::new();
+        let mut seen_slices: Vec<(usize, usize)> = Vec::new();
+        let mut pending = vec![pattern];
+        while let Some(pat) = pending.pop() {
+            match pat {
+                Pattern::Ref(name) => {
+                    if let Some(idx) = defs.position(name)
+                        && def_stamp[idx] != stamp
+                    {
+                        def_stamp[idx] = stamp;
+                        refs.push(idx);
+                    }
+                }
+                Pattern::Attribute { body: values, .. }
+                | Pattern::Group(values)
+                | Pattern::Interleave(values)
+                | Pattern::Choice(values)
+                | Pattern::OneOrMore(values)
+                | Pattern::List(values)
+                | Pattern::Optional(values)
+                | Pattern::ZeroOrMore(values)
+                | Pattern::Mixed(values)
+                | Pattern::Data { except: values, .. } => {
+                    let key = (values.as_ptr() as usize, values.len());
+                    if let Err(pos) = seen_slices.binary_search(&key) {
+                        seen_slices.insert(pos, key);
+                        pending.extend(values.iter());
+                    }
+                }
+                _ => {}
+            }
+        }
+        refs
+    };
+
+    let mut stack: Vec<(usize, Vec<usize>)> = Vec::new();
+    for start in 0..count {
+        if state[start] != 0 {
+            continue;
+        }
+        state[start] = 1;
+        stack.push((start, direct_refs(defs.pattern_at(start))));
+        while let Some((idx, refs)) = stack.last_mut() {
+            if let Some(next) = refs.pop() {
+                match state[next] {
+                    1 => return false,
+                    2 => {}
+                    _ => {
+                        state[next] = 1;
+                        stack.push((next, direct_refs(defs.pattern_at(next))));
+                    }
+                }
+            } else {
+                state[*idx] = 2;
+                stack.pop();
+            }
+        }
+    }
+    true
+}
+
 fn check_illegal_recursion(
     start: &Pattern,
     definitions: &BTreeMap<String, Pattern>,
@@ -485,14 +556,18 @@ fn visit_ref_graph<'a>(
 }
 
 /// Collects `ref` targets reachable from `pattern` without crossing an
-/// `element` boundary (transparent through `group`/`interleave`/`choice`/
-/// `oneOrMore`; `attribute`/`list`/`data`'s `except` can't contain a `ref`
-/// at all per §7.1.1/§7.1.3/§7.1.4, so they need no special case here).
+/// `element` boundary. Per RELAX NG §4.19, only `element` makes a recursive
+/// reference legal — recursion through `attribute`, `list`, `data/except`,
+/// `group`, `interleave`, `choice`, `oneOrMore`, `optional`, `zeroOrMore`,
+/// or `mixed` is illegal.
 /// `depth` counts the patterns around `pattern`, itself included.
 fn collect_ref_edges<'a>(pattern: &'a Pattern, depth: usize, edges: &mut Vec<(&'a str, usize)>) {
     match pattern {
         Pattern::Ref(name) => edges.push((name.as_str(), depth)),
-        Pattern::Group(values)
+        Pattern::Attribute { body: values, .. }
+        | Pattern::List(values)
+        | Pattern::Data { except: values, .. }
+        | Pattern::Group(values)
         | Pattern::Interleave(values)
         | Pattern::Choice(values)
         | Pattern::OneOrMore(values)
@@ -1207,7 +1282,7 @@ fn check_restrictions<'a>(
                 )
             })?;
         }
-        Pattern::Interleave(values) if in_list => {
+        Pattern::Interleave(_) if in_list => {
             return Err(SchemaError::new(
                 "RELAX NG §7.1.3: a list pattern cannot contain interleave",
             ));
@@ -2390,5 +2465,48 @@ mod tests {
                 .expect("external pattern simplifies")
                 .has_start()
         );
+    }
+
+    #[test]
+    fn overly_long_lexically_valid_xsd_value_literals_compile() {
+        let resolver = Resolver(BTreeMap::new());
+        for src in [
+            r#"element r { xsd:time "10:00:59.99999999999999999999999" }"#,
+            r#"element r { xsd:duration "P99999999999999999999Y" }"#,
+            r#"element r { xsd:gYear "99999999999999999999" }"#,
+        ] {
+            let doc = compact(src);
+            assert!(
+                simplify(&doc, &resolver).is_ok(),
+                "lexically valid XSD value literal must compile: {src}"
+            );
+        }
+    }
+
+    #[test]
+    fn illegal_recursion_through_attribute_list_and_except_is_rejected() {
+        let resolver = Resolver(BTreeMap::new());
+        for illegal in [
+            "start = element r { x }  x = mixed { attribute a { x } }",
+            "start = element r { x }  x = attribute a { x }",
+            "start = element r { x }  x = list { x }",
+            "start = element r { x }  x = string - x",
+        ] {
+            let doc = compact(illegal);
+            assert!(
+                simplify(&doc, &resolver).is_err(),
+                "RELAX NG §4.19 forbids recursion without intervening element: {illegal}"
+            );
+        }
+
+        // Legal recursion through an intervening `element` still compiles cleanly.
+        let legal = compact("start = element r { x }  x = element a { x }?");
+        let compiled = simplify(&legal, &resolver).expect("legal recursion compiles");
+        assert!(compiled.has_start());
+        #[cfg(feature = "serialize")]
+        {
+            let bytes = compiled.to_bytes().expect("serializes");
+            assert!(CompiledSchema::from_bytes(&bytes).is_ok());
+        }
     }
 }

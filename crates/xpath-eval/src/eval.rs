@@ -166,7 +166,7 @@ impl<'ctx, 'hook, N: Node<'ctx>> EvaluationContext<'ctx, 'hook, N> {
 
     /// Resolves `prefix` to a namespace URI (see `resolve_prefix`),
     /// through the memo when there is one.
-    fn resolve(&self, prefix: &str) -> Option<Rc<str>> {
+    pub(crate) fn resolve(&self, prefix: &str) -> Option<Rc<str>> {
         let Some(memo) = self.prefixes else {
             return resolve_prefix(prefix, self.namespaces).map(Rc::from);
         };
@@ -254,7 +254,7 @@ pub fn evaluate_boolean<'ctx, 'hook, N: Node<'ctx>>(
 
 /// Runs `f` with a prefix memo in place for the duration of one public
 /// evaluation call.
-fn with_prefix_memo<'ctx, 'hook, N: Node<'ctx>, R>(
+pub(crate) fn with_prefix_memo<'ctx, 'hook, N: Node<'ctx>, R>(
     ctx: &EvaluationContext<'ctx, 'hook, N>,
     f: impl FnOnce(&EvaluationContext<'ctx, '_, N>) -> R,
 ) -> R {
@@ -267,9 +267,8 @@ fn with_prefix_memo<'ctx, 'hook, N: Node<'ctx>, R>(
         position: ctx.position,
         size: ctx.size,
         variables: ctx.variables,
-        // The 1.0 evaluator reads neither of the two XPath 2.0 hooks.
-        sequence_variables: None,
-        functions: None,
+        sequence_variables: ctx.sequence_variables,
+        functions: ctx.functions,
         namespaces: ctx.namespaces,
         cache: ctx.cache,
         prefixes: Some(&memo),
@@ -583,10 +582,34 @@ fn rel_result(op: RelationalOp, l: f64, r: f64) -> bool {
 fn compare_equality<'a, N: Node<'a>>(lhs: &Value<N>, op: EqualityOp, rhs: &Value<N>) -> bool {
     match (lhs, rhs) {
         (Value::NodeSet(a), Value::NodeSet(b)) => {
-            let b: Vec<String> = b.iter().map(|nb| nb.string_value()).collect();
-            a.iter().any(|na| {
-                na.with_string_value(|va| b.iter().any(|vb| eq_result(op, va, vb.as_str())))
-            })
+            if a.is_empty() || b.is_empty() {
+                return false;
+            }
+            match op {
+                EqualityOp::Ne => {
+                    let s0 = a[0].string_value();
+                    if b.iter().any(|nb| nb.with_string_value(|vb| vb != s0)) {
+                        return true;
+                    }
+                    a[1..].iter().any(|na| na.with_string_value(|va| va != s0))
+                }
+                EqualityOp::Eq => {
+                    let (small, large) = if a.len() <= b.len() { (a, b) } else { (b, a) };
+                    if small.len().saturating_mul(large.len()) <= 16 {
+                        let small_vals: Vec<String> =
+                            small.iter().map(|n| n.string_value()).collect();
+                        large.iter().any(|nl| {
+                            nl.with_string_value(|vl| small_vals.iter().any(|vs| vs == vl))
+                        })
+                    } else {
+                        let set: std::collections::BTreeSet<String> =
+                            small.iter().map(|n| n.string_value()).collect();
+                        large
+                            .iter()
+                            .any(|nl| nl.with_string_value(|vl| set.contains(vl)))
+                    }
+                }
+            }
         }
         (Value::NodeSet(a), Value::Number(n)) | (Value::Number(n), Value::NodeSet(a)) => a
             .iter()
@@ -625,11 +648,38 @@ fn compare_equality<'a, N: Node<'a>>(lhs: &Value<N>, op: EqualityOp, rhs: &Value
 fn compare_relational<'a, N: Node<'a>>(lhs: &Value<N>, op: RelationalOp, rhs: &Value<N>) -> bool {
     match (lhs, rhs) {
         (Value::NodeSet(a), Value::NodeSet(b)) => {
-            let b: Vec<f64> = b.iter().map(|&nb| node_number(nb)).collect();
-            a.iter().any(|&na| {
-                let va = node_number(na);
-                b.iter().any(|&vb| rel_result(op, va, vb))
-            })
+            if a.is_empty() || b.is_empty() {
+                return false;
+            }
+            let want_max = matches!(op, RelationalOp::Lt | RelationalOp::Le);
+            let mut bound: Option<f64> = None;
+            for &nb in b {
+                let vb = node_number(nb);
+                if vb.is_nan() {
+                    continue;
+                }
+                bound = Some(match bound {
+                    None => vb,
+                    Some(cur) if want_max => {
+                        if vb > cur {
+                            vb
+                        } else {
+                            cur
+                        }
+                    }
+                    Some(cur) => {
+                        if vb < cur {
+                            vb
+                        } else {
+                            cur
+                        }
+                    }
+                });
+            }
+            let Some(bound) = bound else {
+                return false;
+            };
+            a.iter().any(|&na| rel_result(op, node_number(na), bound))
         }
         (Value::NodeSet(a), Value::Number(n)) => {
             a.iter().any(|&na| rel_result(op, node_number(na), *n))
@@ -667,7 +717,35 @@ fn bool_to_number(b: bool) -> f64 {
 // ---- Location paths / steps / predicates (§2.2-§2.4) -------------------
 
 pub(crate) fn sort_dedup<'a, N: Node<'a>>(nodes: &mut Vec<N>) {
-    nodes.sort_by(|a, b| a.document_order(*b));
+    let len = nodes.len();
+    if len >= 2 {
+        let mut start = len / 2;
+        let mut end = len;
+        while end > 1 {
+            if start > 0 {
+                start -= 1;
+            } else {
+                end -= 1;
+                nodes.swap(end, 0);
+            }
+            let mut root = start;
+            loop {
+                let mut child = root * 2 + 1;
+                if child >= end {
+                    break;
+                }
+                if child + 1 < end && nodes[child].document_order(nodes[child + 1]).is_lt() {
+                    child += 1;
+                }
+                if nodes[root].document_order(nodes[child]).is_lt() {
+                    nodes.swap(root, child);
+                    root = child;
+                } else {
+                    break;
+                }
+            }
+        }
+    }
     nodes.dedup();
 }
 
@@ -1025,7 +1103,7 @@ impl<'e> AttributeFilter<'e> {
                     .copied()
                     .collect();
                 if values.len() > 1 {
-                    positions.sort_unstable();
+                    sort_u32(&mut positions);
                     positions.dedup();
                 }
                 Some(positions)
@@ -1038,6 +1116,39 @@ impl<'e> AttributeFilter<'e> {
                 &l.positions(cache, key, list, ctx)?,
                 &r.positions(cache, key, list, ctx)?,
             )),
+        }
+    }
+}
+
+fn sort_u32(slice: &mut [u32]) {
+    let len = slice.len();
+    if len < 2 {
+        return;
+    }
+    let mut start = len / 2;
+    let mut end = len;
+    while end > 1 {
+        if start > 0 {
+            start -= 1;
+        } else {
+            end -= 1;
+            slice.swap(end, 0);
+        }
+        let mut root = start;
+        loop {
+            let mut child = root * 2 + 1;
+            if child >= end {
+                break;
+            }
+            if child + 1 < end && slice[child] < slice[child + 1] {
+                child += 1;
+            }
+            if slice[root] < slice[child] {
+                slice.swap(root, child);
+                root = child;
+            } else {
+                break;
+            }
         }
     }
 }

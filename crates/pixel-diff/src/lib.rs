@@ -44,3 +44,7 @@ pub use image::{PixelRect, RgbaImage, RgbaView};
 pub use options::{DiffOptions, DiffResult};
 pub use pixelmatch::diff;
 pub use ssim::{ssim, ssim_ignoring};
+
+#[cfg(all(doctest, feature = "png"))]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;

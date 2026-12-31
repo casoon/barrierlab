@@ -555,6 +555,82 @@ fn top_level_ampersand_is_left_alone() {
 }
 
 #[test]
+fn nested_declarations_interleave_in_source_order_and_drop_non_custom_curly_values() {
+    let sheet = parse_stylesheet(
+        ".card {
+            color: red;
+            color: {};
+            & { color: blue; }
+            color: green;
+        }",
+    );
+    let rules = sheet.style_rules();
+    assert_eq!(rules.len(), 3);
+    assert_eq!(rules[0].declarations, [decl("color", "red")]);
+    assert_eq!(rules[1].declarations, [decl("color", "blue")]);
+    assert_eq!(rules[2].declarations, [decl("color", "green")]);
+
+    let multi = parse_stylesheet("a, #id { & { color: blue; } }");
+    assert_eq!(multi.style_rules()[1].selectors, [":is(a, #id)"]);
+}
+
+#[test]
+fn mutating_public_declarations_never_panics_in_style_rules() {
+    let mut sheet = parse_stylesheet("a{color:red;&:hover{color:blue}}");
+    if let Rule::Style(rule) = &mut sheet.rules[0] {
+        rule.declarations.clear();
+    }
+    let rules = sheet.style_rules();
+    assert_eq!(rules.len(), 2);
+    assert_eq!(rules[0].selectors, ["a"]);
+    assert!(rules[0].declarations.is_empty());
+    assert_eq!(rules[1].selectors, ["a:hover"]);
+    assert_eq!(rules[1].declarations, [decl("color", "blue")]);
+
+    let mut interleaved = parse_stylesheet("a{color:red;&:hover{color:blue}margin:1px}");
+    if let Rule::Style(rule) = &mut interleaved.rules[0] {
+        rule.declarations.truncate(1);
+    }
+    let rules = interleaved.style_rules();
+    assert_eq!(rules.len(), 2);
+    assert_eq!(rules[0].declarations, [decl("color", "red")]);
+    assert_eq!(rules[1].declarations, [decl("color", "blue")]);
+
+    let mut pushed = parse_stylesheet("a{color:red;&:hover{color:blue}}");
+    if let Rule::Style(rule) = &mut pushed.rules[0] {
+        rule.declarations.push(decl("margin", "2px"));
+    }
+    let rules = pushed.style_rules();
+    assert_eq!(rules.len(), 3);
+    assert_eq!(rules[0].declarations, [decl("color", "red")]);
+    assert_eq!(rules[1].declarations, [decl("color", "blue")]);
+    assert_eq!(rules[2].declarations, [decl("margin", "2px")]);
+}
+
+#[test]
+fn style_rule_partial_eq_reflects_nested_interleaving_and_implicit_parent() {
+    let interleaved = only_style("a { color: red; &:hover { color: blue } color: green }");
+    let before = only_style("a { color: red; color: green; &:hover { color: blue } }");
+    assert_ne!(interleaved, before);
+    assert_ne!(
+        Stylesheet::new(vec![Rule::Style(interleaved.clone())]).style_rules(),
+        Stylesheet::new(vec![Rule::Style(before.clone())]).style_rules(),
+    );
+
+    let rebuilt_from_interleaved = StyleRule::new(
+        interleaved.selectors.clone(),
+        interleaved.declarations.clone(),
+        interleaved.nested.clone(),
+    );
+    assert_ne!(interleaved, rebuilt_from_interleaved);
+    assert_eq!(before, rebuilt_from_interleaved);
+
+    let implicit_media = only_style("a, b { @media screen { color: red } }");
+    let explicit_amp_media = only_style("a, b { @media screen { & { color: red } } }");
+    assert_ne!(implicit_media, explicit_amp_media);
+}
+
+#[test]
 fn no_panic_on_fragment_soup() {
     // Deterministischer Zufall (LCG) über Bruchstücke, die die Zweige des
     // Parsers treffen.

@@ -53,12 +53,9 @@ impl AXTree {
             if tree.root_id.is_none() {
                 tree.root_id = Some(node.node_id.clone());
             }
-            if tree
-                .nodes
-                .insert(node.node_id.clone(), node.clone())
-                .is_none()
-            {
-                arrival.push(node.node_id);
+            let id = node.node_id.clone();
+            if tree.nodes.insert(id.clone(), node).is_none() {
+                arrival.push(id);
             }
         }
 
@@ -107,15 +104,14 @@ impl AXTree {
     /// a snapshot cached before this field existed, or a direct write to the
     /// public `nodes` map. The fallback starts its walks at the root and then
     /// at the ids in sorted order, so it is at least deterministic.
-    fn ordered_nodes(&self) -> Vec<&AXNode> {
+    fn ordered_nodes(&self) -> OrderedNodes<'_> {
         if self.order.len() == self.nodes.len() {
-            return self
-                .order
-                .iter()
-                .filter_map(|id| self.nodes.get(id))
-                .collect();
+            return OrderedNodes::Stored {
+                order: self.order.iter(),
+                nodes: &self.nodes,
+            };
         }
-        self.reconstruct_order()
+        OrderedNodes::Reconstructed(self.reconstruct_order().into_iter())
     }
 
     fn reconstruct_order(&self) -> Vec<&AXNode> {
@@ -183,7 +179,6 @@ impl AXTree {
     pub fn iter(&self) -> impl Iterator<Item = &AXNode> {
         let media_ui = self.media_controls();
         self.ordered_nodes()
-            .into_iter()
             .filter(move |n| !n.is_browser_generated() && !media_ui.contains(n.node_id.as_str()))
     }
 
@@ -211,7 +206,7 @@ impl AXTree {
     /// Iterate over ALL nodes including browser-generated artifacts.
     /// Only use this for tree traversal, parent/child lookups, or non-WCAG analysis.
     pub fn iter_all(&self) -> impl Iterator<Item = &AXNode> {
-        self.ordered_nodes().into_iter()
+        self.ordered_nodes()
     }
 
     /// The page's visible text, each run counted once. Ignored nodes are left
@@ -234,9 +229,7 @@ impl AXTree {
     /// must not report a finding against a node the author never wrote.
     /// Anything *measuring* text wants this instead.
     pub fn text_nodes(&self) -> impl Iterator<Item = &AXNode> {
-        self.ordered_nodes()
-            .into_iter()
-            .filter(|n| !n.ignored && n.is_text())
+        self.ordered_nodes().filter(|n| !n.ignored && n.is_text())
     }
 
     /// Total length of the page's visible text. See [`text_nodes`](Self::text_nodes).
@@ -306,6 +299,32 @@ impl AXTree {
 impl Default for AXTree {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+enum OrderedNodes<'a> {
+    Stored {
+        order: std::slice::Iter<'a, String>,
+        nodes: &'a HashMap<String, AXNode>,
+    },
+    Reconstructed(std::vec::IntoIter<&'a AXNode>),
+}
+
+impl<'a> Iterator for OrderedNodes<'a> {
+    type Item = &'a AXNode;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        match self {
+            OrderedNodes::Stored { order, nodes } => {
+                for id in order.by_ref() {
+                    if let Some(node) = nodes.get(id) {
+                        return Some(node);
+                    }
+                }
+                None
+            }
+            OrderedNodes::Reconstructed(iter) => iter.next(),
+        }
     }
 }
 

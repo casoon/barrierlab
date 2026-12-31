@@ -43,6 +43,14 @@ fn url_userinfo_trick_uses_the_real_host() {
         )),
         Some("google-analytics")
     );
+    // WHATWG URL treats `\` as an authority delimiter in special schemes:
+    // the host is `evil.test`, not `www.google-analytics.com`.
+    assert!(classify_url(r"https://evil.test\@www.google-analytics.com/").is_none());
+    assert_eq!(
+        host_of(r"https://evil.test\@www.google-analytics.com/").as_deref(),
+        Some("evil.test")
+    );
+    assert!(classify_url(r"//evil.test\@www.google-analytics.com/").is_none());
 }
 
 #[test]

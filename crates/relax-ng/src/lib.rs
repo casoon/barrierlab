@@ -25,5 +25,9 @@ pub use simplify::{CompiledSchema, SchemaError, simplify};
 pub use syntax::{ParseError, parse};
 pub use validator::{
     Content, Element, ExpandedName, StreamError, StreamValidator, ValidationError,
-    ValidationErrorKind, ValidationOptions, validate, validate_with_options,
+    ValidationErrorKind, ValidationOptions, Validator, validate, validate_with_options,
 };
+
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;

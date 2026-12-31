@@ -254,7 +254,7 @@ impl std::fmt::Display for ParseErrorKind {
             Self::NoncharacterInInputStream => "a Unicode noncharacter in the input stream",
             Self::ControlCharacterInInputStream => "a control character in the input stream",
             Self::ImpliedEndTagWithUnclosedElements => {
-                "an implied \"p\" end tag with elements still open"
+                "an end tag or implied end tag with elements still open"
             }
             Self::EndTagPWithoutPInButtonScope => {
                 "a \"p\" end tag with no \"p\" element in button scope"
@@ -315,6 +315,18 @@ pub(crate) struct TagToken {
     pub(crate) name: String,
     pub(crate) self_closing: bool,
     pub(crate) attributes: Vec<Attribute>,
+    pub(crate) end_position: Option<Position>,
+}
+
+impl TagToken {
+    pub(crate) fn synthesized(name: &str) -> Self {
+        Self {
+            name: name.to_owned(),
+            self_closing: false,
+            attributes: Vec::new(),
+            end_position: None,
+        }
+    }
 }
 
 /// A DOCTYPE token.
@@ -339,23 +351,26 @@ pub(crate) struct ProcessingInstructionToken {
 
 /// The kinds of token the tokenizer emits (§13.2.5).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum TokenKind {
+pub(crate) enum TokenKind<'a> {
     Doctype(DoctypeToken),
     StartTag(TagToken),
     EndTag(TagToken),
     Comment(String),
     ProcessingInstruction(ProcessingInstructionToken),
     /// A single character. Runs of adjacent character tokens are merged
-    /// into text nodes by tree-construction/the adapter layer, not here —
-    /// analogous to `html-conform::infoset::merge_text_and_comment_runs`.
+    /// into text nodes by tree-construction/the adapter layer.
     Character(char),
+    /// A coalesced plain-text slice from `State::Data` (contains no `\0`
+    /// or `\r`; either pure HTML ASCII whitespace or starts with a
+    /// non-whitespace character).
+    Text(&'a str),
     Eof,
 }
 
 /// A token together with its start position in the source.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Token {
-    pub(crate) kind: TokenKind,
+pub(crate) struct Token<'a> {
+    pub(crate) kind: TokenKind<'a>,
     pub(crate) position: Position,
 }
 
@@ -496,14 +511,15 @@ enum AttributeValueTarget {
     Discarded,
 }
 
-/// The WHATWG HTML5 tokenizer (§13.2.5). Consumes a whole input string up
-/// front — character-reference/foreign-content switching does not need a
-/// byte-level streaming reader for this crate's Step-1 scope — and yields
-/// [`Token`]s one at a time via [`Iterator`].
-pub(crate) struct Tokenizer {
-    chars: Vec<char>,
-    positions: Vec<Position>,
-    index: usize,
+/// The WHATWG HTML5 tokenizer (§13.2.5). Streams directly over `input` via
+/// a UTF-8 byte cursor `(offset, line, column)` — normalizing CRLF and lone
+/// CR to LF on the fly — and yields [`Token`]s via [`Iterator`].
+pub(crate) struct Tokenizer<'a> {
+    input: &'a str,
+    base: usize,
+    offset: usize,
+    line: u32,
+    column: u32,
     /// Set when a state reconsumes the just-processed character: the next
     /// `consume()` call returns this instead of advancing.
     saved: Option<(Option<char>, Position)>,
@@ -526,8 +542,8 @@ pub(crate) struct Tokenizer {
     /// Position of the `&` that started the character reference attempt
     /// currently in progress.
     character_reference_start: Position,
-    /// Index into `chars` of that same `&`.
-    character_reference_start_index: usize,
+    /// Byte offset into `input` of that same `&`.
+    character_reference_start_offset: usize,
     /// Accumulator for `&#...;`/`&#x...;` numeric character references.
     character_reference_code: u32,
     /// The comment token currently being built (bogus-comment or real
@@ -568,99 +584,37 @@ pub(crate) struct Tokenizer {
     /// Positions of the `]` characters currently withheld while
     /// CDATA-section-bracket/-end (§13.2.5.70/.71) figure out whether
     /// they're part of the `]]>` terminator or just content — never more
-    /// than 2 entries, oldest first. Needed because those states don't
-    /// emit a token for a `]` the moment they consume it (unlike almost
-    /// everything else in this tokenizer): whether/when a withheld `]`
-    /// becomes a real character token depends on what follows it.
+    /// than 2 entries, oldest first.
     cdata_pending_brackets: Vec<Position>,
-    pending: VecDeque<Token>,
+    pending: VecDeque<Token<'a>>,
+    out_buf: Vec<Token<'a>>,
     eof_returned: bool,
     /// Accumulated [`ParseError`]s, in the order encountered. Drained
     /// once by [`Tokenizer::take_errors`] after tokenization finishes
-    /// (see `lib.rs::parse`) — never read mid-stream, so plain
-    /// accumulation (not a queue like `pending`) is enough.
+    /// (see `lib.rs::parse`).
     errors: Vec<ParseError>,
-    /// For every start tag emitted: the byte offset of its `<` and the
-    /// position just past its closing `>`. Read once by `lib.rs::parse`.
-    start_tag_ends: Vec<(usize, Position)>,
 }
 
-impl Tokenizer {
+impl<'a> Tokenizer<'a> {
     #[cfg(test)]
-    pub(crate) fn new(input: &str) -> Self {
+    pub(crate) fn new(input: &'a str) -> Self {
         Self::starting_at(input, 0)
     }
 
     /// `base`: how many bytes of the source precede `input`; every
     /// `byte_offset` counts from the start of the source.
-    pub(crate) fn starting_at(input: &str, base: usize) -> Self {
-        // §13.2.3.5 "Preprocessing the input stream": normalize CRLF and
-        // lone CR to a single LF before tokenization. `byte_offset` tracks
-        // the *original* input's byte offsets (not the normalized
-        // stream's), so positions stay meaningful against the source text
-        // callers actually have.
-        let mut chars = Vec::new();
-        let mut positions = Vec::new();
-        let mut line = 1u32;
-        let mut column = 1u32;
-        // §13.2.3.5's input-stream-wide checks: a one-time scan, not a
-        // tokenizer-state transition, so collected separately here and
-        // merged into `errors` below rather than going through `self.error()`
-        // (no `self` exists yet at this point in construction). No
-        // `surrogate-in-input-stream` check: unreachable for a Rust `&str`
-        // input, see `ParseErrorKind`'s doc comment.
-        let mut input_stream_errors = Vec::new();
-        let mut iter = input.char_indices().peekable();
-        while let Some((byte_offset, c)) = iter.next() {
-            let (emitted, skip_next) = if c == '\r' {
-                ('\n', matches!(iter.peek(), Some((_, '\n'))))
-            } else {
-                (c, false)
-            };
-            let position = Position {
-                line,
-                column,
-                byte_offset: base + byte_offset,
-            };
-            let code = u32::from(emitted);
-            if is_noncharacter(code) {
-                input_stream_errors.push(ParseError {
-                    kind: ParseErrorKind::NoncharacterInInputStream,
-                    position,
-                });
-            } else if is_control(code) && code != 0x00 && !is_ascii_whitespace(code) {
-                input_stream_errors.push(ParseError {
-                    kind: ParseErrorKind::ControlCharacterInInputStream,
-                    position,
-                });
-            }
-            positions.push(position);
-            chars.push(emitted);
-            if emitted == '\n' {
-                line += 1;
-                column = 1;
-            } else {
-                column += 1;
-            }
-            if skip_next {
-                iter.next();
-            }
-        }
-        positions.push(Position {
-            line,
-            column,
-            byte_offset: base + input.len(),
-        });
-
+    pub(crate) fn starting_at(input: &'a str, base: usize) -> Self {
         let origin = Position {
             line: 1,
             column: 1,
-            byte_offset: 0,
+            byte_offset: base,
         };
         Tokenizer {
-            chars,
-            positions,
-            index: 0,
+            input,
+            base,
+            offset: 0,
+            line: 1,
+            column: 1,
             saved: None,
             state: State::Data,
             current_tag: None,
@@ -671,7 +625,7 @@ impl Tokenizer {
             attribute_value_target: AttributeValueTarget::Discarded,
             return_state: State::Data,
             character_reference_start: origin,
-            character_reference_start_index: 0,
+            character_reference_start_offset: 0,
             character_reference_code: 0,
             current_comment_data: String::new(),
             current_doctype: None,
@@ -682,24 +636,30 @@ impl Tokenizer {
             in_foreign_content: false,
             cdata_pending_brackets: Vec::new(),
             pending: VecDeque::new(),
+            out_buf: Vec::with_capacity(4),
             eof_returned: false,
-            errors: input_stream_errors,
-            start_tag_ends: Vec::new(),
+            errors: Vec::new(),
         }
     }
 
-    /// Records a [`ParseError`] at `position`. Called at every point in
-    /// the state machine below marked with a `// <kebab-case-name> parse
-    /// error.` comment (identified during Phase 02's spec research,
-    /// implemented in Phase 07).
-    fn error(&mut self, kind: ParseErrorKind, position: Position) {
-        self.errors.push(ParseError { kind, position });
+    #[inline]
+    fn current_position(&self) -> Position {
+        Position {
+            line: self.line,
+            column: self.column,
+            byte_offset: self.base + self.offset,
+        }
     }
 
-    /// Drains the `(start byte offset, end position)` of every start tag
-    /// emitted. The end is the position of the character after the `>`.
-    pub(crate) fn take_start_tag_ends(&mut self) -> Vec<(usize, Position)> {
-        std::mem::take(&mut self.start_tag_ends)
+    #[inline]
+    fn advance_ascii_no_newline(&mut self, len: usize) {
+        self.offset += len;
+        self.column += len as u32;
+    }
+
+    /// Records a [`ParseError`] at `position`.
+    fn error(&mut self, kind: ParseErrorKind, position: Position) {
+        self.errors.push(ParseError { kind, position });
     }
 
     /// Drains and returns every [`ParseError`] recorded so far. Called
@@ -709,9 +669,7 @@ impl Tokenizer {
     }
 
     /// Called by the tree-builder (Phase 03) right after it inserts an
-    /// element that switches the tokenizer's content model. See
-    /// [`ExternalState`] for which element maps to which state and why
-    /// there is no matching "switch back" method.
+    /// element that switches the tokenizer's content model.
     pub(crate) fn switch_to(&mut self, state: ExternalState) {
         self.state = match state {
             ExternalState::RcData => State::RcData,
@@ -728,16 +686,174 @@ impl Tokenizer {
         self.in_foreign_content = in_foreign_content;
     }
 
+    /// Consumes the next normalized input character (§13.2.3.5: CRLF and
+    /// lone CR normalize to LF; noncharacter and control-character parse
+    /// errors are emitted on the fly).
+    #[cfg_attr(not(target_arch = "wasm32"), inline)]
     fn consume(&mut self) -> (Option<char>, Position) {
         if let Some(saved) = self.saved.take() {
             return saved;
         }
-        let position = self.positions[self.index];
-        let ch = self.chars.get(self.index).copied();
-        if ch.is_some() {
-            self.index += 1;
+        let position = self.current_position();
+        let bytes = self.input.as_bytes();
+        let Some(&b) = bytes.get(self.offset) else {
+            return (None, position);
+        };
+        if b < 0x80 {
+            if b == b'\r' {
+                if bytes.get(self.offset + 1) == Some(&b'\n') {
+                    self.offset += 2;
+                } else {
+                    self.offset += 1;
+                }
+                self.line += 1;
+                self.column = 1;
+                return (Some('\n'), position);
+            }
+            if b == b'\n' {
+                self.offset += 1;
+                self.line += 1;
+                self.column = 1;
+                return (Some('\n'), position);
+            }
+            self.offset += 1;
+            self.column += 1;
+            if (b < 0x20 || b == 0x7F) && b != 0x00 && b != b'\t' && b != b'\x0C' {
+                self.error(ParseErrorKind::ControlCharacterInInputStream, position);
+            }
+            return (Some(b as char), position);
         }
-        (ch, position)
+        let c = self.input[self.offset..]
+            .chars()
+            .next()
+            .expect("offset < input.len()");
+        self.offset += c.len_utf8();
+        self.column += 1;
+        let code = u32::from(c);
+        if is_noncharacter(code) {
+            self.error(ParseErrorKind::NoncharacterInInputStream, position);
+        } else if (0x80..=0x9F).contains(&code) {
+            self.error(ParseErrorKind::ControlCharacterInInputStream, position);
+        }
+        (Some(c), position)
+    }
+
+    /// Fast-paths plain text runs in `State::Data` directly from
+    /// `self.input`, avoiding per-character state-machine dispatch and
+    /// tree-builder insertion overhead. Emits either a pure HTML-ASCII
+    /// whitespace slice (`' ' | '\t' | '\n' | '\x0C'`) or a non-whitespace-
+    /// leading UTF-8 slice stopping before `&`, `<`, `\0`, `\r`, C0/C1
+    /// control characters, and Unicode noncharacters.
+    #[cfg_attr(not(target_arch = "wasm32"), inline)]
+    fn scan_data_fast_path(&mut self) -> Option<Token<'a>> {
+        let bytes = self.input.as_bytes();
+        let start = self.offset;
+        let &first = bytes.get(start)?;
+        let start_pos = self.current_position();
+
+        if matches!(first, b' ' | b'\t' | b'\n' | b'\x0C') {
+            let mut i = start;
+            let mut line = self.line;
+            let mut column = self.column;
+            while i < bytes.len() {
+                match bytes[i] {
+                    b'\n' => {
+                        line += 1;
+                        column = 1;
+                        i += 1;
+                    }
+                    b' ' | b'\t' | b'\x0C' => {
+                        column += 1;
+                        i += 1;
+                    }
+                    _ => break,
+                }
+            }
+            self.offset = i;
+            self.line = line;
+            self.column = column;
+            let kind = if i - start == 1 {
+                TokenKind::Character(first as char)
+            } else {
+                TokenKind::Text(&self.input[start..i])
+            };
+            return Some(Token {
+                kind,
+                position: start_pos,
+            });
+        }
+
+        // First character must be a fast-path-safe non-whitespace character.
+        let mut i = start;
+        let mut line = self.line;
+        let mut column = self.column;
+        if first > 0x20 && first < 0x7F && first != b'&' && first != b'<' {
+            i += 1;
+            column += 1;
+        } else if first >= 0x80 {
+            if first == 0xC2 && bytes[i + 1] <= 0x9F {
+                return None;
+            }
+            if first < 0xE0 {
+                i += 2;
+                column += 1;
+            } else {
+                let c = self.input[i..].chars().next().expect("valid UTF-8");
+                if is_noncharacter(u32::from(c)) {
+                    return None;
+                }
+                i += c.len_utf8();
+                column += 1;
+            }
+        } else {
+            return None;
+        }
+
+        // Once started with a safe non-whitespace char, continue across
+        // safe non-whitespace AND safe ASCII whitespace (' ', '\t', '\n', '\x0C').
+        while i < bytes.len() {
+            let b = bytes[i];
+            if (b > 0x20 && b < 0x7F && b != b'&' && b != b'<')
+                || matches!(b, b' ' | b'\t' | b'\x0C')
+            {
+                i += 1;
+                column += 1;
+            } else if b == b'\n' {
+                i += 1;
+                line += 1;
+                column = 1;
+            } else if b >= 0x80 {
+                if b == 0xC2 && bytes[i + 1] <= 0x9F {
+                    break;
+                }
+                if b < 0xE0 {
+                    i += 2;
+                    column += 1;
+                } else {
+                    let c = self.input[i..].chars().next().expect("valid UTF-8");
+                    if is_noncharacter(u32::from(c)) {
+                        break;
+                    }
+                    i += c.len_utf8();
+                    column += 1;
+                }
+            } else {
+                break;
+            }
+        }
+
+        self.offset = i;
+        self.line = line;
+        self.column = column;
+        let kind = if i - start == 1 {
+            TokenKind::Character(first as char)
+        } else {
+            TokenKind::Text(&self.input[start..i])
+        };
+        Some(Token {
+            kind,
+            position: start_pos,
+        })
     }
 
     fn is_whitespace(c: char) -> bool {
@@ -751,12 +867,13 @@ impl Tokenizer {
             name: String::new(),
             self_closing: false,
             attributes: Vec::new(),
+            end_position: None,
         });
         self.current_tag_is_end = is_end;
     }
 
-    fn emit_tag(&mut self, out: &mut Vec<Token>) {
-        let tag = self
+    fn emit_tag(&mut self, out: &mut Vec<Token<'a>>) {
+        let mut tag = self
             .current_tag
             .take()
             .expect("emit_tag called with no tag token in progress");
@@ -778,13 +895,16 @@ impl Tokenizer {
         } else {
             // "appropriate end tag token" (§13.2.5) is defined against the
             // last *start* tag emitted, so only start tags update it.
-            self.last_start_tag_name = Some(tag.name.clone());
+            match &mut self.last_start_tag_name {
+                Some(buf) => {
+                    buf.clear();
+                    buf.push_str(&tag.name);
+                }
+                slot @ None => *slot = Some(tag.name.clone()),
+            }
             // `emit_tag` runs right after the closing `>` was consumed, so
             // the next character's position is the exclusive end.
-            self.start_tag_ends.push((
-                self.current_tag_start.byte_offset,
-                self.positions[self.index],
-            ));
+            tag.end_position = Some(self.current_position());
             TokenKind::StartTag(tag)
         };
         out.push(Token {
@@ -796,13 +916,13 @@ impl Tokenizer {
     /// Switches to the Data state and emits the current tag token — the
     /// common "`>` closes the tag" pattern shared by tag-name/attribute
     /// states.
-    fn close_tag(&mut self, out: &mut Vec<Token>) -> bool {
+    fn close_tag(&mut self, out: &mut Vec<Token<'a>>) -> bool {
         self.state = State::Data;
         self.emit_tag(out);
         false
     }
 
-    fn emit_comment(&mut self, out: &mut Vec<Token>) {
+    fn emit_comment(&mut self, out: &mut Vec<Token<'a>>) {
         let data = std::mem::take(&mut self.current_comment_data);
         out.push(Token {
             kind: TokenKind::Comment(data),
@@ -849,7 +969,7 @@ impl Tokenizer {
         false
     }
 
-    fn emit_doctype(&mut self, out: &mut Vec<Token>) {
+    fn emit_doctype(&mut self, out: &mut Vec<Token<'a>>) {
         let doctype = self
             .current_doctype
             .take()
@@ -862,7 +982,7 @@ impl Tokenizer {
 
     /// Switches to the Data state and emits the current DOCTYPE token
     /// as-is (`force_quirks` untouched).
-    fn close_doctype(&mut self, out: &mut Vec<Token>) -> bool {
+    fn close_doctype(&mut self, out: &mut Vec<Token<'a>>) -> bool {
         self.state = State::Data;
         self.emit_doctype(out);
         false
@@ -870,7 +990,7 @@ impl Tokenizer {
 
     /// Sets `force_quirks`, then behaves like `close_doctype` — the
     /// common "premature `>`" pattern across most DOCTYPE sub-states.
-    fn close_doctype_with_quirks(&mut self, out: &mut Vec<Token>) -> bool {
+    fn close_doctype_with_quirks(&mut self, out: &mut Vec<Token<'a>>) -> bool {
         self.current_doctype_mut().force_quirks = true;
         self.close_doctype(out)
     }
@@ -880,7 +1000,7 @@ impl Tokenizer {
     /// reached before any token exists yet and so creates one first
     /// instead of assuming one is already in progress (that site reports
     /// the same error itself, see its own call site).
-    fn eof_in_doctype(&mut self, out: &mut Vec<Token>, position: Position) -> bool {
+    fn eof_in_doctype(&mut self, out: &mut Vec<Token<'a>>, position: Position) -> bool {
         self.error(ParseErrorKind::EofInDoctype, position);
         self.current_doctype_mut().force_quirks = true;
         self.emit_doctype(out);
@@ -897,7 +1017,7 @@ impl Tokenizer {
         true
     }
 
-    fn emit_processing_instruction(&mut self, out: &mut Vec<Token>) {
+    fn emit_processing_instruction(&mut self, out: &mut Vec<Token<'a>>) {
         let pi = self.current_processing_instruction.take().expect(
             "emit_processing_instruction called with no processing instruction token in progress",
         );
@@ -917,27 +1037,22 @@ impl Tokenizer {
         self.state = State::BogusComment;
     }
 
-    /// True if the upcoming input, starting at `self.index`, matches
-    /// `literal` character-for-character (or ASCII-case-insensitively, if
-    /// requested) — without consuming anything.
-    fn peek_matches(&self, literal: &str, case_insensitive: bool) -> bool {
-        self.peek_matches_at(self.index, literal, case_insensitive)
-    }
-
-    /// Like `peek_matches`, but starting at an arbitrary index rather than
-    /// `self.index` — needed where the lookahead window starts at an
-    /// already-consumed character (e.g. after DOCTYPE state's "the six
-    /// characters starting from the current input character").
-    fn peek_matches_at(&self, start: usize, literal: &str, case_insensitive: bool) -> bool {
-        literal.chars().enumerate().all(|(offset, expected)| {
-            self.chars.get(start + offset).is_some_and(|&actual| {
-                if case_insensitive {
-                    actual.eq_ignore_ascii_case(&expected)
-                } else {
-                    actual == expected
-                }
-            })
-        })
+    /// True if the upcoming ASCII input starting at `self.offset` matches
+    /// `literal` (exact or ASCII case-insensitive) without consuming anything.
+    fn peek_ascii(&self, literal: &str, case_insensitive: bool) -> bool {
+        debug_assert!(self.saved.is_none());
+        let Some(head) = self
+            .input
+            .as_bytes()
+            .get(self.offset..self.offset + literal.len())
+        else {
+            return false;
+        };
+        if case_insensitive {
+            head.eq_ignore_ascii_case(literal.as_bytes())
+        } else {
+            head == literal.as_bytes()
+        }
     }
 
     /// §13.2.5.42 "Markup declaration open state": branches on
@@ -947,27 +1062,24 @@ impl Tokenizer {
     /// model, dispatched from `run_until_token`. Never itself emits a
     /// token, only ever changes `self.state` (and consumes 0+ characters).
     fn run_markup_declaration_open(&mut self) {
-        if self.peek_matches("--", false) {
-            self.index += 2;
+        if self.peek_ascii("--", false) {
+            self.advance_ascii_no_newline(2);
             self.current_comment_data.clear();
             self.state = State::CommentStart;
             return;
         }
-        if self.peek_matches("DOCTYPE", true) {
-            self.index += 7;
+        if self.peek_ascii("DOCTYPE", true) {
+            self.advance_ascii_no_newline(7);
             self.state = State::Doctype;
             return;
         }
-        if self.peek_matches("[CDATA[", false) {
-            self.index += 7;
+        if self.peek_ascii("[CDATA[", false) {
+            self.advance_ascii_no_newline(7);
             if self.in_foreign_content {
                 self.state = State::CdataSection;
             } else {
                 // cdata-in-html-content parse error.
-                self.error(
-                    ParseErrorKind::CdataInHtmlContent,
-                    self.positions[self.index],
-                );
+                self.error(ParseErrorKind::CdataInHtmlContent, self.current_position());
                 self.current_comment_data = "[CDATA[".to_owned();
                 self.state = State::BogusComment;
             }
@@ -976,7 +1088,7 @@ impl Tokenizer {
         // incorrectly-opened-comment parse error; don't consume anything.
         self.error(
             ParseErrorKind::IncorrectlyOpenedComment,
-            self.positions[self.index],
+            self.current_position(),
         );
         self.current_comment_data.clear();
         self.state = State::BogusComment;
@@ -1023,15 +1135,26 @@ impl Tokenizer {
     }
 
     fn run_until_token(&mut self) {
+        let mut out = std::mem::take(&mut self.out_buf);
         loop {
+            if self.state == State::Data
+                && self.saved.is_none()
+                && let Some(token) = self.scan_data_fast_path()
+            {
+                self.pending.push_back(token);
+                self.out_buf = out;
+                return;
+            }
             // §13.2.5.78 "Named character reference state" is a
             // maximal-munch lookup against the whole named-character-
             // references table, not a single-character transition — it
             // gets its own non-consuming-loop handling rather than being
             // forced through the one-character-at-a-time `step()` model.
             if self.state == State::NamedCharacterReference {
-                self.run_named_character_reference();
-                if !self.pending.is_empty() {
+                self.run_named_character_reference(&mut out);
+                if !out.is_empty() {
+                    self.pending.extend(out.drain(..));
+                    self.out_buf = out;
                     return;
                 }
                 continue;
@@ -1046,13 +1169,13 @@ impl Tokenizer {
                 continue;
             }
             let (ch, position) = self.consume();
-            let mut out = Vec::new();
             let reconsume = self.step(ch, position, &mut out);
             if reconsume {
                 self.saved = Some((ch, position));
             }
             if !out.is_empty() {
-                self.pending.extend(out);
+                self.pending.extend(out.drain(..));
+                self.out_buf = out;
                 return;
             }
         }
@@ -1061,7 +1184,7 @@ impl Tokenizer {
     /// Processes one input character (or EOF, as `None`) under the current
     /// state. Returns `true` if `ch` must be reprocessed under the
     /// (possibly just-changed) state — "reconsume" in spec terms.
-    fn step(&mut self, ch: Option<char>, position: Position, out: &mut Vec<Token>) -> bool {
+    fn step(&mut self, ch: Option<char>, position: Position, out: &mut Vec<Token<'a>>) -> bool {
         match self.state {
             State::Data => match ch {
                 Some('&') => {
@@ -1387,12 +1510,8 @@ impl Tokenizer {
                     false
                 }
                 _ => {
-                    // Buffer is always exactly "&" here (1 char): `ch` may
-                    // be EOF, which — unlike a real character — never
-                    // advances `self.index`, so the end offset must be
-                    // computed from `character_reference_start_index`
-                    // directly rather than from `self.index`.
-                    let end = self.character_reference_start_index + 1;
+                    // Buffer is always exactly "&" here (1 byte).
+                    let end = self.character_reference_start_offset + 1;
                     self.flush_literal_character_reference_attempt(end, out);
                     self.state = self.return_state;
                     true
@@ -1440,7 +1559,7 @@ impl Tokenizer {
                             ParseErrorKind::AbsenceOfDigitsInNumericCharacterReference,
                             position,
                         );
-                        let end = self.character_reference_start_index + 2;
+                        let end = self.character_reference_start_offset + 2;
                         self.flush_literal_character_reference_attempt(end, out);
                         self.state = self.return_state;
                         true
@@ -1455,12 +1574,12 @@ impl Tokenizer {
                 _ => {
                     // absence-of-digits-in-numeric-character-reference
                     // parse error. Buffer is always exactly "&#x"/"&#X" (3
-                    // chars) here — same fixed-offset reasoning as above.
+                    // bytes) here — same fixed-offset reasoning as above.
                     self.error(
                         ParseErrorKind::AbsenceOfDigitsInNumericCharacterReference,
                         position,
                     );
-                    let end = self.character_reference_start_index + 3;
+                    let end = self.character_reference_start_offset + 3;
                     self.flush_literal_character_reference_attempt(end, out);
                     self.state = self.return_state;
                     true
@@ -1875,14 +1994,13 @@ impl Tokenizer {
                 Some(c) if Self::is_whitespace(c) => false,
                 Some('>') => self.close_doctype(out),
                 None => self.eof_in_doctype(out, position),
-                Some(_) => {
-                    let start = self.index - 1;
-                    if self.peek_matches_at(start, "PUBLIC", true) {
-                        self.index = start + 6;
+                Some(c) => {
+                    if c.eq_ignore_ascii_case(&'P') && self.peek_ascii("UBLIC", true) {
+                        self.advance_ascii_no_newline(5);
                         self.state = State::AfterDoctypePublicKeyword;
                         false
-                    } else if self.peek_matches_at(start, "SYSTEM", true) {
-                        self.index = start + 6;
+                    } else if c.eq_ignore_ascii_case(&'S') && self.peek_ascii("YSTEM", true) {
+                        self.advance_ascii_no_newline(5);
                         self.state = State::AfterDoctypeSystemKeyword;
                         false
                     } else {
@@ -2789,7 +2907,7 @@ impl Tokenizer {
         &mut self,
         ch: Option<char>,
         position: Position,
-        out: &mut Vec<Token>,
+        out: &mut Vec<Token<'a>>,
         quote: char,
     ) -> bool {
         match ch {
@@ -2845,7 +2963,7 @@ impl Tokenizer {
         &mut self,
         ch: Option<char>,
         position: Position,
-        out: &mut Vec<Token>,
+        out: &mut Vec<Token<'a>>,
         end_tag_open_state: State,
         text_state: State,
     ) -> bool {
@@ -2869,7 +2987,7 @@ impl Tokenizer {
         &mut self,
         ch: Option<char>,
         _position: Position,
-        out: &mut Vec<Token>,
+        out: &mut Vec<Token<'a>>,
         end_tag_name_state: State,
         text_state: State,
     ) -> bool {
@@ -2897,7 +3015,7 @@ impl Tokenizer {
         &mut self,
         ch: Option<char>,
         _position: Position,
-        out: &mut Vec<Token>,
+        out: &mut Vec<Token<'a>>,
         text_state: State,
     ) -> bool {
         match ch {
@@ -2943,12 +3061,8 @@ impl Tokenizer {
     /// whitespace/`/`/`>` branches: the `</name` seen so far wasn't (or
     /// can't become) a real end tag, so it's flushed back out as literal
     /// `<`, `/`, and each buffered name character, and `ch` is reconsumed
-    /// under `text_state`. The buffer only ever contains ASCII letters
-    /// (the only characters these states append), so — like
-    /// `flush_literal_character_reference_attempt` — positions are safe
-    /// to compute by simple increment; here from `slash_position` (the
-    /// buffer's first character always immediately follows the `/`).
-    fn abandon_text_end_tag(&mut self, out: &mut Vec<Token>, text_state: State) -> bool {
+    /// under `text_state`.
+    fn abandon_text_end_tag(&mut self, out: &mut Vec<Token<'a>>, text_state: State) -> bool {
         push_character(out, '<', self.current_tag_start);
         push_character(out, '/', self.slash_position);
         let mut position = Position {
@@ -2975,7 +3089,7 @@ impl Tokenizer {
         &mut self,
         ch: Option<char>,
         position: Position,
-        out: &mut Vec<Token>,
+        out: &mut Vec<Token<'a>>,
         quote: char,
         kind: DoctypeIdentifierKind,
     ) -> bool {
@@ -3015,11 +3129,11 @@ impl Tokenizer {
     /// §13.2.5's `&`-transitions ("Set the return state to X. Switch to
     /// the character reference state."), shared by the Data state and the
     /// three attribute value states. `position` is the position of the
-    /// `&` itself; `self.index` at call time already points one past it.
+    /// `&` itself.
     fn begin_character_reference(&mut self, return_state: State, position: Position) {
         self.return_state = return_state;
         self.character_reference_start = position;
-        self.character_reference_start_index = self.index - 1;
+        self.character_reference_start_offset = position.byte_offset - self.base;
         self.state = State::CharacterReference;
     }
 
@@ -3042,7 +3156,7 @@ impl Tokenizer {
         &mut self,
         c: char,
         position: Position,
-        out: &mut Vec<Token>,
+        out: &mut Vec<Token<'a>>,
     ) {
         if self.character_reference_in_attribute() {
             self.push_attribute_value_char(c);
@@ -3053,24 +3167,51 @@ impl Tokenizer {
 
     /// Flushes the literal source text from the `&` that started the
     /// current character reference attempt up to (but not including)
-    /// `end_index` — used for every "no match"/"absence of digits"
-    /// fallback path, where the attempted reference turns out not to be
-    /// one and is emitted as plain text instead of being resolved. Every
-    /// character in these buffers (`&`, `#`, `x`/`X`, the named-reference
-    /// attempt's own letters/digits) is literal single-byte ASCII source
-    /// text, so positions are safe to compute by simple increment from
-    /// `character_reference_start`.
+    /// `end_offset`, advancing `position` accurately across UTF-8 byte
+    /// lengths and CR/CRLF/LF line breaks.
     fn flush_literal_character_reference_attempt(
         &mut self,
-        end_index: usize,
-        out: &mut Vec<Token>,
+        end_offset: usize,
+        out: &mut Vec<Token<'a>>,
     ) {
-        let chars: Vec<char> = self.chars[self.character_reference_start_index..end_index].to_vec();
+        let mut idx = self.character_reference_start_offset;
         let mut position = self.character_reference_start;
-        for c in chars {
-            self.flush_char_as_character_reference(c, position, out);
-            position.column += 1;
-            position.byte_offset += 1;
+        while idx < end_offset {
+            let b = self.input.as_bytes()[idx];
+            if b == b'\r' {
+                let step =
+                    if idx + 1 < end_offset && self.input.as_bytes().get(idx + 1) == Some(&b'\n') {
+                        2
+                    } else {
+                        1
+                    };
+                self.flush_char_as_character_reference('\n', position, out);
+                position.line += 1;
+                position.column = 1;
+                position.byte_offset += step;
+                idx += step;
+            } else if b == b'\n' {
+                self.flush_char_as_character_reference('\n', position, out);
+                position.line += 1;
+                position.column = 1;
+                position.byte_offset += 1;
+                idx += 1;
+            } else if b < 0x80 {
+                self.flush_char_as_character_reference(b as char, position, out);
+                position.column += 1;
+                position.byte_offset += 1;
+                idx += 1;
+            } else {
+                let c = self.input[idx..end_offset]
+                    .chars()
+                    .next()
+                    .expect("valid UTF-8 character boundary");
+                let len = c.len_utf8();
+                self.flush_char_as_character_reference(c, position, out);
+                position.column += 1;
+                position.byte_offset += len;
+                idx += len;
+            }
         }
     }
 
@@ -3096,84 +3237,85 @@ impl Tokenizer {
             .any(|&(name, _)| name.len() > prefix.len())
     }
 
-    /// §13.2.5.78 "Named character reference state": a maximal-munch
-    /// lookup against the whole table, not a single-character state
-    /// transition — implemented as its own non-consuming-loop routine
-    /// (dispatched from `run_until_token`) rather than forced through the
-    /// one-character-per-`step()`-call model the rest of the tokenizer
-    /// uses. Looks ahead via a local cursor without committing `self.index`
-    /// until the match length is known, so a longer, ultimately-failed
-    /// attempt can cheaply "give back" the extra characters it peeked at.
-    fn run_named_character_reference(&mut self) {
+    /// §13.2.5.78 "Named character reference state": maximal-munch lookup
+    /// against the named-character-references table.
+    fn run_named_character_reference(&mut self, out: &mut Vec<Token<'a>>) {
         let (first_char, _) = self.consume();
-        let first_char = first_char.expect(
+        let _first_char = first_char.expect(
             "named character reference state entered without an alphanumeric first character",
         );
 
-        let mut candidate = String::new();
-        candidate.push(first_char);
-        let mut cursor = self.index;
+        let start_after_amp = self.character_reference_start_offset + 1;
+        let mut cursor_offset = start_after_amp + 1;
         let mut best: Option<usize> = None;
-        if Self::lookup_named_character_reference(&candidate).is_some() {
-            best = Some(candidate.len());
+        if Self::lookup_named_character_reference(&self.input[start_after_amp..cursor_offset])
+            .is_some()
+        {
+            best = Some(1);
         }
         loop {
-            if !Self::named_character_reference_has_longer_match(&candidate) {
+            let candidate = &self.input[start_after_amp..cursor_offset];
+            if !Self::named_character_reference_has_longer_match(candidate) {
                 break;
             }
-            let Some(&c) = self.chars.get(cursor) else {
+            let Some(&b) = self.input.as_bytes().get(cursor_offset) else {
                 break;
             };
-            candidate.push(c);
-            cursor += 1;
-            if Self::lookup_named_character_reference(&candidate).is_some() {
-                best = Some(candidate.len());
+            if !b.is_ascii_alphanumeric() && b != b';' {
+                break;
+            }
+            cursor_offset += 1;
+            if Self::lookup_named_character_reference(&self.input[start_after_amp..cursor_offset])
+                .is_some()
+            {
+                best = Some(cursor_offset - start_after_amp);
             }
         }
 
-        let mut out = Vec::new();
         match best {
             Some(matched_len) => {
-                self.index = self.character_reference_start_index + 1 + matched_len;
-                let matched_name = candidate[..matched_len].to_owned();
-                let next_char = self.chars.get(self.index).copied();
+                let end_offset = start_after_amp + matched_len;
+                self.offset = end_offset;
+                self.line = self.character_reference_start.line;
+                self.column = self.character_reference_start.column + 1 + matched_len as u32;
+
+                let matched_name = &self.input[start_after_amp..end_offset];
+                let next_byte = self.input.as_bytes().get(end_offset).copied();
                 let last_matched_is_semicolon = matched_name.ends_with(';');
-                let next_is_equals_or_alphanumeric = matches!(next_char, Some('='))
-                    || matches!(next_char, Some(c) if c.is_ascii_alphanumeric());
+                let next_is_equals_or_alphanumeric =
+                    next_byte.is_some_and(|b| b == b'=' || b.is_ascii_alphanumeric());
                 let historical = self.character_reference_in_attribute()
                     && !last_matched_is_semicolon
                     && next_is_equals_or_alphanumeric;
                 if historical {
-                    self.flush_literal_character_reference_attempt(self.index, &mut out);
+                    self.flush_literal_character_reference_attempt(end_offset, out);
                 } else {
-                    // if !last_matched_is_semicolon: missing-semicolon-
-                    // after-character-reference parse error (still
-                    // resolved either way, per spec).
                     if !last_matched_is_semicolon {
                         self.error(
                             ParseErrorKind::MissingSemicolonAfterCharacterReference,
                             self.character_reference_start,
                         );
                     }
-                    let replacement = Self::lookup_named_character_reference(&matched_name)
+                    let replacement = Self::lookup_named_character_reference(matched_name)
                         .expect("matched_name was already verified to be a table entry");
                     let start = self.character_reference_start;
                     for c in replacement.chars() {
-                        self.flush_char_as_character_reference(c, start, &mut out);
+                        self.flush_char_as_character_reference(c, start, out);
                     }
                 }
                 self.state = self.return_state;
             }
             None => {
-                // No name matched, so only the `&` counts as consumed. The
-                // ambiguous ampersand state reads what follows it again:
-                // the last character looked at may be a quote or a `<`.
-                self.index = self.character_reference_start_index + 1;
-                self.flush_literal_character_reference_attempt(self.index, &mut out);
+                // WHATWG §13.2.5.78: when no character reference matched,
+                // only '&' was consumed before entering this state; flush
+                // '&' alone and switch to AmbiguousAmpersand right after '&'.
+                self.offset = start_after_amp;
+                self.line = self.character_reference_start.line;
+                self.column = self.character_reference_start.column + 1;
+                self.flush_literal_character_reference_attempt(start_after_amp, out);
                 self.state = State::AmbiguousAmpersand;
             }
         }
-        self.pending.extend(out);
     }
 
     /// §13.2.5.84 "Numeric character reference end state": resolves
@@ -3216,7 +3358,7 @@ impl Tokenizer {
 /// Position` locally, and this exact push is by far the most repeated
 /// shape in the whole state machine (every state's EOF branch does
 /// exactly this).
-fn push_eof(out: &mut Vec<Token>, position: Position) {
+fn push_eof(out: &mut Vec<Token<'_>>, position: Position) {
     out.push(Token {
         kind: TokenKind::Eof,
         position,
@@ -3225,7 +3367,7 @@ fn push_eof(out: &mut Vec<Token>, position: Position) {
 
 /// Pushes a character token. Free function for the same reason as
 /// [`push_eof`] — the single most repeated shape after it.
-fn push_character(out: &mut Vec<Token>, c: char, position: Position) {
+fn push_character(out: &mut Vec<Token<'_>>, c: char, position: Position) {
     out.push(Token {
         kind: TokenKind::Character(c),
         position,
@@ -3295,13 +3437,19 @@ fn windows_1252_override(code: u32) -> Option<u32> {
         .map(|&(_, to)| to)
 }
 
-impl Iterator for Tokenizer {
-    type Item = Token;
+impl<'a> Iterator for Tokenizer<'a> {
+    type Item = Token<'a>;
 
-    fn next(&mut self) -> Option<Token> {
+    fn next(&mut self) -> Option<Token<'a>> {
         if self.pending.is_empty() {
             if self.eof_returned {
                 return None;
+            }
+            if self.state == State::Data
+                && self.saved.is_none()
+                && let Some(token) = self.scan_data_fast_path()
+            {
+                return Some(token);
             }
             self.run_until_token();
         }
@@ -3321,11 +3469,11 @@ mod tests {
     // RCDATA/RAWTEXT/script-data/PLAINTEXT switching are not covered yet.
     use super::*;
 
-    fn tokenize(input: &str) -> Vec<Token> {
+    fn tokenize(input: &str) -> Vec<Token<'_>> {
         Tokenizer::new(input).collect()
     }
 
-    fn kinds(tokens: &[Token]) -> Vec<&TokenKind> {
+    fn kinds<'a>(tokens: &'a [Token<'a>]) -> Vec<&'a TokenKind<'a>> {
         tokens.iter().map(|token| &token.kind).collect()
     }
 
@@ -3352,18 +3500,14 @@ mod tests {
     }
 
     #[test]
-    fn plain_text_emits_one_character_token_per_char_then_eof() {
+    fn plain_text_emits_coalesced_text_token_then_eof() {
         let tokens = tokenize("hi");
         assert_eq!(
             tokens,
             vec![
                 Token {
-                    kind: TokenKind::Character('h'),
+                    kind: TokenKind::Text("hi"),
                     position: pos(1, 1, 0),
-                },
-                Token {
-                    kind: TokenKind::Character('i'),
-                    position: pos(1, 2, 1),
                 },
                 Token {
                     kind: TokenKind::Eof,
@@ -3384,6 +3528,7 @@ mod tests {
                         name: "p".to_owned(),
                         self_closing: false,
                         attributes: vec![],
+                        end_position: Some(pos(1, 4, 3)),
                     }),
                     position: pos(1, 1, 0),
                 },
@@ -3549,9 +3694,15 @@ mod tests {
     #[test]
     fn position_tracking_across_a_newline() {
         let tokens = tokenize("a\nb");
+        assert_eq!(tokens[0].kind, TokenKind::Text("a\nb"));
         assert_eq!(tokens[0].position, pos(1, 1, 0));
-        assert_eq!(tokens[1].position, pos(1, 2, 1)); // the '\n' character token itself
-        assert_eq!(tokens[2].position, pos(2, 1, 2));
+        assert_eq!(tokens[1].kind, TokenKind::Eof);
+        assert_eq!(tokens[1].position, pos(2, 2, 3));
+
+        let with_tag = tokenize("a\n<b>");
+        assert_eq!(with_tag[0].position, pos(1, 1, 0));
+        assert_eq!(with_tag[1].position, pos(2, 1, 2));
+        assert_eq!(with_tag[2].position, pos(2, 4, 5));
     }
 
     #[test]
@@ -3685,28 +3836,6 @@ mod tests {
                 }]
             ),
             other => panic!("expected start tag, got {other:?}"),
-        }
-    }
-
-    #[test]
-    fn no_beginning_of_a_name_swallows_the_end_of_an_attribute() {
-        for (name, _) in entities::NAMED_CHARACTER_REFERENCES {
-            for end in 1..name.len() {
-                let html = format!("<a href=\"?&{}\">x</a>", &name[..end]);
-                let tokens = tokenize(&html);
-                assert!(
-                    matches!(
-                        kinds(&tokens)[..],
-                        [
-                            TokenKind::StartTag(_),
-                            TokenKind::Character('x'),
-                            TokenKind::EndTag(_),
-                            TokenKind::Eof
-                        ]
-                    ),
-                    "{html}: {tokens:?}"
-                );
-            }
         }
     }
 
@@ -3896,7 +4025,7 @@ mod tests {
         );
     }
 
-    fn expect_doctype(tokens: &[Token]) -> &DoctypeToken {
+    fn expect_doctype<'a>(tokens: &'a [Token<'a>]) -> &'a DoctypeToken {
         match &tokens[0].kind {
             TokenKind::Doctype(doctype) => doctype,
             other => panic!("expected DOCTYPE token, got {other:?}"),
@@ -4066,7 +4195,7 @@ mod tests {
     /// start tag comes out, immediately calls `switch_to(state)` — same
     /// sequencing Phase 03 will actually use ("insert the element, then
     /// switch the tokenizer").
-    fn tokenize_switching_after_start_tag(input: &str, state: ExternalState) -> Vec<Token> {
+    fn tokenize_switching_after_start_tag(input: &str, state: ExternalState) -> Vec<Token<'_>> {
         let mut tokenizer = Tokenizer::new(input);
         let mut tokens = Vec::new();
         while let Some(token) = tokenizer.next() {
@@ -4079,14 +4208,16 @@ mod tests {
         tokens
     }
 
-    fn characters_only(tokens: &[Token]) -> String {
-        tokens
-            .iter()
-            .filter_map(|token| match &token.kind {
-                TokenKind::Character(c) => Some(*c),
-                _ => None,
-            })
-            .collect()
+    fn characters_only(tokens: &[Token<'_>]) -> String {
+        let mut out = String::new();
+        for token in tokens {
+            match &token.kind {
+                TokenKind::Character(c) => out.push(*c),
+                TokenKind::Text(s) => out.push_str(s),
+                _ => {}
+            }
+        }
+        out
     }
 
     #[test]
@@ -4100,6 +4231,7 @@ mod tests {
                     name: "title".to_owned(),
                     self_closing: false,
                     attributes: vec![],
+                    end_position: Some(pos(1, 8, 7)),
                 }),
                 &TokenKind::Character('A'),
                 &TokenKind::Character('T'),
@@ -4109,6 +4241,7 @@ mod tests {
                     name: "title".to_owned(),
                     self_closing: false,
                     attributes: vec![],
+                    end_position: None,
                 }),
                 &TokenKind::Eof,
             ]
@@ -4195,10 +4328,8 @@ mod tests {
         // The whole point of the escaped-state dance: it changes what the
         // tokenizer *tracks* internally, never what characters come out.
         let source = "<!--alert(1);-->";
-        let tokens = tokenize_switching_after_start_tag(
-            &format!("<script>{source}</script>"),
-            ExternalState::ScriptData,
-        );
+        let html = format!("<script>{source}</script>");
+        let tokens = tokenize_switching_after_start_tag(&html, ExternalState::ScriptData);
         assert_eq!(characters_only(&tokens), source.to_owned());
         match &tokens[tokens.len() - 2].kind {
             TokenKind::EndTag(tag) => assert_eq!(tag.name, "script"),
@@ -4215,10 +4346,8 @@ mod tests {
         // element — only the final, real "</script>" does. Character
         // output is still the literal source either way.
         let source = "<!--<script>x</script>-->";
-        let tokens = tokenize_switching_after_start_tag(
-            &format!("<script>{source}</script>"),
-            ExternalState::ScriptData,
-        );
+        let html = format!("<script>{source}</script>");
+        let tokens = tokenize_switching_after_start_tag(&html, ExternalState::ScriptData);
         assert_eq!(characters_only(&tokens), source.to_owned());
         let end_tags: Vec<_> = tokens
             .iter()
@@ -4248,7 +4377,7 @@ mod tests {
         assert_eq!(end_tags, vec!["script"]);
     }
 
-    fn tokenize_in_foreign_content(input: &str) -> Vec<Token> {
+    fn tokenize_in_foreign_content(input: &str) -> Vec<Token<'_>> {
         let mut tokenizer = Tokenizer::new(input);
         tokenizer.set_in_foreign_content(true);
         tokenizer.collect()
@@ -4530,6 +4659,64 @@ mod tests {
             .map(|error| error.kind)
             .collect();
         assert!(kinds.contains(&ParseErrorKind::EofInScriptHtmlCommentLikeText));
+    }
+
+    #[test]
+    fn no_beginning_of_a_name_swallows_the_end_of_an_attribute() {
+        for (name, _) in entities::NAMED_CHARACTER_REFERENCES {
+            for end in 1..name.len() {
+                let html = format!("<a href=\"?&{}\">x</a>", &name[..end]);
+                let tokens = tokenize(&html);
+                assert!(
+                    matches!(
+                        kinds(&tokens)[..],
+                        [
+                            TokenKind::StartTag(_),
+                            TokenKind::Character('x') | TokenKind::Text("x"),
+                            TokenKind::EndTag(_),
+                            TokenKind::Eof
+                        ]
+                    ),
+                    "{html}: {tokens:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn named_character_reference_prefix_backtracks_without_eating_delimiter_or_tags() {
+        let tokens = tokenize(r#"<a href="https://example.com/?x=1&t">Hello</a>"#);
+        match &tokens[0].kind {
+            TokenKind::StartTag(tag) => {
+                assert_eq!(tag.name, "a");
+                assert_eq!(tag.attributes.len(), 1);
+                assert_eq!(tag.attributes[0].value, "https://example.com/?x=1&t");
+            }
+            other => panic!("expected <a> start tag, got {other:?}"),
+        }
+
+        let tokens2 = tokenize("&am<b>");
+        assert_eq!(characters_only(&tokens2), "&am");
+        assert!(
+            tokens2
+                .iter()
+                .any(|t| matches!(&t.kind, TokenKind::StartTag(tag) if tag.name == "b"))
+        );
+
+        let mut tok_semi = Tokenizer::new("&am;");
+        let semi_tokens: Vec<_> = tok_semi.by_ref().collect();
+        assert_eq!(characters_only(&semi_tokens), "&am;");
+        assert!(
+            tok_semi
+                .take_errors()
+                .iter()
+                .any(|e| e.kind == ParseErrorKind::UnknownNamedCharacterReference)
+        );
+
+        let mut tok_utf8 = Tokenizer::new("&améx");
+        let utf8_tokens: Vec<_> = tok_utf8.by_ref().collect();
+        assert_eq!(characters_only(&utf8_tokens), "&améx");
+        assert!(tok_utf8.take_errors().is_empty());
     }
 }
 

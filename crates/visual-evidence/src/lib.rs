@@ -55,3 +55,7 @@ pub use pixel_diff::{PixelRect, RgbaImage, RgbaView};
 pub use hash::{sha256_hex, sha256_rgba_hex};
 #[cfg(feature = "png")]
 pub use png::{crop_to_png, encode_png, render_overlay_png};
+
+#[cfg(all(doctest, feature = "hash"))]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;

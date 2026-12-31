@@ -7,16 +7,40 @@ in the git history only.
 
 ## [Unreleased]
 
+### Added
+
+- **API:** `StreamValidator::reset` and `StreamValidator::finish_and_reset` reuse a streaming
+  validator and its compiled pattern interner across documents without reallocating derivative
+  tables.
+- **API:** `Validator` (`Schema::validator`) validates multiple `Element` trees while reusing the
+  derivative interner across runs.
+- **Benchmarks:** `benches/validate.rs` covers 1,000,000-element streaming vs. tree validation and
+  cold vs. warm multi-document validation on the 108,000-element manual.
+
 ### Fixed
 
-- **Nesting:** a schema nested deeper than 64 levels, such as `((((…`, is an error in either syntax. It
-  used to overflow the stack.
+- **Nesting:** a schema nested deeper than 64 levels, including nested annotations such as
+  `[ a [ a [ … ] ] ]`, is an error in either syntax. It used to overflow the stack.
 - **Definitions:** a chain of thousands of definitions no longer overflows the stack. Through more than
-  512 nested patterns without an `element` it is a schema error.
+  512 nested patterns without an `element` it is a schema error. Illegal recursion (§4.19) through
+  `attribute`, `list`, and `data`/`except` is also rejected at compile time.
 - **Definitions:** a schema whose definitions each name the next one twice, as in `a = b | b`, compiles in
   linear time. It used to double the work with every definition.
-- **Compact syntax:** a second repetition operator, as in `text?*`, is a syntax error, as the grammar
+- **Compact syntax:** a second repetition operator, as in `text?*`, and unparenthesized `|` mixed
+  with `-` in a name class, as in `element * - a | b { empty }`, are syntax errors, as the grammar
   asks for.
+- **Compact syntax:** all 87 cases of the official RELAX NG Compact Syntax test suite
+  (`compacttest.xml`) now pass (`tests/compacttest_known_failures.txt` is empty), covering
+  annotation attributes and elements after primary patterns, C1 control-character rejection,
+  default-namespace inheritance on bare `<value>` tokens, `div` grammar blocks, and grammar-level
+  annotations.
+- **Serialization:** `Schema::from_bytes` iteratively rejects cyclic unguarded `Ref` graphs and
+  overly deep patterns or name classes in crafted `.rngc` artefacts without overflowing the stack
+  even on 100,000-element `Ref` chains.
+- **XSD datatypes:** `xsd:float` parses at IEEE-754 single precision (`f32`) rather than `f64`,
+  only `"INF"`, `"-INF"` and `"NaN"` are accepted as special float/double literals (rejecting Rust
+  `"inf"`/`"Infinity"` spellings), and `time`, timezone offsets and `duration` enforce strict XSD
+  lexical digit rules.
 
 ## [0.2.13] - 2026-12-30
 

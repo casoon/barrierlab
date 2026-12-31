@@ -605,3 +605,76 @@ fn style_attribute_has_no_stylesheet_place() {
     assert!(!verdicts(&r, "text/line-height-tight").is_empty());
     assert_eq!(places(&r, "text/line-height-tight"), Vec::<String>::new());
 }
+
+/// Regression #423 (R1): multibyte UTF-8 characters in inline style values
+/// must never panic when stripping `!important`.
+#[test]
+fn multibyte_inline_style_values_do_not_panic() {
+    let html = r#"
+        <div style="display:“none”">x</div>
+        <p style="line-height:“1.2”">a</p>
+        <p style="text-align:“justify”">b</p>
+        <p style="letter-spacing:“0.1em”">c</p>
+        <p style="word-spacing:€€€€€">d</p>
+        <p style="line-height:“1.2” !important">e</p>
+        <p style="letter-spacing:0.1em !important; display:“none” !important">f</p>
+    "#;
+    let r = check(html, "p { color: black }");
+    // `display:“none”` is not `display: none`, so the letter-spacing violation
+    // on the last paragraph is still checked without panicking.
+    assert!(
+        r.findings
+            .iter()
+            .any(|f| f.rule_id == "text-spacing/letter-important")
+    );
+}
+
+/// Regression #423: non-finite floats (`inf`, `-inf`, `nan`) and negative
+/// `line-height` are invalid CSS and must not produce bogus findings.
+#[test]
+fn non_finite_floats_and_negative_line_height_do_not_trigger_findings() {
+    for css in [
+        "@media (orientation: portrait) { body { transform: rotate(infdeg) } }",
+        "@media (orientation: portrait) { body { transform: rotate(-infdeg) } }",
+        "@media (orientation: portrait) { body { transform: rotate(nandeg) } }",
+        "@media (orientation: portrait) { body { rotate: infdeg } }",
+        "@media (orientation: portrait) { body { transform: matrix(inf, 1, -1, 0, 0, 0) } }",
+    ] {
+        let r = check("<p>x</p>", css);
+        assert!(
+            verdicts(&r, "orientation/locked").is_empty(),
+            "unexpected orientation/locked for {css}: {:?}",
+            r.findings
+        );
+    }
+
+    let spacing_html = r#"
+        <p style="letter-spacing: -infem !important">A</p>
+        <p style="letter-spacing: infpx !important">B</p>
+        <p style="word-spacing: nanrem !important">C</p>
+        <p style="line-height: -5 !important">D</p>
+        <p style="line-height: -120% !important">E</p>
+        <p style="line-height: -1em !important">F</p>
+        <p style="line-height: -16px !important">G</p>
+        <p style="line-height: inf !important">H</p>
+    "#;
+    let r = check(spacing_html, "");
+    for id in [
+        "text-spacing/letter-important",
+        "text-spacing/word-important",
+        "text-spacing/line-height-important",
+    ] {
+        assert!(
+            verdicts(&r, id).is_empty(),
+            "unexpected {id}: {:?}",
+            r.findings
+        );
+    }
+
+    // Valid negative letter-spacing is still flagged under WCAG 1.4.12.
+    let neg_letter = check(r#"<p style="letter-spacing: -0.05em !important">A</p>"#, "");
+    assert_eq!(
+        verdicts(&neg_letter, "text-spacing/letter-important"),
+        [(Outcome::Fail, Severity::Medium)]
+    );
+}

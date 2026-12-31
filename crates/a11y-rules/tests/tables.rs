@@ -140,6 +140,36 @@ fn largest_spans_only_cover_existing_rows() {
     assert!(findings_at(&doc, &r, "tables/header-without-data").is_empty());
 }
 
+/// Regression #423 (R2): when a table grid exceeds the 100,000-cell budget,
+/// `tables/header-without-data` must emit `NotRun` with a reason instead of
+/// silently counting as passed.
+#[test]
+fn table_exceeding_grid_cell_limit_emits_not_run() {
+    let wide_row = r#"<td colspan="1000">1</td>"#.repeat(101);
+    let doc = body(&format!(
+        r#"<table><tr>{wide_row}</tr><tr><th>A</th><th>L</th></tr><tr><td>1</td></tr></table>"#
+    ));
+    let r = run(&doc);
+    for id in ["tables/header-without-data", "tables/data-undetermined"] {
+        let run = r
+            .rule_runs
+            .iter()
+            .find(|run| run.rule_id == id)
+            .expect("rule run must be recorded");
+        assert!(!run.did_run(), "{id} should be recorded as NotRun");
+        assert_eq!(
+            run.not_run,
+            Some(a11y_report::NotRun::CapabilityMissing),
+            "{id}"
+        );
+        assert!(
+            run.reason.as_deref().is_some_and(|m| m.contains("100,000")),
+            "{id}: {:?}",
+            run.reason
+        );
+    }
+}
+
 /// auditmysite#654 und Korpus `table_grid_rows_unrendered`: Der Zeilenvorrat
 /// eines virtualisierten Grids steht im DOM, ist aber noch nicht dargestellt.
 /// Hier mit `hidden` statt `display: none` — Tier 1 kennt nur das Attribut;

@@ -115,23 +115,35 @@ pub fn compare_baseline(
         include_aa: policy.include_aa,
         ignore_regions: policy.ignore_regions.iter().map(|r| r.rect).collect(),
         cluster_distance: policy.cluster_distance,
+        compute_ssim: policy.min_ssim.is_some(),
         ..DiffOptions::default()
     };
     let result = diff(baseline, current, &options)?;
-    let Some(similarity) = ssim_ignoring(baseline, current, &options.ignore_regions)? else {
+    if result.ignored_pixels == result.total_pixels {
         return Err(PixelError::NothingCompared);
-    };
-    let too_different = result.diff_ratio > policy.max_diff_ratio
-        || policy.min_ssim.is_some_and(|min| similarity < min);
-    Ok(if too_different {
-        BaselineVerdict::Regressed {
+    }
+    if let Some(min_ssim) = policy.min_ssim {
+        let Some(similarity) = result.ssim else {
+            return Err(PixelError::NothingCompared);
+        };
+        if result.diff_ratio > policy.max_diff_ratio || similarity < min_ssim {
+            return Ok(BaselineVerdict::Regressed {
+                diff_ratio: result.diff_ratio,
+                ssim: similarity,
+                clusters: result.clusters,
+            });
+        }
+        Ok(BaselineVerdict::Match)
+    } else if result.diff_ratio > policy.max_diff_ratio {
+        let similarity = ssim_ignoring(baseline, current, &options.ignore_regions)?.unwrap_or(1.0);
+        Ok(BaselineVerdict::Regressed {
             diff_ratio: result.diff_ratio,
             ssim: similarity,
             clusters: result.clusters,
-        }
+        })
     } else {
-        BaselineVerdict::Match
-    })
+        Ok(BaselineVerdict::Match)
+    }
 }
 
 impl BaselineVerdict {

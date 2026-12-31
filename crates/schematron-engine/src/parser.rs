@@ -285,11 +285,104 @@ impl fmt::Display for ParseError {
 
 impl std::error::Error for ParseError {}
 
+/// Maximum element nesting depth accepted in a Schematron XML input before
+/// handing it to `roxmltree`, preventing stack overflow on pathological inputs
+/// (such as 10,000 nested `<span>` elements) even on a 2 MiB debug stack.
+const MAX_XML_DEPTH: usize = 256;
+
+/// Fast single-pass pre-check of XML element nesting depth. Malformed
+/// constructs (unclosed comments/tags/quotes) stop scanning and fall through to
+/// `roxmltree` so its syntax error is preserved.
+fn check_xml_nesting_depth(xml: &str, max_depth: usize) -> Result<(), ParseError> {
+    let bytes = xml.as_bytes();
+    let mut i = 0usize;
+    let mut depth = 0usize;
+    while i < bytes.len() {
+        if bytes[i] != b'<' {
+            i += 1;
+            continue;
+        }
+        if bytes[i..].starts_with(b"<!--") {
+            match xml[i + 4..].find("-->") {
+                Some(off) => i += 4 + off + 3,
+                None => return Ok(()),
+            }
+        } else if bytes[i..].starts_with(b"<![CDATA[") {
+            match xml[i + 9..].find("]]>") {
+                Some(off) => i += 9 + off + 3,
+                None => return Ok(()),
+            }
+        } else if bytes[i..].starts_with(b"<?") {
+            match xml[i + 2..].find("?>") {
+                Some(off) => i += 2 + off + 2,
+                None => return Ok(()),
+            }
+        } else if bytes[i..].starts_with(b"<!") {
+            i += 2;
+            while i < bytes.len() && bytes[i] != b'>' {
+                if matches!(bytes[i], b'\'' | b'"') {
+                    let q = bytes[i];
+                    i += 1;
+                    while i < bytes.len() && bytes[i] != q {
+                        i += 1;
+                    }
+                }
+                i += 1;
+            }
+            if i < bytes.len() {
+                i += 1;
+            }
+        } else if bytes[i..].starts_with(b"</") {
+            depth = depth.saturating_sub(1);
+            match xml[i + 2..].find('>') {
+                Some(off) => i += 2 + off + 1,
+                None => return Ok(()),
+            }
+        } else {
+            i += 1;
+            let mut last_non_ws = 0u8;
+            while i < bytes.len() && bytes[i] != b'>' {
+                match bytes[i] {
+                    q @ (b'\'' | b'"') => {
+                        last_non_ws = q;
+                        i += 1;
+                        while i < bytes.len() && bytes[i] != q {
+                            i += 1;
+                        }
+                        if i < bytes.len() {
+                            i += 1;
+                        }
+                    }
+                    b' ' | b'\t' | b'\n' | b'\r' => i += 1,
+                    other => {
+                        last_non_ws = other;
+                        i += 1;
+                    }
+                }
+            }
+            if i >= bytes.len() {
+                return Ok(());
+            }
+            i += 1;
+            if last_non_ws != b'/' {
+                depth += 1;
+                if depth > max_depth {
+                    return Err(ParseError::InvalidXml(format!(
+                        "XML element nesting exceeds maximum depth of {max_depth}"
+                    )));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Parses `xml` as a `roxmltree::Document`, mapping a malformed-XML error
 /// to [`ParseError::InvalidXml`] — the one place every top-level XML parse
 /// goes through (a schema's own text in [`parse`], and each resolved
 /// `<include>` fragment's text in [`resolve_includes`]).
 fn parse_xml_document(xml: &str) -> Result<roxmltree::Document<'_>, ParseError> {
+    check_xml_nesting_depth(xml, MAX_XML_DEPTH)?;
     roxmltree::Document::parse(xml).map_err(|error| ParseError::InvalidXml(error.to_string()))
 }
 
@@ -434,10 +527,15 @@ pub fn parse(xml: &str) -> Result<Schema, ParseError> {
                     && child.tag_name().namespace() == Some(XSLT_NAMESPACE)
                     && child.tag_name().name() == "function"
             })
-            .filter_map(|function| function.attribute("name").map(str::to_owned))
+            .filter_map(|function| {
+                function
+                    .attribute("name")
+                    .map(|n| n.trim_ascii().to_owned())
+            })
             .collect(),
         #[cfg(feature = "xpath2")]
         functions,
+        compiled_exprs: crate::context::SchemaExprPool::default(),
     })
 }
 
@@ -480,9 +578,15 @@ pub fn parse_with_resolver(
     resolver: &impl SchemaResolver,
 ) -> Result<Schema, ParseError> {
     let mut loading = HashSet::new();
-    let expanded = resolve_includes(xml, base_uri, resolver, &mut loading)?;
+    let mut expansions = 0usize;
+    let expanded = resolve_includes(xml, base_uri, resolver, &mut loading, &mut expansions)?;
     parse(&expanded)
 }
+
+/// Maximum nesting depth of `<include>` chains (prevents stack overflow).
+const MAX_INCLUDE_DEPTH: usize = 64;
+/// Maximum total `<include>` splices per schema (prevents exponential include bombs).
+const MAX_INCLUDE_EXPANSIONS: usize = 1024;
 
 /// The text-substitution pass behind [`parse_with_resolver`] — see its doc
 /// comment for the overall approach and scope. Splices every top-level
@@ -499,6 +603,7 @@ fn resolve_includes(
     base_uri: &str,
     resolver: &impl SchemaResolver,
     loading: &mut HashSet<String>,
+    expansions: &mut usize,
 ) -> Result<String, ParseError> {
     let document = parse_xml_document(xml)?;
 
@@ -521,6 +626,22 @@ fn resolve_includes(
     for (range, href, position) in includes {
         result.push_str(&xml[cursor..range.start]);
 
+        if loading.len() >= MAX_INCLUDE_DEPTH {
+            return Err(ParseError::InvalidInclude {
+                href,
+                reason: "include nesting exceeds maximum depth",
+                position,
+            });
+        }
+        *expansions += 1;
+        if *expansions > MAX_INCLUDE_EXPANSIONS {
+            return Err(ParseError::InvalidInclude {
+                href,
+                reason: "include expansion exceeds maximum count",
+                position,
+            });
+        }
+
         let key = format!("{base_uri}::{href}");
         if !loading.insert(key.clone()) {
             return Err(ParseError::CyclicInclude { href, position });
@@ -533,7 +654,13 @@ fn resolve_includes(
                 position,
             })
             .and_then(|source| {
-                resolve_includes(source.text(), source.base_uri(), resolver, loading)
+                resolve_includes(
+                    source.text(),
+                    source.base_uri(),
+                    resolver,
+                    loading,
+                    expansions,
+                )
             });
         loading.remove(&key);
         let resolved_text = resolved_text?;
@@ -667,13 +794,17 @@ fn parse_let(node: Node<'_, '_>) -> Result<LetBinding, ParseError> {
 /// when used as a string (see [`LetValue::Literal`]'s doc comment).
 fn collect_literal_text(node: Node<'_, '_>) -> String {
     let mut text = String::new();
-    for child in node.children() {
+    let mut stack: Vec<Node<'_, '_>> = node.children().collect();
+    stack.reverse();
+    while let Some(child) = stack.pop() {
         if child.is_text() {
             if let Some(t) = child.text() {
                 text.push_str(t);
             }
         } else if child.is_element() {
-            text.push_str(&collect_literal_text(child));
+            let start = stack.len();
+            stack.extend(child.children());
+            stack[start..].reverse();
         }
     }
     text
@@ -710,15 +841,54 @@ fn parse_param(node: Node<'_, '_>) -> Result<(String, String), ParseError> {
     Ok((name, value))
 }
 
-/// Replaces `$name` with `value` for each `(name, value)` in `params`,
-/// applied sequentially in order (each step sees the previous step's
-/// result) — the same semantics as the ISO reference implementation's
-/// abstract-pattern parameter substitution. A no-op for `params: &[]`, so this is exactly Stage
-/// 1's behavior for schemas without abstract patterns.
+/// Replaces `$name` with `value` for each `(name, value)` in `params` in one
+/// simultaneous single pass, respecting XML `NCName` boundaries so `$a` never
+/// corrupts `$amount`, while still expanding `$param` inside XPath string
+/// literals (per ISO Schematron `iso_abstract_expand.xsl`) and before `:`
+/// (e.g. `$ns:r` -> `p:r`). Parameter values are not re-scanned, preventing
+/// order-dependent cascading and exponential blowup. A no-op for `params: &[]`.
 fn substitute(text: &str, params: &[(String, String)]) -> String {
-    params.iter().fold(text.to_owned(), |acc, (name, value)| {
-        acc.replace(&format!("${name}"), value)
-    })
+    if params.is_empty() || !text.contains('$') {
+        return text.to_owned();
+    }
+    let is_name_start = |c: char| c.is_alphabetic() || c == '_';
+    let is_name_cont = |c: char| c.is_alphanumeric() || matches!(c, '_' | '-' | '.');
+
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0usize;
+    let bytes = text.as_bytes();
+
+    while i < bytes.len() {
+        if bytes[i] == b'$' {
+            let name_start = i + 1;
+            let mut end = name_start;
+            let mut chars = text[name_start..].chars();
+            if let Some(first) = chars.next()
+                && is_name_start(first)
+            {
+                end += first.len_utf8();
+                for c in chars {
+                    if !is_name_cont(c) {
+                        break;
+                    }
+                    end += c.len_utf8();
+                }
+                let var_name = &text[name_start..end];
+                if let Some((_, val)) = params.iter().rev().find(|(n, _)| n == var_name) {
+                    out.push_str(val);
+                    i = end;
+                    continue;
+                }
+            }
+            out.push('$');
+            i += 1;
+        } else {
+            let c = text[i..].chars().next().unwrap();
+            out.push(c);
+            i += c.len_utf8();
+        }
+    }
+    out
 }
 
 /// Builds a `Pattern` from `node`'s `rule` children. `node` is the
@@ -928,7 +1098,9 @@ fn collect_message_parts(
     parts: &mut Vec<MessagePart>,
     params: &[(String, String)],
 ) -> Result<(), ParseError> {
-    for child in node.children() {
+    let mut stack: Vec<Node<'_, '_>> = node.children().collect();
+    stack.reverse();
+    while let Some(child) = stack.pop() {
         if child.is_text() {
             if let Some(text) = child.text() {
                 parts.push(MessagePart::Text(text.to_owned()));
@@ -940,7 +1112,9 @@ fn collect_message_parts(
             let path = child.attribute("path").map(|path| substitute(path, params));
             parts.push(MessagePart::Name(path));
         } else if child.is_element() {
-            collect_message_parts(child, parts, params)?;
+            let start = stack.len();
+            stack.extend(child.children());
+            stack[start..].reverse();
         }
     }
     Ok(())
@@ -2701,5 +2875,98 @@ mod tests {
                 position: Position { row: 2, col: 17 },
             }
         );
+    }
+
+    #[test]
+    fn deeply_nested_message_and_literal_let_do_not_overflow_stack() {
+        let handle = std::thread::Builder::new()
+            .stack_size(2 * 1024 * 1024)
+            .spawn(|| {
+                // Within MAX_XML_DEPTH: parses cleanly via iterative traversal.
+                let ok_depth = 128;
+                let ok_open = "<span>".repeat(ok_depth);
+                let ok_close = "</span>".repeat(ok_depth);
+                let ok_xml = format!(
+                    r#"<schema xmlns="http://purl.oclc.org/dsdl/schematron">
+                        <let name="lit">{ok_open}hello{ok_close}</let>
+                        <pattern>
+                            <rule context="/root">
+                                <assert test="false()">{ok_open}msg{ok_close}</assert>
+                            </rule>
+                        </pattern>
+                    </schema>"#
+                );
+                let s = parse(&ok_xml).expect("128 nested spans must parse cleanly");
+                assert_eq!(s.lets[0].value, LetValue::Literal("hello".to_owned()));
+                assert_eq!(
+                    s.patterns[0].rules[0].checks[0].message,
+                    vec![MessagePart::Text("msg".to_owned())]
+                );
+
+                // Pathological depth (10,000 nested <span>): returns a clean parse error
+                // instead of overflowing a 2 MiB stack.
+                let deep = 10_000;
+                let open = "<span>".repeat(deep);
+                let close = "</span>".repeat(deep);
+                let deep_msg = format!(
+                    r#"<schema xmlns="http://purl.oclc.org/dsdl/schematron">
+                        <pattern>
+                            <rule context="/root">
+                                <assert test="false()">{open}msg{close}</assert>
+                            </rule>
+                        </pattern>
+                    </schema>"#
+                );
+                assert!(matches!(parse(&deep_msg), Err(ParseError::InvalidXml(_))));
+
+                let deep_let = format!(
+                    r#"<schema xmlns="http://purl.oclc.org/dsdl/schematron">
+                        <let name="lit">{open}hello{close}</let>
+                        <pattern>
+                            <rule context="/root">
+                                <assert test="false()">msg</assert>
+                            </rule>
+                        </pattern>
+                    </schema>"#
+                );
+                assert!(matches!(parse(&deep_let), Err(ParseError::InvalidXml(_))));
+            })
+            .expect("spawn thread");
+        handle.join().expect("thread must not overflow stack");
+    }
+
+    #[test]
+    fn exponential_include_expansion_is_rejected() {
+        // Each level includes the next twice -> 2^12 = 4096 expansions > MAX_INCLUDE_EXPANSIONS.
+        struct DoublingResolver;
+        impl SchemaResolver for DoublingResolver {
+            fn resolve(
+                &self,
+                href: &str,
+                _base_uri: &str,
+            ) -> Result<crate::resolver::SchemaSource, crate::resolver::ResolveError> {
+                let level: usize = href.trim_end_matches(".sch").parse().unwrap();
+                let body = if level == 0 {
+                    r#"<assert xmlns="http://purl.oclc.org/dsdl/schematron" test="true()">ok</assert>"#
+                        .to_owned()
+                } else {
+                    let prev = level - 1;
+                    format!(
+                        r#"<rule xmlns="http://purl.oclc.org/dsdl/schematron" context="x"><include href="{prev}.sch"/><include href="{prev}.sch"/></rule>"#
+                    )
+                };
+                Ok(crate::resolver::SchemaSource::new(body, href))
+            }
+        }
+
+        let err = parse_with_resolver(
+            r#"<schema xmlns="http://purl.oclc.org/dsdl/schematron">
+                <pattern><include href="12.sch"/></pattern>
+            </schema>"#,
+            "root.sch",
+            &DoublingResolver,
+        )
+        .unwrap_err();
+        assert!(matches!(err, ParseError::InvalidInclude { .. }), "{err}");
     }
 }

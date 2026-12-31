@@ -1947,3 +1947,199 @@ fn imported_rules_name_the_imported_sheet_as_their_source() {
         ]
     );
 }
+
+#[test]
+fn regressionen_selektoren_var_farben_und_fokus_rahmen() {
+    use style_cascade::selector::{Match, Mode, any_match};
+
+    // 1. `:nth-child` Overflow-Sicherheit (i64::MIN / große Zahlen), `of.foo` ohne Leerzeichen
+    //    und strikte `an+b`-Token-Grenzen (`o d d`, `2 n` ungültig).
+    let d = seite(r#"<ul><li id="a" class="foo">1</li><li id="b">2</li></ul>"#);
+    assert_eq!(
+        any_match(&d, "li:nth-child(-1n-9223372036854775808)", Mode::Resting),
+        Match::No
+    );
+    assert_eq!(
+        any_match(&d, "li:nth-child(2n+1 of.foo)", Mode::Resting),
+        Match::Yes
+    );
+    assert_eq!(
+        any_match(&d, "li:nth-child(o d d)", Mode::Resting),
+        Match::Unknown
+    );
+    assert_eq!(
+        any_match(&d, "li:nth-child(2 n)", Mode::Resting),
+        Match::Unknown
+    );
+
+    // 2. Elternloses Wurzelelement `<html>` zählt nach Selectors 4 §13.3 als 1 von 1.
+    for sel in [
+        "html:first-child",
+        "html:last-child",
+        "html:only-child",
+        "html:nth-child(1)",
+        "html:nth-last-child(1)",
+        "html:first-of-type",
+        "html:last-of-type",
+        "html:only-of-type",
+    ] {
+        assert_eq!(any_match(&d, sel, Mode::Resting), Match::Yes, "{sel}");
+    }
+    assert_eq!(any_match(&d, "html:nth-child(2)", Mode::Resting), Match::No);
+    let html = a11y_dom::elements(&d)
+        .find(|n| n.local_name() == "html")
+        .unwrap();
+    let c_root = kaskade(":first-child { color: #123 }");
+    assert_eq!(
+        c_root.specified(html, "color"),
+        Specified::Set("#123".into())
+    );
+
+    // 3. Attribut-Escapes (`\"`), ASCII-`i` vs. ungültiges Flag (`z`) und `:is(])`.
+    let d_attr = seite(r#"<p id="q" data-q='a"b'>t</p>"#);
+    assert_eq!(
+        any_match(&d_attr, r#"p[data-q="a\"B" i]"#, Mode::Resting),
+        Match::Yes
+    );
+    assert_eq!(
+        any_match(&d_attr, r#"p[data-q="a\"b" s]"#, Mode::Resting),
+        Match::Yes
+    );
+    assert_eq!(
+        any_match(&d_attr, r#"p[data-q="a\"b" z]"#, Mode::Resting),
+        Match::Unknown
+    );
+    assert_eq!(any_match(&d_attr, "p:is(])", Mode::Resting), Match::Unknown);
+
+    // 4. `:focus { border-left: 3px solid blue }` als gültiger Fokushinweis.
+    assert_eq!(
+        fokus(
+            "a { outline: none } a:focus { border-left: 3px solid blue }",
+            r#"<a id="a" href="/">x</a>"#,
+            "a",
+        ),
+        FocusIndicator::Shown
+    );
+
+    // 5. `var()`: Nicht-Custom-Property (`var(color, #010203)`) ist unbestimmt,
+    //    `var(` innerhalb eines Strings wird nicht ersetzt.
+    let d_var = seite(r#"<p id="b">t</p>"#);
+    let c_bad_var = kaskade("p { color: var(color, #010203) }");
+    assert_eq!(farbe(&c_bad_var, &d_var, "b"), None);
+    let c_str = kaskade(r#"p { --x: "var(--fehlt)"; font-family: var(--x) }"#);
+    assert_eq!(
+        c_str.specified(finde(&d_var, "b"), "font-family"),
+        Specified::Set(r#""var(--fehlt)""#.into())
+    );
+
+    // 6. `border-top-width`: Prozentwerte sind ungültig (`None`), `rem` nutzt Wurzel-Schriftgröße.
+    let d_bw = seite(r#"<p id="p1">t</p><p id="p2">t</p>"#);
+    let c_bw = kaskade(
+        ":root { font-size: 20px }
+         #p1 { border-top: 0.5rem solid red; font-size: clamp(1rem, 2vw, 2rem) }
+         #p2 { border-top-style: solid; border-top-width: 50% }",
+    );
+    assert_eq!(
+        c_bw.computed_style(finde(&d_bw, "p1")).border_top_width_px,
+        Some(10.0)
+    );
+    assert_eq!(
+        c_bw.computed_style(finde(&d_bw, "p2")).border_top_width_px,
+        None
+    );
+
+    // 7. `hsl(0.5turn 100% 50%)` und ungültige `color-mix()`-Prozente (> 100%).
+    assert_eq!(
+        style_cascade::parse_color("hsl(0.5turn 100% 50%)", false),
+        Some(rgb(0, 255, 255))
+    );
+    assert_eq!(
+        style_cascade::parse_color("color-mix(in srgb, red 120%, blue)", false),
+        None
+    );
+    assert_eq!(style_cascade::parse_color("rgb(inf 0 0)", false), None);
+
+    // 8. Hex-Escapes in Selektoren schlucken höchstens einen CSS-Leerraum,
+    //    kein NBSP (`U+00A0`, CSS Syntax 3 §4.3.7).
+    let d_nbsp = seite("<p title=\"A\u{00A0}b\" class=\"A\u{00A0}b\">x</p>");
+    assert_eq!(
+        any_match(&d_nbsp, "p[title=\"\\41\u{00A0}b\"]", Mode::Resting),
+        Match::Yes
+    );
+    assert_eq!(
+        any_match(&d_nbsp, "p.\\41\u{00A0}b", Mode::Resting),
+        Match::Yes
+    );
+    let d_ws = seite("<p title=\"Ab\" data-sp=\"A b\">x</p>");
+    assert_eq!(
+        any_match(&d_ws, r#"p[title="\41 b"]"#, Mode::Resting),
+        Match::Yes
+    );
+    assert_eq!(
+        any_match(&d_ws, "p[title=\"\\41\r\nb\"]", Mode::Resting),
+        Match::Yes
+    );
+    assert_eq!(
+        any_match(&d_ws, r#"p[data-sp="\41  b"]"#, Mode::Resting),
+        Match::Yes
+    );
+
+    // 9. Leere Klammern `()` in `@media` sind `<general-enclosed>` (`Unknown`),
+    //    so dass `(min-width: 1px) or ()` bei gültigem erstem Zweig greift.
+    let c_mq = kaskade("@media (min-width: 1px) or () { p { color: #123 } }");
+    assert_eq!(
+        c_mq.specified(finde(&d_var, "b"), "color"),
+        Specified::Set("#123".into())
+    );
+}
+
+#[test]
+fn var_expansion_allows_66kb_data_url_within_1mib_limit() {
+    let payload = "A".repeat(66 * 1024);
+    let css = format!(
+        r#"p {{ --i: url("data:image/png;base64,{payload}"); background-image: var(--i) }}"#
+    );
+    let d = seite(r#"<p id="p">t</p>"#);
+    let c = kaskade(&css);
+    let imgs = c.generated_images(finde(&d, "p"));
+    assert_eq!(imgs.as_ref().map(Vec::len), Some(1));
+}
+
+#[test]
+fn large_custom_property_cache_stays_fast_and_accurate() {
+    use std::fmt::Write as _;
+
+    let mut css = String::from("html {");
+    for i in 0..1000 {
+        let r = i % 256;
+        let g = (i / 256) % 256;
+        let _ = write!(css, " --v{i}: rgb({r}, {g}, 1);");
+    }
+    css.push_str(" }");
+
+    let mut html = String::new();
+    for i in 0..200 {
+        let _ = write!(html, r#"<p id="p{i}">t</p>"#);
+        let _ = write!(css, " #p{i} {{ color: var(--v{i}); }}");
+    }
+    let d = seite(&html);
+    let c = kaskade(&css);
+
+    let start = std::time::Instant::now();
+    for i in 0..1000 {
+        let p = finde(&d, &format!("p{}", i % 200));
+        let expected = format!("rgb({}, {}, 1)", i % 256, (i / 256) % 256);
+        assert_eq!(c.specified(p, &format!("--v{i}")), Specified::Set(expected));
+    }
+    for i in 0..200 {
+        assert_eq!(
+            farbe(&c, &d, &format!("p{i}")),
+            Some(rgb((i % 256) as u8, ((i / 256) % 256) as u8, 1))
+        );
+    }
+    assert!(
+        start.elapsed() < std::time::Duration::from_secs(2),
+        "1000 custom properties across 200 elements took {:?}",
+        start.elapsed()
+    );
+}

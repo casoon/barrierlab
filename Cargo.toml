@@ -47,10 +47,8 @@ resolver = "3"
 
 [workspace.package]
 edition = "2024"
-# Niedrigster gemeinsamer Stand der Pakete hier. Wer mehr braucht, setzt
-# rust-version im eigenen Manifest (1.88: let-Ketten, eigene oder die einer
-# Abhängigkeit).
-rust-version = "1.85"
+# Gemeinsamer Mindeststand im Workspace (1.88: let-Ketten und icu_* 2.x).
+rust-version = "1.88"
 license = "MIT"
 authors = ["Jörn Seidel <info@casoon.de>"]
 repository = "https://github.com/casoon/barrierlab"

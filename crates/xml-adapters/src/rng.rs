@@ -75,9 +75,11 @@ impl Element for RngElement<'_, '_> {
     }
 
     fn namespace_bindings(&self) -> impl Iterator<Item = (String, String)> {
-        // `namespaces()` includes those inherited from ancestors.
+        // `namespaces()` includes those inherited from ancestors; omit
+        // `xmlns=""` default-namespace undeclarations (`uri == ""`).
         self.0
             .namespaces()
+            .filter(|n| !n.uri().is_empty())
             .map(|n| (n.name().unwrap_or("").to_owned(), n.uri().to_owned()))
     }
 }

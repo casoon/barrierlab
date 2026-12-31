@@ -128,6 +128,8 @@ export interface PageAssessment {
   schema_org_version: string;
   blocks: BlockAssessment[];
   duplicate_types: DuplicateType[];
+  /** `true`, wenn das seitenweite Kopierbudget für `@id`-Verweise erschöpft war. */
+  reference_budget_exhausted: boolean;
 }
 
 /**

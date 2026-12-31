@@ -683,10 +683,10 @@ file = "src/structure/document.rs"
 kind = "threshold"
 test = "korpus"
 find = '''
-        _ => v.parse::<f64>().ok().filter(|s| *s >= 0.0),
+        _ => v.parse::<f64>().ok().filter(|s| s.is_finite() && *s >= 0.0),
 '''
 replace = '''
-        _ => v.parse::<f64>().ok().filter(|s| *s >= -10.0),
+        _ => v.parse::<f64>().ok().filter(|s| s.is_finite() && *s >= -10.0),
 '''
 expect = "killed"
 

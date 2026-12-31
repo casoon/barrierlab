@@ -107,13 +107,32 @@ pub fn draw_annotations(img: &mut RgbaImage, annotations: &[Annotation]) {
 /// Darkens everything outside the `keep` rectangles by compositing `dim` over
 /// it (a "spotlight" on the findings).
 pub fn dim_outside(img: &mut RgbaImage, keep: &[PixelRect], dim: RgbaColor) {
-    if !consistent(img) {
+    if !consistent(img) || dim.a == 0 || img.width == 0 || img.height == 0 {
         return;
     }
-    for y in 0..img.height {
-        for x in 0..img.width {
-            if !keep.iter().any(|r| r.contains(x, y)) {
-                blend(img, x, y, dim);
+    let (w, h) = (img.width, img.height);
+    let clamped: Vec<(usize, usize, u32, u32)> = keep
+        .iter()
+        .filter_map(|r| {
+            let x0 = r.x.min(w);
+            let y0 = r.y.min(h);
+            let x1 = (u64::from(r.x) + u64::from(r.width)).min(u64::from(w)) as u32;
+            let y1 = (u64::from(r.y) + u64::from(r.height)).min(u64::from(h)) as u32;
+            (x0 < x1 && y0 < y1).then_some((x0 as usize, x1 as usize, y0, y1))
+        })
+        .collect();
+
+    let mut row_kept = vec![false; w as usize];
+    for y in 0..h {
+        row_kept.fill(false);
+        for &(x0, x1, y0, y1) in &clamped {
+            if y >= y0 && y < y1 {
+                row_kept[x0..x1].fill(true);
+            }
+        }
+        for (x, &is_kept) in row_kept.iter().enumerate() {
+            if !is_kept {
+                blend(img, x as u32, y, dim);
             }
         }
     }

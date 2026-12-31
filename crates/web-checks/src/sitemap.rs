@@ -275,14 +275,21 @@ impl State {
 ///
 /// See [`Error`]. A document with an error yields no entries.
 pub fn parse(xml: &str) -> Result<Sitemap, Error> {
-    let mut reader = Reader::from_str(xml);
+    // Strip a leading UTF-8 BOM so `reader.buffer_position()` and `input.len()`
+    // share the same byte base; `bom_len` is added back to `Malformed.position`.
+    let (input, bom_len) = match xml.strip_prefix('\u{feff}') {
+        Some(rest) => (rest, '\u{feff}'.len_utf8()),
+        None => (xml, 0),
+    };
+    let mut reader = Reader::from_str(input);
     let mut state = State::default();
     loop {
         let event = match reader.read_event() {
             Ok(event) => event,
-            // Every syntax error of the reader is input ending inside markup.
-            Err(XmlError::Syntax(_)) => return Err(Error::Truncated),
-            Err(error) => return Err(malformed(&reader, error)),
+            Err(error) if is_eof_truncation(input, &reader, &error) => {
+                return Err(Error::Truncated);
+            }
+            Err(error) => return Err(malformed(&reader, bom_len, error)),
         };
         match event {
             Event::Start(element) => state.open(&element)?,
@@ -292,16 +299,26 @@ pub fn parse(xml: &str) -> Result<Sitemap, Error> {
             }
             Event::End(_) => state.close(),
             Event::Text(text) => {
-                state.text(&text.xml10_content().map_err(|e| malformed(&reader, e))?);
+                state.text(
+                    &text
+                        .xml10_content()
+                        .map_err(|e| malformed(&reader, bom_len, e))?,
+                );
             }
             Event::CData(data) => {
-                state.text(&data.xml10_content().map_err(|e| malformed(&reader, e))?);
+                state.text(
+                    &data
+                        .xml10_content()
+                        .map_err(|e| malformed(&reader, bom_len, e))?,
+                );
             }
             Event::GeneralRef(reference) => {
-                let name = reference.decode().map_err(|e| malformed(&reader, e))?;
+                let name = reference
+                    .decode()
+                    .map_err(|e| malformed(&reader, bom_len, e))?;
                 match reference
                     .resolve_char_ref()
-                    .map_err(|e| malformed(&reader, e))?
+                    .map_err(|e| malformed(&reader, bom_len, e))?
                 {
                     Some(c) => state.text(c.encode_utf8(&mut [0; 4])),
                     None => match resolve_predefined_entity(&name) {
@@ -321,9 +338,110 @@ pub fn parse(xml: &str) -> Result<Sitemap, Error> {
     state.finish()
 }
 
-fn malformed(reader: &Reader<&[u8]>, error: impl fmt::Display) -> Error {
+fn is_eof_truncation(input: &str, reader: &Reader<&[u8]>, error: &XmlError) -> bool {
+    let buf_pos = reader.buffer_position() as usize;
+    let err_pos = reader.error_position() as usize;
+    match error {
+        XmlError::Syntax(_) => {
+            if buf_pos >= input.len() {
+                return true;
+            }
+            // `quick-xml` can leave `buffer_position()` before an incomplete
+            // leading `<` / `<!` / `<!-` / `<![C...` / `<!D...` / `<?` prefix
+            // right at EOF. Distinguish genuine EOF-truncated XML constructs
+            // from mid-document or invalid bang markup like `<!foo>`.
+            let tail = input
+                .get(err_pos..)
+                .or_else(|| input.get(buf_pos..))
+                .unwrap_or("");
+            is_truncated_markup_prefix(tail)
+        }
+        XmlError::IllFormed(_) => {
+            // An entity or character reference cut right at EOF (`&`, `&am`,
+            // `&#5`, `&#x3`) has no `;` and only valid reference chars up to EOF.
+            let tail = input
+                .get(err_pos..)
+                .or_else(|| input.get(buf_pos..))
+                .unwrap_or("");
+            is_truncated_reference(tail)
+        }
+        _ => false,
+    }
+}
+
+fn is_truncated_markup_prefix(tail: &str) -> bool {
+    if tail.is_empty() || !tail.starts_with('<') {
+        return false;
+    }
+    if tail == "<" || tail == "<!" || tail == "<!-" {
+        return true;
+    }
+    if tail.starts_with("<!--") {
+        return !tail.contains("-->");
+    }
+    if "<![CDATA[".starts_with(tail) {
+        return true;
+    }
+    if tail.starts_with("<![CDATA[") {
+        return !tail.contains("]]>");
+    }
+    if tail.starts_with("<!") {
+        // Valid XML declarations (`<!DOCTYPE`, `<!ELEMENT`, `<!ATTLIST`,
+        // `<!ENTITY`, `<!NOTATION`) or lowercase `<!doctype` truncated before `>`.
+        let decl_prefixes = [
+            "<!DOCTYPE",
+            "<!doctype",
+            "<!ELEMENT",
+            "<!ATTLIST",
+            "<!ENTITY",
+            "<!NOTATION",
+        ];
+        if decl_prefixes.iter().any(|p| p.starts_with(tail)) {
+            return true;
+        }
+        if decl_prefixes.iter().any(|p| tail.starts_with(p)) {
+            return !tail.contains('>');
+        }
+        return false;
+    }
+    if tail.starts_with("<?") {
+        return !tail.contains("?>");
+    }
+    // Unclosed start, empty, or end tag at EOF.
+    !tail.contains('>')
+}
+
+fn is_truncated_reference(tail: &str) -> bool {
+    let Some(rest) = tail.strip_prefix('&') else {
+        return false;
+    };
+    if rest.is_empty() {
+        return true;
+    }
+    if let Some(num) = rest.strip_prefix('#') {
+        if num.is_empty() {
+            return true;
+        }
+        if let Some(hex) = num.strip_prefix('x') {
+            return hex.bytes().all(|b| b.is_ascii_hexdigit());
+        }
+        return num.bytes().all(|b| b.is_ascii_digit());
+    }
+    let mut chars = rest.chars();
+    let Some(first) = chars.next() else {
+        return true;
+    };
+    let is_name_start =
+        first.is_ascii_alphabetic() || matches!(first, '_' | ':') || !first.is_ascii();
+    is_name_start
+        && chars.all(|c| {
+            c.is_ascii_alphanumeric() || matches!(c, '_' | ':' | '-' | '.') || !c.is_ascii()
+        })
+}
+
+fn malformed(reader: &Reader<&[u8]>, bom_len: usize, error: impl fmt::Display) -> Error {
     Error::Malformed {
-        position: reader.error_position(),
+        position: reader.error_position() + bom_len as u64,
         message: error.to_string(),
     }
 }

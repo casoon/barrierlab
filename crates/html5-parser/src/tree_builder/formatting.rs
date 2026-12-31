@@ -102,17 +102,15 @@ pub(super) fn elements_match_for_noahs_ark(document: &Document, a: NodeId, b: No
     if name_a != name_b || namespace_a != namespace_b || attributes_a.len() != attributes_b.len() {
         return false;
     }
-    let mut sorted_a: Vec<_> = attributes_a
-        .iter()
-        .map(|attribute| (&attribute.name, &attribute.namespace, &attribute.value))
-        .collect();
-    let mut sorted_b: Vec<_> = attributes_b
-        .iter()
-        .map(|attribute| (&attribute.name, &attribute.namespace, &attribute.value))
-        .collect();
-    sorted_a.sort();
-    sorted_b.sort();
-    sorted_a == sorted_b
+    let same_attr = |x: &Attribute, y: &Attribute| {
+        x.name == y.name && x.namespace == y.namespace && x.value == y.value
+    };
+    attributes_a.iter().all(|attr_a| {
+        let count_b = attributes_b.iter().filter(|b| same_attr(attr_a, b)).count();
+        count_b > 0
+            && (count_b == 1
+                || attributes_a.iter().filter(|a| same_attr(attr_a, a)).count() == count_b)
+    })
 }
 
 impl TreeBuilder {
@@ -162,8 +160,8 @@ impl TreeBuilder {
                      entry (one position later) is always a formatting element"
                 )
             };
-            let tag = self.tag_token_for(old_node);
-            let new_node = self.insert_html_element(&tag, None);
+            let mut tag = self.tag_token_for(old_node);
+            let new_node = self.insert_html_element(&mut tag, None);
             self.active_formatting_elements.entries[index] = FormattingEntry::Element(new_node);
             if index == last_index {
                 break;

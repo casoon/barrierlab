@@ -51,7 +51,7 @@ impl DiffOptions {
         if !(0.0..=1.0).contains(&self.threshold) {
             return Err(PixelError::InvalidThreshold(self.threshold));
         }
-        if self.background_alpha.is_nan() {
+        if !(0.0..=1.0).contains(&self.background_alpha) {
             return Err(PixelError::InvalidBackgroundAlpha);
         }
         Ok(())
@@ -72,7 +72,7 @@ pub struct DiffResult {
     pub aa_pixels: u64,
     /// `diff_pixels / (total_pixels - ignored_pixels)`, `0.0` if everything is ignored.
     pub diff_ratio: f64,
-    /// SSIM `0.0..=1.0` if requested (over the whole image, masks not applied).
+    /// SSIM `0.0..=1.0` if requested (excluding `ignore_regions`; `None` if every pixel is ignored).
     pub ssim: Option<f64>,
     /// Merged change regions, sorted by `y`, then `x`. Empty without clustering.
     pub clusters: Vec<PixelRect>,

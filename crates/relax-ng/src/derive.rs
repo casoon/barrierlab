@@ -217,7 +217,7 @@ const MAX_MEMOISED_VALUES: usize = 1024;
 
 /// Roughly how many bytes the tables of an [`Interner`] may take before the
 /// patterns no open element needs are dropped ([`Interner::trim`]).
-const MAX_HELD: usize = 16 << 20;
+pub(crate) const MAX_HELD: usize = 16 << 20;
 
 /// Roughly what one table entry takes without the data it points to.
 const ENTRY: usize = 128;
@@ -1461,7 +1461,10 @@ pub(crate) fn param_pairs(params: &[Param]) -> Vec<(&str, &str)> {
 /// inherited) `ns` attribute, used to resolve the literal if it's
 /// unprefixed; `schema_context.namespaces` are the schema's own in-scope
 /// `xmlns:` bindings, used to resolve it if it has a prefix.
-fn schema_value_context(namespace: &Option<String>, schema_context: &Context) -> DatatypeContext {
+pub(crate) fn schema_value_context(
+    namespace: &Option<String>,
+    schema_context: &Context,
+) -> DatatypeContext {
     let mut bindings: Vec<(String, String)> = schema_context
         .namespaces
         .iter()

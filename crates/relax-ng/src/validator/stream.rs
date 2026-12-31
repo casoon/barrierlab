@@ -10,8 +10,7 @@ use std::fmt;
 use super::{ExpandedName, ValidationError, ValidationErrorKind, check_datatypes_supported};
 use crate::CompiledSchema;
 use crate::datatypes::{DatatypeContext, DatatypeError, DatatypeRegistry};
-use crate::derive::{Id, Interner, NOT_ALLOWED, Start};
-use crate::grammar::Pattern;
+use crate::derive::{Id, Interner, MAX_HELD, NOT_ALLOWED, Start};
 
 /// A misuse of [`StreamValidator`]: the event sequence is not a single
 /// well-formed element. Never a finding about the document's validity —
@@ -112,10 +111,19 @@ impl States {
 ///
 /// `L` is the location type carried into findings (as
 /// [`Element::Location`](super::Element::Location) in the tree path).
+///
+/// # Thread safety
+///
+/// `StreamValidator` is `!Send` and `!Sync` because its internal derivative
+/// cache uses `Rc`. [`CompiledSchema`], [`Schema`](crate::Schema), and
+/// [`DatatypeRegistry`] are `Send + Sync`, so each worker thread in a pool
+/// should create and reuse its own `StreamValidator` borrowing the shared
+/// schema and registry.
 pub struct StreamValidator<'s, L> {
+    schema: &'s CompiledSchema,
     interner: Interner<'s>,
-    /// The schema's start pattern when error recovery is on (tree path only).
-    recovery: Option<&'s Pattern>,
+    /// Whether error recovery after an unexpected element is on (tree path only).
+    recover: bool,
     stack: Vec<Frame<L>>,
     states: States,
     /// The links of every open element, in the order of `parent`. An element
@@ -160,8 +168,9 @@ impl<'s, L: Clone> StreamValidator<'s, L> {
         let mut interner = Interner::new(&schema.definitions, registry);
         let start = interner.intern(&schema.start);
         Ok(Self {
+            schema,
             interner,
-            recovery: recover.then_some(&schema.start),
+            recover,
             stack: Vec::new(),
             states: States {
                 ids: vec![start],
@@ -173,6 +182,42 @@ impl<'s, L: Clone> StreamValidator<'s, L> {
             skipping: 0,
             seen_root: false,
         })
+    }
+
+    pub(crate) fn set_recover(&mut self, recover: bool) {
+        self.recover = recover;
+    }
+
+    /// Resets per-document state so this validator can validate another
+    /// document against the same schema while keeping its interned patterns
+    /// and derivative caches warm.
+    pub fn reset(&mut self) {
+        self.stack.clear();
+        self.states.ids.clear();
+        self.states.derived.clear();
+        self.links.clear();
+        self.path.clear();
+        self.errors.clear();
+        self.skipping = 0;
+        self.seen_root = false;
+        self.interner.max_held = MAX_HELD;
+        self.interner.trim(std::iter::empty());
+        let start = self.interner.intern(&self.schema.start);
+        self.states.ids.push(start);
+    }
+
+    /// Finishes the current document (returning its findings, or
+    /// [`StreamError::Unfinished`] if the root element was not started and
+    /// closed) and immediately [`reset`](Self::reset)s this validator for the
+    /// next document.
+    pub fn finish_and_reset(&mut self) -> Result<Vec<ValidationError<L>>, StreamError> {
+        if !self.seen_root || !self.stack.is_empty() || self.skipping > 0 {
+            self.reset();
+            return Err(StreamError::Unfinished);
+        }
+        let errors = std::mem::take(&mut self.errors);
+        self.reset();
+        Ok(errors)
     }
 
     /// An element starts. `attributes` are all of its attributes (any
@@ -228,8 +273,9 @@ impl<'s, L: Clone> StreamValidator<'s, L> {
                 recovered,
             });
             let guess = self
-                .recovery
-                .and_then(|start| self.interner.recovery_contents(start, &name));
+                .recover
+                .then(|| self.interner.recovery_contents(&self.schema.start, &name))
+                .flatten();
             let Some(content) = guess else {
                 self.skipping = 1;
                 return Ok(());
@@ -919,5 +965,53 @@ mod tests {
         let early = findings_with_bad_value_at(5);
         assert!(early > 0);
         assert_eq!(findings_with_bad_value_at(2500), early);
+    }
+
+    #[test]
+    fn finish_and_reset_reuses_interner_even_across_trim() {
+        let compiled = schema(
+            r#"start = element list { element item { attribute k { "a" | "b" | xsd:integer } }* }"#,
+        );
+        let registry = DatatypeRegistry::new();
+        let mut reusable = StreamValidator::<usize>::new(&compiled, &registry).unwrap();
+
+        for round in 0..6 {
+            if round % 2 == 1 {
+                // Force an in-document trim on odd rounds so `start`'s ID changes.
+                reusable.interner.max_held = 0;
+            }
+            reusable
+                .start_element(name("list"), [], [], Some(0))
+                .unwrap();
+            for (idx, val) in ["a", "42", "bad", "b"].into_iter().enumerate() {
+                reusable
+                    .start_element(
+                        name("item"),
+                        [(name("k"), val.to_owned())],
+                        [],
+                        Some(idx + 1),
+                    )
+                    .unwrap();
+                reusable.end_element().unwrap();
+            }
+            reusable.end_element().unwrap();
+            let findings = reusable.finish_and_reset().unwrap();
+
+            let mut fresh = StreamValidator::<usize>::new(&compiled, &registry).unwrap();
+            fresh.start_element(name("list"), [], [], Some(0)).unwrap();
+            for (idx, val) in ["a", "42", "bad", "b"].into_iter().enumerate() {
+                fresh
+                    .start_element(
+                        name("item"),
+                        [(name("k"), val.to_owned())],
+                        [],
+                        Some(idx + 1),
+                    )
+                    .unwrap();
+                fresh.end_element().unwrap();
+            }
+            fresh.end_element().unwrap();
+            assert_eq!(findings, fresh.finish().unwrap(), "round {round}");
+        }
     }
 }

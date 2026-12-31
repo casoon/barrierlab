@@ -15,11 +15,12 @@ impl TreeBuilder {
     /// The "in template" insertion mode (§13.2.6.4.16).
     pub(super) fn process_token_in_template(
         &mut self,
-        kind: &TokenKind,
+        kind: &mut TokenKind<'_>,
         position: Position,
     ) -> TokenOutcome {
         match kind {
             TokenKind::Character(_)
+            | TokenKind::Text(_)
             | TokenKind::Comment(_)
             | TokenKind::ProcessingInstruction(_)
             | TokenKind::Doctype(_) => self.process_token_in_body(kind, position),
