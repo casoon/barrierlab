@@ -76,6 +76,36 @@ fn deeply_nested_compact_schema_is_an_error() {
 }
 
 #[test]
+fn deeply_nested_annotations_do_not_overflow_stack() {
+    let leading = format!(
+        "[ {} ] element r {{ empty }}",
+        "a [ ".repeat(10_000) + &"] ".repeat(10_000)
+    );
+    assert_eq!(
+        compact(leading).as_deref(),
+        Some("schema is nested too deeply (limit 64)")
+    );
+
+    let standalone = format!(
+        "{}start = element r {{ empty }}",
+        "a [ ".repeat(10_000) + &"] ".repeat(10_000)
+    );
+    assert_eq!(
+        compact(standalone).as_deref(),
+        Some("schema is nested too deeply (limit 64)")
+    );
+
+    let follow = format!(
+        "start = element r {{ empty }} >> {}",
+        "a [ ".repeat(10_000) + &"] ".repeat(10_000)
+    );
+    assert_eq!(
+        compact(follow).as_deref(),
+        Some("schema is nested too deeply (limit 64)")
+    );
+}
+
+#[test]
 fn deeply_nested_xml_schema_is_an_error() {
     let schema = nested(
         "<element name=\"a\" xmlns=\"http://relaxng.org/ns/structure/1.0\">",

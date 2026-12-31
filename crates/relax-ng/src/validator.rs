@@ -40,7 +40,7 @@ use std::fmt;
 
 use crate::CompiledSchema;
 use crate::datatypes::{DatatypeError, DatatypeRegistry};
-use crate::derive::{param_pairs, schema_value_context};
+use crate::derive::param_pairs;
 use crate::grammar::Pattern;
 use crate::simplify::Definitions;
 
@@ -244,6 +244,14 @@ pub fn validate_with_options<E: Element>(
 /// build a fresh pattern interner and derivative cache per call, [`Validator`]
 /// checks datatype support once at construction and reuses its interned
 /// patterns and derivative memos across any number of documents.
+///
+/// # Thread safety
+///
+/// `Validator` is `!Send` and `!Sync` because its internal derivative cache
+/// uses `Rc`. [`CompiledSchema`], [`Schema`](crate::Schema), and
+/// [`DatatypeRegistry`] are `Send + Sync`, so each worker thread in a pool
+/// should create and reuse its own `Validator` borrowing the shared schema and
+/// registry.
 pub struct Validator<'s> {
     inner: StreamValidator<'s, usize>,
 }
@@ -535,11 +543,9 @@ fn check_datatypes_supported(
                 pending.extend(except.iter().rev());
             }
             Pattern::Value {
-                value,
                 datatype,
                 datatype_library,
-                namespace,
-                context,
+                ..
             } => {
                 let library = datatype_library.as_deref().unwrap_or("");
                 let type_name = datatype.as_deref().unwrap_or("token");
@@ -549,14 +555,6 @@ fn check_datatypes_supported(
                 implementation
                     .validate_params(type_name, &[])
                     .map_err(|reason| DatatypeError::type_problem(library, type_name, &reason))?;
-                let value_ctx = schema_value_context(namespace, context);
-                if !implementation.matches(type_name, &[], value, &value_ctx) {
-                    return Err(DatatypeError::type_problem(
-                        library,
-                        type_name,
-                        &format!("`{value}` is not a valid literal of `{type_name}`"),
-                    ));
-                }
             }
             Pattern::Element { body, .. } | Pattern::Attribute { body, .. } => {
                 pending.extend(body.iter().rev());
@@ -1859,10 +1857,17 @@ mod tests {
     }
 
     #[test]
-    fn custom_library_invalid_schema_value_literal_is_a_datatype_error() {
+    fn custom_library_non_matching_value_literal_is_not_a_fatal_datatype_error() {
+        // RELAX NG §6.2.8: a `<value>` literal that the known datatype library
+        // considers non-matching simply never matches at validation time — it
+        // must not abort `validate` with `Err(DatatypeError)` when another
+        // branch (such as `text`) can match the document.
         let compiled = xml_schema(
             r#"<element xmlns="http://relaxng.org/ns/structure/1.0" name="foo">
-                 <value type="non-empty-string" datatypeLibrary="http://whattf.org/datatype-draft"/>
+                 <choice>
+                   <text/>
+                   <value type="non-empty-string" datatypeLibrary="http://whattf.org/datatype-draft"/>
+                 </choice>
                </element>"#,
         );
         let mut reg = DatatypeRegistry::new();
@@ -1871,6 +1876,65 @@ mod tests {
             DummyNonEmptyStringLibrary,
         );
         let doc = TestElement::new("foo").text("hello");
-        assert!(validate(&compiled, &reg, &doc).is_err());
+        assert!(validate(&compiled, &reg, &doc).unwrap().is_empty());
+
+        // Without the `text` fallback, validation still runs cleanly and
+        // reports a normal validation finding rather than `Err(DatatypeError)`.
+        let strict = xml_schema(
+            r#"<element xmlns="http://relaxng.org/ns/structure/1.0" name="foo">
+                 <value type="non-empty-string" datatypeLibrary="http://whattf.org/datatype-draft"/>
+               </element>"#,
+        );
+        let findings = validate(&strict, &reg, &doc).expect("known library and type");
+        assert!(!findings.is_empty());
+
+        // Custom library with a type whose `matches` always returns false:
+        // `text | w:never "x"` must validate `<r>ok</r>` via the `text` branch.
+        struct NeverMatches;
+        impl DatatypeLibrary for NeverMatches {
+            fn validate_params(
+                &self,
+                type_name: &str,
+                _params: &[(&str, &str)],
+            ) -> Result<(), String> {
+                if type_name == "never" {
+                    Ok(())
+                } else {
+                    Err(format!("unknown type `{type_name}`"))
+                }
+            }
+            fn matches(
+                &self,
+                _type_name: &str,
+                _params: &[(&str, &str)],
+                _value: &str,
+                _context: &DatatypeContext,
+            ) -> bool {
+                false
+            }
+            fn values_equal(
+                &self,
+                _type_name: &str,
+                _schema_value: &str,
+                _schema_context: &DatatypeContext,
+                _doc_value: &str,
+                _doc_context: &DatatypeContext,
+            ) -> bool {
+                false
+            }
+        }
+
+        let choice_schema = schema(
+            r#"datatypes w = "urn:w"
+               start = element r { text | w:never "x" }"#,
+        );
+        let mut custom_reg = DatatypeRegistry::new();
+        custom_reg.register("urn:w", NeverMatches);
+        let ok = TestElement::new("r").text("hello");
+        assert!(
+            validate(&choice_schema, &custom_reg, &ok)
+                .expect("known library and type must not error")
+                .is_empty()
+        );
     }
 }

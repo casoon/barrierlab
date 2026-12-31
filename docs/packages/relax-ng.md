@@ -125,7 +125,10 @@ unsupported datatype fails in `new` with `DatatypeError`, as in the tree path.
 - To validate another document on the same `StreamValidator` while keeping the compiled derivative
   interner warm, call `StreamValidator::reset` or `StreamValidator::finish_and_reset`. For the tree
   API, `Schema::validator(&registry)` returns a reusable `Validator` that shares its interner across
-  `validate` calls.
+  `validate` calls. Both `Validator` and `StreamValidator` are `!Send` and `!Sync` (their internal
+  derivative interner uses `Rc`), while `Schema`, `CompiledSchema`, and `DatatypeRegistry` are
+  `Send + Sync` — in multi-threaded code each worker thread should create its own validator from
+  the shared schema.
 - No recovery after an unexpected element in the public push API:
   `ValidationOptions::recover_after_unexpected_element` (#76) is offered only through the tree
   path (`validate_with_options`). Internally the recovery lives in the shared core and is

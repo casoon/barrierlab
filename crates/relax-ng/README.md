@@ -13,23 +13,27 @@ SVG + MathML without a JVM or `libxml2` C dependency.
 
 - **Official test suites:** passes **385 / 385** schemas and **580 / 580**
   instances of the OASIS RELAX NG XML test suite, **87 / 87** cases of the
-  official RELAX NG Compact Syntax test suite, and matches `jing`'s verdict
-  across **1,085,250** generated documents (apart from two documented cases
+  official RELAX NG Compact Syntax test suite, and matches `jing` 20241231's
+  verdict across **1,085,250** generated documents (`relax-ng` 0.2.12,
+  29 December 2026; `totalDigits` excluded from the run, plus
+  [two documented cases](https://casoon.github.io/barrierlab/docs/packages/relax-ng/#compared-with-jing)
   where `jing` departs from the specification).
-- **Bounded-memory streaming & reusable validators:** `StreamValidator` keeps
-  only open-element state plus a bounded derivative cache (`< 0.1 MiB` peak heap
-  on 1,000,000 `<item>` elements in ~89–114 ms). `StreamValidator::reset` and
-  `Schema::validator` reuse interned derivatives across document batches.
+- **Bounded-memory streaming & reusable validators:** while streaming, memory
+  depends on nesting depth, the longest undivided text run, findings, and a
+  bounded derivative cache (`< 0.1 MiB` peak heap on 1,000,000 generated
+  `<item>` events in ~89–114 ms), not on document length.
+  `StreamValidator::reset` and `Schema::validator` reuse interned derivatives
+  across document batches.
 - **Prebuilt binary schemas (`serialize` feature):** compile multi-file schemas
   at build time into `.rngc` artefacts and load the simplified grammar directly
-  at startup.
+  at startup (in a few milliseconds for large grammars such as HTML5).
 - **Parser- and I/O-independent:** contains no XML parser and performs no file
   or network I/O; `include` and `externalRef` go through a caller-supplied
   `SchemaResolver`.
 
 ## Usage
 
-```rust
+```rust,no_run
 use relax_ng::{
     Content, DatatypeRegistry, Element, ExpandedName, ResolveError, Schema, SchemaResolver,
     SchemaSource, SchemaSyntax,
@@ -56,6 +60,7 @@ let schema = Schema::compile(&source, &NoResolver).expect("schema compiles");
 // parser's tree, whatever you already have. This crate parses none of it.
 struct Doc { /* ... */ }
 impl Element for Doc {
+    type Location = ();
     fn name(&self) -> ExpandedName { /* ... */ unimplemented!() }
     fn attributes(&self) -> impl Iterator<Item = (ExpandedName, String)> { /* ... */ std::iter::empty() }
     fn children(&self) -> impl Iterator<Item = Content<Self>> { /* ... */ std::iter::empty() }
@@ -73,11 +78,22 @@ runnable version (`cargo run --example validate`), and the `Schema`/
 ### Streaming & multi-document reuse
 
 For large XML streams or high-throughput services, use `StreamValidator` (zero
-DOM allocation, constant memory) or `Schema::validator` (reuses the derivative
-memo table across documents):
+DOM allocation; memory depends on nesting depth, the longest undivided text
+run, findings, and a bounded derivative cache rather than document length) or
+`Schema::validator` (reuses the derivative memo table across documents). Note
+that `Validator` and `StreamValidator` are `!Send` / `!Sync`; `Schema`,
+`CompiledSchema`, and `DatatypeRegistry` are `Send + Sync`, so each worker
+thread should create its own validator borrowing the shared schema:
 
 ```rust
-use relax_ng::{DatatypeRegistry, ExpandedName, ResolveError, Schema, SchemaResolver, SchemaSource, SchemaSyntax};
+use relax_ng::{
+    DatatypeRegistry, ExpandedName, ResolveError, Schema, SchemaResolver, SchemaSource,
+    SchemaSyntax,
+};
+
+fn name(local: &str) -> ExpandedName {
+    ExpandedName::new(None::<String>, local)
+}
 
 struct NoResolver;
 impl SchemaResolver for NoResolver {
@@ -86,30 +102,32 @@ impl SchemaResolver for NoResolver {
     }
 }
 
-let src = SchemaSource::new(
-    "element list { element item { attribute id { text }, text }* }",
-    "memory:/list.rnc",
-    SchemaSyntax::Compact,
-);
-let schema = Schema::compile(&src, &NoResolver)?;
-let registry = DatatypeRegistry::new();
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let src = SchemaSource::new(
+        "element list { element item { attribute id { text }, text }* }",
+        "memory:/list.rnc",
+        SchemaSyntax::Compact,
+    );
+    let schema = Schema::compile(&src, &NoResolver)?;
+    let registry = DatatypeRegistry::new();
 
-let mut stream = schema.stream_validator::<()>(&registry)?;
-for doc_no in 0..3 {
-    stream.start_element(ExpandedName::local("list"), [], [], None)?;
-    stream.start_element(
-        ExpandedName::local("item"),
-        [(ExpandedName::local("id"), doc_no.to_string())],
-        [],
-        None,
-    )?;
-    stream.text("entry")?;
-    stream.end_element()?;
-    stream.end_element()?;
-    let errors = stream.finish_and_reset()?; // keeps warm derivative interner
-    assert!(errors.is_empty());
+    let mut stream = schema.stream_validator::<()>(&registry)?;
+    for doc_no in 0..3 {
+        stream.start_element(name("list"), [], [], None)?;
+        stream.start_element(
+            name("item"),
+            [(name("id"), doc_no.to_string())],
+            [],
+            None,
+        )?;
+        stream.text("entry")?;
+        stream.end_element()?;
+        stream.end_element()?;
+        let errors = stream.finish_and_reset()?; // keeps warm derivative interner
+        assert!(errors.is_empty());
+    }
+    Ok(())
 }
-# Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
 ## Error recovery (opt-in)

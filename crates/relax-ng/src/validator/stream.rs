@@ -111,6 +111,14 @@ impl States {
 ///
 /// `L` is the location type carried into findings (as
 /// [`Element::Location`](super::Element::Location) in the tree path).
+///
+/// # Thread safety
+///
+/// `StreamValidator` is `!Send` and `!Sync` because its internal derivative
+/// cache uses `Rc`. [`CompiledSchema`], [`Schema`](crate::Schema), and
+/// [`DatatypeRegistry`] are `Send + Sync`, so each worker thread in a pool
+/// should create and reuse its own `StreamValidator` borrowing the shared
+/// schema and registry.
 pub struct StreamValidator<'s, L> {
     schema: &'s CompiledSchema,
     interner: Interner<'s>,

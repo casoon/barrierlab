@@ -3,11 +3,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use crate::SchemaResolver;
-use crate::datatypes::{DatatypeLibrary, XSD_DATATYPE_LIBRARY, xsd::XsdLibrary};
-use crate::derive::schema_value_context;
-use crate::grammar::{
-    Combine, Context, Grammar, GrammarItem, NameClass, Pattern, Root, SchemaDocument,
-};
+use crate::grammar::{Combine, Grammar, GrammarItem, NameClass, Pattern, Root, SchemaDocument};
 use crate::syntax::parse_with_inherited_ns;
 
 /// A parsed schema after composition/simplification (RELAX NG spec §4):
@@ -372,46 +368,69 @@ fn remove_unreachable_definitions(start: &Pattern, definitions: &mut BTreeMap<St
 /// still a *correct* schema.
 #[cfg(feature = "serialize")]
 pub(crate) fn check_compiled_recursion(schema: &CompiledSchema) -> bool {
-    fn walk_pattern(pattern: &Pattern, defs: &Definitions, state: &mut [u8]) -> bool {
-        match pattern {
-            Pattern::Ref(name) => {
-                let Some(idx) = defs.position(name) else {
-                    return true;
-                };
-                visit_def(idx, defs, state)
+    let defs = &schema.definitions;
+    let count = defs.len();
+    let mut state = vec![0_u8; count];
+
+    let direct_refs = |pattern: &Pattern| -> Vec<usize> {
+        let mut refs = Vec::new();
+        let mut seen_defs = HashSet::new();
+        let mut seen_slices = HashSet::new();
+        let mut pending = vec![pattern];
+        while let Some(pat) = pending.pop() {
+            match pat {
+                Pattern::Ref(name) => {
+                    if let Some(idx) = defs.position(name)
+                        && seen_defs.insert(idx)
+                    {
+                        refs.push(idx);
+                    }
+                }
+                Pattern::Attribute { body: values, .. }
+                | Pattern::Group(values)
+                | Pattern::Interleave(values)
+                | Pattern::Choice(values)
+                | Pattern::OneOrMore(values)
+                | Pattern::List(values)
+                | Pattern::Optional(values)
+                | Pattern::ZeroOrMore(values)
+                | Pattern::Mixed(values)
+                | Pattern::Data { except: values, .. } => {
+                    let key = (values.as_ptr() as usize, values.len());
+                    if seen_slices.insert(key) {
+                        pending.extend(values.iter());
+                    }
+                }
+                _ => {}
             }
-            Pattern::Attribute { body: values, .. }
-            | Pattern::Group(values)
-            | Pattern::Interleave(values)
-            | Pattern::Choice(values)
-            | Pattern::OneOrMore(values)
-            | Pattern::List(values)
-            | Pattern::Optional(values)
-            | Pattern::ZeroOrMore(values)
-            | Pattern::Mixed(values)
-            | Pattern::Data { except: values, .. } => {
-                values.iter().all(|child| walk_pattern(child, defs, state))
+        }
+        refs
+    };
+
+    let mut stack: Vec<(usize, Vec<usize>)> = Vec::new();
+    for start in 0..count {
+        if state[start] != 0 {
+            continue;
+        }
+        state[start] = 1;
+        stack.push((start, direct_refs(defs.pattern_at(start))));
+        while let Some((idx, refs)) = stack.last_mut() {
+            if let Some(next) = refs.pop() {
+                match state[next] {
+                    1 => return false,
+                    2 => {}
+                    _ => {
+                        state[next] = 1;
+                        stack.push((next, direct_refs(defs.pattern_at(next))));
+                    }
+                }
+            } else {
+                state[*idx] = 2;
+                stack.pop();
             }
-            _ => true,
         }
     }
-
-    fn visit_def(idx: usize, defs: &Definitions, state: &mut [u8]) -> bool {
-        match state[idx] {
-            1 => return false,
-            2 => return true,
-            _ => {}
-        }
-        state[idx] = 1;
-        if !walk_pattern(defs.pattern_at(idx), defs, state) {
-            return false;
-        }
-        state[idx] = 2;
-        true
-    }
-
-    let mut state = vec![0_u8; schema.definitions.len()];
-    (0..schema.definitions.len()).all(|idx| visit_def(idx, &schema.definitions, &mut state))
+    true
 }
 
 fn check_illegal_recursion(
@@ -533,14 +552,18 @@ fn visit_ref_graph<'a>(
 }
 
 /// Collects `ref` targets reachable from `pattern` without crossing an
-/// `element` boundary (transparent through `group`/`interleave`/`choice`/
-/// `oneOrMore`; `attribute`/`list`/`data`'s `except` can't contain a `ref`
-/// at all per §7.1.1/§7.1.3/§7.1.4, so they need no special case here).
+/// `element` boundary. Per RELAX NG §4.19, only `element` makes a recursive
+/// reference legal — recursion through `attribute`, `list`, `data/except`,
+/// `group`, `interleave`, `choice`, `oneOrMore`, `optional`, `zeroOrMore`,
+/// or `mixed` is illegal.
 /// `depth` counts the patterns around `pattern`, itself included.
 fn collect_ref_edges<'a>(pattern: &'a Pattern, depth: usize, edges: &mut Vec<(&'a str, usize)>) {
     match pattern {
         Pattern::Ref(name) => edges.push((name.as_str(), depth)),
-        Pattern::Group(values)
+        Pattern::Attribute { body: values, .. }
+        | Pattern::List(values)
+        | Pattern::Data { except: values, .. }
+        | Pattern::Group(values)
         | Pattern::Interleave(values)
         | Pattern::Choice(values)
         | Pattern::OneOrMore(values)
@@ -907,14 +930,11 @@ fn simplify_pattern(
             }
         }
         Pattern::Value {
-            value,
             datatype: Some(datatype),
             datatype_library,
-            namespace,
-            context,
+            ..
         } => {
             check_builtin_datatype_constraints(datatype, datatype_library, false)?;
-            check_xsd_value_constraints(value, datatype, datatype_library, namespace, context)?;
             pattern.clone()
         }
         Pattern::ExternalRef {
@@ -1258,7 +1278,7 @@ fn check_restrictions<'a>(
                 )
             })?;
         }
-        Pattern::Interleave(values) if in_list => {
+        Pattern::Interleave(_) if in_list => {
             return Err(SchemaError::new(
                 "RELAX NG §7.1.3: a list pattern cannot contain interleave",
             ));
@@ -1336,31 +1356,6 @@ fn check_restrictions<'a>(
 /// Only checked when `datatypeLibrary=""` is explicit — an *absent*
 /// attribute may still inherit a real library from an ancestor, which
 /// we can't yet resolve, so treating it as empty would misfire.
-fn check_xsd_value_constraints(
-    value: &str,
-    datatype: &str,
-    datatype_library: &Option<String>,
-    namespace: &Option<String>,
-    context: &Context,
-) -> Result<(), SchemaError> {
-    if datatype_library.as_deref() != Some(XSD_DATATYPE_LIBRARY) {
-        return Ok(());
-    }
-    if XsdLibrary.validate_params(datatype, &[]).is_ok()
-        && !XsdLibrary.matches(
-            datatype,
-            &[],
-            value,
-            &schema_value_context(namespace, context),
-        )
-    {
-        return Err(SchemaError::new(format!(
-            "RELAX NG §4.16: `{value}` is not a valid `{datatype}` value"
-        )));
-    }
-    Ok(())
-}
-
 fn check_builtin_datatype_constraints(
     datatype: &str,
     datatype_library: &Option<String>,
@@ -2466,5 +2461,48 @@ mod tests {
                 .expect("external pattern simplifies")
                 .has_start()
         );
+    }
+
+    #[test]
+    fn overly_long_lexically_valid_xsd_value_literals_compile() {
+        let resolver = Resolver(BTreeMap::new());
+        for src in [
+            r#"element r { xsd:time "10:00:59.99999999999999999999999" }"#,
+            r#"element r { xsd:duration "P99999999999999999999Y" }"#,
+            r#"element r { xsd:gYear "99999999999999999999" }"#,
+        ] {
+            let doc = compact(src);
+            assert!(
+                simplify(&doc, &resolver).is_ok(),
+                "lexically valid XSD value literal must compile: {src}"
+            );
+        }
+    }
+
+    #[test]
+    fn illegal_recursion_through_attribute_list_and_except_is_rejected() {
+        let resolver = Resolver(BTreeMap::new());
+        for illegal in [
+            "start = element r { x }  x = mixed { attribute a { x } }",
+            "start = element r { x }  x = attribute a { x }",
+            "start = element r { x }  x = list { x }",
+            "start = element r { x }  x = string - x",
+        ] {
+            let doc = compact(illegal);
+            assert!(
+                simplify(&doc, &resolver).is_err(),
+                "RELAX NG §4.19 forbids recursion without intervening element: {illegal}"
+            );
+        }
+
+        // Legal recursion through an intervening `element` still compiles cleanly.
+        let legal = compact("start = element r { x }  x = element a { x }?");
+        let compiled = simplify(&legal, &resolver).expect("legal recursion compiles");
+        assert!(compiled.has_start());
+        #[cfg(feature = "serialize")]
+        {
+            let bytes = compiled.to_bytes().expect("serializes");
+            assert!(CompiledSchema::from_bytes(&bytes).is_ok());
+        }
     }
 }

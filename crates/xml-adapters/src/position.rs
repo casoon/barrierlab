@@ -14,6 +14,7 @@ pub struct Position {
     pub offset: usize,
 }
 
+#[cfg(any(feature = "relax-ng", test))]
 impl Position {
     pub(crate) fn of(node: roxmltree::Node<'_, '_>) -> Self {
         let offset = node.range().start;

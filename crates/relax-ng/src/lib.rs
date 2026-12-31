@@ -27,3 +27,7 @@ pub use validator::{
     Content, Element, ExpandedName, StreamError, StreamValidator, ValidationError,
     ValidationErrorKind, ValidationOptions, Validator, validate, validate_with_options,
 };
+
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;

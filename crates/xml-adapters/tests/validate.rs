@@ -1,6 +1,8 @@
 //! End to end: one XML text against a RELAX NG and a Schematron schema, plus
 //! the XPath data-model details the adapter has to get right.
 
+#![cfg(all(feature = "relax-ng", feature = "xpath"))]
+
 use relax_ng::{
     CompiledSchema, DatatypeRegistry, ResolveError, SchemaResolver, SchemaSource, SchemaSyntax,
     ValidationErrorKind,

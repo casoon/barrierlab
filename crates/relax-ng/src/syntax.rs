@@ -1159,27 +1159,6 @@ impl CompactParser {
         self.depth -= 1;
         Ok((pattern, invalid_at_root))
     }
-    /// Parses a left-associative `separator`-delimited sequence of
-    /// `parse_one`, collapsing a single value to itself and wrapping two or
-    /// more in `wrap` — shared by `choice`/`interleave`/`group` (over
-    /// `Pattern`) and `name_class` (over `NameClass`).
-    fn left_assoc<T>(
-        &mut self,
-        separator: char,
-        mut parse_one: impl FnMut(&mut Self) -> Result<T, ParseError>,
-        wrap: impl FnOnce(Vec<T>) -> T,
-    ) -> Result<T, ParseError> {
-        let mut values = vec![parse_one(self)?];
-        while self.peek_symbol(separator) {
-            self.symbol(separator)?;
-            values.push(parse_one(self)?);
-        }
-        Ok(if values.len() == 1 {
-            values.pop().expect("one")
-        } else {
-            wrap(values)
-        })
-    }
     fn left_assoc_pattern(
         &mut self,
         separator: char,
@@ -1332,6 +1311,15 @@ impl CompactParser {
         if matches!(self.peek(), Token::String(_)) {
             let value = self.string()?;
             let (datatype, datatype_library) = self.datatype_parts(name)?;
+            if datatype_library.as_deref() == Some(XSD_DATATYPE_LIBRARY)
+                && matches!(datatype.as_str(), "QName" | "NOTATION")
+                && let Some((prefix, _)) = value.trim_ascii().split_once(':')
+                && !self.context.namespaces.contains_key(prefix)
+            {
+                return Err(ParseError::new(format!(
+                    "undeclared namespace prefix `{prefix}` in `{datatype}` value `{value}`"
+                )));
+            }
             return Ok(Pattern::Value {
                 value,
                 datatype: Some(datatype),
@@ -1398,22 +1386,40 @@ impl CompactParser {
     /// those still denote possible attribute names in that position.
     fn name_class(&mut self, is_attribute: bool) -> Result<NameClass, ParseError> {
         self.descend()?;
-        let class = self.left_assoc(
-            '|',
-            |parser| parser.name_class_atom(is_attribute),
-            NameClass::Choice,
-        )?;
+        let (first, had_except) = self.name_class_atom(is_attribute, true)?;
+        let class = if self.peek_symbol('|') {
+            if had_except {
+                self.depth -= 1;
+                return Err(ParseError::new(
+                    "cannot mix `-` and `|` in a name class without parentheses",
+                ));
+            }
+            let mut values = vec![first];
+            while self.peek_symbol('|') {
+                self.symbol('|')?;
+                let (next, _) = self.name_class_atom(is_attribute, false)?;
+                values.push(next);
+            }
+            NameClass::Choice(values)
+        } else {
+            first
+        };
+        let _ = self.parse_follow_annotations()?;
         self.depth -= 1;
         Ok(class)
     }
-    fn name_class_atom(&mut self, is_attribute: bool) -> Result<NameClass, ParseError> {
+    fn name_class_atom(
+        &mut self,
+        is_attribute: bool,
+        allow_except: bool,
+    ) -> Result<(NameClass, bool), ParseError> {
         let _ = self.parse_annotations()?;
         let base = if self.peek_symbol('(') {
             self.symbol('(')?;
             let inner = self.name_class(is_attribute)?;
             self.symbol(')')?;
             let _ = self.parse_follow_annotations()?;
-            return Ok(inner);
+            return Ok((inner, false));
         } else if self.peek_symbol('*') {
             self.symbol('*')?;
             NameClass::Any {
@@ -1437,12 +1443,17 @@ impl CompactParser {
                 context: self.context.clone(),
             }
         };
-        let result = if self.peek_symbol('-') {
+        let (result, had_except) = if self.peek_symbol('-') {
+            if !allow_except {
+                return Err(ParseError::new(
+                    "cannot mix `-` and `|` in a name class without parentheses",
+                ));
+            }
             self.symbol('-')?;
             self.descend()?;
-            let except = self.name_class_atom(is_attribute)?;
+            let (except, _) = self.name_class_atom(is_attribute, true)?;
             self.depth -= 1;
-            match base {
+            let result = match base {
                 NameClass::Any { context, .. } => NameClass::Any {
                     except: vec![except],
                     context,
@@ -1455,12 +1466,13 @@ impl CompactParser {
                     context,
                 },
                 _ => return Err(ParseError::new("only wildcard name classes may use except")),
-            }
+            };
+            (result, true)
         } else {
-            base
+            (base, false)
         };
         let _ = self.parse_follow_annotations()?;
-        Ok(result)
+        Ok((result, had_except))
     }
     /// Resolves a namespace prefix (from `prefix:*` or `prefix:local`)
     /// against the schema's `namespace`/`datatypes` declarations, or
@@ -1607,6 +1619,7 @@ impl CompactParser {
         Ok(seen_elements)
     }
     fn parse_annotation_element(&mut self, nested: bool) -> Result<(), ParseError> {
+        self.descend()?;
         let elem_name = self.identifier()?;
         if let Some((prefix, _)) = elem_name.split_once(':') {
             let uri = self.resolve_annotation_prefix(prefix)?;
@@ -1672,6 +1685,7 @@ impl CompactParser {
             }
         }
         self.symbol(']')?;
+        self.depth -= 1;
         Ok(())
     }
     fn peek_follow_annotation(&self) -> bool {
@@ -2470,6 +2484,64 @@ mod tests {
         };
         assert_eq!(except.len(), 1);
         assert!(matches!(except[0], NameClass::Choice(ref choices) if choices.len() == 2));
+    }
+
+    #[test]
+    fn compact_parser_rejects_unparenthesized_choice_with_except_name_class() {
+        for invalid in [
+            "start = element * - a | b { empty }",
+            r#"namespace ns = "urn:ns" start = element ns:* - ns:a | ns:b { empty }"#,
+            "start = element a | * - b { empty }",
+            r#"namespace ns = "urn:ns" start = element ns:a | ns:* - ns:b { empty }"#,
+        ] {
+            assert!(
+                parse(&source(invalid, SchemaSyntax::Compact)).is_err(),
+                "must reject unparenthesized `-` mixed with `|`: {invalid}"
+            );
+        }
+
+        for valid in [
+            "start = element (* - a) | b { empty }",
+            "start = element * - (a | b) { empty }",
+            "start = element a | (* - b) { empty }",
+            r#"namespace ns = "urn:ns" start = element (* - ns:a) | ns:b { empty }"#,
+            r#"namespace ns = "urn:ns" start = element ns:* - (ns:a | ns:b) { empty }"#,
+        ] {
+            assert!(
+                parse(&source(valid, SchemaSyntax::Compact)).is_ok(),
+                "must accept parenthesized name class: {valid}"
+            );
+        }
+    }
+
+    #[test]
+    fn compact_parser_rejects_repeated_postfix_operators_and_checks_follow_annotations() {
+        for invalid in [
+            "element a { text** }",
+            "element a { text?+ }",
+            "element a { text?* }",
+            "element a { text++ }",
+            "element a { text?? }",
+            "element a { text+* }",
+            r#"namespace a = "urn:a" element r { text* [ a:b = "c" ] }"#,
+            r#"namespace a = "urn:a" element r { text* [ a:b = "c" ] + }"#,
+            r#"namespace a = "urn:a" element r { text* >> a:b [] + }"#,
+        ] {
+            assert!(
+                parse(&source(invalid, SchemaSyntax::Compact)).is_err(),
+                "must reject invalid repetition/annotation syntax: {invalid}"
+            );
+        }
+
+        for valid in [
+            r#"namespace a = "urn:a" element r { text* >> a:b [] }"#,
+            "element a { (text*)+ }",
+        ] {
+            assert!(
+                parse(&source(valid, SchemaSyntax::Compact)).is_ok(),
+                "must accept valid syntax: {valid}"
+            );
+        }
     }
 
     #[test]

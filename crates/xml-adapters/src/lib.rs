@@ -1,6 +1,13 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
-#![doc = include_str!("../README.md")]
+#![cfg_attr(
+    all(feature = "relax-ng", feature = "xpath"),
+    doc = include_str!("../README.md")
+)]
+#![cfg_attr(
+    not(all(feature = "relax-ng", feature = "xpath")),
+    doc = "roxmltree adapters connecting XML documents to relax-ng, xpath-eval, and schematron-engine."
+)]
 
 #[cfg(any(feature = "relax-ng", feature = "xpath"))]
 mod position;
