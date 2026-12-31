@@ -120,12 +120,33 @@ fn has_file_pipe_drive(value: &str) -> bool {
     lower.starts_with("file:") && lower.contains('|')
 }
 
+/// Extracts `(authority, path_query_fragment)` ONLY when `value` genuinely has
+/// a leading `//authority` or `scheme://authority` (RFC 3986 §3.1 `scheme`),
+/// never when `//` appears later inside a path, query parameter, or fragment
+/// (e.g. `/login?return_to=https://bsky.app&handle=@alice`).
+fn extract_raw_authority(value: &str) -> Option<(&str, &str)> {
+    let after_slashes = if let Some(rest) = value.strip_prefix("//") {
+        rest
+    } else if let Some((scheme, rest)) = value.split_once("://") {
+        let mut bytes = scheme.bytes();
+        let valid_scheme = bytes.next().is_some_and(|b| b.is_ascii_alphabetic())
+            && bytes.all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.'));
+        if !valid_scheme {
+            return None;
+        }
+        rest
+    } else {
+        return None;
+    };
+    let (authority, tail) = match after_slashes.find(['/', '?', '#']) {
+        Some(j) => (&after_slashes[..j], &after_slashes[j..]),
+        None => (after_slashes, ""),
+    };
+    Some((authority, tail))
+}
+
 fn has_invalid_square_brackets(value: &str) -> bool {
-    if let Some(i) = value.find("//") {
-        let after_slashes = &value[i + 2..];
-        let authority = after_slashes
-            .find(['/', '?', '#'])
-            .map_or(after_slashes, |j| &after_slashes[..j]);
+    if let Some((authority, rest)) = extract_raw_authority(value) {
         let host_port = authority
             .find('@')
             .map_or(authority, |k| &authority[k + 1..]);
@@ -145,9 +166,6 @@ fn has_invalid_square_brackets(value: &str) -> bool {
             && !host[1..host.len() - 1].contains('[')
             && !host[1..host.len() - 1].contains(']')
         {
-            let rest = after_slashes
-                .find(['/', '?', '#'])
-                .map_or("", |j| &after_slashes[j..]);
             return rest.contains('[') || rest.contains(']');
         }
     }
@@ -168,16 +186,7 @@ fn has_invalid_special_scheme_slashes(value: &str) -> bool {
 }
 
 fn has_disallowed_userinfo(value: &str) -> bool {
-    if let Some(i) = value.find("//") {
-        let after_slashes = &value[i + 2..];
-        let authority = after_slashes
-            .find(['/', '?', '#'])
-            .map_or(after_slashes, |j| &after_slashes[..j]);
-        if authority.contains('@') {
-            return true;
-        }
-    }
-    false
+    extract_raw_authority(value).is_some_and(|(authority, _)| authority.contains('@'))
 }
 
 /// C0/C1 control characters *not* already covered by [`is_vnu_whitespace`]

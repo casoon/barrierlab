@@ -128,7 +128,7 @@ pub fn check(html: &str) -> Result<CheckReport, CheckError> {
 /// Never for a document that is merely non-conformant, which is reported
 /// through [`CheckReport::findings`] instead.
 pub fn check_with_options(html: &str, options: CheckOptions) -> Result<CheckReport, CheckError> {
-    check_impl(html, options, schema::validate_document).map(RangedReport::into_report)
+    check_impl(html, options, schema::validate_document, false).map(RangedReport::into_report)
 }
 
 /// Like [`check_with_options`], and additionally reports where each finding
@@ -140,7 +140,7 @@ pub fn check_with_options(html: &str, options: CheckOptions) -> Result<CheckRepo
 ///
 /// The same as [`check_with_options`].
 pub fn check_with_ranges(html: &str, options: CheckOptions) -> Result<RangedReport, CheckError> {
-    check_impl(html, options, schema::validate_document)
+    check_impl(html, options, schema::validate_document, true)
 }
 
 /// [`check_with_options`] against a chosen [`SchemaPreset`] (feature `rdfa-lite`).
@@ -156,8 +156,10 @@ pub fn check_with_preset(
     preset: SchemaPreset,
 ) -> Result<CheckReport, CheckError> {
     match preset {
-        SchemaPreset::Default => check_impl(html, options, schema::validate_document),
-        SchemaPreset::RdfaLite => check_impl(html, options, schema::validate_document_rdfa_lite),
+        SchemaPreset::Default => check_impl(html, options, schema::validate_document, false),
+        SchemaPreset::RdfaLite => {
+            check_impl(html, options, schema::validate_document_rdfa_lite, false)
+        }
     }
     .map(RangedReport::into_report)
 }
@@ -168,6 +170,7 @@ fn check_impl(
     html: &str,
     options: CheckOptions,
     validate_schema: fn(&infoset::NormalizedHtmlDocument) -> Result<SchemaErrors, String>,
+    need_ranges: bool,
 ) -> Result<RangedReport, CheckError> {
     let parsed = parse::parse(html);
     let depth = parse::nesting_depth(parsed.document());
@@ -177,7 +180,7 @@ fn check_impl(
             limit: MAX_NESTING_DEPTH,
         });
     }
-    let document = infoset::normalize(parsed.document(), parsed.source());
+    let document = infoset::normalize(parsed.document());
 
     let mut findings = if options.include_parse_errors {
         parse::findings(&parsed)
@@ -205,26 +208,38 @@ fn check_impl(
 
     let skipped = skipped::detect(parsed.document(), &findings);
 
-    let ends = parse::start_tag_ends(parsed.document());
-    let ranges = findings
+    let has_element_findings = findings
         .iter()
-        .map(|finding| {
-            if finding.rule_id == parse::RULE_ID {
-                return None;
-            }
-            let start = finding.location?;
-            let end = *ends.get(&start.byte_offset)?;
-            Some(SourceRange { start, end })
-        })
-        .collect();
+        .any(|finding| finding.rule_id != parse::RULE_ID && finding.location.is_some());
 
-    let paths = parse::element_paths(
-        parsed.document(),
+    let ranges = if need_ranges && has_element_findings {
+        let ends = parse::start_tag_ends(parsed.document());
         findings
             .iter()
-            .filter(|finding| finding.rule_id != parse::RULE_ID)
-            .filter_map(|finding| finding.location.map(|location| location.byte_offset)),
-    );
+            .map(|finding| {
+                if finding.rule_id == parse::RULE_ID {
+                    return None;
+                }
+                let start = finding.location?;
+                let end = *ends.get(&start.byte_offset)?;
+                Some(SourceRange { start, end })
+            })
+            .collect()
+    } else {
+        vec![None; findings.len()]
+    };
+
+    let paths = if has_element_findings {
+        parse::element_paths(
+            parsed.document(),
+            findings
+                .iter()
+                .filter(|finding| finding.rule_id != parse::RULE_ID)
+                .filter_map(|finding| finding.location.map(|location| location.byte_offset)),
+        )
+    } else {
+        std::collections::BTreeMap::new()
+    };
 
     Ok(RangedReport::new(
         CheckReport::new(findings, skipped, paths),
@@ -653,6 +668,55 @@ mod tests {
                 r#"<input type="text" role="combobox" aria-expanded="false" aria-label="Search">"#
             )
             .is_empty()
+        );
+    }
+
+    #[test]
+    fn deep_spec_regressions_doctype_srcset_iri_pcen_csp_and_bcp47() {
+        // 1. Empty PUBLIC/SYSTEM identifiers in DOCTYPE must be flagged as obsolete/quirky:
+        assert!(
+            !check(r#"<!DOCTYPE html PUBLIC ""><html lang="en"><title>t</title>"#)
+                .unwrap()
+                .findings
+                .is_empty()
+        );
+        assert!(
+            !check(r#"<!DOCTYPE html SYSTEM ""><html lang="en"><title>t</title>"#)
+                .unwrap()
+                .findings
+                .is_empty()
+        );
+
+        // 2. Comma inside srcset URL (Cloudinary/Imgix) is valid; `infx` / `1.x` are rejected:
+        assert!(rule_ids_for_body(
+            r#"<img src="a.jpg" alt="x" sizes="100vw" srcset="https://example.com/w_400,c_scale/a.jpg 400w, https://example.com/w_800,c_scale/a.jpg 800w">"#
+        ).is_empty());
+        assert!(!rule_ids_for_body(r#"<img src="a.jpg" alt="x" srcset="a.jpg infx">"#).is_empty());
+        assert!(!rule_ids_for_body(r#"<img src="a.jpg" alt="x" srcset="a.jpg 1.x">"#).is_empty());
+
+        // 3. `//` inside a query parameter followed by `@` must not be mistaken for userinfo:
+        assert!(
+            rule_ids_for_body(
+                r#"<a href="/login?return_to=https://bsky.app&amp;handle=@alice">Sign in</a>"#
+            )
+            .is_empty()
+        );
+
+        // 4. Non-PCENChar custom element names must be rejected:
+        assert!(!rule_ids_for_body("<my-bad$></my-bad$>").is_empty());
+
+        // 5. Duplicate BCP 47 variants / singletons must be rejected:
+        assert!(
+            !check(r#"<!DOCTYPE html><html lang="de-1996-1996"><title>t</title>"#)
+                .unwrap()
+                .findings
+                .is_empty()
+        );
+        assert!(
+            !check(r#"<!DOCTYPE html><html lang="en-u-co-phonebk-u-ca-gregory"><title>t</title>"#)
+                .unwrap()
+                .findings
+                .is_empty()
         );
     }
 }

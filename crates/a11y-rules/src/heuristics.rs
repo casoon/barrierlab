@@ -526,11 +526,11 @@ fn centre(r: &Rect) -> (f32, f32) {
     (r.x + r.width / 2.0, r.y + r.height / 2.0)
 }
 
-/// Abstand eines Punkts zu einem Rechteck, 0 innerhalb.
-fn gap(p: (f32, f32), r: &Rect) -> f32 {
+/// Quadrierter Abstand eines Punkts zu einem Rechteck, 0 innerhalb.
+fn gap_sq(p: (f32, f32), r: &Rect) -> f32 {
     let dx = (r.x - p.0).max(p.0 - (r.x + r.width)).max(0.0);
     let dy = (r.y - p.1).max(p.1 - (r.y + r.height)).max(0.0);
-    (dx * dx + dy * dy).sqrt()
+    dx * dx + dy * dy
 }
 
 /// Mindestgröße eines Ziels nach WCAG 2.5.5 (AAA).
@@ -657,27 +657,79 @@ fn document_target<'a, N: Node<'a>>(n: N) -> Option<&'a str> {
     (!document.is_empty()).then_some(document)
 }
 
-/// 2.5.8 / 2.5.5, Ausnahme „Equivalent": Ein anderer, sichtbarer Link zum
-/// selben Dokument hat die geforderte Größe. Nach auditmysite#706
-/// (`target_size_equivalent`): Ein Gegenstück unter `aria-hidden`, `inert`,
-/// optisch verborgen oder außerhalb des Bilds zählt nicht.
-fn equivalent<'d, D: Rendering>(
-    doc: &'d D,
-    n: D::N<'d>,
+fn build_equivalent_index<'d, D: Rendering>(
     targets: &[(D::N<'d>, Rect)],
-    minimum: f32,
-) -> bool {
+) -> Vec<(&'d str, NodeId, f32)> {
+    let mut list: Vec<(&'d str, NodeId, f32)> = Vec::new();
+    for (k, kr) in targets {
+        let min_side = kr.width.min(kr.height);
+        if min_side >= TARGET_PX
+            && !aria_hidden(*k)
+            && let Some(target) = document_target(*k)
+        {
+            list.push((target, k.id(), min_side));
+        }
+    }
+    list
+}
+
+fn has_equivalent<'a, N: Node<'a>>(n: N, equiv: &[(&str, NodeId, f32)], minimum: f32) -> bool {
     let Some(target) = document_target(n) else {
         return false;
     };
-    targets.iter().any(|(k, kr)| {
-        k.id() != n.id()
-            && document_target(*k) == Some(target)
-            && kr.width >= minimum
-            && kr.height >= minimum
-            && !aria_hidden(*k)
-            && clickable(doc, *k, kr)
-    })
+    equiv
+        .iter()
+        .any(|(t, id, min_side)| *t == target && *id != n.id() && *min_side >= minimum)
+}
+
+/// Berechnet alle unter 2.5.8 fallenden Ziele (`(node, rect, animating)`), in
+/// Dokumentreihenfolge aus `targets`.
+fn collect_small_258<'d, D: Rendering>(
+    doc: &'d D,
+    targets: &[(D::N<'d>, Rect)],
+    labels: &HashMap<ScopedId<'d>, Vec<D::N<'d>>>,
+    equiv: &[(&'d str, NodeId, f32)],
+) -> Vec<(D::N<'d>, Rect, bool)> {
+    let too_small = |r: &Rect| r.width < TARGET_PX || r.height < TARGET_PX;
+    let radius = TARGET_PX / 2.0;
+    let radius_sq = radius * radius;
+    let diam = 2.0 * radius;
+    let diam_sq = diam * diam;
+
+    let mut hits = Vec::new();
+    for (idx, (n, r)) in targets.iter().enumerate() {
+        if !too_small(r) || in_running_text(*n) || target_by_label(*n, labels) {
+            continue;
+        }
+        let m = centre(r);
+        let max_neighbor_x = m.0 + diam;
+        let min_neighbor_right = m.0 - diam;
+        let mut crowds = false;
+        for (j, (_, kr)) in targets.iter().enumerate() {
+            if j == idx || kr.x >= max_neighbor_x || kr.x + kr.width <= min_neighbor_right {
+                continue;
+            }
+            if kr.y >= m.1 + diam || kr.y + kr.height <= m.1 - diam {
+                continue;
+            }
+            let close = if too_small(kr) {
+                let km = centre(kr);
+                let (dx, dy) = (m.0 - km.0, m.1 - km.1);
+                dx * dx + dy * dy < diam_sq
+            } else {
+                gap_sq(m, kr) < radius_sq
+            };
+            if close {
+                crowds = true;
+                break;
+            }
+        }
+        if !crowds || has_equivalent(*n, equiv, TARGET_PX) {
+            continue;
+        }
+        hits.push((*n, *r, growing(doc, *n)));
+    }
+    hits
 }
 
 /// Ob die Größe des Ziels noch nicht die endgültige ist.
@@ -722,32 +774,13 @@ fn target_size<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
         .filter_map(|n| target_box(doc, n).map(|r| (n, r)))
         .filter(|(n, r)| clickable(doc, *n, r))
         .collect();
-    let too_small = |r: &Rect| r.width < TARGET_PX || r.height < TARGET_PX;
-    let radius = TARGET_PX / 2.0;
 
-    for (n, r) in &targets {
-        if !too_small(r) || in_running_text(*n) || target_by_label(*n, &labels) {
-            continue;
-        }
-        let m = centre(r);
-        let crowds = targets.iter().any(|(k, kr)| {
-            k != n
-                && if too_small(kr) {
-                    let km = centre(kr);
-                    ((m.0 - km.0).powi(2) + (m.1 - km.1).powi(2)).sqrt() < 2.0 * radius
-                } else {
-                    gap(m, kr) < radius
-                }
-        });
-        if !crowds || equivalent(doc, *n, &targets, TARGET_PX) {
-            continue;
-        }
-        if growing(doc, *n) {
+    let equiv = build_equivalent_index::<D>(&targets);
+    for (n, r, is_growing) in collect_small_258(doc, &targets, &labels, &equiv) {
+        if is_growing {
             out.push(unmeasured_target(locale, "targets/size", "2.5.8", n.id()));
             continue;
         }
-        let r = *r;
-        let n = *n;
         out.push(
             Finding::review(
                 "targets/size",
@@ -781,18 +814,17 @@ fn target_size_enhanced<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Fin
         .filter_map(|n| target_box(doc, n).map(|r| (n, r)))
         .filter(|(n, r)| clickable(doc, *n, r))
         .collect();
-    let mut already = Vec::new();
-    target_size(doc, locale, &mut already);
-    let reported: HashSet<String> = already
-        .iter()
-        .filter_map(|f| f.location.node.clone())
+    let equiv = build_equivalent_index::<D>(&targets);
+    let reported: HashSet<NodeId> = collect_small_258(doc, &targets, &labels, &equiv)
+        .into_iter()
+        .map(|(n, _, _)| n.id())
         .collect();
     for (n, r) in &targets {
         if (r.width >= TARGET_ENHANCED_PX && r.height >= TARGET_ENHANCED_PX)
             || in_running_text(*n)
             || target_by_label(*n, &labels)
-            || reported.contains(&n.id().to_string())
-            || equivalent(doc, *n, &targets, TARGET_ENHANCED_PX)
+            || reported.contains(&n.id())
+            || has_equivalent(*n, &equiv, TARGET_ENHANCED_PX)
         {
             continue;
         }

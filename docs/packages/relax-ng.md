@@ -86,11 +86,13 @@ path, and reports the peak heap (counting allocator) and the time.
 
 | Path | Peak heap | Time |
 |---|---:|---:|
-| Tree, building it included | 185 MiB | 0.40 s |
-| Push (`StreamValidator`) | 0.3 MiB | 0.33 s |
+| Tree, building it included | 184.9 MiB | 0.20 s |
+| Push (`StreamValidator`) | < 0.1 MiB | 0.11 s |
+| `xmllint --relaxng` (`libxml2`, 35.1 MiB XML file) | 461.5 MiB RSS | 0.34 s |
 
-The tree path pays for the tree the caller has to build; the push path holds only the open
-elements. (Before the attribute memo was capped, the same run peaked at 487 MiB and 302 MiB.)
+The tree path (and DOM-based validators such as `libxml2`) pays for the tree in
+memory; the push path holds only the open elements. (Before the attribute memo
+was capped, the same run peaked at 487 MiB and 302 MiB.)
 
 Moving the tree path onto the push core changed neither number: before and after, median of 10
 runs on one machine, the tree run took 0.35 s (building the tree included) and peaked at 185 MiB,
@@ -120,8 +122,10 @@ unsupported datatype fails in `new` with `DatatypeError`, as in the tree path.
 ### Limits
 
 - A single text run is buffered whole.
-- A `StreamValidator` validates one document; the next one needs a new validator (the schema
-  interner is not shared).
+- To validate another document on the same `StreamValidator` while keeping the compiled derivative
+  interner warm, call `StreamValidator::reset` or `StreamValidator::finish_and_reset`. For the tree
+  API, `Schema::validator(&registry)` returns a reusable `Validator` that shares its interner across
+  `validate` calls.
 - No recovery after an unexpected element in the public push API:
   `ValidationOptions::recover_after_unexpected_element` (#76) is offered only through the tree
   path (`validate_with_options`). Internally the recovery lives in the shared core and is
@@ -145,8 +149,9 @@ only the same verdict. An ignored test in `html-conform` checks the same over th
 
 ## How it is tested
 
-- **The official test suite** (`tests/spectest.rs`): all 385 schemas and 580 documents get the verdict
-  the suite gives them.
+- **The official XML test suite** (`tests/spectest.rs`): all 385 schemas and 580 documents get the verdict
+  the suite gives them (100 %).
+- **The official Compact Syntax test suite** (`tests/compacttest.rs`): all 87 of 87 `.rnc` cases pass (100 %).
 - **Long documents** (`tests/large_documents.rs`): a manual of about 108,000 elements and 2.8 MB against
   a schema in several files, with the compact and the XML syntax mixed. It needs every construct that
   was corrected in 0.2.7 to 0.2.10. The test asks for the exact findings: none on the valid document, and

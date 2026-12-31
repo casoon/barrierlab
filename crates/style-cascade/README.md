@@ -1,9 +1,14 @@
 # style-cascade
 
-The CSS cascade without a browser: selector matching with specificity, inheritance, `var()` and
-`@media` over a document (`a11y-dom`) and its stylesheets (`stylesheet-parse`). It produces the
-computed styles that colour contrast rules need, and reports what it cannot know as unknown
-rather than guessing.
+Browser-free CSS cascade and selector matching in safe Rust: `@layer` ordering,
+selector specificity, inheritance, `var()` custom properties, `@media` queries
+and modern colour spaces (`oklch()`, `color-mix()`) over a static document
+([`a11y-dom`](../a11y-dom)) and its parsed stylesheets
+([`stylesheet-parse`](../stylesheet-parse)).
+
+Useful for static HTML/CSS analysis, SSR style inspection and WCAG colour
+contrast checks without booting a headless browser. Properties that depend on
+live layout or scripts are reported as unknown (`None`) rather than guessed.
 
 ```rust
 use style_cascade::{Cascade, Environment};

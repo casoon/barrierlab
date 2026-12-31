@@ -4,21 +4,24 @@ impl TreeBuilder {
     /// The "after body" insertion mode (§13.2.6.4.17).
     pub(super) fn process_token_after_body(
         &mut self,
-        kind: &TokenKind,
+        kind: &mut TokenKind<'_>,
         position: Position,
     ) -> TokenOutcome {
         match kind {
             TokenKind::Character(c) if is_whitespace(*c) => {
                 self.process_token_in_body(kind, position)
             }
+            TokenKind::Text(s) if is_all_whitespace(s) => {
+                self.process_token_in_body(kind, position)
+            }
             TokenKind::Comment(data) => {
-                self.append_comment_to_html_element(data.clone(), position);
+                self.append_comment_to_html_element(std::mem::take(data), position);
                 TokenOutcome::Consumed(None)
             }
             TokenKind::ProcessingInstruction(pi) => {
                 self.append_processing_instruction_to_html_element(
-                    pi.target.clone(),
-                    pi.data.clone(),
+                    std::mem::take(&mut pi.target),
+                    std::mem::take(&mut pi.data),
                     position,
                 );
                 TokenOutcome::Consumed(None)
@@ -56,22 +59,29 @@ impl TreeBuilder {
     /// The "in frameset" insertion mode (§13.2.6.4.18).
     pub(super) fn process_token_in_frameset(
         &mut self,
-        kind: &TokenKind,
+        kind: &mut TokenKind<'_>,
         position: Position,
     ) -> TokenOutcome {
+        if let TokenKind::Text(s) = *kind {
+            for (c, char_pos) in char_positions(s, position) {
+                let mut ch_kind = TokenKind::Character(c);
+                let _ = self.process_token_in_frameset(&mut ch_kind, char_pos);
+            }
+            return TokenOutcome::Consumed(None);
+        }
         match kind {
             TokenKind::Character(c) if is_whitespace(*c) => {
                 self.insert_character(*c, Some(position));
                 TokenOutcome::Consumed(None)
             }
             TokenKind::Comment(data) => {
-                self.insert_comment(data.clone(), Some(position));
+                self.insert_comment(std::mem::take(data), Some(position));
                 TokenOutcome::Consumed(None)
             }
             TokenKind::ProcessingInstruction(pi) => {
                 self.insert_processing_instruction(
-                    pi.target.clone(),
-                    pi.data.clone(),
+                    std::mem::take(&mut pi.target),
+                    std::mem::take(&mut pi.data),
                     Some(position),
                 );
                 TokenOutcome::Consumed(None)
@@ -89,12 +99,8 @@ impl TreeBuilder {
                 TokenOutcome::Consumed(None)
             }
             TokenKind::EndTag(tag) if tag.name == "frameset" => {
-                // "If the current node is the root html element" is
-                // only reachable in the fragment case (this crate never
-                // does fragment parsing, same simplification as "after
-                // body"'s `</html>` handling above).
                 let _ = tag;
-                self.open_elements.pop();
+                self.pop_open_element();
                 let current_is_frameset = self
                     .open_elements
                     .current_node()
@@ -106,7 +112,7 @@ impl TreeBuilder {
             }
             TokenKind::StartTag(tag) if tag.name == "frame" => {
                 self.insert_html_element(tag, Some(position));
-                self.open_elements.pop();
+                self.pop_open_element();
                 self.acknowledge_self_closing_flag();
                 TokenOutcome::Consumed(None)
             }
@@ -134,7 +140,7 @@ impl TreeBuilder {
     /// rejects ("Parse error. Ignore the token." in the frameset family,
     /// "Parse error. Pop the noscript" in "in head noscript"): the kind
     /// depends only on the token's shape.
-    pub(super) fn report_stray_token(&mut self, kind: &TokenKind, position: Position) {
+    pub(super) fn report_stray_token(&mut self, kind: &TokenKind<'_>, position: Position) {
         let error = match kind {
             TokenKind::StartTag(_) => ParseErrorKind::StrayStartTag,
             TokenKind::EndTag(_) => ParseErrorKind::StrayEndTag,
@@ -147,22 +153,29 @@ impl TreeBuilder {
     /// The "after frameset" insertion mode (§13.2.6.4.19).
     pub(super) fn process_token_after_frameset(
         &mut self,
-        kind: &TokenKind,
+        kind: &mut TokenKind<'_>,
         position: Position,
     ) -> TokenOutcome {
+        if let TokenKind::Text(s) = *kind {
+            for (c, char_pos) in char_positions(s, position) {
+                let mut ch_kind = TokenKind::Character(c);
+                let _ = self.process_token_after_frameset(&mut ch_kind, char_pos);
+            }
+            return TokenOutcome::Consumed(None);
+        }
         match kind {
             TokenKind::Character(c) if is_whitespace(*c) => {
                 self.insert_character(*c, Some(position));
                 TokenOutcome::Consumed(None)
             }
             TokenKind::Comment(data) => {
-                self.insert_comment(data.clone(), Some(position));
+                self.insert_comment(std::mem::take(data), Some(position));
                 TokenOutcome::Consumed(None)
             }
             TokenKind::ProcessingInstruction(pi) => {
                 self.insert_processing_instruction(
-                    pi.target.clone(),
-                    pi.data.clone(),
+                    std::mem::take(&mut pi.target),
+                    std::mem::take(&mut pi.data),
                     Some(position),
                 );
                 TokenOutcome::Consumed(None)
@@ -195,24 +208,27 @@ impl TreeBuilder {
     /// The "after after body" insertion mode (§13.2.6.4.20).
     pub(super) fn process_token_after_after_body(
         &mut self,
-        kind: &TokenKind,
+        kind: &mut TokenKind<'_>,
         position: Position,
     ) -> TokenOutcome {
         match kind {
             TokenKind::Comment(data) => {
-                self.append_comment_to_document(data.clone(), position);
+                self.append_comment_to_document(std::mem::take(data), position);
                 TokenOutcome::Consumed(None)
             }
             TokenKind::ProcessingInstruction(pi) => {
                 self.append_processing_instruction_to_document(
-                    pi.target.clone(),
-                    pi.data.clone(),
+                    std::mem::take(&mut pi.target),
+                    std::mem::take(&mut pi.data),
                     position,
                 );
                 TokenOutcome::Consumed(None)
             }
             TokenKind::Doctype(_) => self.process_token_in_body(kind, position),
             TokenKind::Character(c) if is_whitespace(*c) => {
+                self.process_token_in_body(kind, position)
+            }
+            TokenKind::Text(s) if is_all_whitespace(s) => {
                 self.process_token_in_body(kind, position)
             }
             TokenKind::StartTag(tag) if tag.name == "html" => {
@@ -229,22 +245,28 @@ impl TreeBuilder {
         }
     }
 
-    /// The "after after frameset" insertion mode (§13.2.6.4.21) — the
-    /// very last insertion mode this crate implements.
+    /// The "after after frameset" insertion mode (§13.2.6.4.21).
     pub(super) fn process_token_after_after_frameset(
         &mut self,
-        kind: &TokenKind,
+        kind: &mut TokenKind<'_>,
         position: Position,
     ) -> TokenOutcome {
+        if let TokenKind::Text(s) = *kind {
+            for (c, char_pos) in char_positions(s, position) {
+                let mut ch_kind = TokenKind::Character(c);
+                let _ = self.process_token_after_after_frameset(&mut ch_kind, char_pos);
+            }
+            return TokenOutcome::Consumed(None);
+        }
         match kind {
             TokenKind::Comment(data) => {
-                self.append_comment_to_document(data.clone(), position);
+                self.append_comment_to_document(std::mem::take(data), position);
                 TokenOutcome::Consumed(None)
             }
             TokenKind::ProcessingInstruction(pi) => {
                 self.append_processing_instruction_to_document(
-                    pi.target.clone(),
-                    pi.data.clone(),
+                    std::mem::take(&mut pi.target),
+                    std::mem::take(&mut pi.data),
                     position,
                 );
                 TokenOutcome::Consumed(None)

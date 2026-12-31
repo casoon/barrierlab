@@ -152,6 +152,10 @@ impl<'a> RenderArena<'a> {
             .flags
             .get(index)
             .is_some_and(|f| f & FLAG_ERFASST != 0)
+            && index < self.spalten.color.len()
+            && index < self.spalten.background.len()
+            && index < self.spalten.font_size_px.len()
+            && index < self.spalten.font_weight.len()
     }
 }
 
@@ -204,7 +208,8 @@ impl Rendering for RenderArena<'_> {
         Some(ComputedStyle {
             color: farbe(self.spalten.color[index]),
             background_color: farbe(self.spalten.background[index]),
-            font_size_px: Some(self.spalten.font_size_px[index]).filter(|px| *px > 0.0),
+            font_size_px: Some(self.spalten.font_size_px[index])
+                .filter(|px| px.is_finite() && *px > 0.0),
             font_weight: Some(self.spalten.font_weight[index]).filter(|w| *w > 0),
             display: Some(
                 if flags & FLAG_DISPLAY_NONE != 0 {
@@ -241,9 +246,15 @@ impl Rendering for RenderArena<'_> {
 
     /// Nur mit Layout-Spalten, und nur wo der Collector gemessen hat.
     fn bounds<'n>(&'n self, node: Self::N<'n>) -> Option<Rect> {
-        let i = node.id().0 as usize * 4;
+        let i = (node.id().0 as usize).checked_mul(4)?;
         let b = self.layout?.bounds.get(i..i + 4)?;
-        if b[2].is_nan() {
+        if !b[0].is_finite()
+            || !b[1].is_finite()
+            || !b[2].is_finite()
+            || !b[3].is_finite()
+            || b[2] < 0.0
+            || b[3] < 0.0
+        {
             return None;
         }
         Some(Rect {
@@ -261,10 +272,16 @@ impl Rendering for RenderArena<'_> {
         if f & LAYOUT_ERFASST == 0 {
             return None;
         }
+        let order = *spalten.order.get(i)?;
+        let min_width_px = spalten
+            .min_width_px
+            .get(i)
+            .copied()
+            .filter(|w| w.is_finite() && *w >= 0.0);
         Some(Layout {
             flex_reversed: Some(f & LAYOUT_UMGEKEHRT != 0),
-            order: Some(spalten.order[i]),
-            min_width_px: Some(spalten.min_width_px[i]),
+            order: Some(order),
+            min_width_px,
             cursor_pointer: Some(f & LAYOUT_ZEIGER != 0),
             infinite_animation: Some(f & LAYOUT_ENDLOS != 0),
             obscured: Some(f & LAYOUT_VERDECKT != 0),

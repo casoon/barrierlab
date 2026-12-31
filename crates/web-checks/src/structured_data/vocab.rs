@@ -592,15 +592,17 @@ pub fn is_subtype_of(schema_type: &str, ancestor: &str) -> bool {
 
 /// Schlägt den nächstliegenden bekannten schema.org-Typ vor (Levenshtein-Distanz ≤ 4).
 pub fn suggest_type(unknown: &str) -> Option<&'static str> {
-    let target = unknown.to_ascii_lowercase();
     let mut best: Option<(usize, &'static str)> = None;
     for &candidate in LOCAL_BUSINESS_SUBTYPES
         .iter()
         .chain(TYPE_PARENTS.iter().map(|(t, _)| t))
     {
-        let dist = levenshtein(&target, &candidate.to_ascii_lowercase());
-        if dist <= 4 && best.is_none_or(|(d, _)| dist < d) {
+        let limit = best.map_or(4, |(d, _)| d.saturating_sub(1));
+        if let Some(dist) = levenshtein_ascii_ci_bounded(unknown, candidate, limit) {
             best = Some((dist, candidate));
+            if dist == 0 {
+                break;
+            }
         }
     }
     best.map(|(_, name)| name)
@@ -608,12 +610,14 @@ pub fn suggest_type(unknown: &str) -> Option<&'static str> {
 
 /// Schlägt die nächstliegende bekannte schema.org-Property vor (Levenshtein-Distanz ≤ 2).
 pub fn suggest_property(unknown: &str) -> Option<&'static str> {
-    let target = unknown.to_ascii_lowercase();
     let mut best: Option<(usize, &'static str)> = None;
     for &candidate in KNOWN_PROPERTIES {
-        let dist = levenshtein(&target, &candidate.to_ascii_lowercase());
-        if dist <= 2 && best.is_none_or(|(d, _)| dist < d) {
+        let limit = best.map_or(2, |(d, _)| d.saturating_sub(1));
+        if let Some(dist) = levenshtein_ascii_ci_bounded(unknown, candidate, limit) {
             best = Some((dist, candidate));
+            if dist == 0 {
+                break;
+            }
         }
     }
     best.map(|(_, name)| name)
@@ -765,20 +769,48 @@ pub fn extract_entity_summary(node: &Value) -> EntitySummary {
     }
 }
 
-fn levenshtein(a: &str, b: &str) -> usize {
-    let a: Vec<char> = a.chars().collect();
-    let b: Vec<char> = b.chars().collect();
-    let mut prev: Vec<usize> = (0..=b.len()).collect();
-    let mut curr = vec![0; b.len() + 1];
-    for (i, &ca) in a.iter().enumerate() {
-        curr[0] = i + 1;
-        for (j, &cb) in b.iter().enumerate() {
-            let cost = usize::from(ca != cb);
-            curr[j + 1] = (prev[j + 1] + 1).min(curr[j] + 1).min(prev[j] + cost);
-        }
-        std::mem::swap(&mut prev, &mut curr);
+/// Allokationsfreie Levenshtein-Distanz (ASCII case-insensitive) mit Längen- und
+/// Zeilen-Pruning (`<= max_dist`). Alle bekannten schema.org-Kandidaten `b` sind ASCII < 64 Bytes.
+fn levenshtein_ascii_ci_bounded(a: &str, b: &str, max_dist: usize) -> Option<usize> {
+    const MAX_STACK: usize = 64;
+    let bb = b.as_bytes();
+    debug_assert!(b.is_ascii() && bb.len() < MAX_STACK);
+    if bb.len() >= MAX_STACK || a.len() + max_dist < bb.len() {
+        return None;
     }
-    prev[b.len()]
+    if a.is_ascii() && a.len().abs_diff(bb.len()) > max_dist {
+        return None;
+    }
+    let mut prev = [0usize; MAX_STACK];
+    let mut curr = [0usize; MAX_STACK];
+    for (j, slot) in prev[..=bb.len()].iter_mut().enumerate() {
+        *slot = j;
+    }
+    let mut a_chars = 0usize;
+    for (i, ca) in a.chars().enumerate() {
+        a_chars = i + 1;
+        if a_chars > bb.len() + max_dist {
+            return None;
+        }
+        let ca_low = ca.to_ascii_lowercase();
+        curr[0] = a_chars;
+        let mut row_min = curr[0];
+        for (j, &cb) in bb.iter().enumerate() {
+            let cost = usize::from(ca_low != (cb.to_ascii_lowercase() as char));
+            let val = (prev[j + 1] + 1).min(curr[j] + 1).min(prev[j] + cost);
+            curr[j + 1] = val;
+            row_min = row_min.min(val);
+        }
+        if row_min > max_dist {
+            return None;
+        }
+        prev[..=bb.len()].copy_from_slice(&curr[..=bb.len()]);
+    }
+    if a_chars.abs_diff(bb.len()) > max_dist {
+        return None;
+    }
+    let dist = prev[bb.len()];
+    (dist <= max_dist).then_some(dist)
 }
 
 #[cfg(test)]

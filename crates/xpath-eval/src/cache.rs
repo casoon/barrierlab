@@ -38,6 +38,7 @@ pub(crate) struct AttributeIndex {
 pub struct DocumentCache<N> {
     root: OnceCell<N>,
     all: OnceCell<Rc<[N]>>,
+    ids: OnceCell<HashMap<String, usize>>,
     lists: RefCell<HashMap<TestKey, Rc<[N]>>>,
     indexes: RefCell<HashMap<(TestKey, TestKey), Rc<AttributeIndex>>>,
 }
@@ -47,6 +48,7 @@ impl<N> Default for DocumentCache<N> {
         DocumentCache {
             root: OnceCell::new(),
             all: OnceCell::new(),
+            ids: OnceCell::new(),
             lists: RefCell::new(HashMap::new()),
             indexes: RefCell::new(HashMap::new()),
         }
@@ -64,6 +66,32 @@ impl<'a, N: Node<'a>> DocumentCache<N> {
     /// Only a root node identifies a document; anything else is not served.
     fn serves(&self, root: N) -> bool {
         root.kind() == NodeKind::Root && *self.root.get_or_init(|| root) == root
+    }
+
+    /// Looks up the first element in document order carrying an `is_id_attribute()`
+    /// equal to `id`. Returns `None` when `root` is not served by this cache,
+    /// or `Some(found)` when served.
+    pub(crate) fn element_by_id(&self, root: N, id: &str) -> Option<Option<N>> {
+        if !self.serves(root) {
+            return None;
+        }
+        let all = self.all.get_or_init(|| axes::descendant(root).collect());
+        let map = self.ids.get_or_init(|| {
+            let mut map = HashMap::new();
+            for (idx, &n) in all.iter().enumerate() {
+                for a in axes::attribute(n) {
+                    if a.is_id_attribute() {
+                        a.with_string_value(|val| {
+                            if !map.contains_key(val) {
+                                map.insert(val.to_owned(), idx);
+                            }
+                        });
+                    }
+                }
+            }
+            map
+        });
+        Some(map.get(id).map(|&idx| all[idx]))
     }
 
     /// The descendants of `root` that pass `matches`, in document order.

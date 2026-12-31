@@ -38,9 +38,10 @@
 //!   message, against the same context node. Unknown ids are skipped, not
 //!   an error (same accepted simplification as `Phase.active`).
 
+#[cfg(any(not(target_arch = "wasm32"), feature = "xpath2"))]
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 #[cfg(feature = "xpath2")]
 use xpath_eval::{Atomic, Expression, Item, Sequence, VersionedError};
@@ -49,7 +50,7 @@ use xpath_eval::{
     XPathVersion,
 };
 
-use crate::context::Alternative;
+use crate::context::{Alternative, SchemaExprPool};
 use crate::schema::{
     Check, CheckKind, Diagnostic, LetBinding, LetValue, MessagePart, Pattern, Schema,
 };
@@ -276,8 +277,8 @@ fn evaluate_schema<'a, D: Document>(
                 .to_owned(),
         });
     }
-    let exprs = ExprCache::default();
-    let exprs2 = ExprCache2::default();
+    let exprs = ExprCache::new(&schema.compiled_exprs);
+    let exprs2 = ExprCache2::new(&schema.compiled_exprs);
     #[cfg(feature = "xpath2")]
     let globals = RefCell::new(Vec::new());
     let env = Env {
@@ -310,39 +311,20 @@ fn evaluate_schema<'a, D: Document>(
         }
     }
 
-    #[cfg(feature = "xpath2")]
-    if version == XPathVersion::V2 && !schema.functions.is_empty() {
-        let mut global_scope = Scope::new(Some(&schema_scope));
-        for binding in schema
-            .patterns
-            .iter()
-            .filter(|pattern| !pattern.rules.is_empty())
-            .flat_map(|pattern| &pattern.lets)
-        {
-            // A `<let>` that fails here fails again where its pattern runs; a function body
-            // that reads it before then finds it unbound, which is an error, not a value.
-            let mut single = Scope::new(Some(&global_scope));
-            if extend_lets(
-                &mut single,
-                std::slice::from_ref(binding),
-                document.root(),
-                &env,
-            )
-            .is_ok()
-            {
-                let bound = single.bindings.pop().expect("one binding was added");
-                global_scope.bindings.push(bound);
-            }
-        }
-        let mut all = schema_scope.bindings.clone();
-        all.extend(global_scope.bindings);
-        *globals.borrow_mut() = all;
-    }
-
     let mut phase_scope = Scope::new(Some(&schema_scope));
     if let Some(phase) = phase {
         extend_lets(&mut phase_scope, &phase.lets, document.root(), &env)?;
     }
+
+    #[cfg(feature = "xpath2")]
+    let base_globals = if version == XPathVersion::V2 && !schema.functions.is_empty() {
+        let mut base = schema_scope.bindings.clone();
+        base.extend(phase_scope.bindings.clone());
+        *globals.borrow_mut() = base.clone();
+        base
+    } else {
+        Vec::new()
+    };
 
     for pattern in &schema.patterns {
         if let Some(phase) = phase {
@@ -363,6 +345,13 @@ fn evaluate_schema<'a, D: Document>(
 
         let mut pattern_scope = Scope::new(Some(&phase_scope));
         extend_lets(&mut pattern_scope, &pattern.lets, document.root(), &env)?;
+
+        #[cfg(feature = "xpath2")]
+        if version == XPathVersion::V2 && !schema.functions.is_empty() {
+            let mut active_globals = base_globals.clone();
+            active_globals.extend(pattern_scope.bindings.clone());
+            *globals.borrow_mut() = active_globals;
+        }
 
         let matched = match_pattern(pattern, document, &env, &pattern_scope, &mut index)?;
 
@@ -598,7 +587,7 @@ fn match_pattern_v1<'a, N: Node<'a>>(
                 }
             }
         }
-        nodes.sort_by(|a, b| a.document_order(*b));
+        nodes.sort_unstable_by(|a, b| a.document_order(*b));
         nodes.dedup();
 
         nodes.retain(|&node| {
@@ -625,26 +614,24 @@ fn match_pattern_v2<'a, N: Node<'a>>(
     let mut matched = Vec::with_capacity(pattern.rules.len());
     let mut claimed: Vec<N> = Vec::new();
     for rule in &pattern.rules {
-        let trimmed = rule.context.trim();
-        let source = if trimmed.starts_with('/') && !trimmed.contains('|') {
-            trimmed.to_owned()
-        } else {
-            format!("descendant-or-self::node()/({trimmed})")
-        };
-        let expr =
-            xpath_eval::parse_versioned(&source, XPathVersion::V2).map_err(from_versioned)?;
+        let compiled_alts = rule
+            .compiled
+            .alternatives_v2(&rule.context)
+            .map_err(from_versioned)?;
         let mut nodes = Vec::new();
-        for item in xpath_eval::evaluate_versioned(&expr, ctx).map_err(from_versioned)? {
-            match item {
-                Item::Node(node) => nodes.push(node),
-                Item::Atomic(_) => {
-                    return Err(SchematronEvalError::ContextNotNodeSet {
-                        context: rule.context.clone(),
-                    });
+        for expr in compiled_alts.iter() {
+            for item in xpath_eval::evaluate_versioned(expr, ctx).map_err(from_versioned)? {
+                match item {
+                    Item::Node(node) => nodes.push(node),
+                    Item::Atomic(_) => {
+                        return Err(SchematronEvalError::ContextNotNodeSet {
+                            context: rule.context.clone(),
+                        });
+                    }
                 }
             }
         }
-        nodes.sort_by(|a, b| a.document_order(*b));
+        nodes.sort_unstable_by(|a, b| a.document_order(*b));
         nodes.dedup();
         nodes.retain(|&node| {
             claimed
@@ -682,9 +669,9 @@ fn merge_in_document_order<'n, N: Node<'n>>(a: Vec<N>, b: Vec<N>) -> Vec<N> {
 /// bindings, the parsed expressions and the per-document XPath memo.
 struct Env<'e, N> {
     ns_lookup: &'e dyn Fn(&str) -> Option<String>,
-    exprs: &'e ExprCache,
+    exprs: &'e ExprCache<'e>,
     #[cfg_attr(not(feature = "xpath2"), allow(dead_code))]
-    exprs2: &'e ExprCache2,
+    exprs2: &'e ExprCache2<'e>,
     /// The language every expression of this schema is parsed and evaluated in.
     version: XPathVersion,
     cache: &'e DocumentCache<N>,
@@ -694,60 +681,88 @@ struct Env<'e, N> {
     /// The `xsl:function` declarations XPath 2.0 expressions can call.
     #[cfg(feature = "xpath2")]
     functions: &'e [crate::xslt::XsltFunction],
-    /// What a function body sees as global variables: the schema-level and the pattern-level
-    /// `<let>`s (XSLT compiles both to global variables; a body has no other way to reach a
-    /// rule's or a pattern's `<let>`). Filled once per evaluation, before the first rule runs.
+    /// What a function body sees as global variables: the schema-level, phase-level, and active
+    /// pattern-level `<let>`s.
     #[cfg(feature = "xpath2")]
-    globals: &'e RefCell<Vec<(String, Bound<N>)>>,
+    globals: &'e RefCell<Vec<VarEntry<N>>>,
 }
 
-/// Parsed XPath expressions of one evaluation, keyed by the address of the
-/// schema string they come from: every `test`, `<let>` value and
-/// `value-of` is parsed once per document rather than once per context
-/// node (barrierlab#69). Still parsed on first use, so an expression that
-/// is never evaluated cannot fail the run, exactly as before.
-#[derive(Default)]
-struct ExprCache {
-    parsed: RefCell<HashMap<(*const u8, usize), Rc<Expr>>>,
+/// Per-evaluation fast pointer cache backed by the schema-wide [`SchemaExprPool`],
+/// so expressions are parsed at most once across the lifetime of a [`Schema`]
+/// and looked up lock-free by pointer within each evaluation.
+struct ExprCache<'s> {
+    pool: &'s SchemaExprPool,
+    #[cfg(not(target_arch = "wasm32"))]
+    parsed: RefCell<HashMap<(*const u8, usize), Arc<Expr>>>,
 }
 
-impl ExprCache {
-    fn get(&self, raw: &str) -> Result<Rc<Expr>, SchematronEvalError> {
-        let key = (raw.as_ptr(), raw.len());
-        if let Some(expr) = self.parsed.borrow().get(&key) {
-            return Ok(Rc::clone(expr));
+impl<'s> ExprCache<'s> {
+    fn new(pool: &'s SchemaExprPool) -> Self {
+        Self {
+            pool,
+            #[cfg(not(target_arch = "wasm32"))]
+            parsed: RefCell::new(HashMap::new()),
         }
-        let expr = Rc::new(xpath_eval::parse(raw).map_err(SchematronEvalError::Parse)?);
-        self.parsed.borrow_mut().insert(key, Rc::clone(&expr));
-        Ok(expr)
+    }
+
+    fn get(&self, raw: &str) -> Result<Arc<Expr>, SchematronEvalError> {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let key = (raw.as_ptr(), raw.len());
+            if let Some(expr) = self.parsed.borrow().get(&key) {
+                return Ok(Arc::clone(expr));
+            }
+            let expr = self.pool.get_v1(raw).map_err(SchematronEvalError::Parse)?;
+            self.parsed.borrow_mut().insert(key, Arc::clone(&expr));
+            Ok(expr)
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.pool.get_v1(raw).map_err(SchematronEvalError::Parse)
+        }
     }
 }
 
 /// [`ExprCache`] for XPath 2.0 mode.
-#[derive(Default)]
 #[cfg(feature = "xpath2")]
-struct ExprCache2 {
-    parsed: RefCell<HashMap<(*const u8, usize), Rc<Expression>>>,
+struct ExprCache2<'s> {
+    pool: &'s SchemaExprPool,
+    parsed: RefCell<HashMap<(*const u8, usize), Arc<Expression>>>,
 }
 
 /// Without the feature there is no XPath 2.0 expression to cache.
-#[derive(Default)]
 #[cfg(not(feature = "xpath2"))]
-struct ExprCache2 {}
+struct ExprCache2<'s> {
+    _pool: &'s SchemaExprPool,
+}
+
+#[cfg(not(feature = "xpath2"))]
+impl<'s> ExprCache2<'s> {
+    fn new(pool: &'s SchemaExprPool) -> Self {
+        Self { _pool: pool }
+    }
+}
 
 #[cfg(feature = "xpath2")]
-impl ExprCache2 {
-    fn get(&self, raw: &str) -> Result<Rc<Expression>, SchematronEvalError> {
+impl<'s> ExprCache2<'s> {
+    fn new(pool: &'s SchemaExprPool) -> Self {
+        Self {
+            pool,
+            parsed: RefCell::new(HashMap::new()),
+        }
+    }
+
+    fn get(&self, raw: &str) -> Result<Arc<Expression>, SchematronEvalError> {
         self.get_versioned(raw).map_err(from_versioned)
     }
 
-    fn get_versioned(&self, raw: &str) -> Result<Rc<Expression>, VersionedError> {
+    fn get_versioned(&self, raw: &str) -> Result<Arc<Expression>, VersionedError> {
         let key = (raw.as_ptr(), raw.len());
         if let Some(expr) = self.parsed.borrow().get(&key) {
-            return Ok(Rc::clone(expr));
+            return Ok(Arc::clone(expr));
         }
-        let expr = Rc::new(xpath_eval::parse_versioned(raw, XPathVersion::V2)?);
-        self.parsed.borrow_mut().insert(key, Rc::clone(&expr));
+        let expr = self.pool.get_v2(raw)?;
+        self.parsed.borrow_mut().insert(key, Arc::clone(&expr));
         Ok(expr)
     }
 }
@@ -774,12 +789,19 @@ impl<'n, N: Node<'n>> Bound<N> {
     }
 }
 
+#[derive(Clone)]
+struct VarEntry<N> {
+    namespace: Option<String>,
+    local: String,
+    bound: Bound<N>,
+}
+
 /// One level of `<let>` bindings (schema, phase, pattern or rule), looked
 /// up innermost first. Replaces copying every enclosing binding into a
 /// fresh map for each context node (barrierlab#69); a later binding of the
 /// same name still wins over an earlier one.
 struct Scope<'p, N> {
-    bindings: Vec<(String, Bound<N>)>,
+    bindings: Vec<VarEntry<N>>,
     parent: Option<&'p Scope<'p, N>>,
 }
 
@@ -791,11 +813,29 @@ impl<'p, N: Clone> Scope<'p, N> {
         }
     }
 
-    fn get(&self, name: &str) -> Option<Bound<N>> {
+    pub(super) fn push_qualified(
+        &mut self,
+        namespace: Option<String>,
+        local: String,
+        bound: Bound<N>,
+    ) {
+        self.bindings.push(VarEntry {
+            namespace,
+            local,
+            bound,
+        });
+    }
+
+    fn get(&self, namespace: Option<&str>, local: &str) -> Option<Bound<N>> {
         let mut scope = Some(self);
         while let Some(current) = scope {
-            if let Some((_, value)) = current.bindings.iter().rev().find(|(n, _)| n == name) {
-                return Some(value.clone());
+            if let Some(entry) = current
+                .bindings
+                .iter()
+                .rev()
+                .find(|e| e.local == local && e.namespace.as_deref() == namespace)
+            {
+                return Some(entry.bound.clone());
             }
             scope = current.parent;
         }
@@ -887,6 +927,24 @@ fn with_context<'n, N: Node<'n>, T>(
     run_in_context(node, None, vars, env, f)
 }
 
+fn resolve_var_namespace(
+    prefix: Option<&str>,
+    ns_lookup: &dyn Fn(&str) -> Option<String>,
+) -> Result<Option<String>, ()> {
+    let Some(p) = prefix else {
+        return Ok(None);
+    };
+    if let Some(uri) = ns_lookup(p) {
+        return Ok(Some(uri));
+    }
+    match p {
+        "xml" => Ok(Some("http://www.w3.org/XML/1998/namespace".to_owned())),
+        "xs" => Ok(Some("http://www.w3.org/2001/XMLSchema".to_owned())),
+        "fn" => Ok(Some("http://www.w3.org/2005/xpath-functions".to_owned())),
+        _ => Err(()),
+    }
+}
+
 /// [`with_context`], or with `function_depth` the context of an `xsl:function` body at that
 /// call depth: no context item, the globals of `env` visible after `vars`, `env.functions`
 /// callable.
@@ -898,10 +956,8 @@ fn run_in_context<'n, N: Node<'n>, T>(
     f: impl FnOnce(&EvaluationContext<'n, '_, N>) -> T,
 ) -> T {
     let lookup = |name: &QName| {
-        if name.prefix.is_some() {
-            return None;
-        }
-        match vars.get(&name.local) {
+        let ns = resolve_var_namespace(name.prefix.as_deref(), env.ns_lookup).ok()?;
+        match vars.get(ns.as_deref(), &name.local) {
             Some(Bound::V1(value)) => Some(value),
             None => None,
             #[cfg(feature = "xpath2")]
@@ -910,10 +966,8 @@ fn run_in_context<'n, N: Node<'n>, T>(
     };
     #[cfg(feature = "xpath2")]
     let sequence_lookup = |name: &QName| {
-        if name.prefix.is_some() {
-            return None;
-        }
-        match vars.get(&name.local) {
+        let ns = resolve_var_namespace(name.prefix.as_deref(), env.ns_lookup).ok()?;
+        match vars.get(ns.as_deref(), &name.local) {
             Some(Bound::V2(sequence)) => Some(sequence),
             Some(Bound::V1(_)) => None,
             None if function_depth.is_some() => env
@@ -921,8 +975,8 @@ fn run_in_context<'n, N: Node<'n>, T>(
                 .borrow()
                 .iter()
                 .rev()
-                .find(|(global, _)| *global == name.local)
-                .and_then(|(_, bound)| match bound {
+                .find(|e| e.local == name.local && e.namespace.as_deref() == ns.as_deref())
+                .and_then(|e| match &e.bound {
                     Bound::V2(sequence) => Some(sequence.clone()),
                     Bound::V1(_) => None,
                 }),
@@ -983,7 +1037,12 @@ fn extend_lets<'n, N: Node<'n>>(
                 }
             },
         };
-        scope.bindings.push((binding.name.clone(), value));
+        let trimmed_name = binding.name.trim_ascii();
+        let (var_ns, var_local) = match trimmed_name.split_once(':') {
+            Some((prefix, local)) => ((env.ns_lookup)(prefix), local.to_owned()),
+            None => (None, trimmed_name.to_owned()),
+        };
+        scope.push_qualified(var_ns, var_local, value);
     }
     Ok(())
 }
@@ -1061,28 +1120,7 @@ fn render_message<'n, N: Node<'n>>(
                     Some(path) => format!("name({path})"),
                     None => "name()".to_owned(),
                 };
-                let value = match env.version {
-                    XPathVersion::V1 => {
-                        let expr =
-                            xpath_eval::parse(&select).map_err(SchematronEvalError::Parse)?;
-                        Bound::V1(evaluate_parsed(&expr, node, vars, env)?)
-                    }
-                    #[cfg(feature = "xpath2")]
-                    XPathVersion::V2 => {
-                        let expr = xpath_eval::parse_versioned(&select, XPathVersion::V2)
-                            .map_err(from_versioned)?;
-                        Bound::V2(
-                            with_context(node, vars, env, |ctx| {
-                                xpath_eval::evaluate_versioned(&expr, ctx)
-                            })
-                            .map_err(from_versioned)?,
-                        )
-                    }
-                    #[cfg(not(feature = "xpath2"))]
-                    XPathVersion::V2 => {
-                        unreachable!("queryBinding xslt2 is rejected without the feature xpath2")
-                    }
-                };
+                let value = evaluate_xpath(&select, node, vars, env)?;
                 message.push_str(&value.to_text());
             }
         }
@@ -2061,5 +2099,82 @@ mod tests {
 
         let reports = evaluate(&schema, &doc).unwrap();
         assert_eq!(reports[0].diagnostics, Vec::<String>::new());
+    }
+
+    #[test]
+    fn abstract_pattern_substitute_respects_ncname_boundaries_strings_and_simultaneous_params() {
+        let s = schema(
+            r#"<schema xmlns="http://purl.oclc.org/dsdl/schematron">
+                <let name="amount" value="5"/>
+                <pattern abstract="true" id="tpl">
+                    <rule context="item">
+                        <assert test="$a + $amount = 6 and '$a' = '$a'">bad</assert>
+                    </rule>
+                </pattern>
+                <pattern is-a="tpl" id="p1">
+                    <param name="a" value="$b"/>
+                    <param name="b" value="99"/>
+                </pattern>
+                <pattern is-a="tpl" id="p2">
+                    <param name="a" value="1"/>
+                </pattern>
+            </schema>"#,
+        );
+        // In p1, `$a` became `$b` simultaneously (not 99!), and in p2 `$a` became `1` while `$amount` stayed `$amount` and `'$a'` stayed `'$a'`.
+        assert_eq!(
+            s.patterns[0].rules[0].checks[0].test,
+            "$b + $amount = 6 and '$a' = '$a'"
+        );
+        assert_eq!(
+            s.patterns[1].rules[0].checks[0].test,
+            "1 + $amount = 6 and '$a' = '$a'"
+        );
+    }
+
+    #[cfg(feature = "xpath2")]
+    #[test]
+    fn xpath2_union_context_phase_globals_and_prefixed_xslt_params_work() {
+        let doc = doc_with_root_children(&[(None, "alpha"), (None, "beta")]);
+        let s = schema(
+            r#"<schema xmlns="http://purl.oclc.org/dsdl/schematron"
+                       xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+                       queryBinding="xslt2"
+                       defaultPhase="ph1">
+                <ns prefix="u" uri="urn:utils"/>
+                <xsl:function name=" u:check " as="xs:boolean">
+                    <xsl:param name=" u:val " as="xs:integer"/>
+                    <xsl:variable name=" u:sum " select="$u:val + $phase_let"/>
+                    <xsl:sequence select="$u:sum = 42"/>
+                </xsl:function>
+                <phase id="ph1">
+                    <let name="phase_let" value="40"/>
+                    <active pattern="p_active"/>
+                </phase>
+                <pattern id="p_inactive">
+                    <let name="phase_let" value="999"/>
+                    <rule context="alpha">
+                        <assert test="false()">inactive</assert>
+                    </rule>
+                </pattern>
+                <pattern id="p_active">
+                    <rule context="/alpha union beta">
+                        <assert test="u:check(2)">sum must be 42</assert>
+                    </rule>
+                </pattern>
+            </schema>"#,
+        );
+        let trace = crate::evaluate_trace(&s, &doc).unwrap();
+        // `/alpha` does not match (root child is `/alpha`? yes, root child `alpha` AND anywhere `beta` BOTH match!),
+        // and `u:check(2)` sees `$phase_let = 40` (not inactive `999`!), so 0 assertions fail and 2 rules fire!
+        let fired_rules = trace
+            .iter()
+            .filter(|e| matches!(e, Event::FiredRule { .. }))
+            .count();
+        let failed = trace
+            .iter()
+            .filter(|e| matches!(e, Event::Check { .. }))
+            .count();
+        assert_eq!(fired_rules, 2);
+        assert_eq!(failed, 0);
     }
 }

@@ -270,6 +270,7 @@ fn render_actual(tokens: &[Token]) -> Vec<String> {
     for token in tokens {
         match &token.kind {
             TokenKind::Character(c) => text.push(*c),
+            TokenKind::Text(s) => text.push_str(s),
             TokenKind::Eof => {}
             other => {
                 flush(&mut text, &mut out);
@@ -293,7 +294,7 @@ fn render_actual(tokens: &[Token]) -> Vec<String> {
                     TokenKind::ProcessingInstruction(p) => {
                         format!("ProcessingInstruction {:?} {:?}", p.target, p.data)
                     }
-                    TokenKind::Character(_) | TokenKind::Eof => unreachable!(),
+                    TokenKind::Character(_) | TokenKind::Text(_) | TokenKind::Eof => unreachable!(),
                 });
             }
         }

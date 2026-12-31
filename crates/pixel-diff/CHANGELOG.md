@@ -5,6 +5,15 @@ Alle nennenswerten Änderungen an `pixel-diff` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Changed
+
+- **Performance:** `ssim` und `ssim_ignoring` berechnen die 8×8-Luminanzfenster direkt aus den RGBA-Zeilen ohne zwei ganzbildgroße `Vec<f64>`-Puffer (spart bei 4K rund 132,7 MB Heap); `diff` überspringt identische Bilder und Zeilen per Byte-Vergleich, und das Clustering nutzt ein flaches Raster ohne verschachtelte Zeilen-`Vec`s.
+
+### Fixed
+
+- **SSIM mit `ignore_regions`:** `diff` berechnet `DiffResult::ssim` bei gesetzten `ignore_regions` über `ssim_ignoring(a, b, &opts.ignore_regions)`, sodass ausgesparte Bereiche wie Uhren oder Banner den SSIM-Wert nicht verfälschen.
+- **Optionen:** `background_alpha` außerhalb von `0.0..=1.0` (negativ, `> 1.0`, `±inf`) ergibt `PixelError::InvalidBackgroundAlpha`.
+
 ## [0.1.1] - 2026-12-25
 
 ### Added

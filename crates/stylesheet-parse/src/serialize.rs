@@ -276,19 +276,19 @@ fn is_name_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '-' || c == '_' || !c.is_ascii()
 }
 
-/// CSSOM §2.1 „serialize an identifier".
+/// CSSOM §2.1 „serialize an identifier" (zero-alloc over `s.chars()`).
 pub(crate) fn write_ident(out: &mut String, s: &str) {
-    let chars: Vec<char> = s.chars().collect();
-    if chars.len() == 1 && chars[0] == '-' {
+    if s == "-" {
         out.push_str("\\-");
         return;
     }
-    for (i, &c) in chars.iter().enumerate() {
+    let starts_with_dash = s.starts_with('-');
+    for (i, c) in s.chars().enumerate() {
         if c == '\0' {
             out.push('\u{FFFD}');
         } else if matches!(c, '\u{1}'..='\u{1F}' | '\u{7F}')
             || (i == 0 && c.is_ascii_digit())
-            || (i == 1 && c.is_ascii_digit() && chars[0] == '-')
+            || (i == 1 && c.is_ascii_digit() && starts_with_dash)
         {
             write_hex_escape(out, c);
         } else if is_name_char(c) {
@@ -323,11 +323,13 @@ fn write_name(out: &mut String, s: &str) {
 fn write_unit(out: &mut String, unit: &str) {
     let mut chars = unit.chars();
     let first = chars.next();
-    let rest: Vec<char> = chars.clone().take(2).collect();
+    let mut peek = chars.clone();
+    let second = peek.next();
+    let third = peek.next();
     let looks_like_exponent = matches!(first, Some('e' | 'E'))
-        && match rest.as_slice() {
-            [d, ..] if d.is_ascii_digit() => true,
-            ['+' | '-', d, ..] => d.is_ascii_digit(),
+        && match (second, third) {
+            (Some(d), _) if d.is_ascii_digit() => true,
+            (Some('+' | '-'), Some(d)) => d.is_ascii_digit(),
             _ => false,
         };
     if looks_like_exponent {

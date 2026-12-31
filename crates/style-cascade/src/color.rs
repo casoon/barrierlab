@@ -179,11 +179,19 @@ fn komponenten(inner: &str) -> Option<(Vec<&str>, Option<&str>)> {
     }
 }
 
+fn parse_finite_f32(s: &str) -> Option<f32> {
+    s.trim().parse::<f32>().ok().filter(|v| v.is_finite())
+}
+
 fn alpha(a: Option<&str>) -> Option<u8> {
     let Some(a) = a else { return Some(255) };
+    let a = a.trim();
+    if a == "none" {
+        return Some(0);
+    }
     let wert = match a.strip_suffix('%') {
-        Some(p) => p.trim().parse::<f32>().ok()? / 100.0,
-        None => a.trim().parse::<f32>().ok()?,
+        Some(p) => parse_finite_f32(p)? / 100.0,
+        None => parse_finite_f32(a)?,
     };
     Some((wert.clamp(0.0, 1.0) * 255.0).round() as u8)
 }
@@ -191,9 +199,13 @@ fn alpha(a: Option<&str>) -> Option<u8> {
 fn rgb(inner: &str) -> Option<Color> {
     let (k, a) = komponenten(inner)?;
     let kanal = |s: &str| -> Option<u8> {
+        let s = s.trim();
+        if s == "none" {
+            return Some(0);
+        }
         let wert = match s.strip_suffix('%') {
-            Some(p) => p.trim().parse::<f32>().ok()? * 2.55,
-            None => s.trim().parse::<f32>().ok()?,
+            Some(p) => parse_finite_f32(p)? * 2.55,
+            None => parse_finite_f32(s)?,
         };
         Some(wert.clamp(0.0, 255.0).round() as u8)
     };
@@ -207,13 +219,13 @@ fn rgb(inner: &str) -> Option<Color> {
 
 fn hsl(inner: &str) -> Option<Color> {
     let (k, a) = komponenten(inner)?;
-    let h = k[0].trim().trim_end_matches("deg").parse::<f32>().ok()?;
+    let h = winkel(k[0])?;
     let proz = |s: &str| {
-        s.trim()
-            .strip_suffix('%')?
-            .parse::<f32>()
-            .ok()
-            .map(|p| p / 100.0)
+        let s = s.trim();
+        if s == "none" {
+            return Some(0.0);
+        }
+        parse_finite_f32(s.strip_suffix('%')?).map(|p| p / 100.0)
     };
     let (s, l) = (proz(k[1])?.clamp(0.0, 1.0), proz(k[2])?.clamp(0.0, 1.0));
     let h = h.rem_euclid(360.0) / 60.0;
@@ -244,8 +256,8 @@ fn zahl_oder_prozent(s: &str, prozent_von: f32) -> Option<f32> {
         return Some(0.0);
     }
     match s.strip_suffix('%') {
-        Some(p) => Some(p.trim().parse::<f32>().ok()? / 100.0 * prozent_von),
-        None => s.trim().parse().ok(),
+        Some(p) => Some(parse_finite_f32(p)? / 100.0 * prozent_von),
+        None => parse_finite_f32(s),
     }
 }
 
@@ -261,10 +273,10 @@ fn winkel(s: &str) -> Option<f32> {
         ("turn", 360.0),
     ] {
         if let Some(n) = s.strip_suffix(suffix) {
-            return n.trim().parse::<f32>().ok().map(|n| n * faktor);
+            return parse_finite_f32(n).map(|n| n * faktor);
         }
     }
-    s.parse().ok()
+    parse_finite_f32(s)
 }
 
 fn gamma(v: f32) -> f32 {
@@ -562,11 +574,12 @@ fn color_mix(inner: &str, dark: bool) -> Option<Color> {
         _ => return None,
     };
     let zerlege = |s: &str| -> Option<(Color, Option<f32>)> {
+        let valid_pct = |p: &str| prozent(p).filter(|&v| (0.0..=1.0).contains(&v));
         let t = crate::value::tokens(s);
         let (farbe, p) = match t.as_slice() {
             [f] => (*f, None),
-            [f, p] if prozent(p).is_some() => (*f, prozent(p)),
-            [p, f] if prozent(p).is_some() => (*f, prozent(p)),
+            [f, p] if prozent(p).is_some() => (*f, Some(valid_pct(p)?)),
+            [p, f] if prozent(p).is_some() => (*f, Some(valid_pct(p)?)),
             _ => return None,
         };
         Some((parse_color(farbe, dark)?, p))

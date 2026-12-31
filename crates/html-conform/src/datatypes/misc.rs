@@ -208,8 +208,44 @@ fn split_top_level_commas(s: &str) -> Vec<&str> {
 /// a unit; otherwise the trailing alphabetic run is the unit (must be in
 /// [`CSS_LENGTH_UNITS`], case-insensitively) and the remainder must
 /// be a non-negative CSS number.
+fn is_valid_css_number_syntax(s: &str) -> bool {
+    let s = s
+        .strip_prefix('+')
+        .or_else(|| s.strip_prefix('-'))
+        .unwrap_or(s);
+    if s.is_empty() {
+        return false;
+    }
+    let (mantissa, exp_opt) = match s.find(['e', 'E']) {
+        Some(idx) => (&s[..idx], Some(&s[idx + 1..])),
+        None => (s, None),
+    };
+    let mantissa_ok = match mantissa.split_once('.') {
+        Some((int_part, frac_part)) => {
+            !frac_part.is_empty()
+                && int_part.bytes().all(|b| b.is_ascii_digit())
+                && frac_part.bytes().all(|b| b.is_ascii_digit())
+        }
+        None => !mantissa.is_empty() && mantissa.bytes().all(|b| b.is_ascii_digit()),
+    };
+    if !mantissa_ok {
+        return false;
+    }
+    if let Some(exp) = exp_opt {
+        let exp = exp
+            .strip_prefix('+')
+            .or_else(|| exp.strip_prefix('-'))
+            .unwrap_or(exp);
+        if exp.is_empty() || !exp.bytes().all(|b| b.is_ascii_digit()) {
+            return false;
+        }
+    }
+    true
+}
+
 fn check_source_size_length(token: &str) -> Result<(), String> {
-    if let Ok(v) = token.parse::<f64>()
+    if is_valid_css_number_syntax(token)
+        && let Ok(v) = token.parse::<f64>()
         && v == 0.0
     {
         return Ok(());
@@ -221,13 +257,13 @@ fn check_source_size_length(token: &str) -> Result<(), String> {
     if unit.is_empty() {
         return Err(format!("length \"{token}\" is missing a unit"));
     }
-    if number.is_empty() {
-        return Err(format!("length \"{token}\" is missing a numeric part"));
+    if number.is_empty() || !is_valid_css_number_syntax(number) {
+        return Err(format!("\"{number}\" is not a valid CSS number"));
     }
     match number.parse::<f64>() {
-        Ok(v) if v >= 0.0 => {}
-        Ok(_) => return Err(format!("length \"{token}\" must not be negative")),
-        Err(_) => return Err(format!("\"{number}\" is not a valid CSS number")),
+        Ok(v) if v.is_finite() && v >= 0.0 => {}
+        Ok(v) if v < 0.0 => return Err(format!("length \"{token}\" must not be negative")),
+        _ => return Err(format!("\"{number}\" is not a valid CSS number")),
     }
     if !CSS_LENGTH_UNITS
         .iter()
@@ -444,95 +480,108 @@ pub(crate) fn check_source_size_list(value: &str) -> Result<(), String> {
     check_source_size_entries(trimmed)
 }
 
-fn is_descriptor_with_comma(s: &str) -> bool {
-    if let Some(num) = s.strip_suffix('w').or_else(|| s.strip_suffix('W')) {
-        !num.is_empty() && num.chars().all(|c| c.is_ascii_digit())
-    } else if let Some(num) = s.strip_suffix('x').or_else(|| s.strip_suffix('X')) {
-        num.parse::<f64>().is_ok()
-    } else {
-        false
-    }
-}
-
+/// Character-level WHATWG §4.8.4.3.7 `srcset` candidate tokenizer: correctly
+/// handles commas inside candidate URLs (e.g. Cloudinary/Imgix `w_400,c_scale`),
+/// adjacent comma-separated bare URLs (`a.jpg,b.jpg`), and rejects empty
+/// candidates or multiple descriptors on a single candidate (`a.jpg 1x 2x`).
 fn parse_srcset_candidates(value: &str) -> Result<Vec<(&str, Option<&str>)>, String> {
     let trimmed = value.trim_matches(is_html_whitespace);
     if trimmed.is_empty() {
         return Err("srcset attribute value must not be empty".to_string());
     }
-    if trimmed.starts_with(',') || trimmed.ends_with(',') || trimmed.contains(",,") {
+    if trimmed.starts_with(',') || trimmed.ends_with(',') {
         return Err("srcset contains empty candidate string".to_string());
     }
 
     let mut candidates = Vec::new();
-    let raw_tokens: Vec<&str> = trimmed
-        .split(is_html_whitespace)
-        .filter(|s| !s.is_empty())
-        .collect();
+    let mut pos = 0usize;
+    let bytes = trimmed.as_bytes();
 
-    let mut tokens = Vec::new();
-    for t in raw_tokens {
-        if let Some(pos) = t.find(',')
-            && t != ","
-            && !t.starts_with(',')
-            && !t.ends_with(',')
-            && is_descriptor_with_comma(&t[..pos])
-        {
-            tokens.push(&t[..=pos]);
-            tokens.push(&t[pos + 1..]);
-        } else {
-            tokens.push(t);
+    while pos < bytes.len() {
+        while pos < bytes.len() && is_html_whitespace(bytes[pos] as char) {
+            pos += 1;
         }
-    }
-
-    let mut i = 0;
-    while i < tokens.len() {
-        let mut token = tokens[i];
-        i += 1;
-
-        if token == "," {
-            return Err("empty candidate string".to_string());
+        if pos >= bytes.len() {
+            break;
+        }
+        if bytes[pos] == b',' {
+            return Err("srcset contains empty candidate string".to_string());
         }
 
-        let mut comma_after = false;
-        if token.ends_with(',') {
-            token = token.trim_end_matches(',');
-            if token.is_empty() {
-                return Err("empty candidate string".to_string());
+        // Collect URL: sequence of non-HTML-whitespace characters.
+        let url_start = pos;
+        while pos < bytes.len() && !is_html_whitespace(bytes[pos] as char) {
+            pos += 1;
+        }
+        let mut url = &trimmed[url_start..pos];
+
+        // If `url` ends with `,`, that comma terminates a descriptor-less candidate!
+        if let Some(without_comma) = url.strip_suffix(',') {
+            if without_comma.is_empty() || without_comma.ends_with(',') {
+                return Err("srcset contains empty candidate string".to_string());
             }
-            comma_after = true;
+            url = without_comma;
+            candidates.push((url, None));
+            // Must have another candidate after this comma (`trimmed` did not end with `,`).
+            continue;
         }
 
-        let url = token;
-
-        if comma_after || i >= tokens.len() {
+        // Otherwise, skip whitespace and parse optional descriptor(s) up to `,` or EOF.
+        while pos < bytes.len() && is_html_whitespace(bytes[pos] as char) {
+            pos += 1;
+        }
+        if pos >= bytes.len() {
+            candidates.push((url, None));
+            break;
+        }
+        if bytes[pos] == b',' {
+            pos += 1;
+            if trimmed[pos..].trim_matches(is_html_whitespace).is_empty() {
+                return Err("srcset contains empty candidate string".to_string());
+            }
             candidates.push((url, None));
             continue;
         }
 
-        let next_token = tokens[i];
-        if next_token == "," {
-            i += 1;
-            candidates.push((url, None));
-            continue;
+        // Descriptor tokenizer (WHATWG §4.8.4.3.7 state machine with `in parens`).
+        let desc_start = pos;
+        let mut in_parens = false;
+        while pos < bytes.len() {
+            let b = bytes[pos];
+            if !in_parens {
+                if is_html_whitespace(b as char) || b == b',' {
+                    break;
+                }
+                if b == b'(' {
+                    in_parens = true;
+                }
+            } else if b == b')' {
+                in_parens = false;
+            }
+            pos += 1;
         }
+        let desc = &trimmed[desc_start..pos];
 
-        if next_token.starts_with(',') {
-            return Err("empty candidate string".to_string());
+        while pos < bytes.len() && is_html_whitespace(bytes[pos] as char) {
+            pos += 1;
         }
-
-        let mut desc = next_token;
-        i += 1;
-
-        if desc.ends_with(',') {
-            desc = desc.trim_end_matches(',');
-            if desc.is_empty() {
-                return Err("empty candidate string".to_string());
+        if pos < bytes.len() {
+            if bytes[pos] != b',' {
+                return Err(format!(
+                    "srcset candidate `{url}` has more than one descriptor"
+                ));
+            }
+            pos += 1;
+            if trimmed[pos..].trim_matches(is_html_whitespace).is_empty() {
+                return Err("srcset contains empty candidate string".to_string());
             }
         }
-
         candidates.push((url, Some(desc)));
     }
 
+    if candidates.is_empty() {
+        return Err("srcset attribute value must not be empty".to_string());
+    }
     Ok(candidates)
 }
 
@@ -575,15 +624,14 @@ pub(crate) fn check_image_candidate_strings(value: &str) -> Result<(), String> {
             } else if let Some(num_str) = desc.strip_suffix('x') {
                 if num_str.starts_with('+')
                     || num_str.starts_with('-')
-                    || num_str.eq_ignore_ascii_case("nan")
-                    || num_str.eq_ignore_ascii_case("infinity")
+                    || !is_valid_css_number_syntax(num_str)
                 {
                     return Err(format!("invalid pixel density descriptor: `{desc}`"));
                 }
                 let val: f64 = num_str
                     .parse()
                     .map_err(|_| format!("invalid pixel density descriptor: `{desc}`"))?;
-                if val <= 0.0 {
+                if !val.is_finite() || val <= 0.0 {
                     return Err("pixel density descriptor must be greater than zero".to_string());
                 }
                 has_x = true;

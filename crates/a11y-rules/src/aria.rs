@@ -385,7 +385,11 @@ pub(crate) fn required_reference_missing<'n, D: Document>(doc: &'n D, n: D::N<'n
     };
     required
         && n.attr("aria-controls").is_some_and(|v| {
-            !v.trim().is_empty() && v.split_whitespace().all(|id| with_id(doc, n, id).is_none())
+            !v.trim().is_empty()
+                && v.split_whitespace().all(|id| {
+                    !elements(doc)
+                        .any(|el| el.attr("id") == Some(id) && el.tree_scope() == n.tree_scope())
+                })
         })
 }
 
@@ -559,9 +563,10 @@ pub(crate) fn popover<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Findin
     if triggers.peek().is_none() {
         return;
     }
+    let ids = crate::forms::id_index(doc);
     for n in triggers {
         let target = n.attr("popovertarget").unwrap_or("");
-        let (id, text) = match with_id(doc, n, target) {
+        let (id, text) = match ids.get(&scoped_id(n, target)).copied() {
             None => (
                 "popover/target-missing",
                 tr!(
@@ -1048,34 +1053,39 @@ fn role_in_tree<'n, D: Semantics>(doc: &'n D, n: D::N<'n>) -> Effective {
     }
 }
 
-/// Das erste Element mit dieser ID im Bereich von `of`, wie
-/// `getElementById` auf dessen Wurzel.
-fn with_id<'n, D: Document>(doc: &'n D, of: D::N<'n>, id: &str) -> Option<D::N<'n>> {
-    elements(doc).find(|n| n.attr("id") == Some(id) && n.tree_scope() == of.tree_scope())
+/// Wem ein Element per `aria-owns` gehört, plus der ID-Index (nur befüllt, wenn
+/// das Dokument überhaupt `aria-owns` nutzt). Nutzt denselben `HashMap<ScopedId, N>`-Typ
+/// wie `forms::id_index`, sodass im WASM-Build keine zusätzliche HashMap-Monomorphisierung entsteht.
+struct Owner<'n, N> {
+    by_target: std::collections::HashMap<ScopedId<'n>, N>,
+    ids: std::collections::HashMap<ScopedId<'n>, N>,
 }
 
-/// Wem ein Element per `aria-owns` gehört, nach ID. Eine Liste statt einer
-/// HashMap: aria-owns ist selten, und jede HashMap-Ausprägung kostet im
-/// WASM-Build Platz.
-type Owner<'n, N> = Vec<(ScopedId<'n>, N)>;
-
 fn owner<'n, D: Document>(doc: &'n D) -> Owner<'n, D::N<'n>> {
-    let mut m: Owner<'n, D::N<'n>> = Vec::new();
+    let mut by_target = std::collections::HashMap::new();
+    let mut has_owns = false;
     for n in elements(doc) {
         if let Some(v) = n.attr("aria-owns") {
+            has_owns = true;
             for id in v.split_whitespace().map(|id| scoped_id(n, id)) {
-                if !m.iter().any(|(i, _)| *i == id) {
-                    m.push((id, n));
-                }
+                by_target.entry(id).or_insert(n);
             }
         }
     }
-    m
+    let ids = if has_owns {
+        crate::forms::id_index(doc)
+    } else {
+        std::collections::HashMap::new()
+    };
+    Owner { by_target, ids }
 }
 
 fn owner_of<'n, N: Node<'n>>(owner: &Owner<'n, N>, n: N) -> Option<N> {
+    if owner.by_target.is_empty() {
+        return None;
+    }
     let id = scoped_id(n, n.attr("id")?);
-    owner.iter().find(|(i, _)| *i == id).map(|(_, b)| *b)
+    owner.by_target.get(&id).copied()
 }
 
 /// Ob über `n` — durch durchlässige Knoten hindurch — eine der Rollen steht.
@@ -1152,7 +1162,7 @@ fn owns<'n, D: Semantics>(
         b.attr("aria-owns")
             .into_iter()
             .flat_map(str::split_whitespace)
-            .filter_map(move |id| with_id(doc, b, id))
+            .filter_map(move |id| owner.ids.get(&scoped_id(b, id)).copied())
     };
     // (Knoten, sein Besitzer, ob Text darin zählt)
     let mut stack: Vec<(D::N<'n>, D::N<'n>, bool)> = owned_by(n).map(|k| (k, n, true)).collect();

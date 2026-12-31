@@ -1,13 +1,20 @@
 # schematron-engine
 
 A pure-Rust implementation of [ISO Schematron](https://www.iso.org/standard/74240.html)
-— parses a Schematron `.sch` schema (`pattern`/`rule`/`assert`/`report`
-structure) and evaluates it against a document, producing structured
-assertion results (which rules fired, passed, or failed, with their
-messages).
+(ISO/IEC 19757-3) — parses a Schematron `.sch` schema (`pattern`/`rule`/`assert`/`report`,
+phases, `<let>`, abstract patterns, diagnostics, SVRL output, and `queryBinding="xslt2"`
+with `xsl:function`) and evaluates it against any document without a JVM or XSLT stylesheet
+pipeline.
+
+Built both for HTML conformance rules and for **European e-invoicing validation
+(EN 16931, Peppol BIS Billing 3.0, XRechnung 3.0 UBL & CII)** in pure safe Rust.
+Parsed XPath 1.0/2.0 expressions and rule contexts are cached lazily on `Schema`,
+so validating batches of invoices or documents reuses the compiled expression pool
+across `evaluate` calls.
 
 Generic and standalone — not tied to HTML, XML parsing, or any specific
-document type. Callers provide their own parsed document via a trait; XPath
+document type. Callers provide their own parsed document via a trait (or use
+[`xml-adapters`](../xml-adapters) over `roxmltree`); XPath
 `test="..."` expressions are evaluated using
 [`xpath-eval`](https://github.com/casoon/barrierlab/tree/main/crates/xpath-eval), a separate crate, so
 that XPath evaluation stays independently reusable outside of Schematron.

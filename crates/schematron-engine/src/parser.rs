@@ -434,10 +434,15 @@ pub fn parse(xml: &str) -> Result<Schema, ParseError> {
                     && child.tag_name().namespace() == Some(XSLT_NAMESPACE)
                     && child.tag_name().name() == "function"
             })
-            .filter_map(|function| function.attribute("name").map(str::to_owned))
+            .filter_map(|function| {
+                function
+                    .attribute("name")
+                    .map(|n| n.trim_ascii().to_owned())
+            })
             .collect(),
         #[cfg(feature = "xpath2")]
         functions,
+        compiled_exprs: crate::context::SchemaExprPool::default(),
     })
 }
 
@@ -715,10 +720,102 @@ fn parse_param(node: Node<'_, '_>) -> Result<(String, String), ParseError> {
 /// result) — the same semantics as the ISO reference implementation's
 /// abstract-pattern parameter substitution. A no-op for `params: &[]`, so this is exactly Stage
 /// 1's behavior for schemas without abstract patterns.
+/// Replaces `$name` tokens simultaneously outside XPath string literals and
+/// `(: ... :)` XPath 2.0 comments, respecting full XML `NCName` boundaries so
+/// `$a` never corrupts `$amount` or `$a:b`, and avoiding cascading expansion
+/// when one parameter's value mentions `$other`.
 fn substitute(text: &str, params: &[(String, String)]) -> String {
-    params.iter().fold(text.to_owned(), |acc, (name, value)| {
-        acc.replace(&format!("${name}"), value)
-    })
+    if params.is_empty() || !text.contains('$') {
+        return text.to_owned();
+    }
+    let is_name_start = |c: char| c.is_alphabetic() || c == '_';
+    let is_name_cont = |c: char| c.is_alphanumeric() || matches!(c, '_' | '-' | '.');
+
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0usize;
+    let bytes = text.as_bytes();
+    let mut comment_depth = 0usize;
+
+    while i < bytes.len() {
+        if comment_depth > 0 {
+            if bytes[i..].starts_with(b"(:") {
+                comment_depth += 1;
+                out.push_str("(:");
+                i += 2;
+            } else if bytes[i..].starts_with(b":)") {
+                comment_depth -= 1;
+                out.push_str(":)");
+                i += 2;
+            } else {
+                let c = text[i..].chars().next().unwrap();
+                out.push(c);
+                i += c.len_utf8();
+            }
+            continue;
+        }
+        if bytes[i..].starts_with(b"(:") {
+            comment_depth += 1;
+            out.push_str("(:");
+            i += 2;
+            continue;
+        }
+        match bytes[i] {
+            b'\'' | b'"' => {
+                let quote = bytes[i] as char;
+                out.push(quote);
+                i += 1;
+                while i < bytes.len() {
+                    let c = text[i..].chars().next().unwrap();
+                    out.push(c);
+                    i += c.len_utf8();
+                    if c == quote {
+                        if text[i..].starts_with(quote) {
+                            out.push(quote);
+                            i += 1;
+                        } else {
+                            break;
+                        }
+                    }
+                }
+            }
+            b'$' => {
+                let name_start = i + 1;
+                let mut end = name_start;
+                let mut chars = text[name_start..].chars();
+                if let Some(first) = chars.next()
+                    && is_name_start(first)
+                {
+                    end += first.len_utf8();
+                    for c in chars {
+                        if !is_name_cont(c) {
+                            break;
+                        }
+                        end += c.len_utf8();
+                    }
+                    // Do not match the prefix of a QName variable `$prefix:local`!
+                    let followed_by_qname_colon = text[end..].starts_with(':')
+                        && !text[end..].starts_with("::")
+                        && text[end + 1..].chars().next().is_some_and(is_name_start);
+                    if !followed_by_qname_colon {
+                        let var_name = &text[name_start..end];
+                        if let Some((_, val)) = params.iter().rev().find(|(n, _)| n == var_name) {
+                            out.push_str(val);
+                            i = end;
+                            continue;
+                        }
+                    }
+                }
+                out.push('$');
+                i += 1;
+            }
+            _ => {
+                let c = text[i..].chars().next().unwrap();
+                out.push(c);
+                i += c.len_utf8();
+            }
+        }
+    }
+    out
 }
 
 /// Builds a `Pattern` from `node`'s `rule` children. `node` is the

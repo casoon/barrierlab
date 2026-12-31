@@ -173,7 +173,7 @@ pub fn evaluate_boolean_versioned<'ctx, 'hook, N: Node<'ctx>>(
 ) -> Result<bool, VersionedError> {
     match &expression.0 {
         Inner::V1(expr) => crate::eval::evaluate_boolean(expr, ctx).map_err(VersionedError::Eval),
-        Inner::V2(expr) => eval::effective_boolean_value(&eval::evaluate(expr, ctx)?),
+        Inner::V2(expr) => eval::evaluate_boolean(expr, ctx),
     }
 }
 

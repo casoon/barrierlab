@@ -40,6 +40,8 @@ pub struct XsltFunction {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Param {
     pub name: String,
+    pub namespace: Option<String>,
+    pub local: String,
     pub declared: Option<SequenceType>,
 }
 
@@ -72,6 +74,8 @@ pub(crate) enum Occurrence {
 pub(crate) enum Instruction {
     Variable {
         name: String,
+        namespace: Option<String>,
+        local: String,
         declared: Option<SequenceType>,
         value: VariableValue,
     },
@@ -124,8 +128,27 @@ fn resolve_prefix(node: Node, ns: &[NamespaceBinding], prefix: &str) -> Option<S
         .or_else(|| node.lookup_namespace_uri(Some(prefix)).map(str::to_owned))
 }
 
+fn split_var_qname(
+    scope: Node,
+    ns: &[NamespaceBinding],
+    raw_name: &str,
+    note: &mut impl FnMut(String),
+) -> (String, Option<String>, String) {
+    let trimmed = raw_name.trim_ascii();
+    match trimmed.split_once(':') {
+        Some((prefix, local)) => {
+            let resolved = resolve_prefix(scope, ns, prefix);
+            if resolved.is_none() {
+                note(format!("the prefix of ${trimmed} is not bound"));
+            }
+            (trimmed.to_owned(), resolved, local.to_owned())
+        }
+        None => (trimmed.to_owned(), None, trimmed.to_owned()),
+    }
+}
+
 fn parse_function(function: Node, ns: &[NamespaceBinding]) -> Option<XsltFunction> {
-    let name = function.attribute("name")?;
+    let name = function.attribute("name")?.trim_ascii();
     let (prefix, local) = match name.split_once(':') {
         Some((prefix, local)) => (Some(prefix), local),
         None => (None, name),
@@ -153,17 +176,21 @@ fn parse_function(function: Node, ns: &[NamespaceBinding]) -> Option<XsltFunctio
             if !body_nodes.is_empty() {
                 note("an xsl:param after another instruction".to_owned());
             }
-            let Some(param_name) = child.attribute("name") else {
+            let Some(raw_param_name) = child.attribute("name") else {
                 note("an xsl:param without @name".to_owned());
                 continue;
             };
+            let (param_name, param_ns, param_local) =
+                split_var_qname(child, ns, raw_param_name, &mut note);
             if child.attribute("select").is_some() || child.has_children() {
                 note(format!(
                     "a default value for the parameter {param_name} (XSLT 2.0 has none for functions)"
                 ));
             }
             params.push(Param {
-                name: param_name.to_owned(),
+                name: param_name,
+                namespace: param_ns,
+                local: param_local,
                 declared: child
                     .attribute("as")
                     .map(|source| parse_type(function, ns, source)),
@@ -265,10 +292,11 @@ fn parse_instructions(
         let children: Vec<Node> = node.children().collect();
         match node.tag_name().name() {
             "variable" => {
-                let Some(name) = node.attribute("name") else {
+                let Some(raw_name) = node.attribute("name") else {
                     note("an xsl:variable without @name".to_owned());
                     continue;
                 };
+                let (name, var_ns, var_local) = split_var_qname(node, ns, raw_name, note);
                 let declared = node
                     .attribute("as")
                     .map(|source| parse_type(scope, ns, source));
@@ -302,7 +330,9 @@ fn parse_instructions(
                     }
                 };
                 out.push(Instruction::Variable {
-                    name: name.to_owned(),
+                    name,
+                    namespace: var_ns,
+                    local: var_local,
                     declared,
                     value,
                 });

@@ -1,8 +1,8 @@
 // Every published package on the start page, grouped by purpose, in both languages.
 //
-// Sentences follow the first paragraph of `docs/packages/<name>.md`; registries are the ones
-// the package is actually on (crates.io: every crate without `publish = false`; npm: the five
-// packages under `packages/`), checked 2026-12-27.
+// Sentences state technical scope and concrete use case without marketing superlatives;
+// registries are the ones each package is actually published to (crates.io: 25 crates;
+// npm: the packages under `packages/`).
 
 import { url } from '@casoon/pages-theme/url';
 
@@ -15,7 +15,7 @@ interface Pkg {
   /** npm name without the `@casoon/` scope. */
   npm?: string;
   purpose: Text;
-  use?: Text;
+  use: Text;
 }
 
 interface Group {
@@ -28,304 +28,317 @@ interface Group {
 const groups: Group[] = [
   {
     id: 'accessibility',
-    title: { en: 'Accessibility', de: 'Barrierefreiheit' },
+    title: { en: 'Accessibility (WCAG 2.2)', de: 'Barrierefreiheit (WCAG 2.2)' },
     body: {
-      en: 'The WCAG 2.2 rules and the ways to run them: on page source, in the open page, as a perception snapshot.',
-      de: 'Die WCAG-2.2-Regeln und die Wege, sie auszuführen: auf dem Quelltext, in der offenen Seite, als Wahrnehmungs-Snapshot.',
+      en: 'Rule evaluation over static HTML + CSS, live browser DOMs, or accessibility-tree snapshots.',
+      de: 'Regelauswertung auf statischem HTML + CSS, im laufenden Browser-DOM oder über Accessibility-Tree-Snapshots.',
     },
     packages: [
       {
         name: 'a11y-static',
         crate: true,
         purpose: {
-          en: 'HTML and the stylesheets your tool fetched in, one report out. Parsing, names, cascade and every rule tier wired up.',
-          de: 'HTML und die Stylesheets, die Ihr Werkzeug geholt hat, hinein, ein Bericht heraus. Parser, Namen, Kaskade und alle Regelstufen sind verdrahtet.',
+          en: 'Takes HTML text and fetched stylesheets, wires up HTML5 parsing, accessible names and the CSS cascade, and returns one `a11y-report`.',
+          de: 'Nimmt HTML-Text und geladene Stylesheets entgegen, verbindet HTML5-Parser, Namensberechnung und CSS-Kaskade und liefert einen `a11y-report`.',
         },
-        use: { en: 'a page audit without a browser', de: 'Seitenprüfung ohne Browser' },
+        use: { en: 'static site builds and CI gates without a browser', de: 'Static-Site-Builds und CI-Prüfungen ohne Browser' },
       },
       {
         name: 'a11y-rules',
         crate: true,
         purpose: {
-          en: 'The rule set itself, generic over the document model: one implementation for build time, CI and the live page.',
-          de: 'Das Regelwerk selbst, generisch über das Dokumentmodell: eine Implementierung für Build, CI und laufende Seite.',
+          en: '188 WCAG 2.2 rule IDs implemented generically over `a11y-dom`, with English and optional German finding texts.',
+          de: '188 WCAG-2.2-Regel-IDs, generisch über `a11y-dom` implementiert, mit englischen und optional deutschen Befundtexten.',
         },
-        use: { en: 'your own document source', de: 'eigene Dokumentquelle' },
+        use: { en: 'embedding the rule engine into custom DOM or AX hosts', de: 'Einbettung der Regel-Engine in eigene DOM- oder AX-Hosts' },
       },
       {
         name: 'a11y-wasm',
         crate: true,
         npm: 'a11y-wasm',
         purpose: {
-          en: 'The same rules as WebAssembly, run inside the opened page.',
-          de: 'Dieselben Regeln als WebAssembly, ausgeführt in der geöffneten Seite.',
+          en: 'WebAssembly build and columnar arena adapter for `a11y-rules` (~203 KiB gzip).',
+          de: 'WebAssembly-Paket und spaltenbasierter Arena-Adapter für `a11y-rules` (~203 KiB gzip).',
         },
-        use: { en: 'extensions, overlays, Workers', de: 'Erweiterungen, Overlays, Workers' },
+        use: { en: 'browser extensions, dev overlays and Edge Workers', de: 'Browser-Erweiterungen, Dev-Overlays und Edge Workers' },
       },
       {
         name: 'a11y-browser',
         npm: 'a11y-browser',
         purpose: {
-          en: 'TypeScript collector for a11y-wasm: reads the live DOM without changing it, runs the rules, returns the report.',
-          de: 'TypeScript-Sammler für a11y-wasm: liest das laufende DOM, ohne es zu ändern, führt die Regeln aus, gibt den Bericht zurück.',
+          en: 'TypeScript collector for `@casoon/a11y-wasm`: reads the live DOM read-only, runs the rules and returns the report.',
+          de: 'TypeScript-Sammler für `@casoon/a11y-wasm`: liest das Live-DOM rückwirkungsfrei aus, führt die Regeln aus und gibt den Bericht zurück.',
         },
-        use: { en: 'auditing the page you are on', de: 'Prüfung der aktuellen Seite' },
+        use: { en: 'in-page checks during interactive development or E2E tests', de: 'Prüfung der geöffneten Seite in Entwicklung oder E2E-Tests' },
       },
       {
         name: 'a11y-perception',
         crate: true,
         purpose: {
-          en: 'What a page announces: a snapshot, its reading order and the difference between two snapshots.',
-          de: 'Was eine Seite ansagt: ein Snapshot, seine Lesereihenfolge und der Unterschied zwischen zwei Snapshots.',
+          en: 'Builds an accessibility tree from browser data, projects linear reading order and diffs two snapshots.',
+          de: 'Baut aus Browserdaten einen Accessibility-Tree auf, projiziert die Lesereihenfolge und vergleicht zwei Snapshots.',
         },
-        use: { en: 'regressions in what screen readers hear', de: 'Regressionen in der Screenreader-Ausgabe' },
+        use: { en: 'regression tests for screen-reader output and reading order', de: 'Regressionstests für Screenreader-Ausgabe und Lesereihenfolge' },
       },
     ],
   },
   {
     id: 'model',
-    title: { en: 'Findings and model', de: 'Befunde und Modell' },
+    title: { en: 'Findings, DOM trait and names', de: 'Befundmodell, DOM-Trait und Namen' },
     body: {
-      en: 'What every check builds on: the document abstraction, accessible names and one finding format.',
-      de: 'Worauf jede Prüfung aufbaut: die Dokument-Abstraktion, zugängliche Namen und ein Befundformat.',
+      en: 'Shared foundations used across checks, also usable independently in third-party audit tools.',
+      de: 'Gemeinsame Bausteine aller Prüfungen, auch einzeln in eigenen Analysewerkzeugen einsetzbar.',
     },
     packages: [
       {
         name: 'a11y-report',
         crate: true,
         purpose: {
-          en: 'The finding model all tools share: four outcome states, severity, WCAG mapping, a stable JSON contract.',
-          de: 'Das Befundmodell aller Werkzeuge: vier Ergebniszustände, Schweregrad, WCAG-Zuordnung, ein stabiler JSON-Vertrag.',
+          en: 'Report format with four explicit outcomes (`pass`, `fail`, `not_run`, `untested`), WCAG 2.2 mapping, JSON and optional SARIF 2.1.0.',
+          de: 'Berichtsformat mit vier expliziten Zuständen (`pass`, `fail`, `not_run`, `untested`), WCAG-2.2-Zuordnung, JSON und optionalem SARIF 2.1.0.',
         },
-        use: { en: 'merging reports of different tools', de: 'Berichte verschiedener Werkzeuge zusammenführen' },
+        use: { en: 'unifying findings from multiple checkers and GitHub Code Scanning', de: 'Zusammenführen mehrerer Prüfwerkzeuge und SARIF-Code-Scanning' },
       },
       {
         name: 'a11y-dom',
         crate: true,
         purpose: {
-          en: 'A DOM-shaped tree as a trait, with capability tiers, so one rule runs over parsed HTML, an AX tree or the live page.',
-          de: 'Ein DOM-artiger Baum als Trait, mit Fähigkeitsstufen, damit eine Regel über geparstes HTML, einen AX-Baum oder die laufende Seite läuft.',
+          en: 'DOM-shaped tree trait with opt-in capability tiers for semantics, computed styles, layout geometry and focus.',
+          de: 'DOM-artiges Baum-Trait mit optionalen Fähigkeitsstufen für Semantik, berechnete Stile, Layout-Geometrie und Fokus.',
         },
+        use: { en: 'sharing rules across HTML parsers and live browsers', de: 'gemeinsame Regeln über HTML-Parser und echte Browser hinweg' },
       },
       {
         name: 'accname',
         crate: true,
         purpose: {
-          en: 'Accessible name and description per accname 1.2 and HTML-AAM, checked differentially against Chrome.',
-          de: 'Zugänglicher Name und Beschreibung nach accname 1.2 und HTML-AAM, differentiell gegen Chrome geprüft.',
+          en: 'WAI-ARIA 1.2 and HTML-AAM Accessible Name and Description computation, tested against WPT `accname` and Chrome.',
+          de: 'Berechnung zugänglicher Namen und Beschreibungen nach WAI-ARIA 1.2 und HTML-AAM, geprüft gegen WPT `accname` und Chrome.',
         },
-        use: { en: 'anything that needs a name', de: 'alles, was einen Namen braucht' },
+        use: { en: 'computing accessible labels in linters, test runners or UI tools', de: 'Namensberechnung in Lintern, Test-Runnern oder UI-Werkzeugen' },
       },
       {
         name: 'audit-score',
         crate: true,
         purpose: {
-          en: 'Opt-in score and coverage over a report, never merged into one figure, with a breakdown and a CI gate.',
-          de: 'Optionale Punktzahl und Abdeckung über einem Bericht, nie zu einer Zahl verrechnet, mit Aufschlüsselung und CI-Schwelle.',
+          en: 'Profile-based score and rule-coverage calculation over `a11y-report`, keeping score and coverage strictly separate.',
+          de: 'Profilbasierte Berechnung von Punktzahl und Regelabdeckung über `a11y-report`, ohne beide zu einer Zahl zu vermischen.',
         },
-        use: { en: 'a single number for a dashboard or CI', de: 'eine Kennzahl für Dashboard oder CI' },
+        use: { en: 'CI quality thresholds and monitoring dashboards', de: 'CI-Schwellenwerte und Monitoring-Dashboards' },
       },
     ],
   },
   {
     id: 'html',
-    title: { en: 'HTML conformance', de: 'HTML-Konformität' },
+    title: { en: 'HTML5 parsing and conformance', de: 'HTML5-Parser und Konformität' },
     body: {
-      en: 'Validation against the HTML standard, measured file by file against the Nu Html Checker.',
-      de: 'Validierung gegen den HTML-Standard, Datei für Datei am Nu Html Checker gemessen.',
+      en: 'Dependency-free WHATWG parsing and offline HTML5 specification checking without a Java runtime.',
+      de: 'Abhängigkeitsfreies WHATWG-Parsing und Offline-Prüfung gegen den HTML5-Standard ohne Java-Laufzeit.',
     },
     packages: [
       {
         name: 'html-conform',
         crate: true,
         purpose: {
-          en: 'HTML5 conformance checking as a Rust dependency, without a JVM: parse errors, content models, attributes, ARIA in HTML.',
-          de: 'HTML5-Konformitätsprüfung als Rust-Abhängigkeit, ohne JVM: Parse-Fehler, Inhaltsmodelle, Attribute, ARIA in HTML.',
+          en: 'Checks HTML5 documents offline: parse errors, RELAX NG content models (HTML5 + SVG 1.1 + MathML 3), 50 attribute datatypes, ARIA/Schematron rules and 2D table grids.',
+          de: 'Prüft HTML5-Dokumente offline: Parse-Fehler, RELAX-NG-Inhaltsmodelle (HTML5 + SVG 1.1 + MathML 3), 50 Attribut-Datentypen, ARIA-/Schematron-Regeln und 2D-Tabellengitter.',
         },
-        use: { en: 'validation offline or in CI', de: 'Validierung offline oder in der CI' },
+        use: { en: 'HTML validation in Rust services, static site builds and CLIs', de: 'HTML-Validierung in Rust-Diensten, Static-Site-Builds und CLIs' },
       },
       {
         name: 'html-conform-wasm',
         crate: true,
         npm: 'html-conform-wasm',
         purpose: {
-          en: '`check(html)` in the browser, findings in the shared model.',
-          de: '`check(html)` im Browser, Befunde im gemeinsamen Modell.',
+          en: 'WebAssembly build of `html-conform` (~781 KiB gzip including the precompiled HTML5 + SVG + MathML schema).',
+          de: 'WebAssembly-Paket von `html-conform` (~781 KiB gzip inklusive vorkompiliertem HTML5- + SVG- + MathML-Schema).',
         },
+        use: { en: 'offline HTML5 validation in browser editors, extensions and Workers', de: 'Offline-HTML5-Validierung in Browser-Editoren, Erweiterungen und Workern' },
       },
       {
         name: 'html5-parser',
         crate: true,
         purpose: {
-          en: 'WHATWG tokenizer and tree construction with a source position per node and every named parse error.',
-          de: 'WHATWG-Tokenizer und Baumaufbau mit Quellposition je Knoten und jedem benannten Parse-Fehler.',
+          en: 'Dependency-free WHATWG HTML5 tokenizer and tree builder in safe Rust, preserving source spans and typed parse errors (1,726 / 1,726 html5lib tree tests).',
+          de: 'Abhängigkeitsfreier WHATWG-HTML5-Tokenizer und Tree-Builder in Safe Rust mit Quellpositionen und typisierten Parse-Fehlern (1.726 / 1.726 html5lib-Baumtests).',
         },
-        use: { en: 'a spec-exact HTML tree', de: 'ein spezifikationsgenauer HTML-Baum' },
+        use: { en: 'HTML linters, sanitizers, template analyzers and custom DOM tools', de: 'HTML-Linter, Template-Analysen und eigene DOM-Werkzeuge' },
       },
     ],
   },
   {
-    id: 'visual',
-    title: { en: 'Visual checks', de: 'Visuelle Prüfungen' },
+    id: 'xml',
+    title: { en: 'XML, RELAX NG, Schematron and e-invoicing', de: 'XML, RELAX NG, Schematron und E-Rechnungen' },
     body: {
-      en: 'What only shows on screen, from a screenshot and the layout boxes.',
-      de: 'Was erst auf dem Bildschirm sichtbar wird, aus einem Screenshot und den Layout-Boxen.',
+      en: 'Standalone XML schema and rule engines in safe Rust, without a JVM, XSLT processor or `libxml2`.',
+      de: 'Eigenständige XML-Schema- und Regel-Engines in Safe Rust – ohne JVM, XSLT-Prozessor oder `libxml2`.',
     },
     packages: [
       {
-        name: 'visual-audit',
+        name: 'relax-ng',
         crate: true,
         purpose: {
-          en: 'Overlap, overflow, clipping, fixed layers, blank viewports and a baseline diff policy, as findings.',
-          de: 'Überlappung, Überlauf, Abschneiden, fixierte Ebenen, leere Viewports und eine Baseline-Diff-Regel, als Befunde.',
+          en: 'Compiles `.rnc` and `.rng` schemas (optional `.rngc` binary format) and validates trees or event streams with bounded memory (`< 0.1 MiB` heap on 1M streamed elements).',
+          de: 'Übersetzt `.rnc`- und `.rng`-Schemas (optionales `.rngc`-Binärformat) und validiert Bäume oder Event-Streams mit begrenztem Speicher (`< 0,1 MiB` Heap bei 1 Mio. Elementen).',
         },
+        use: { en: 'streaming XML validation, DocBook/TEI/JATS and custom XML grammars', de: 'Streaming-XML-Validierung, DocBook/TEI/JATS und eigene XML-Grammatiken' },
       },
       {
-        name: 'visual-wasm',
-        crate: true,
-        npm: 'visual-wasm',
-        purpose: {
-          en: 'The visual suite as WebAssembly on raw canvas RGBA.',
-          de: 'Die visuelle Suite als WebAssembly auf rohem Canvas-RGBA.',
-        },
-        use: { en: 'visual checks in the page or a Worker', de: 'visuelle Prüfung in der Seite oder im Worker' },
-      },
-      {
-        name: 'pixel-diff',
+        name: 'schematron-engine',
         crate: true,
         purpose: {
-          en: 'Perceptual comparison of two screenshots: YIQ, anti-aliasing detection, SSIM, ignore masks, change clusters.',
-          de: 'Wahrnehmungsnaher Vergleich zweier Screenshots: YIQ, Kantenglättungs-Erkennung, SSIM, Ignoriermasken, Änderungs-Cluster.',
+          en: 'Evaluates ISO Schematron (`.sch`) with XPath 1.0/2.0, `xsl:function`, cached expression pools and SVRL output.',
+          de: 'Wertet ISO Schematron (`.sch`) mit XPath 1.0/2.0, `xsl:function`, gecachtem Expression-Pool und SVRL-Ausgabe direkt aus.',
         },
-        use: { en: 'screenshot regression tests', de: 'Screenshot-Regressionstests' },
+        use: { en: 'EN 16931, Peppol BIS 3.0 and XRechnung 3.0 e-invoice validation', de: 'E-Rechnungsprüfung nach EN 16931, Peppol BIS 3.0 und XRechnung 3.0' },
       },
       {
-        name: 'visual-evidence',
+        name: 'xpath-eval',
         crate: true,
         purpose: {
-          en: 'Crops, highlight overlays and byte-stable manifests from a screenshot and finding coordinates.',
-          de: 'Ausschnitte, Markierungs-Overlays und bytestabile Manifeste aus Screenshot und Befundkoordinaten.',
+          en: 'XPath 1.0 and XPath 2.0 subset evaluator over generic document traits, with exact 38-digit `xs:decimal` arithmetic and linear-time Pike-VM regexes.',
+          de: 'XPath-1.0- und XPath-2.0-Subset-Auswerter über generische Dokument-Traits mit exakter 38-stelliger `xs:decimal`-Arithmetik und linearer Pike-VM-Regex-Engine.',
         },
-        use: { en: 'images for a report', de: 'Belegbilder für einen Bericht' },
+        use: { en: 'querying XML or custom ASTs without C bindings', de: 'Abfragen auf XML- oder eigenen AST-Bäumen ohne C-Bindings' },
       },
-    ],
-  },
-  {
-    id: 'web',
-    title: { en: 'SEO and web', de: 'SEO und Web' },
-    body: {
-      en: 'Checks beside accessibility that auditmysite and astro-post-audit share.',
-      de: 'Prüfungen neben der Barrierefreiheit, die auditmysite und astro-post-audit teilen.',
-    },
-    packages: [
       {
-        name: 'web-checks',
+        name: 'xml-adapters',
         crate: true,
         purpose: {
-          en: 'robots.txt and AI crawler policy, sitemaps, meta lengths, Open Graph and Twitter Cards, structured data, hreflang.',
-          de: 'robots.txt und KI-Crawler, Sitemaps, Meta-Längen, Open Graph und Twitter Cards, strukturierte Daten, hreflang.',
+          en: 'Connects `roxmltree` documents directly to `relax-ng`, `xpath-eval` and `schematron-engine` with byte-offset positions.',
+          de: 'Verbindet `roxmltree`-Dokumente samt Quellpositionen direkt mit `relax-ng`, `xpath-eval` und `schematron-engine`.',
         },
-      },
-      {
-        name: 'structured-data-wasm',
-        npm: 'structured-data-wasm',
-        purpose: {
-          en: 'The JSON-LD profiles of web-checks as WebAssembly: issues per block and types a kind of site usually has.',
-          de: 'Die JSON-LD-Profile von web-checks als WebAssembly: Probleme je Block und Typen, die eine Art von Website üblicherweise hat.',
-        },
-      },
-      {
-        name: 'csp-parse',
-        crate: true,
-        purpose: {
-          en: 'Content Security Policy Level 3 into policies, directives and source lists. Parses, enforces nothing.',
-          de: 'Content Security Policy Level 3 in Policies, Direktiven und Quelllisten. Liest, erzwingt nichts.',
-        },
+        use: { en: 'validating XML files in Rust with minimal boilerplate', de: 'XML-Dateien in Rust mit wenigen Zeilen prüfen' },
       },
     ],
   },
   {
     id: 'css',
-    title: { en: 'CSS without a browser', de: 'CSS ohne Browser' },
+    title: { en: 'CSS parsing and cascade without a browser', de: 'CSS-Parsing und Kaskade ohne Browser' },
     body: {
-      en: 'From stylesheet text to the computed styles the contrast rules need. No layout, no scripts.',
-      de: 'Vom Stylesheet-Text zu den berechneten Stilen, die die Kontrastregeln brauchen. Kein Layout, keine Skripte.',
+      en: 'Modular CSS Syntax Level 3, Media Queries Level 4, CSS Nesting and static cascade resolution.',
+      de: 'Modulares CSS-Parsing (Syntax Level 3, Media Queries Level 4, CSS Nesting) und statische Kaskadenberechnung.',
     },
     packages: [
       {
         name: 'style-cascade',
         crate: true,
         purpose: {
-          en: 'Which declaration wins on which element: layers, specificity, inheritance, `var()`, `@media`, the background behind text.',
-          de: 'Welche Deklaration auf welchem Element gewinnt: Ebenen, Spezifität, Vererbung, `var()`, `@media`, der Hintergrund hinter Text.',
+          en: 'Resolves `@layer`, selector specificity, inheritance, `var()`, `@media`, `oklch()` and `color-mix()` over a static DOM; reports layout-dependent values as unknown.',
+          de: 'Berechnet `@layer`, Spezifität, Vererbung, `var()`, `@media`, `oklch()` und `color-mix()` auf einem statischen DOM; kennzeichnet Layout-Abhängiges als unbekannt.',
         },
+        use: { en: 'static contrast calculation and SSR/HTML style inspection', de: 'statische Kontrastberechnung und SSR-/HTML-Stilanalyse' },
       },
       {
         name: 'stylesheet-parse',
         crate: true,
         purpose: {
-          en: 'CSS text into rules and declarations, flattened through `@media` and nesting.',
-          de: 'CSS-Text in Regeln und Deklarationen, durch `@media` und Verschachtelung abgeflacht.',
+          en: 'Parses CSS stylesheets with CSS Nesting into rules, `@keyframes` and declarations flattened with their `@media` context.',
+          de: 'Parst CSS-Stylesheets inklusive CSS Nesting in Regeln, `@keyframes` und Deklarationen samt `@media`-Kontext.',
         },
+        use: { en: 'extracting rules and declarations from raw CSS files', de: 'Extraktion von Regeln und Deklarationen aus CSS-Dateien' },
       },
       {
         name: 'media-query-parse',
         crate: true,
         purpose: {
-          en: 'Media Queries Level 4 grammar including range syntax. Parses, does not evaluate.',
-          de: 'Grammatik von Media Queries Level 4 einschließlich Bereichssyntax. Liest, wertet nicht aus.',
+          en: 'Parses the CSS Media Queries Level 4 grammar including range syntax (`(400px <= width < 1000px)`).',
+          de: 'Parst die Grammatik von CSS Media Queries Level 4 inklusive Bereichssyntax (`(400px <= width < 1000px)`).',
         },
+        use: { en: 'validating `@media` conditions and HTML `media` attributes', de: 'Syntaxprüfung von `@media`-Bedingungen und HTML-`media`-Attributen' },
       },
       {
         name: 'css-tokenize',
         crate: true,
         purpose: {
-          en: 'A CSS Syntax Level 3 tokenizer without dependencies.',
-          de: 'Ein Tokenizer nach CSS Syntax Level 3, ohne Abhängigkeiten.',
+          en: 'Dependency-free CSS Syntax Level 3 tokenizer with byte-offset token spans.',
+          de: 'Abhängigkeitsfreier CSS-Tokenizer nach CSS Syntax Level 3 mit Byte-Offsets je Token.',
         },
+        use: { en: 'building custom CSS parsers, formatters or linters', de: 'Basis für eigene CSS-Parser, Formatter oder Linter' },
       },
     ],
   },
   {
-    id: 'xml',
-    title: { en: 'XML and schemas', de: 'XML und Schemas' },
+    id: 'visual',
+    title: { en: 'Screenshot diffing and visual checks', de: 'Screenshot-Diffing und visuelle Prüfungen' },
     body: {
-      en: 'Validation beyond HTML, generic over the caller’s document model.',
-      de: 'Validierung jenseits von HTML, generisch über das Dokumentmodell des Aufrufers.',
+      en: 'RGBA8 image comparison, layout-box anomaly checks and deterministic report crops.',
+      de: 'RGBA8-Bildvergleich, Geometrieprüfungen auf Layout-Boxen und deterministische Beleg-Ausschnitte.',
     },
     packages: [
       {
-        name: 'xpath-eval',
+        name: 'pixel-diff',
         crate: true,
         purpose: {
-          en: 'XPath 1.0 parser and evaluator, with an opt-in XPath 2.0 mode.',
-          de: 'XPath-1.0-Parser und -Auswerter, mit zuschaltbarem XPath-2.0-Modus.',
+          en: 'Dependency-free RGBA8 comparison: YIQ colour delta, anti-aliasing detection, windowed SSIM, ignore regions and change bounding boxes.',
+          de: 'Abhängigkeitsfreier RGBA8-Vergleich: YIQ-Farbabstand, Kantenglättungs-Filter, SSIM, Ignoriermasken und Änderungs-Bounding-Boxes.',
         },
+        use: { en: 'visual regression tests in Rust, CI or WebAssembly', de: 'visuelle Regressionstests in Rust, CI oder WebAssembly' },
       },
       {
-        name: 'relax-ng',
+        name: 'visual-audit',
         crate: true,
         purpose: {
-          en: 'RELAX NG in compact and XML syntax, validating from a tree or from events.',
-          de: 'RELAX NG in kompakter und XML-Syntax, validiert aus einem Baum oder aus Ereignissen.',
+          en: 'Audits a screenshot together with DOM layout boxes for text overlap, clipping, horizontal overflow, covering headers and backdrop contrast.',
+          de: 'Prüft Screenshot und DOM-Layout-Boxen auf Textüberlappung, Abschneiden, horizontalen Überlauf, verdeckende Header und Hintergrundkontrast.',
         },
+        use: { en: 'automated responsive layout checks across viewports', de: 'automatisierte Layout- und Viewport-Prüfungen' },
       },
       {
-        name: 'schematron-engine',
+        name: 'visual-wasm',
         crate: true,
+        npm: 'visual-wasm',
         purpose: {
-          en: 'ISO Schematron with SVRL output, XPath through xpath-eval.',
-          de: 'ISO Schematron mit SVRL-Ausgabe, XPath über xpath-eval.',
+          en: 'WebAssembly package (~97 KiB gzip) running `visual-audit` and `pixel-diff` directly on browser Canvas RGBA buffers.',
+          de: 'WebAssembly-Paket (~97 KiB gzip) für `visual-audit` und `pixel-diff` direkt auf Canvas-RGBA-Puffern.',
         },
-        use: { en: 'business rules such as EN 16931', de: 'Geschäftsregeln wie EN 16931' },
+        use: { en: 'client-side visual checks in Playwright, extensions or Workers', de: 'clientseitige visuelle Prüfungen in Playwright, Erweiterungen oder Workern' },
       },
       {
-        name: 'xml-adapters',
+        name: 'visual-evidence',
         crate: true,
         purpose: {
-          en: 'roxmltree adapters for the three above: validate an XML file in a few lines.',
-          de: 'roxmltree-Adapter für die drei obigen: eine XML-Datei in wenigen Zeilen validieren.',
+          en: 'Generates cropped regions, RGBA highlight overlays and SHA-256 manifests from a screenshot and finding coordinates.',
+          de: 'Erzeugt Bildausschnitte, RGBA-Markierungs-Overlays und SHA-256-Manifeste aus Screenshot und Befundkoordinaten.',
         },
+        use: { en: 'attaching reproducible visual proof to audit reports', de: 'reproduzierbare Belegbilder für Prüfberichte' },
+      },
+    ],
+  },
+  {
+    id: 'web',
+    title: { en: 'SEO, structured data and CSP headers', de: 'SEO, strukturierte Daten und CSP-Header' },
+    body: {
+      en: 'Pure-computation parsers and evaluators for crawler rules, metadata, JSON-LD and security policies.',
+      de: 'I/O-freie Parser und Auswerter für Crawler-Regeln, Metadaten, JSON-LD und Security-Header.',
+    },
+    packages: [
+      {
+        name: 'web-checks',
+        crate: true,
+        purpose: {
+          en: 'Evaluates RFC 9309 `robots.txt` and AI crawler rules, XML sitemaps, meta lengths, Open Graph, Twitter Cards, JSON-LD/Schema.org, `hreflang` and third-party hosts.',
+          de: 'Wertet `robots.txt` nach RFC 9309 samt KI-Crawler-Regeln, XML-Sitemaps, Meta-Längen, Open Graph, JSON-LD/Schema.org, `hreflang` und Drittanbieter aus.',
+        },
+        use: { en: 'technical SEO, AI-bot policy and metadata audits', de: 'technische SEO-, KI-Bot-Policy- und Metadaten-Audits' },
+      },
+      {
+        name: 'csp-parse',
+        crate: true,
+        purpose: {
+          en: 'Dependency-free Content Security Policy Level 3 and Subresource Integrity hash parser in safe Rust.',
+          de: 'Abhängigkeitsfreier Parser für Content Security Policy Level 3 und Subresource-Integrity-Hashes in Safe Rust.',
+        },
+        use: { en: 'linting HTTP `Content-Security-Policy` headers and `<meta>` tags', de: 'Syntax- und Direktivenprüfung von CSP-Headern und `<meta>`-Tags' },
+      },
+      {
+        name: 'structured-data-wasm',
+        npm: 'structured-data-wasm',
+        purpose: {
+          en: 'WebAssembly package (~75 KiB gzip) for JSON-LD parsing and Schema.org required/recommended property checks.',
+          de: 'WebAssembly-Paket (~75 KiB gzip) für JSON-LD-Parsing und Schema.org-Pflicht-/Empfehlungsprüfungen.',
+        },
+        use: { en: 'validating structured data in browsers, Node.js or Workers', de: 'Prüfung strukturierter Daten im Browser, in Node.js oder Workern' },
       },
     ],
   },
@@ -340,7 +353,7 @@ export function catalogGroups(lang: Lang) {
     packages: g.packages.map((p) => ({
       name: p.name,
       purpose: p.purpose[lang],
-      use: p.use?.[lang],
+      use: p.use[lang],
       href: url(`docs/packages/${p.name}/`),
       registries: [
         ...(p.crate ? [{ label: 'crates.io', href: `https://crates.io/crates/${p.name}` }] : []),
@@ -351,4 +364,3 @@ export function catalogGroups(lang: Lang) {
     })),
   }));
 }
-

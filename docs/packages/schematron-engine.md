@@ -42,9 +42,10 @@ binding stay XPath 1.0 and behave as before. Any other binding is a parse error.
   sequence-valued variable hook of `EvaluationContext`. `value-of` writes the
   atomized items of its sequence joined by one space (XSLT 2.0, 11.4.1).
 - A rule `context` is a pattern: the nodes `descendant-or-self::node()/(context)`
-  selects from the root. A context that starts with `/` and has no `|` is
-  evaluated from the root alone (the result is the same). The 1.0 rewrite into
-  per-node tests is not used, so a 2.0 schema is slower to match than a 1.0 one.
+  selects from the root. A context that starts with `/` and has no top-level `|` or `union` is
+  evaluated from the root alone (the result is the same); top-level `|`/`union` branches are split
+  outside predicates and parentheses, and `//Name` lookups reuse `xpath_eval::DocumentCache`
+  together with a lazy expression pool on `Schema`.
 - What `xpath-eval` does not implement is reported, not skipped:
   `SchematronEvalError::Query { unsupported, message }` carries the
   message of the `xpath-eval` error, and `is_unsupported()` tells an incomplete run
@@ -96,11 +97,11 @@ nothing passes silently.
   elements first (the ISO skeleton declares them on the generated stylesheet; XRechnung's `xr`
   prefix is bound there only), then the namespace declarations in scope; `xs`, `fn`, `xml` are
   predefined.
-- **Global variables.** A body reads the schema-level `<let>`s and the `<let>`s of every pattern
-  (XSLT compiles both to global variables, and XRechnung's `xr:checkIBAN` reads
-  `$XR-IBAN-REGEX` from a pattern); it does not see the `<let>`s of a rule or a phase. A pattern
-  `<let>` that fails to evaluate before its pattern runs is left unbound, so a body reading it gets
-  `XPST0008`.
+- **Global variables.** A body reads the schema-level `<let>`s, the active phase `<let>`s and the
+  `<let>`s of every active pattern (XSLT compiles them to global variables, and XRechnung's
+  `xr:checkIBAN` reads `$XR-IBAN-REGEX` from a pattern); it does not see the `<let>`s of a rule or
+  of patterns inactive in the selected phase. A pattern `<let>` that fails to evaluate before its
+  pattern runs is left unbound, so a body reading it gets `XPST0008`.
 - **Recursion.** Calls may nest `xpath_eval::MAX_FUNCTION_DEPTH` (64) deep; the next one is the
   dynamic error `FOER0000` instead of a stack overflow (the depth check is in `xpath-eval`, the
   interpreter's own nesting of instructions is limited to 32 levels). `u:addPIVA` recurses once

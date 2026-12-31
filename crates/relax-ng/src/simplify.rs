@@ -3,7 +3,11 @@ use std::fmt;
 use std::sync::Arc;
 
 use crate::SchemaResolver;
-use crate::grammar::{Combine, Grammar, GrammarItem, NameClass, Pattern, Root, SchemaDocument};
+use crate::datatypes::{DatatypeLibrary, XSD_DATATYPE_LIBRARY, xsd::XsdLibrary};
+use crate::derive::schema_value_context;
+use crate::grammar::{
+    Combine, Context, Grammar, GrammarItem, NameClass, Pattern, Root, SchemaDocument,
+};
 use crate::syntax::parse_with_inherited_ns;
 
 /// A parsed schema after composition/simplification (RELAX NG spec §4):
@@ -360,6 +364,50 @@ fn remove_unreachable_definitions(start: &Pattern, definitions: &mut BTreeMap<St
 /// from `start` — a self-referencing `define` that's never used is dead
 /// code, not an infinite loop, and the spec test suite confirms it's
 /// still a *correct* schema.
+#[cfg(feature = "serialize")]
+pub(crate) fn check_compiled_recursion(schema: &CompiledSchema) -> bool {
+    fn walk_pattern(pattern: &Pattern, defs: &Definitions, state: &mut [u8]) -> bool {
+        match pattern {
+            Pattern::Ref(name) => {
+                let Some(idx) = defs.position(name) else {
+                    return true;
+                };
+                visit_def(idx, defs, state)
+            }
+            Pattern::Attribute { body: values, .. }
+            | Pattern::Group(values)
+            | Pattern::Interleave(values)
+            | Pattern::Choice(values)
+            | Pattern::OneOrMore(values)
+            | Pattern::List(values)
+            | Pattern::Optional(values)
+            | Pattern::ZeroOrMore(values)
+            | Pattern::Mixed(values)
+            | Pattern::Data { except: values, .. } => {
+                values.iter().all(|child| walk_pattern(child, defs, state))
+            }
+            _ => true,
+        }
+    }
+
+    fn visit_def(idx: usize, defs: &Definitions, state: &mut [u8]) -> bool {
+        match state[idx] {
+            1 => return false,
+            2 => return true,
+            _ => {}
+        }
+        state[idx] = 1;
+        if !walk_pattern(defs.pattern_at(idx), defs, state) {
+            return false;
+        }
+        state[idx] = 2;
+        true
+    }
+
+    let mut state = vec![0_u8; schema.definitions.len()];
+    (0..schema.definitions.len()).all(|idx| visit_def(idx, &schema.definitions, &mut state))
+}
+
 fn check_illegal_recursion(
     start: &Pattern,
     definitions: &BTreeMap<String, Pattern>,
@@ -831,11 +879,14 @@ fn simplify_pattern(
             }
         }
         Pattern::Value {
+            value,
             datatype: Some(datatype),
             datatype_library,
-            ..
+            namespace,
+            context,
         } => {
             check_builtin_datatype_constraints(datatype, datatype_library, false)?;
+            check_xsd_value_constraints(value, datatype, datatype_library, namespace, context)?;
             pattern.clone()
         }
         Pattern::ExternalRef {
@@ -1257,6 +1308,31 @@ fn check_restrictions(
 /// Only checked when `datatypeLibrary=""` is explicit — an *absent*
 /// attribute may still inherit a real library from an ancestor, which
 /// we can't yet resolve, so treating it as empty would misfire.
+fn check_xsd_value_constraints(
+    value: &str,
+    datatype: &str,
+    datatype_library: &Option<String>,
+    namespace: &Option<String>,
+    context: &Context,
+) -> Result<(), SchemaError> {
+    if datatype_library.as_deref() != Some(XSD_DATATYPE_LIBRARY) {
+        return Ok(());
+    }
+    if XsdLibrary.validate_params(datatype, &[]).is_ok()
+        && !XsdLibrary.matches(
+            datatype,
+            &[],
+            value,
+            &schema_value_context(namespace, context),
+        )
+    {
+        return Err(SchemaError::new(format!(
+            "RELAX NG §4.16: `{value}` is not a valid `{datatype}` value"
+        )));
+    }
+    Ok(())
+}
+
 fn check_builtin_datatype_constraints(
     datatype: &str,
     datatype_library: &Option<String>,

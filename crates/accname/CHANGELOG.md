@@ -7,6 +7,14 @@ Repository `casoon/a11y-core`.
 
 ## [Unreleased]
 
+### Added
+
+- **Beschreibung mit Stil:** `description_rendered` berechnet die zugängliche Beschreibung unter Berücksichtigung berechneter Stile (`display`, `visibility`), analog zu `name_rendered`.
+
+### Fixed
+
+- **Beschreibung & `aria-labelledby`:** Ein `title`, der als Beschreibung dient, fasst ASCII-Leerraum genauso flach zusammen wie beim Namen; ein mehrfacher Selbstverweis in `aria-labelledby` verdoppelt den Knoten nicht mehr.
+
 ## [0.32.2] - 2026-12-29
 
 ### Changed

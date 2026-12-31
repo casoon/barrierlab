@@ -119,13 +119,16 @@ fn find_element_by_id<'a, N: Node<'a>>(root: N, id: &str) -> Option<N> {
 /// negative zero is returned". Rust's `f64::round()` rounds ties away from
 /// zero instead, so it cannot be used directly here.
 fn xpath_round(n: f64) -> f64 {
-    if n.is_nan() || n.is_infinite() {
+    if !n.is_finite() || n == 0.0 {
         return n;
     }
-    if (-0.5..0.0).contains(&n) {
-        return -0.0;
+    let floor = n.floor();
+    let rounded = if n - floor >= 0.5 { floor + 1.0 } else { floor };
+    if rounded == 0.0 && n < 0.0 {
+        -0.0
+    } else {
+        rounded
     }
-    (n + 0.5).floor()
 }
 
 /// §4.2, `substring(string, number, number?)` — implemented via the
@@ -309,7 +312,11 @@ pub(crate) fn dispatch<'ctx, 'hook, N: Node<'ctx>>(
             let root = crate::axes::root_of(ctx.node);
             let mut result: Vec<N> = tokens
                 .iter()
-                .filter_map(|id| find_element_by_id(root, id))
+                .filter_map(|id| {
+                    ctx.cache
+                        .and_then(|cache| cache.element_by_id(root, id))
+                        .unwrap_or_else(|| find_element_by_id(root, id))
+                })
                 .collect();
             crate::eval::sort_dedup(&mut result);
             Ok(Value::NodeSet(result))
@@ -1666,5 +1673,20 @@ mod tests {
             crate::evaluate(&expr, &ctx),
             Ok(Value::NodeSet(vec![id_node(&arena, 3)]))
         );
+    }
+
+    #[test]
+    fn round_handles_negative_zero_pre_half_and_large_integers() {
+        let f = build();
+        let ctx = EvaluationContext::new(f.doc.node(0));
+        let neg_zero = crate::evaluate(&crate::parse("round(-0.0)").unwrap(), &ctx).unwrap();
+        match neg_zero {
+            Value::Number(v) => assert!(v == 0.0 && v.is_sign_negative()),
+            other => panic!("expected number, got {other:?}"),
+        }
+        let pre_half = 0.5_f64.next_down();
+        assert_eq!(xpath_round(pre_half), 0.0);
+        let large_odd = 4503599627370497.0_f64; // 2^52 + 1
+        assert_eq!(xpath_round(large_odd), large_odd);
     }
 }

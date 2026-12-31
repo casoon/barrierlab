@@ -174,10 +174,9 @@ fn normalize_root(value: &Value, context_inherited: bool, block: &mut Block) {
 pub fn has_schema_org_context(context: Option<&Value>) -> bool {
     match context {
         Some(Value::String(value)) => {
-            matches!(
-                value.trim_end_matches('/'),
-                "https://schema.org" | "http://schema.org"
-            )
+            let v = value.trim().trim_end_matches('/');
+            v.eq_ignore_ascii_case("https://schema.org")
+                || v.eq_ignore_ascii_case("http://schema.org")
         }
         Some(Value::Array(values)) => values
             .iter()
@@ -207,7 +206,10 @@ pub fn extract_types(node: &Value) -> Vec<String> {
 fn schema_org_iri_types(node: &Value) -> Vec<String> {
     let iri = |v: &&str| {
         let v = v.trim();
-        v.starts_with("https://schema.org/") || v.starts_with("http://schema.org/")
+        v.get(..19)
+            .is_some_and(|p| p.eq_ignore_ascii_case("https://schema.org/"))
+            || v.get(..18)
+                .is_some_and(|p| p.eq_ignore_ascii_case("http://schema.org/"))
     };
     match node.get("@type") {
         Some(Value::String(value)) => Some(value.as_str())
@@ -262,10 +264,10 @@ pub struct DuplicateType {
 pub fn resolve_references(blocks: &[Block]) -> Vec<Vec<Value>> {
     let mut index: Vec<(&str, &Value)> = Vec::new();
     for node in blocks.iter().flat_map(|block| &block.nodes) {
-        if let Some(id) = node.content.get("@id").and_then(Value::as_str) {
-            if !index.iter().any(|(known, _)| *known == id) {
-                index.push((id, &node.content));
-            }
+        if let Some(id) = node.content.get("@id").and_then(Value::as_str)
+            && let Err(pos) = index.binary_search_by_key(&id, |&(known, _)| known)
+        {
+            index.insert(pos, (id, &node.content));
         }
     }
     blocks
@@ -281,8 +283,9 @@ pub fn resolve_references(blocks: &[Block]) -> Vec<Vec<Value>> {
                         .and_then(Value::as_str)
                         .into_iter()
                         .collect();
+                    let mut budget = MAX_REFERENCE_EXPANSIONS;
                     let mut content = node.content.clone();
-                    resolve_children(&mut content, &index, &mut seen);
+                    resolve_children(&mut content, &index, &mut seen, &mut budget);
                     content
                 })
                 .collect()
@@ -292,41 +295,54 @@ pub fn resolve_references(blocks: &[Block]) -> Vec<Vec<Value>> {
 
 /// Maximale Verschachtelung aufgelöster Verweise.
 const MAX_REFERENCE_DEPTH: usize = 4;
+/// Maximale Gesamtzahl aufgelöster `@id`-Expansionen je Wurzelknoten (Schutz gegen DAG-Bomben).
+const MAX_REFERENCE_EXPANSIONS: usize = 1_024;
 
 /// Löst die Werte eines Knotens auf; `@id` und `@context` am Knoten selbst bleiben.
-fn resolve_children<'a>(node: &mut Value, index: &[(&'a str, &'a Value)], seen: &mut Vec<&'a str>) {
+fn resolve_children<'a>(
+    node: &mut Value,
+    index: &[(&'a str, &'a Value)],
+    seen: &mut Vec<&'a str>,
+    budget: &mut usize,
+) {
     if let Value::Object(object) = node {
         for (key, value) in object.iter_mut() {
             if key != "@context" && key != "@id" {
-                resolve_value(value, index, seen);
+                resolve_value(value, index, seen, budget);
             }
         }
     }
 }
 
-fn resolve_value<'a>(value: &mut Value, index: &[(&'a str, &'a Value)], seen: &mut Vec<&'a str>) {
+fn resolve_value<'a>(
+    value: &mut Value,
+    index: &[(&'a str, &'a Value)],
+    seen: &mut Vec<&'a str>,
+    budget: &mut usize,
+) {
     match value {
         Value::Array(items) => {
             for item in items {
-                resolve_value(item, index, seen);
+                resolve_value(item, index, seen, budget);
             }
         }
         Value::Object(object) => {
-            let target = object
-                .get("@id")
-                .and_then(Value::as_str)
+            let target = (*budget > 0)
+                .then(|| object.get("@id").and_then(Value::as_str))
+                .flatten()
                 .filter(|id| seen.len() < MAX_REFERENCE_DEPTH && !seen.contains(id))
                 .and_then(|id| {
                     index
-                        .iter()
-                        .find(|(known, _)| *known == id)
-                        .map(|(known, target)| (*known, *target))
+                        .binary_search_by_key(&id, |&(known, _)| known)
+                        .ok()
+                        .map(|pos| index[pos])
                 });
             if let Some((id, target)) = target {
+                *budget -= 1;
                 seen.push(id);
                 let mut merged = target.clone();
-                resolve_children(&mut merged, index, seen);
-                resolve_children(value, index, seen);
+                resolve_children(&mut merged, index, seen, budget);
+                resolve_children(value, index, seen, budget);
                 seen.pop();
                 if let (Value::Object(merged), Value::Object(own)) = (&mut merged, &mut *value) {
                     for (key, own_value) in std::mem::take(own) {
@@ -335,7 +351,7 @@ fn resolve_value<'a>(value: &mut Value, index: &[(&'a str, &'a Value)], seen: &m
                 }
                 *value = merged;
             } else {
-                resolve_children(value, index, seen);
+                resolve_children(value, index, seen, budget);
             }
         }
         _ => {}

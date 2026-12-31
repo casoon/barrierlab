@@ -240,6 +240,8 @@ fn unassigned<'a, N: Node<'a>>(table: N) -> Vec<N> {
     for (y, (_, g)) in rows.iter().enumerate() {
         group_end.insert(*g, y + 1);
     }
+    const MAX_GRID_CELLS: usize = 100_000;
+    let mut allocated_cells = 0usize;
     let mut slots: Vec<Slot<N>> = Vec::new();
     let mut grid: Vec<Vec<Option<usize>>> = Vec::new();
     for (y, (row, g)) in rows.iter().enumerate() {
@@ -263,6 +265,13 @@ fn unassigned<'a, N: Node<'a>>(table: N) -> Vec<N> {
                 0 => rest,
                 h => h.min(rest),
             };
+            let cell_area = w.saturating_mul(h);
+            allocated_cells = allocated_cells.saturating_add(cell_area);
+            if allocated_cells > MAX_GRID_CELLS
+                || (y + h).saturating_mul(x + w) > MAX_GRID_CELLS * 4
+            {
+                return Vec::new();
+            }
             let i = slots.len();
             if grid.len() < y + h {
                 grid.resize(y + h, Vec::new());
@@ -569,7 +578,7 @@ pub(crate) fn headers_attr<D: Document>(doc: &D, locale: Locale, out: &mut Vec<F
         }
         let invalid = headers.split_whitespace().find(|r| {
             ids.get(&scoped_id(cell, r)).is_none_or(|k| {
-                !is_header_cell(*k) || *k == cell || table.is_some_and(|t| table_of(*k) != Some(t))
+                !is_header_cell(*k) || *k == cell || table.is_none() || table_of(*k) != table
             })
         });
         let text = match (headers.trim().is_empty(), invalid) {

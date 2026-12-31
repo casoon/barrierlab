@@ -555,6 +555,26 @@ fn top_level_ampersand_is_left_alone() {
 }
 
 #[test]
+fn nested_declarations_interleave_in_source_order_and_drop_non_custom_curly_values() {
+    let sheet = parse_stylesheet(
+        ".card {
+            color: red;
+            color: {};
+            & { color: blue; }
+            color: green;
+        }",
+    );
+    let rules = sheet.style_rules();
+    assert_eq!(rules.len(), 3);
+    assert_eq!(rules[0].declarations, [decl("color", "red")]);
+    assert_eq!(rules[1].declarations, [decl("color", "blue")]);
+    assert_eq!(rules[2].declarations, [decl("color", "green")]);
+
+    let multi = parse_stylesheet("a, #id { & { color: blue; } }");
+    assert_eq!(multi.style_rules()[1].selectors, [":is(a, #id)"]);
+}
+
+#[test]
 fn no_panic_on_fragment_soup() {
     // Deterministischer Zufall (LCG) über Bruchstücke, die die Zweige des
     // Parsers treffen.

@@ -284,8 +284,8 @@ impl TypeKind {
                 }
                 Some(Value::Decimal(decimal))
             }
-            TypeKind::Float => parse_xsd_float(trimmed).map(Value::Float),
-            TypeKind::Double => parse_xsd_float(trimmed).map(Value::Float),
+            TypeKind::Float => parse_xsd_float32(trimmed).map(|v| Value::Float(f64::from(v))),
+            TypeKind::Double => parse_xsd_float64(trimmed).map(Value::Float),
             TypeKind::Duration => Duration::parse(trimmed).map(Value::Duration),
             TypeKind::Temporal(shape) => Temporal::parse(shape, trimmed).map(Value::Temporal),
             TypeKind::Binary(BinaryShape::Hex) => {
@@ -596,17 +596,47 @@ fn pad_right(digits: &str, len: usize) -> String {
     owned
 }
 
-fn parse_xsd_float(value: &str) -> Option<f64> {
+fn is_valid_xsd_float_decimal(value: &str) -> bool {
+    let (mantissa, exponent) = match value.find(['e', 'E']) {
+        Some(index) => (&value[..index], Some(&value[index + 1..])),
+        None => (value, None),
+    };
+    if let Some(exp) = exponent {
+        let exp_digits = exp.strip_prefix(['+', '-']).unwrap_or(exp);
+        if exp_digits.is_empty() || !is_ascii_digits(exp_digits) {
+            return false;
+        }
+    }
+    let mantissa = mantissa.strip_prefix(['+', '-']).unwrap_or(mantissa);
+    let (int_part, frac_part) = match mantissa.split_once('.') {
+        Some((i, f)) => (i, f),
+        None => (mantissa, ""),
+    };
+    (!int_part.is_empty() || !frac_part.is_empty())
+        && is_ascii_digits(int_part)
+        && is_ascii_digits(frac_part)
+}
+
+fn parse_xsd_float32(value: &str) -> Option<f32> {
+    match value {
+        "NaN" => Some(f32::NAN),
+        "INF" => Some(f32::INFINITY),
+        "-INF" => Some(f32::NEG_INFINITY),
+        #[cfg(not(target_arch = "wasm32"))]
+        _ if is_valid_xsd_float_decimal(value) => value.parse::<f32>().ok(),
+        #[cfg(target_arch = "wasm32")]
+        _ if is_valid_xsd_float_decimal(value) => value.parse::<f64>().ok().map(|v| v as f32),
+        _ => None,
+    }
+}
+
+fn parse_xsd_float64(value: &str) -> Option<f64> {
     match value {
         "NaN" => Some(f64::NAN),
-        "INF" | "+INF" => Some(f64::INFINITY),
+        "INF" => Some(f64::INFINITY),
         "-INF" => Some(f64::NEG_INFINITY),
-        _ => {
-            if value.is_empty() || value.contains(char::is_whitespace) {
-                return None;
-            }
-            value.parse().ok()
-        }
+        _ if is_valid_xsd_float_decimal(value) => value.parse::<f64>().ok(),
+        _ => None,
     }
 }
 
@@ -648,6 +678,9 @@ impl Duration {
         for suffix in ['Y', 'M', 'D'] {
             if let Some(index) = cursor.find(suffix) {
                 let (digits, remainder) = cursor.split_at(index);
+                if digits.is_empty() || !is_ascii_digits(digits) {
+                    return None;
+                }
                 let value: u64 = digits.parse().ok()?;
                 match suffix {
                     'Y' => duration.years = value,
@@ -664,9 +697,13 @@ impl Duration {
         }
         if let Some(time_part) = time_part {
             let mut cursor = time_part;
+            let mut any_time_field = false;
             for suffix in ['H', 'M'] {
                 if let Some(index) = cursor.find(suffix) {
                     let (digits, remainder) = cursor.split_at(index);
+                    if digits.is_empty() || !is_ascii_digits(digits) {
+                        return None;
+                    }
                     let value: u64 = digits.parse().ok()?;
                     match suffix {
                         'H' => duration.hours = value,
@@ -675,15 +712,32 @@ impl Duration {
                     }
                     cursor = &remainder[1..];
                     any_field = true;
+                    any_time_field = true;
                 }
             }
             if let Some(index) = cursor.find('S') {
                 let digits = &cursor[..index];
+                let valid_seconds = match digits.split_once('.') {
+                    Some((int_part, frac_part)) => {
+                        !int_part.is_empty()
+                            && is_ascii_digits(int_part)
+                            && !frac_part.is_empty()
+                            && is_ascii_digits(frac_part)
+                    }
+                    None => !digits.is_empty() && is_ascii_digits(digits),
+                };
+                if !valid_seconds {
+                    return None;
+                }
                 duration.seconds = digits.parse().ok()?;
+                if !duration.seconds.is_finite() || duration.seconds < 0.0 {
+                    return None;
+                }
                 cursor = &cursor[index + 1..];
                 any_field = true;
+                any_time_field = true;
             }
-            if !cursor.is_empty() {
+            if !cursor.is_empty() || !any_time_field {
                 return None;
             }
         }
@@ -812,8 +866,11 @@ fn split_timezone(value: &str) -> Option<(&str, Option<i32>)> {
         && (sign_char == '+' || sign_char == '-')
         && tail.as_bytes()[3] == b':'
     {
-        let hours: i32 = tail[1..3].parse().ok()?;
-        let minutes: i32 = tail[4..6].parse().ok()?;
+        let hours = parse_component(&tail[1..3], 0, 14)? as i32;
+        let minutes = parse_component(&tail[4..6], 0, 59)? as i32;
+        if hours == 14 && minutes != 0 {
+            return None;
+        }
         let offset = hours * 60 + minutes;
         let offset = if sign_char == '-' { -offset } else { offset };
         return Some((body, Some(offset)));
@@ -853,10 +910,23 @@ fn parse_time_into(time: &str, temporal: &mut Temporal) -> Option<()> {
     let hour_str = parts.next()?;
     let minute_str = parts.next()?;
     let second_str = parts.next()?;
-    let hour: u32 = hour_str.parse().ok()?;
+    let hour: u32 = parse_component(hour_str, 0, 24)?;
     let minute: u32 = parse_component(minute_str, 0, 59)?;
+    let (sec_int_str, sec_frac_str) = match second_str.split_once('.') {
+        Some((int_part, frac_part)) => {
+            if frac_part.is_empty() || !is_ascii_digits(frac_part) {
+                return None;
+            }
+            (int_part, frac_part)
+        }
+        None => (second_str, ""),
+    };
+    let sec_int = parse_component(sec_int_str, 0, 59)?;
+    if hour == 24 && (minute != 0 || sec_int != 0 || sec_frac_str.bytes().any(|b| b != b'0')) {
+        return None;
+    }
     let second: f64 = second_str.parse().ok()?;
-    if hour > 24 || (hour == 24 && (minute != 0 || second != 0.0)) || second >= 60.0 {
+    if !second.is_finite() || !(0.0..60.0).contains(&second) {
         return None;
     }
     temporal.hour = Some(hour);
@@ -1512,5 +1582,76 @@ mod tests {
                 .validate_params("string", &[("pattern", "[")])
                 .is_err()
         );
+    }
+
+    #[test]
+    fn float_vs_double_precision_and_strict_special_literals() {
+        for bad in [
+            "+INF",
+            "inf",
+            "-inf",
+            "+inf",
+            "Infinity",
+            "-Infinity",
+            "nan",
+            "-NaN",
+            "+NaN",
+        ] {
+            assert!(!matches("float", &[], bad), "float rejected `{bad}`");
+            assert!(!matches("double", &[], bad), "double rejected `{bad}`");
+        }
+        // `1.00000001` collapses to `1.0` in IEEE 754 binary32 (`xsd:float`),
+        // whereas binary64 (`xsd:double`) keeps them distinct.
+        assert!(equal("float", "1.0", "1.00000001"));
+        assert!(!equal("double", "1.0", "1.00000001"));
+    }
+
+    #[test]
+    fn strict_time_timezone_and_duration_lexical_rules() {
+        assert!(matches("time", &[], "03:04:05"));
+        assert!(matches("time", &[], "23:59:59.125"));
+        assert!(matches("time", &[], "24:00:00.00"));
+        for bad_time in [
+            "3:04:05",
+            "+03:04:05",
+            "03:04:5",
+            "03:04:-05",
+            "03:04:+05",
+            "03:04:1e1",
+            "03:04:NaN",
+            "03:04:inf",
+            "03:04:05.",
+            "03:04:60",
+            "24:00:00.1",
+        ] {
+            assert!(
+                !matches("time", &[], bad_time),
+                "time rejected `{bad_time}`"
+            );
+        }
+
+        assert!(matches("date", &[], "2024-01-02+14:00"));
+        assert!(matches("date", &[], "2024-01-02-14:00"));
+        for bad_tz in [
+            "2024-01-02+14:01",
+            "2024-01-02-14:30",
+            "2024-01-02+15:00",
+            "2024-01-02+01:60",
+            "2024-01-02++1:00",
+            "2024-01-02+01:+0",
+        ] {
+            assert!(!matches("date", &[], bad_tz), "date rejected `{bad_tz}`");
+        }
+
+        assert!(matches("duration", &[], "PT0.5S"));
+        for bad_dur in [
+            "+P1D", "P+1Y", "PT+1H", "PT+1S", "PT-1S", "PT1e2S", "PTNaNS", "PTinfS", "PT.5S",
+            "PT5.S", "P1YT", "PT",
+        ] {
+            assert!(
+                !matches("duration", &[], bad_dur),
+                "duration rejected `{bad_dur}`"
+            );
+        }
     }
 }

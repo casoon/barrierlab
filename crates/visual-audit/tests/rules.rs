@@ -227,6 +227,23 @@ fn fixed_layer_painting_below_the_content_is_quiet() {
     assert!(rule_run(&report, "visual/fixed-obscures-content").did_run());
 }
 
+#[test]
+fn fixed_layer_behind_ancestor_container_is_not_flagged() {
+    // Sticky decorative layer inside `#app`, painted behind `#app` (`top_nodes = ["app"]`).
+    let boxes = vec![
+        VisualBox::new("app", rect(0.0, 0.0, 320.0, 600.0)),
+        VisualBox::new("bg-sticky", rect(0.0, 0.0, 320.0, 300.0))
+            .with_parent("app")
+            .fixed(),
+        button("cta", rect(10.0, 10.0, 80.0, 20.0))
+            .with_parent("app")
+            .with_top_nodes(["app"]),
+    ];
+    let report = run(&snapshot(320.0, 600.0, None, boxes));
+    assert!(findings(&report, "visual/fixed-obscures-content").is_empty());
+    assert!(rule_run(&report, "visual/fixed-obscures-content").did_run());
+}
+
 /// Ohne Paint-Reihenfolge sagt die Geometrie nicht, ob verdeckt wird.
 #[test]
 fn fixed_rule_without_paint_order_is_not_run_not_passed() {
@@ -263,6 +280,35 @@ fn blank_viewport_flags_an_all_white_screenshot() {
     assert_eq!(f[0].outcome, Outcome::Review);
     assert!(f[0].wcag.is_empty());
     assert_eq!(evidence(f[0], "dominant_color"), "#ffffff");
+}
+
+#[test]
+fn blank_viewport_picks_dithered_background_over_small_solid_spinner() {
+    // 99% dithered white across 64 1-2 LSB shades (~1.55% each), 1% solid black spinner.
+    let mut canvas = Canvas::new(100, 100, WHITE);
+    let mut idx = 0usize;
+    for y in 0..100 {
+        for x in 0..100 {
+            if x < 10 && y < 10 {
+                // 100 pixels = 1.0% solid black
+                canvas.set(x, y, BLACK);
+            } else {
+                let r = 252 + (idx & 3) as u8;
+                let g = 252 + ((idx >> 2) & 3) as u8;
+                let b = 252 + ((idx >> 4) & 3) as u8;
+                canvas.set(x, y, [r, g, b, 255]);
+                idx += 1;
+            }
+        }
+    }
+    let report = run(&snapshot(100.0, 100.0, Some(&canvas), Vec::new()));
+    let f = findings(&report, "visual/blank-viewport");
+    assert_eq!(
+        f.len(),
+        1,
+        "dithered white background must be picked over 1% solid black"
+    );
+    assert_ne!(evidence(f[0], "dominant_color"), "#000000");
 }
 
 #[test]

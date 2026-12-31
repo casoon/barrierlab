@@ -6,6 +6,27 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+### Changed
+
+- **Performance:** merged all 11 Schematron assertion files into one precompiled `Schema`, reused a
+  thread-local `relax_ng::Validator` across checks, added zero-allocation ASCII/borrowed NFC
+  fast-paths, streaming attribute iteration, $O(N)$ iterative `element_paths`, and lazy start-tag
+  range indexing only when findings require element spans.
+
+### Fixed
+
+- **DOCTYPE:** `<!DOCTYPE html PUBLIC "">` and `<!DOCTYPE html SYSTEM "">` with empty quoted
+  identifiers are rejected as non-conforming instead of treated as absent identifiers.
+- **Datatypes:** `srcset` uses a character-level WHATWG descriptor parser (handling data URLs with
+  commas and rejecting trailing garbage or `1.0x` width descriptors), URL authority checks inspect
+  only the leading `scheme://authority`, custom-element names enforce exact `PCENChar` ranges,
+  `<script type>` matches JavaScript MIME essences case-insensitively with optional whitespace
+  before `;`, and BCP 47 language tags reject duplicate variants and singleton extensions.
+- **CSP & tables:** `<meta http-equiv="Content-Security-Policy">` strips `;params` from directives,
+  skips inert `<template>` subtrees and custom-element `on*` attributes, and `tables.integrity`
+  preserves `<colgroup>` source positions, trims form-feed whitespace, and clamps span arithmetic
+  without overflow.
+
 ## [0.10.3] - 2026-12-29
 
 ### Changed

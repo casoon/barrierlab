@@ -10,17 +10,12 @@ pub(crate) const RULE_ID: &str = "parser.html5";
 /// HTML parsing output retained for the later validation layers.
 pub(crate) struct ParsedHtml {
     document: Document,
-    source: String,
     diagnostics: Vec<ParseError>,
 }
 
 impl ParsedHtml {
     pub(crate) fn document(&self) -> &Document {
         &self.document
-    }
-
-    pub(crate) fn source(&self) -> &str {
-        &self.source
     }
 
     pub(crate) fn diagnostics(&self) -> &[ParseError] {
@@ -34,7 +29,6 @@ pub(crate) fn parse(html: &str) -> ParsedHtml {
 
     ParsedHtml {
         document: result.document,
-        source: html.to_owned(),
         diagnostics: result.errors,
     }
 }
@@ -113,50 +107,72 @@ pub(crate) fn element_paths(
     if wanted.is_empty() {
         return paths;
     }
-    let mut stack = vec![document.root()];
-    while let Some(id) = stack.pop() {
-        let node = document.node(id);
-        if let (NodeKind::Element { .. }, Some(start), Some(_)) =
-            (&node.kind, node.position, node.end_position())
-            && wanted.contains(&start.byte_offset)
-            && !paths.contains_key(&start.byte_offset)
-        {
-            paths.insert(start.byte_offset, path_of(document, id));
-        }
-        let children: Vec<_> = document.children(id).collect();
-        stack.extend(children.into_iter().rev());
-    }
-    paths
-}
 
-fn path_of(document: &Document, id: html5_parser::NodeId) -> String {
-    let mut segments = Vec::new();
-    let mut current = Some(id);
-    while let Some(node_id) = current {
-        let parent = document.parent(node_id);
-        if let NodeKind::Element { name, .. } = &document.node(node_id).kind {
-            let lowered = name.to_ascii_lowercase();
-            if matches!(lowered.as_str(), "html" | "head" | "body") {
-                segments.push(lowered);
-            } else {
-                let index = parent
-                    .map(|parent| {
-                        document
-                            .children(parent)
-                            .filter(|child| {
-                                matches!(document.node(*child).kind, NodeKind::Element { .. })
-                            })
-                            .position(|child| child == node_id)
-                            .map_or(1, |position| position + 1)
-                    })
-                    .unwrap_or(1);
-                segments.push(format!("{lowered}:nth-child({index})"));
+    enum Op {
+        Enter {
+            id: html5_parser::NodeId,
+            nth_element: usize,
+        },
+        LeaveElement,
+    }
+
+    let mut segments: Vec<String> = Vec::new();
+    let mut stack: Vec<Op> = vec![Op::Enter {
+        id: document.root(),
+        nth_element: 0,
+    }];
+
+    while let Some(op) = stack.pop() {
+        match op {
+            Op::LeaveElement => {
+                segments.pop();
+            }
+            Op::Enter { id, nth_element } => {
+                let node = document.node(id);
+                let is_element = if let NodeKind::Element { name, .. } = &node.kind {
+                    let lowered = name.to_ascii_lowercase();
+                    let seg = if matches!(lowered.as_str(), "html" | "head" | "body") {
+                        lowered
+                    } else {
+                        format!("{lowered}:nth-child({})", nth_element.max(1))
+                    };
+                    segments.push(seg);
+                    if let (Some(start), Some(_)) = (node.position, node.end_position())
+                        && wanted.contains(&start.byte_offset)
+                        && !paths.contains_key(&start.byte_offset)
+                    {
+                        paths.insert(start.byte_offset, segments.join(" > "));
+                    }
+                    true
+                } else {
+                    false
+                };
+
+                if is_element {
+                    stack.push(Op::LeaveElement);
+                }
+
+                // Push children in reverse order so preorder traversal runs left-to-right;
+                // count element children left-to-right first (`1..=k`).
+                let push_start = stack.len();
+                let mut elem_idx = 0usize;
+                for child in document.children(id) {
+                    let idx = if matches!(document.node(child).kind, NodeKind::Element { .. }) {
+                        elem_idx += 1;
+                        elem_idx
+                    } else {
+                        0
+                    };
+                    stack.push(Op::Enter {
+                        id: child,
+                        nth_element: idx,
+                    });
+                }
+                stack[push_start..].reverse();
             }
         }
-        current = parent;
     }
-    segments.reverse();
-    segments.join(" > ")
+    paths
 }
 
 /// Maps parser diagnostics onto the crate's public finding model.
@@ -242,10 +258,10 @@ fn doctype_findings(document: &Document) -> Vec<Finding> {
         }];
     };
 
-    let is_public_id_missing = public_identifier.as_deref().is_none_or(str::is_empty);
+    let is_public_id_missing = public_identifier.is_none();
     let is_system_id_missing_or_legacy_compat = matches!(
         system_identifier.as_deref(),
-        None | Some("") | Some("about:legacy-compat")
+        None | Some("about:legacy-compat")
     );
     if name == Some("html") && is_public_id_missing && is_system_id_missing_or_legacy_compat {
         return Vec::new();

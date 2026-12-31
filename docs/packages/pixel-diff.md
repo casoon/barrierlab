@@ -21,10 +21,13 @@ packages and the auditors built on them.
   separately in `aa_pixels` unless `include_aa` is set. Independent
   implementation of the pixelmatch algorithm.
 - **SSIM:** mean over 8x8 luminance windows at stride 4, constants
-  `C1 = 6.5025`, `C2 = 58.5225`; identical images give exactly `1.0`.
-  `ssim_ignoring` leaves ignored pixels out: a window made only of them does not
-  count, a partly covered one counts with its remaining pixels, and `None`
-  means every pixel was ignored. `DiffResult::ssim` covers the whole image.
+  `C1 = 6.5025`, `C2 = 58.5225`, computed directly on 8x8 RGBA tiles without
+  full-image luminance buffers; identical images give `1.0` via a byte-equality
+  fast path (~0.17 ms at 1080p). `ssim_ignoring` (also used by `diff` when
+  `compute_ssim` is set) leaves ignored pixels out: a window made only of them
+  does not count, a partly covered one counts with its remaining pixels, and
+  `None` means every pixel was ignored. Call `ssim(a, b)` directly when you want
+  an unmasked whole-image score.
 - **Ignore masks:** `ignore_regions` are excluded and reported as
   `ignored_pixels`; `diff_ratio` relates to the remaining pixels.
 - **Clusters:** `cluster_distance` merges changed pixels via a grid (cell size
@@ -102,14 +105,12 @@ let options = DiffOptions {
 
 `diff` does not compare the pixels in these regions: they count in
 `ignored_pixels`, not in `diff_pixels` or `aa_pixels`, are left out of
-`diff_ratio` and the clusters, and are painted in `mask_color` in the diff
-image. Two things still read them:
-
-- Anti-aliasing detection looks at the 3x3 neighbourhood, so ignored content can
-  decide how a changed pixel right next to a region is classified.
-  `include_aa: true` turns the detection off.
-- `DiffResult::ssim` (with `compute_ssim`) covers the whole image. For an SSIM
-  without the regions call `ssim_ignoring(a, b, &options.ignore_regions)`.
+`diff_ratio`, `DiffResult::ssim` (via `ssim_ignoring`) and the clusters, and
+are painted in `mask_color` in the diff image. Anti-aliasing detection still
+looks at the 3x3 neighbourhood, so ignored content can decide how a changed
+pixel right next to a region is classified (`include_aa: true` turns the
+detection off). For a whole-image SSIM that includes masked regions, call
+`ssim(a, b)` directly.
 
 If the regions cover the whole image, `diff_ratio` is `0.0` and the check above
 passes; compare `ignored_pixels` with `total_pixels` to catch that.

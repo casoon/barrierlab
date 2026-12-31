@@ -83,6 +83,21 @@ impl Arena {
             attr_names.len(),
         )?;
         let n = tag.len();
+        for i in 0..n {
+            let (a, b) = (text_off[i] as usize, (text_off[i] + text_len[i]) as usize);
+            if std::str::from_utf8(&blob[a..b]).is_err() {
+                return Err(format!("text of node {i} is not valid UTF-8"));
+            }
+        }
+        for a_idx in 0..attr_name.len() {
+            let (a, b) = (
+                attr_val_off[a_idx] as usize,
+                (attr_val_off[a_idx] + attr_val_len[a_idx]) as usize,
+            );
+            if std::str::from_utf8(&blob[a..b]).is_err() {
+                return Err(format!("value of attribute {a_idx} is not valid UTF-8"));
+            }
+        }
         let mut entries = Vec::with_capacity(n);
         for i in 0..n {
             entries.push(Entry {

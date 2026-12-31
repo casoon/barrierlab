@@ -873,3 +873,31 @@ fn sequence_variables_keep_sequences_and_types() {
     assert_eq!(sequence_to_string(&run("$n")), "x y");
     assert_eq!(sequence_to_string(&run("()")), "");
 }
+
+#[test]
+fn cast_as_resolves_custom_xsd_prefix_and_abbrev_parent_step_accepts_predicates() {
+    use xpath_eval::{Atomic, sequence_to_string};
+    let doc = parse_xml(r#"<a id="root"><b>10</b></a>"#);
+    let root = doc.root();
+    let ns = |prefix: &str| match prefix {
+        "xsd" => Some("http://www.w3.org/2001/XMLSchema".to_owned()),
+        _ => None,
+    };
+    let mut ctx = EvaluationContext::new(root);
+    ctx.namespaces = Some(&ns);
+    let cast = parse_versioned("'42' cast as xsd:integer", XPathVersion::V2).unwrap();
+    let got = evaluate_versioned(&cast, &ctx).unwrap();
+    assert_eq!(got, vec![Item::Atomic(Atomic::Integer(42))]);
+
+    let castable = parse_versioned("'42' castable as xsd:decimal", XPathVersion::V2).unwrap();
+    assert_eq!(
+        evaluate_versioned(&castable, &ctx).unwrap(),
+        vec![Item::Atomic(Atomic::Boolean(true))]
+    );
+
+    let parent_pred = parse_versioned("//b/..[@id = 'root']/@id", XPathVersion::V2).unwrap();
+    assert_eq!(
+        sequence_to_string(&evaluate_versioned(&parent_pred, &ctx).unwrap()),
+        "root"
+    );
+}

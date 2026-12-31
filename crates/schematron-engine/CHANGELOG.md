@@ -7,6 +7,22 @@ version bump.
 
 ## [Unreleased]
 
+### Changed
+
+- **Performance:** `Schema` caches parsed XPath 1.0 and 2.0 expressions (`test`, `<let>`,
+  `<value-of>`, `<name>`, `xsl:function` bodies and compiled 2.0 rule contexts) in a thread-safe
+  lazy pool across `evaluate` calls and uses `DocumentCache` during XPath 2.0 rule matching.
+
+### Fixed
+
+- **Abstract patterns:** parameter substitution (`$param`) respects XPath string literals, comments
+  and `NCName` identifier boundaries, and applies all parameters of an instantiation in one
+  simultaneous pass.
+- **XPath 2.0 & `xsl:function`:** rule `@context` splits top-level `|` and `union` branches
+  outside predicates/parentheses, `xsl:function` globals include active phase `<let>`s and exclude
+  inactive pattern `<let>`s, `xsl:param`/`xsl:variable` support prefixed QName names, `@name` is
+  trimmed, and SVRL `location_path` handles values containing both `'` and `"` via `concat(...)`.
+
 ## [0.5.1] - 2026-12-25
 
 ### Fixed

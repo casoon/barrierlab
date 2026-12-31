@@ -5,6 +5,10 @@ Alle nennenswerten Änderungen an `visual-evidence` stehen hier. Das Format folg
 
 ## [Unreleased]
 
+### Changed
+
+- **Performance:** `dim_outside` nutzt eine zeilenweise Scanline-Maske in $O(W \times H)$ statt je Pixel über alle Zielrechtecke zu iterieren.
+
 ## [0.1.1] - 2026-12-25
 
 ### Fixed

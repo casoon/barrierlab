@@ -97,17 +97,20 @@ fn script_kind(attributes: &[Attribute]) -> Option<Kind> {
         (Some(value), _) => value.to_owned(),
         (None, Some(language)) => format!("text/{language}"),
     };
-    let essence = type_string.trim_matches(|c: char| c.is_ascii_whitespace());
+    let trimmed = type_string.trim_matches(|c: char| c.is_ascii_whitespace());
+    let essence = trimmed
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim_matches(|c: char| c.is_ascii_whitespace());
     if JAVASCRIPT_MIME_TYPES
         .iter()
         .any(|mime| mime.eq_ignore_ascii_case(essence))
     {
         attribute("nomodule").is_none().then_some(SCRIPT_ELEM)
-    } else if type_string.eq_ignore_ascii_case("module")
-        || type_string.eq_ignore_ascii_case("importmap")
-    {
+    } else if trimmed.eq_ignore_ascii_case("module") || trimmed.eq_ignore_ascii_case("importmap") {
         Some(SCRIPT_ELEM)
-    } else if type_string.eq_ignore_ascii_case("speculationrules") {
+    } else if trimmed.eq_ignore_ascii_case("speculationrules") {
         Some(SPECULATION_RULES)
     } else {
         None
@@ -236,12 +239,16 @@ fn collect_violations(
     policies: &mut Vec<PolicyList>,
     findings: &mut Vec<Finding>,
 ) {
-    policies.extend(meta_policy(document, id));
     let node = document.node(id);
+    if matches!(node.kind, NodeKind::DocumentFragment) {
+        return;
+    }
+    policies.extend(meta_policy(document, id));
     if let NodeKind::Element {
         name, attributes, ..
     } = &node.kind
     {
+        let is_custom_element = name.contains('-');
         let location = node.position.map(|position| SourceLocation {
             line: position.line,
             column: position.column,
@@ -269,20 +276,23 @@ fn collect_violations(
         }
         // Attributes can only be allowed by 'unsafe-inline' (nonces do not
         // apply; 'unsafe-hashes' is not evaluated).
-        for attribute in attributes {
-            if attribute.name.len() > 2
-                && attribute.name.as_bytes()[0..2].eq_ignore_ascii_case(b"on")
-            {
-                report(
-                    verdict(policies, SCRIPT_ATTR, None),
-                    format!(
-                        "Event handler attribute \"{}\" violates Content Security Policy \
-                         (meta tag): blocked by \"script-src\" directive.",
-                        attribute.name
-                    ),
-                    location,
-                    findings,
-                );
+        if !is_custom_element {
+            for attribute in attributes {
+                if attribute.name.len() > 2
+                    && attribute.name.as_bytes()[0..2].eq_ignore_ascii_case(b"on")
+                    && attribute.name.as_bytes()[2].is_ascii_alphabetic()
+                {
+                    report(
+                        verdict(policies, SCRIPT_ATTR, None),
+                        format!(
+                            "Event handler attribute \"{}\" violates Content Security Policy \
+                             (meta tag): blocked by \"script-src\" directive.",
+                            attribute.name
+                        ),
+                        location,
+                        findings,
+                    );
+                }
             }
         }
 

@@ -1,8 +1,9 @@
 ---
 import {
-  AudienceList,
+  Bento,
   CallToAction,
   CodeBlock,
+  Compare,
   Faq,
   Hero,
   Install,
@@ -10,6 +11,7 @@ import {
   Section,
   Split,
   StatBand,
+  Tabs,
   Terminal,
   Tradeoffs,
   UseCases,
@@ -18,18 +20,25 @@ import Base from '@casoon/pages-theme/layouts/Base.astro';
 import { url } from '@casoon/pages-theme/url';
 import Diagram from '../components/Diagram.astro';
 import { catalogGroups } from '../catalog';
+import { libraryFamilies, technicalComparisons } from '../comparisons';
 import { heroScene, notRunScene } from '../home';
 
 const alternates = [
   { lang: 'en' as const, href: url() },
   { lang: 'de' as const, href: url('de/') },
 ];
+const compareTabs = technicalComparisons('en');
 ---
 
-<Base lang="en" alternates={alternates}>
+<Base
+  lang="en"
+  alternates={alternates}
+  title="BarrierLab — Rust & WebAssembly libraries for WCAG, HTML5, XML, CSS and visual checks"
+  description="25 standalone safe-Rust crates and 5 WebAssembly packages: WCAG 2.2 accessibility, HTML5 conformance, RELAX NG, ISO Schematron / EN 16931, CSS cascade, RGBA8 diffing and web metadata checks."
+>
   <Hero
-    title="Accessibility checks you build into your own tool."
-    lead="The rule engine behind the CASOON audit tools, as open-source libraries: WCAG 2.2 rules, HTML validation and visual checks in pure Rust, with WebAssembly for the browser. Hand over a page, get findings with rule ID, WCAG criterion and position."
+    title="Web, XML and accessibility checks as standalone Rust & WebAssembly libraries."
+    lead="25 safe-Rust crates and 5 npm packages built for the CASOON audit tools — each usable individually without a browser, JVM or C dependency: WCAG 2.2 rules, HTML5 conformance, RELAX NG and ISO Schematron (EN 16931 / Peppol / XRechnung), CSS cascade, screenshot diffing and SEO/CSP parsers."
   >
     <Install
       commands={[
@@ -38,52 +47,41 @@ const alternates = [
       ]}
     />
     <Terminal slot="output" title="page.html → a11y-static" ansi={heroScene('en')} />
-    <p slot="caption">Real output of a11y-static 0.7.0 for the seven lines of HTML in the scene. No browser involved.</p>
+    <p slot="caption">Real output of a11y-static for the seven lines of HTML in the scene. Pure computation, no browser involved.</p>
   </Hero>
 
   <StatBand
     items={[
-      { value: '188', label: 'accessibility rule IDs, mapped to WCAG 2.2' },
-      { value: '25', label: 'Rust crates on crates.io' },
-      { value: '5', label: 'npm packages' },
-      { value: '4,976', label: 'of 4,977 Nu Html Checker test files decided as vnu does' },
+      { value: '25', label: 'safe-Rust crates on crates.io' },
+      { value: '5', label: 'WebAssembly & TypeScript packages on npm' },
+      { value: '188', label: 'WCAG 2.2 rule IDs (EN & DE findings)' },
+      { value: '4,976', label: 'of 4,977 Nu Html Checker fixtures matched' },
     ]}
   />
 
-  <AudienceList
-    heading="Who it is for"
-    items={[
-      {
-        title: 'You build an audit tool',
-        body: 'Take the rule set, the accessible-name computation and the HTML validator instead of writing your own. Your tool fetches the page; BarrierLab judges it.',
-      },
-      {
-        title: 'You check in the browser',
-        body: 'Extensions, overlays for developers, Cloudflare Workers: the WebAssembly packages run the same rules client-side, without a server round trip.',
-      },
-      {
-        title: 'Your reports must agree',
-        body: 'A finding from the Astro build, from CI and from the live page carries the same ID and means the same thing, so results can be compared and deduplicated.',
-      },
-      {
-        title: 'You just want to audit a site',
-        body: 'Then you want one of the tools built on BarrierLab — auditmysite, astro-post-audit or liveaudit. They are listed further down.',
-      },
-    ]}
-  />
+  <Section
+    id="libraries"
+    title="Six library groups, each usable on its own"
+    lead="None of the lower-layer parsers, schema validators or image engines depends on the accessibility crates. Pick a single parser or validator, or combine them through the shared `a11y-report` format."
+    width="wide"
+    links={[{ label: 'Jump to full package catalog', href: '#packages' }]}
+  >
+    <Bento items={libraryFamilies('en')} />
+  </Section>
 
   <Split
     index="01"
-    title="Find WCAG barriers in the page source"
-    lead="`a11y-static` takes the HTML and the stylesheets your tool fetched and returns one report. Parsing, roles and accessible names, the CSS cascade and every rule tier are wired up inside."
+    title="Audit static HTML and CSS for WCAG 2.2"
+    lead="`a11y-static` takes the HTML and stylesheets your tool fetched, runs `html5-parser`, `accname` and `style-cascade`, and returns one report with rule ID, WCAG criterion and byte-offset position."
     points={[
-      'Missing alt text, link names, labels, headings, landmarks, language, contrast from the cascade and many more',
-      'Each finding names its WCAG criterion, severity and source position',
-      'German finding texts with the `de` feature, English by default',
+      'Checks alt text, link and control names, form labels, headings, landmarks, language and cascaded colour contrast',
+      'Rules that require live layout or focus are recorded explicitly as `not_run` with a reason — never silently counted as passed',
+      'English finding texts by default; German finding texts via the `de` Cargo feature',
     ]}
     links={[
       { label: 'Quickstart in Rust', href: url('docs/a11y/getting-started/schnellstart/') },
-      { label: 'All rules', href: url('docs/a11y/reference/regeln/') },
+      { label: 'Rule tiers & not_run', href: url('docs/a11y/concepts/tiers/') },
+      { label: 'All 188 rules', href: url('docs/a11y/reference/regeln/') },
     ]}
   >
     <CodeBlock
@@ -106,28 +104,30 @@ for f in &report.findings {
   <Split
     index="02"
     reverse
-    title="Never mistake “not checked” for “passed”"
-    lead="A rule that lacks its input is not silently green. It is listed with the reason, so a clean report means clean — and a gap in coverage stays visible."
+    title="Keep coverage gaps visible"
+    lead="When a rule lacks its required input (such as layout boxes on a source-only run), it stays in `report.rule_runs` with the reason. Six human-judgment criteria are listed as `untested` rather than omitted."
     points={[
-      'Page source alone: seven rules need layout or focus and say so',
-      'Hand over rendering data from a browser and they run',
-      'Six checks only a person can make are listed as `untested`, not dropped',
+      'Supply browser rendering data via `a11y-dom` or `@casoon/a11y-browser` and the layout-dependent rules run automatically',
+      'Every check family reports through `a11y-report` (stable JSON + optional SARIF 2.1.0 for GitHub Code Scanning)',
     ]}
-    links={[{ label: 'How rule tiers work', href: url('docs/a11y/concepts/tiers/') }]}
+    links={[{ label: 'The finding model', href: url('docs/a11y/concepts/befunde/') }]}
   >
     <Terminal title="report.rule_runs · not_run" ansi={notRunScene('en')} />
   </Split>
 
   <Split
     index="03"
-    title="Validate HTML like the Nu checker — offline"
-    lead="`html-conform` checks markup against the HTML standard: parse errors, content models, attributes, ARIA in HTML. It is measured file by file against the 4,977 test documents of the Nu Html Checker (vnu), the W3C validator."
+    title="Check HTML5 conformance offline"
+    lead="`html-conform` validates HTML5 documents in-process without a JVM or network calls: WHATWG parse errors, RELAX NG content models (HTML5 + SVG 1.1 + MathML 3), 50 attribute microsyntaxes, ARIA rules, 2D table cell grids and Unicode NFC."
     points={[
-      'No Java, no server, no network: a Rust function, or `@casoon/html-conform-wasm` in the browser',
-      'No false positive on the vnu files; CI fails if that changes',
-      'Findings in the same format as the accessibility rules',
+      'Embed as a Rust dependency, run the `html-conform` CLI (text, JSON, SARIF, JUnit), or load `@casoon/html-conform-wasm` in the browser',
+      'Tested continuously against the 4,977 vendored fixtures of the W3C Nu Html Checker (`vnu`) with 0 false positives',
+      'Does not validate CSS property names inside `<style>` blocks (documented scope boundary)',
     ]}
-    links={[{ label: 'HTML conformance', href: url('docs/html-conform/') }]}
+    links={[
+      { label: 'HTML conformance docs', href: url('docs/html-conform/') },
+      { label: 'Differences from vnu', href: url('docs/html-conform/guides/vnu-comparison/') },
+    ]}
   >
     <Diagram name="vnu-agreement" format="svg" />
   </Split>
@@ -135,109 +135,144 @@ for f in &report.findings {
   <Split
     index="04"
     reverse
-    title="See what only shows on screen"
-    lead="The visual suite works on a screenshot and the layout boxes: text that overlaps, content cut off by its container, horizontal scrolling at 320 px, fixed headers covering content, blank viewports, broken images — and the difference to a baseline."
+    title="Validate XML schemas and e-invoices in pure Rust"
+    lead="`relax-ng`, `schematron-engine`, `xpath-eval` and `xml-adapters` have zero dependency on HTML or accessibility crates — use them for XML publishing schemas, configuration files, or European e-invoicing (EN 16931, Peppol BIS 3.0, XRechnung 3.0)."
     points={[
-      'Calibrated on 24 real public pages at 320 and 1280 px',
-      'Pixel-level diff with anti-aliasing detection and SSIM, plus evidence crops and overlays',
-      '`@casoon/visual-wasm` runs it on a canvas in the page, about 100 KiB gzip',
+      '`relax-ng`: compiles `.rnc` and `.rng` (plus precompiled `.rngc`), validates trees or event streams in `< 0.1 MiB` heap, and passes 100% of the OASIS XML and Compact test suites',
+      '`schematron-engine` + `xpath-eval`: evaluates XPath 1.0 and XPath 2.0 (`queryBinding="xslt2"`, `xsl:function`, 38-digit `xs:decimal`, SVRL) and reports unsupported constructs explicitly',
     ]}
     links={[
-      { label: 'visual-audit', href: url('docs/packages/visual-audit/') },
-      { label: 'visual-wasm', href: url('docs/packages/visual-wasm/') },
+      { label: 'relax-ng', href: url('docs/packages/relax-ng/') },
+      { label: 'schematron-engine', href: url('docs/packages/schematron-engine/') },
+      { label: 'xpath-eval', href: url('docs/packages/xpath-eval/') },
     ]}
   >
     <CodeBlock
-      title="visual.js"
-      label="JavaScript"
-      lang="js"
-      code={`import init, { VisualScan } from "@casoon/visual-wasm";
-await init();
+      title="validate_xml.rs"
+      label="Rust"
+      lang="rust"
+      code={`use relax_ng::{DatatypeRegistry, ExpandedName, Schema, SchemaSource, SchemaSyntax};
 
-const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-const scan = new VisualScan(img.width, img.height,
-  devicePixelRatio, new Uint8Array(img.data.buffer));
+let schema = Schema::compile(
+    &SchemaSource::new(rnc, "schema.rnc", SchemaSyntax::Compact),
+    &resolver,
+)?;
+let mut stream = schema.stream_validator::<()>(&DatatypeRegistry::new())?;
 
-// Layout boxes as flat columns, collected from the DOM
-const report = scan.runAudit(0, 0, innerWidth, innerHeight,
-  nodeIds, parentIdx, rectsXywh, flags,
-  new Int32Array(), topNodeCounts, topNodeIdx);
-
-// Against yesterday's screenshot
-const { outcome } = scan.diffAgainst(
-  baseline, bw, bh, 0.1, new Float32Array());`}
+// Validate streamed XML events with bounded memory, then reset for the next file:
+stream.start_element(ExpandedName::local("invoice"), [], [], None)?;
+stream.end_element()?;
+let errors = stream.finish_and_reset()?;`}
     />
   </Split>
 
   <Split
     index="05"
-    title="One finding format for every check"
-    lead="Accessibility, conformance, visual and web checks all report through `a11y-report`: stable JSON with rule ID, outcome, severity, position, WCAG criteria and a link to the rule's documentation, with SARIF export for code scanning. Merge reports from different tools without translating."
-    links={[{ label: 'The finding model', href: url('docs/a11y/concepts/befunde/') }]}
+    title="Diff screenshots and inspect rendered layout"
+    lead="`pixel-diff` compares RGBA8 images with YIQ colour distance, anti-aliasing detection, windowed SSIM, ignore masks and change bounding boxes. `visual-audit` and `@casoon/visual-wasm` add DOM layout-box checks for text overlap, clipping and horizontal overflow."
+    points={[
+      'Zero dependencies in the `pixel-diff` core; optional bounded PNG decoder/encoder behind the `png` feature',
+      '`visual-evidence` produces deterministic cropped images, highlight overlays and SHA-256 manifests for reports',
+      '`@casoon/visual-wasm` runs both pixel diffs and layout audits directly on browser Canvas RGBA (~97 KiB gzip)',
+    ]}
+    links={[
+      { label: 'pixel-diff', href: url('docs/packages/pixel-diff/') },
+      { label: 'visual-audit', href: url('docs/packages/visual-audit/') },
+      { label: 'visual-wasm', href: url('docs/packages/visual-wasm/') },
+    ]}
   >
     <CodeBlock
-      title="report.json"
-      label="JSON"
-      lang="json"
-      code={`{
-  "rule_id": "images/alt-missing",
-  "outcome": "fail",
-  "severity": "high",
-  "message": "The image has no alt attribute.",
-  "location": {
-    "node": "7",
-    "position": { "line": 4, "column": 3, "byte_offset": 32 },
-    "end": { "line": 4, "column": 23, "byte_offset": 52 }
-  },
-  "wcag": ["1.1.1"],
-  "help_url": "https://casoon.github.io/barrierlab/docs/a11y/reference/regeln/#images-alt-missing"
-}`}
+      title="regression.rs"
+      label="Rust"
+      lang="rust"
+      code={`use pixel_diff::{diff, DiffOptions, PixelRect};
+
+let opts = DiffOptions {
+    ignore_regions: vec![PixelRect::new(0, 0, 180, 28)], // mask timestamp banner
+    cluster_distance: Some(8),
+    compute_ssim: true,
+    ..DiffOptions::default()
+};
+let res = diff(baseline.as_view(), current.as_view(), &opts)?;
+assert!(res.diff_ratio <= 0.001, "changed clusters: {:?}", res.clusters);`}
     />
   </Split>
 
   <Section
+    id="comparison"
+    title="Technical comparison by use case"
+    lead="How these crates differ architecturally from established C, Java and browser-based tools — and when each tool is the practical choice."
+    width="wide"
+  >
+    <div class="tech-compare">
+      <Tabs
+        bare
+        label="Domain comparison"
+        tabs={compareTabs.map((t) => ({ id: t.id, label: t.label }))}
+      >
+        <div slot="relaxng">
+          <Compare
+            topicLabel={compareTabs[0].topicLabel}
+            lead={compareTabs[0].lead}
+            columns={compareTabs[0].columns}
+            rows={compareTabs[0].rows}
+          />
+        </div>
+        <div slot="schematron">
+          <Compare
+            topicLabel={compareTabs[1].topicLabel}
+            lead={compareTabs[1].lead}
+            columns={compareTabs[1].columns}
+            rows={compareTabs[1].rows}
+          />
+        </div>
+        <div slot="html">
+          <Compare
+            topicLabel={compareTabs[2].topicLabel}
+            lead={compareTabs[2].lead}
+            columns={compareTabs[2].columns}
+            rows={compareTabs[2].rows}
+          />
+        </div>
+        <div slot="a11y">
+          <Compare
+            topicLabel={compareTabs[3].topicLabel}
+            lead={compareTabs[3].lead}
+            columns={compareTabs[3].columns}
+            rows={compareTabs[3].rows}
+          />
+        </div>
+      </Tabs>
+    </div>
+  </Section>
+
+  <Section
     id="packages"
     title="Every package and what it is for"
-    lead="25 crates on crates.io and 5 packages on npm, grouped by purpose. Each one stands on its own: take the package you need, not the whole set."
+    lead="25 crates on crates.io and 5 packages on npm, grouped by domain. Each states what it computes and when to reach for it."
     width="wide"
-    links={[{ label: 'Packages in the documentation', href: url('docs/packages/') }]}
+    links={[{ label: 'Layer architecture & package docs', href: url('docs/packages/') }]}
   >
     <PackageCatalog groups={catalogGroups('en')} />
   </Section>
 
   <Section
-    title="Measured, not claimed"
-    lead="The test bench of barrierlab.eu has practice pages with 22 known barriers, each also in a corrected version. Every tool runs with its default WCAG A and AA rules."
-    links={[{ label: 'Raw results per tool and barrier', href: 'https://barrierlab.eu/tools/coverage/' }]}
-  >
-    <Diagram name="testbench" format="svg" narrow={{ width: 380, height: 480 }} />
-    <p class="note">
-      “Handed to a person” counts only what a tool does not report on the corrected page as well.
-      barrierlab-cli measured 28 December 2026 (commit b027928, a11y-rules 0.31.5), with no false
-      alarm on the corrected pages; the other tools on 12 November 2026 (Pa11y 10.0,
-      html-validate 11.21, the rest as labelled). The barriers were chosen by the authors of the bench, who also maintain BarrierLab; they
-      are not a sample of the web. barrierlab-cli misses six of the 22.
-    </p>
-  </Section>
-
-  <Section
-    title="Held to public test suites"
-    lead="Test cases nobody here wrote: the suites browsers, validators and the W3C use to define correct. Each runs from this repository; the parser and name suites on every change."
+    title="Held to public conformance suites"
+    lead="External test corpora maintained by the W3C, WHATWG, OASIS and European e-invoicing bodies, executed directly from this repository."
     links={[
-      { label: 'Every ACT rule and wrong case', href: url('docs/testing/act/') },
-      { label: 'ACT implementations listed by the W3C', href: 'https://www.w3.org/WAI/standards-guidelines/act/implementations/' },
+      { label: 'ACT rule mapping & wrong cases', href: url('docs/testing/act/') },
+      { label: 'W3C ACT implementations list', href: 'https://www.w3.org/WAI/standards-guidelines/act/implementations/' },
     ]}
   >
-    <Diagram name="act-rules" format="svg" narrow={{ width: 380, height: 420 }} />
-    <p class="note">
-      Shown are the open-source checkers from the chart above that the W3C lists. Its list has
-      further tools with higher figures: Webmate 48, SortSite and Total Validator 43 each,
-      UsableNet AQA 38 (read 29 December 2026). BarrierLab is not on that list; its own runs
-      (17 and 26 November 2026) count the way the W3C does, but do not check that the success criteria a tool names match.
-    </p>
-    <div class="bench">
+    <div
+      class="bench"
+      tabindex="0"
+      role="region"
+      aria-labelledby="public-suites-caption"
+      style="--label-2: 'Published by'; --label-3: 'Result'"
+    >
       <table>
-        <caption>Results of 14 November 2026; the ACT row names its own dates</caption>
+        <caption id="public-suites-caption">Public conformance suites run in CI or from this repository (status: 31 December 2026)</caption>
         <thead>
           <tr>
             <th scope="col">Suite</th>
@@ -247,46 +282,66 @@ const { outcome } = scan.diffAgainst(
         </thead>
         <tbody>
           <tr>
-            <th scope="row">html5lib-tests, tree construction</th>
+            <th scope="row">RELAX NG (XML &amp; Compact syntax)</th>
+            <td>OASIS / James Clark / jing-trang</td>
+            <td>385 / 385 schemas, 580 / 580 instances (XML); 87 / 87 (Compact syntax)</td>
+          </tr>
+          <tr>
+            <th scope="row">ISO Schematron &amp; EN 16931 e-invoicing</th>
+            <td>SchXslt / ConnectingEurope / KoSIT / OpenPEPPOL</td>
+            <td>SchXslt conformance corpus + EN 16931 (981 checks), Peppol BIS 3.0 &amp; XRechnung 3.0 (UBL &amp; CII)</td>
+          </tr>
+          <tr>
+            <th scope="row">html5lib-tests (tree &amp; parse errors)</th>
             <td>WHATWG</td>
-            <td>1,726 of 1,726</td>
+            <td>1,726 / 1,726 tree construction; 1,591 / 1,602 parse-error presence</td>
           </tr>
           <tr>
-            <th scope="row">html5lib-tests, parse errors</th>
-            <td>WHATWG</td>
-            <td>1,591 of 1,602</td>
-          </tr>
-          <tr>
-            <th scope="row">web-platform-tests, accname</th>
-            <td>W3C</td>
-            <td>377 of 489 (the rest need CSS the test host does not model)</td>
-          </tr>
-          <tr>
-            <th scope="row">Nu Html Checker test files</th>
+            <th scope="row">Nu Html Checker (`vnu`) fixtures</th>
             <td>validator/validator</td>
-            <td>4,976 of 4,977</td>
+            <td>4,976 / 4,977 verdicts matched, 0 false positives</td>
           </tr>
           <tr>
-            <th scope="row">ACT Rules test cases</th>
+            <th scope="row">WPT Media Queries Level 4</th>
+            <td>W3C</td>
+            <td>100% of vendored `test_media_queries` and `match-media-parsing` cases</td>
+          </tr>
+          <tr>
+            <th scope="row">WPT Accessible Name (`accname`)</th>
+            <td>W3C</td>
+            <td>418 / 489 with style attributes; 377 / 489 without CSS layout</td>
+          </tr>
+          <tr>
+            <th scope="row">ACT Rules test cases (43 mapped rules)</th>
             <td>W3C ACT Rules CG</td>
-            <td>
-              In Chrome: 580 of 611 right, 31 undecided, 0 wrong (auditmysite 2.0.2, a11y-rules
-              0.30.10, 17 November 2026). From page source: 563 right, 45 undecided, 3 wrong
-              (a11y-static 0.6.1, a11y-rules 0.31.2, 26 November 2026). The 611 are the cases of
-              the 43 ACT rules BarrierLab maps, of 1,134 in all. Own runs.
-            </td>
+            <td>Chrome (`auditmysite`): 580 / 611 passed, 31 undecided, 0 wrong. Static (`a11y-static`): 563 / 611, 45 undecided, 3 wrong (own runs, Nov 2026).</td>
           </tr>
         </tbody>
       </table>
     </div>
+    <Diagram name="act-rules" format="svg" narrow={{ width: 380, height: 420 }} />
+    <p class="note">
+      Open-source checkers from the W3C ACT list compared with BarrierLab’s own runs (commercial tools on that list reach up to 48 rules, read 29 Dec 2026).
+    </p>
   </Section>
 
   <Section
-    title="How it fits together"
-    lead="Only libraries live here. None of them opens a page or speaks a browser protocol: the tool obtains the data, BarrierLab computes. That is why the same rules run in a terminal, after a build and inside an open page."
+    title="Practice-page benchmark"
+    lead="22 WCAG A/AA barriers on barrierlab.eu, each paired with a corrected control page so false alarms are excluded."
+    links={[{ label: 'Raw results per tool and barrier', href: 'https://barrierlab.eu/tools/coverage/' }]}
+  >
+    <Diagram name="testbench" format="svg" narrow={{ width: 380, height: 480 }} />
+    <p class="note">
+      Measured with default WCAG A/AA configurations (`barrierlab-cli` on 28 Dec 2026, 0 false alarms, 6 of 22 barriers missed; comparison tools on 12 Nov 2026). Note: the 22 fixtures are maintained by the BarrierLab authors and are not a random sample of the web.
+    </p>
+  </Section>
+
+  <Section
+    title="Layered architecture without I/O"
+    lead="Dependencies point strictly downward (`L0 → L1 → L2 → L3`), verified by `cargo judge boundaries`. None of the crates opens network sockets or launches a browser: your host supplies inputs, BarrierLab computes."
     links={[
-      { label: 'All packages', href: url('docs/packages/') },
-      { label: 'Architecture', href: url('docs/') },
+      { label: 'All packages by layer', href: url('docs/packages/') },
+      { label: 'Documentation', href: url('docs/') },
     ]}
   >
     <Diagram
@@ -297,7 +352,7 @@ const { outcome } = scan.diffAgainst(
   </Section>
 
   <UseCases
-    title="Tools built on it"
+    title="Applications built on BarrierLab"
     items={[
       {
         title: 'auditmysite',
@@ -307,19 +362,19 @@ const { outcome } = scan.diffAgainst(
       },
       {
         title: 'astro-post-audit',
-        body: 'Audits the finished Astro build: accessibility, HTML, SEO and links, before anything goes live.',
+        body: 'Checks finished Astro builds for accessibility, HTML5 conformance, SEO and links before deployment.',
         tags: ['Astro', 'CI'],
         href: 'https://casoon.github.io/astro-post-audit/',
       },
       {
         title: 'liveaudit',
-        body: 'Audits the running page inside the browser, via the WebAssembly package.',
+        body: 'Audits the currently open page directly inside the browser using the WebAssembly packages.',
         tags: ['Browser', 'WebAssembly'],
         href: 'https://github.com/casoon/liveaudit',
       },
       {
         title: 'barrierlab-cli',
-        body: 'Audits a page from the terminal without a browser, from its HTML and stylesheets.',
+        body: 'Audits static HTML and stylesheets from the terminal without launching a browser.',
         tags: ['CLI', 'no browser'],
         href: 'https://github.com/casoon/barrierlab-cli',
       },
@@ -327,52 +382,72 @@ const { outcome } = scan.diffAgainst(
   />
 
   <Tradeoffs
-    title="Where it stops"
+    title="Explicit scope boundaries"
     items={[
-      'It does not fetch pages or drive a browser. Your tool supplies HTML, styles, layout or screenshots; what is missing becomes `not_run`.',
-      'Automated checks find a part of the barriers, not all of them. Focus order, dialogs, error messages and meaning need a person.',
-      'html-conform agrees with vnu on whether a document has errors, not on every message text or position.',
+      'No fetching or browser automation: your application supplies HTML, CSS, XML, layout boxes or RGBA pixels; missing inputs become `not_run`.',
+      'Automated WCAG checks detect technical barriers; focus flow, copy clarity and semantic intent still require human testing.',
+      'Domain engines implement documented subsets where full specs require different runtimes (e.g. no CSS property validator inside `html-conform`, and an explicit XPath 2.0 subset in `xpath-eval`).',
     ]}
   />
 
   <Faq
     items={[
       {
-        q: 'Is BarrierLab itself a tool that checks a page?',
-        a: 'No. This repository contains libraries only. To audit a page, use one of the tools that embed them, such as auditmysite, astro-post-audit or liveaudit; “Testing a website” in the documentation shows where to start.',
+        q: 'Can I use a single parser, schema validator or diff crate without the accessibility code?',
+        a: 'Yes. `relax-ng`, `schematron-engine`, `xpath-eval`, `xml-adapters`, `html5-parser`, `css-tokenize`, `media-query-parse`, `stylesheet-parse`, `csp-parse` and `pixel-diff` have zero dependency on the accessibility crates and work as standalone Rust libraries.',
       },
       {
-        q: 'Does it need a browser?',
-        a: 'No. Most rules work on the page source and stylesheets. Rules that need layout, focus or a screenshot run when your tool supplies that data, and are reported as not run when it does not.',
+        q: 'Is BarrierLab itself an end-user website scanner?',
+        a: 'No. This repository ships the underlying Rust crates and WebAssembly packages. If you want a ready-made CLI or Astro integration, use `auditmysite`, `astro-post-audit`, `barrierlab-cli` or `liveaudit`.',
       },
       {
-        q: 'Are the finding texts available in German?',
-        a: 'Yes. Enable the `de` feature and pass `Locale::De`; rule IDs, WCAG references and the JSON form stay the same.',
+        q: 'Does it require a headless browser or a Java runtime?',
+        a: 'Neither. All 25 crates are `#![forbid(unsafe_code)]` safe Rust. Static checks run directly on text; layout and visual checks run whenever your host passes DOM geometry or RGBA buffers (or in-page via WASM).',
       },
       {
-        q: 'Can I use a single parser without the audit code?',
-        a: 'Yes. html5-parser, css-tokenize, csp-parse, media-query-parse, xpath-eval, relax-ng and schematron-engine are independent of the audit code. xpath-eval and schematron-engine also work outside HTML.',
+        q: 'Are German finding messages supported?',
+        a: 'Yes. Enable the `de` Cargo feature and pass `Locale::De`; rule IDs, WCAG references and JSON/SARIF schemas stay identical.',
       },
       {
-        q: 'Where is the changelog?',
-        a: 'BarrierLab has no common version number. Each crate keeps its own changelog next to its source.',
+        q: 'How are the crates versioned?',
+        a: 'Each crate publishes its own semver version and `CHANGELOG.md` (`a11y-dom`, `a11y-report`, `accname` and `a11y-rules` release in lockstep; standalone crates version independently).',
       },
     ]}
   />
 
-  <CallToAction title="Add a WCAG check to your tool today." href={url('docs/a11y/getting-started/schnellstart/')} label="Open the quickstart" />
+  <CallToAction title="Embed the crate you need — or start with a full static audit." href={url('docs/packages/')} label="Browse all packages" />
 </Base>
 
 <style>
+  .tech-compare :global(.compare) {
+    padding: 8px 0 0;
+  }
+  .tech-compare :global(.compare .lead) {
+    margin-bottom: 24px;
+    text-wrap: pretty;
+  }
   .note {
     max-width: 68ch;
     margin: 16px 0 0;
     font-size: 14.5px;
+    text-wrap: pretty;
+  }
+  .bench {
+    overflow-x: auto;
+    max-inline-size: 100%;
+    container-type: inline-size;
   }
   .bench table {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     font-size: 14.5px;
+  }
+  .bench thead {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    background: var(--bg);
   }
   .bench caption {
     margin-bottom: 8px;
@@ -381,25 +456,60 @@ const { outcome } = scan.diffAgainst(
   }
   .bench th,
   .bench td {
-    padding: 8px 10px;
+    padding: 10px 12px;
     border-bottom: 1px solid var(--border);
     text-align: left;
     vertical-align: top;
   }
-  .bench thead th,
-  .bench tbody th {
+  .bench thead th {
     color: var(--heading);
     font-weight: 600;
+    text-wrap: balance;
   }
   .bench tbody th {
+    color: var(--heading);
     font-weight: 500;
   }
   .bench td {
     font-variant-numeric: tabular-nums;
+    text-wrap: pretty;
   }
-  @media (max-width: 640px) {
-    .bench {
-      overflow-x: auto;
+  @container (width < 600px) {
+    .bench table,
+    .bench thead,
+    .bench tbody,
+    .bench tr,
+    .bench th,
+    .bench td {
+      display: block;
+    }
+    .bench thead {
+      display: none;
+    }
+    .bench tr {
+      margin-block-end: 12px;
+      padding: 4px 0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+    }
+    .bench tbody th {
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+    }
+    .bench td {
+      border-bottom: 0;
+      padding: 8px 12px;
+    }
+    .bench td:nth-child(2)::before {
+      content: var(--label-2) ": ";
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .bench td:nth-child(3)::before {
+      content: var(--label-3) ": ";
+      color: var(--muted);
+      font-weight: 600;
     }
   }
 </style>

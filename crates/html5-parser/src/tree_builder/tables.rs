@@ -6,7 +6,7 @@ impl TreeBuilder {
     /// disable foster parenting again.
     pub(super) fn in_table_anything_else(
         &mut self,
-        kind: &TokenKind,
+        kind: &mut TokenKind<'_>,
         position: Position,
     ) -> TokenOutcome {
         self.foster_parenting = true;
@@ -18,11 +18,11 @@ impl TreeBuilder {
     /// The "in table" insertion mode (§13.2.6.4.9).
     pub(super) fn process_token_in_table(
         &mut self,
-        kind: &TokenKind,
+        kind: &mut TokenKind<'_>,
         position: Position,
     ) -> TokenOutcome {
         match kind {
-            TokenKind::Character(_)
+            TokenKind::Character(_) | TokenKind::Text(_)
                 if self.open_elements.current_node().is_some_and(|node| {
                     ["table", "tbody", "template", "tfoot", "thead", "tr"]
                         .iter()
@@ -35,13 +35,13 @@ impl TreeBuilder {
                 TokenOutcome::Reprocess
             }
             TokenKind::Comment(data) => {
-                self.insert_comment(data.clone(), Some(position));
+                self.insert_comment(std::mem::take(data), Some(position));
                 TokenOutcome::Consumed(None)
             }
             TokenKind::ProcessingInstruction(pi) => {
                 self.insert_processing_instruction(
-                    pi.target.clone(),
-                    pi.data.clone(),
+                    std::mem::take(&mut pi.target),
+                    std::mem::take(&mut pi.data),
                     Some(position),
                 );
                 TokenOutcome::Consumed(None)
@@ -66,12 +66,13 @@ impl TreeBuilder {
             }
             TokenKind::StartTag(tag) if tag.name == "col" => {
                 self.clear_stack_back_to_a_table_context();
-                let colgroup_tag = TagToken {
+                let mut colgroup_tag = TagToken {
                     name: "colgroup".to_owned(),
                     self_closing: false,
                     attributes: vec![],
+                    end_position: None,
                 };
-                self.insert_html_element(&colgroup_tag, None);
+                self.insert_html_element(&mut colgroup_tag, None);
                 self.insertion_mode = InsertionMode::InColumnGroup;
                 TokenOutcome::Reprocess
             }
@@ -85,12 +86,13 @@ impl TreeBuilder {
             }
             TokenKind::StartTag(tag) if matches!(tag.name.as_str(), "td" | "th" | "tr") => {
                 self.clear_stack_back_to_a_table_context();
-                let tbody_tag = TagToken {
+                let mut tbody_tag = TagToken {
                     name: "tbody".to_owned(),
                     self_closing: false,
                     attributes: vec![],
+                    end_position: None,
                 };
-                self.insert_html_element(&tbody_tag, None);
+                self.insert_html_element(&mut tbody_tag, None);
                 self.insertion_mode = InsertionMode::InTableBody;
                 TokenOutcome::Reprocess
             }
@@ -182,6 +184,14 @@ impl TreeBuilder {
                 TokenOutcome::Consumed(None)
             }
             TokenKind::Eof => self.process_token_in_body(kind, position),
+            TokenKind::Text(s) => {
+                for (c, char_pos) in char_positions(s, position) {
+                    self.error(ParseErrorKind::MisplacedTokenInTable, char_pos);
+                    let mut ch = TokenKind::Character(c);
+                    let _ = self.in_table_anything_else(&mut ch, char_pos);
+                }
+                TokenOutcome::Consumed(None)
+            }
             _ => {
                 // "Anything else: Parse error. Enable foster parenting,
                 // process the token using the rules for the 'in body'
@@ -198,13 +208,18 @@ impl TreeBuilder {
     /// they're plain whitespace or need foster parenting.
     pub(super) fn process_token_in_table_text(
         &mut self,
-        kind: &TokenKind,
+        kind: &mut TokenKind<'_>,
         position: Position,
     ) -> TokenOutcome {
         match kind {
             TokenKind::Character(c) if *c == '\0' => TokenOutcome::Consumed(None),
             TokenKind::Character(c) => {
                 self.pending_table_character_tokens.push((*c, position));
+                TokenOutcome::Consumed(None)
+            }
+            TokenKind::Text(s) => {
+                self.pending_table_character_tokens
+                    .extend(char_positions(s, position));
                 TokenOutcome::Consumed(None)
             }
             _ => {
@@ -224,7 +239,8 @@ impl TreeBuilder {
                         .1;
                     self.error(ParseErrorKind::NonSpaceCharactersInTable, first);
                     for &(c, char_position) in &tokens {
-                        self.in_table_anything_else(&TokenKind::Character(c), char_position);
+                        let mut ch = TokenKind::Character(c);
+                        self.in_table_anything_else(&mut ch, char_position);
                     }
                 } else {
                     for &(c, char_position) in &tokens {
@@ -254,8 +270,7 @@ impl TreeBuilder {
         {
             return false;
         }
-        self.open_elements
-            .generate_implied_end_tags(&self.document, None);
+        self.generate_implied_end_tags(None);
         self.check_current_node_is(&["caption"], position);
         self.pop_until_one_of_popped(&["caption"]);
         self.active_formatting_elements.clear_up_to_last_marker();
@@ -266,7 +281,7 @@ impl TreeBuilder {
     /// The "in caption" insertion mode (§13.2.6.4.11).
     pub(super) fn process_token_in_caption(
         &mut self,
-        kind: &TokenKind,
+        kind: &mut TokenKind<'_>,
         position: Position,
     ) -> TokenOutcome {
         match kind {
@@ -334,7 +349,7 @@ impl TreeBuilder {
     /// The "in column group" insertion mode (§13.2.6.4.12).
     pub(super) fn process_token_in_column_group(
         &mut self,
-        kind: &TokenKind,
+        kind: &mut TokenKind<'_>,
         position: Position,
     ) -> TokenOutcome {
         match kind {
@@ -342,14 +357,18 @@ impl TreeBuilder {
                 self.insert_character(*c, Some(position));
                 TokenOutcome::Consumed(None)
             }
+            TokenKind::Text(s) if is_all_whitespace(s) => {
+                self.insert_str(s, Some(position));
+                TokenOutcome::Consumed(None)
+            }
             TokenKind::Comment(data) => {
-                self.insert_comment(data.clone(), Some(position));
+                self.insert_comment(std::mem::take(data), Some(position));
                 TokenOutcome::Consumed(None)
             }
             TokenKind::ProcessingInstruction(pi) => {
                 self.insert_processing_instruction(
-                    pi.target.clone(),
-                    pi.data.clone(),
+                    std::mem::take(&mut pi.target),
+                    std::mem::take(&mut pi.data),
                     Some(position),
                 );
                 TokenOutcome::Consumed(None)
@@ -438,7 +457,7 @@ impl TreeBuilder {
     /// The "in table body" insertion mode (§13.2.6.4.13).
     pub(super) fn process_token_in_table_body(
         &mut self,
-        kind: &TokenKind,
+        kind: &mut TokenKind<'_>,
         position: Position,
     ) -> TokenOutcome {
         match kind {
@@ -452,12 +471,13 @@ impl TreeBuilder {
                 // "Parse error."
                 self.error(ParseErrorKind::MisplacedTokenInTable, position);
                 self.clear_stack_back_to_a_table_body_context();
-                let tr_tag = TagToken {
+                let mut tr_tag = TagToken {
                     name: "tr".to_owned(),
                     self_closing: false,
                     attributes: vec![],
+                    end_position: None,
                 };
-                self.insert_html_element(&tr_tag, None);
+                self.insert_html_element(&mut tr_tag, None);
                 self.insertion_mode = InsertionMode::InRow;
                 TokenOutcome::Reprocess
             }
@@ -532,7 +552,7 @@ impl TreeBuilder {
     /// The "in row" insertion mode (§13.2.6.4.14).
     pub(super) fn process_token_in_row(
         &mut self,
-        kind: &TokenKind,
+        kind: &mut TokenKind<'_>,
         position: Position,
     ) -> TokenOutcome {
         match kind {
@@ -614,8 +634,7 @@ impl TreeBuilder {
 
     /// "Close the cell" (§13.2.6.4.15).
     pub(super) fn close_the_cell(&mut self, position: Position) {
-        self.open_elements
-            .generate_implied_end_tags(&self.document, None);
+        self.generate_implied_end_tags(None);
         // Step 2: "If the current node is not now a td element or a th
         // element, then this is a parse error."
         self.check_current_node_is(&["td", "th"], position);
@@ -627,7 +646,7 @@ impl TreeBuilder {
     /// The "in cell" insertion mode (§13.2.6.4.15).
     pub(super) fn process_token_in_cell(
         &mut self,
-        kind: &TokenKind,
+        kind: &mut TokenKind<'_>,
         position: Position,
     ) -> TokenOutcome {
         match kind {
@@ -640,8 +659,7 @@ impl TreeBuilder {
                     self.error(ParseErrorKind::StrayEndTagInTable, position);
                     return TokenOutcome::Consumed(None);
                 }
-                self.open_elements
-                    .generate_implied_end_tags(&self.document, None);
+                self.generate_implied_end_tags(None);
                 self.check_current_node_is(&[tag.name.as_str()], position);
                 self.pop_until_one_of_popped(&[tag.name.as_str()]);
                 self.active_formatting_elements.clear_up_to_last_marker();

@@ -1226,6 +1226,18 @@ pub(crate) fn orientation_locked<D: Document>(
 
 // --- text/justified, text/line-height-tight -----------------------------------
 
+/// Trennt ein abschließendes `!important` (auch mit Leerraum wie `! important`) ab.
+fn strip_important(v: &str) -> Option<&str> {
+    let v = v.trim();
+    if v.len() < 9 || !v[v.len() - 9..].eq_ignore_ascii_case("important") {
+        return None;
+    }
+    v[..v.len() - 9]
+        .trim_end()
+        .strip_suffix('!')
+        .map(str::trim_end)
+}
+
 /// Die Angabe einer Eigenschaft im `style`-Attribut, samt `!important`.
 fn in_style_attribute<'a, N: Node<'a>>(n: N, property: &str) -> Option<(String, bool)> {
     n.attr("style")?
@@ -1235,8 +1247,8 @@ fn in_style_attribute<'a, N: Node<'a>>(n: N, property: &str) -> Option<(String, 
         .filter(|(k, _)| k.trim().eq_ignore_ascii_case(property))
         .map(|(_, v)| {
             let v = v.trim();
-            match v.to_ascii_lowercase().strip_suffix("!important") {
-                Some(without) => (v[..without.len()].trim().to_string(), true),
+            match strip_important(v) {
+                Some(without) => (without.to_string(), true),
                 None => (v.to_string(), false),
             }
         })
@@ -1407,11 +1419,7 @@ fn important_in_style<'a, N: Node<'a>>(n: N, property: &str) -> Option<String> {
         .rev()
         .filter_map(|d| d.split_once(':'))
         .filter(|(k, _)| k.trim().eq_ignore_ascii_case(property))
-        .find_map(|(_, v)| {
-            let v = v.trim();
-            let without = v.to_ascii_lowercase().strip_suffix("!important")?.len();
-            Some(v[..without].trim().to_string())
-        })
+        .find_map(|(_, v)| strip_important(v).map(str::to_string))
 }
 
 /// Der eigene Wert eines Elements für eine nicht vererbte Eigenschaft.

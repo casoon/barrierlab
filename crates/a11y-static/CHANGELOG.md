@@ -5,6 +5,14 @@ Alle nennenswerten Änderungen an `a11y-static` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Changed
+
+- **Performance:** `Host::is_rendered` prüft nur noch `display` und `visibility` mit geerbtem Ketten-Cache statt für jeden Knoten und Vorfahren den gesamten `ComputedStyle` zu berechnen; `computed_style` und `accessible_name` werden je Knoten zwischengespeichert.
+
+### Fixed
+
+- **Beschreibung & Animationen:** `accessible_description` nutzt `accname::description_rendered`, und `finite_animation_s` weist nicht-endliche oder negative Werte für Dauer und Wiederholungen ab.
+
 ## [0.7.1] - 2026-12-29
 
 ### Added

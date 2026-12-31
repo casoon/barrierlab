@@ -1,14 +1,16 @@
 [package]
 name = "accname"
-description = "WAI-ARIA Accessible Name and Description Computation in Rust, generic over the document model."
+description = "WAI-ARIA 1.2 Accessible Name and Description computation in safe Rust, generic over any DOM or accessibility tree."
 keywords = ["accessibility", "a11y", "aria", "accname", "wai-aria"]
 version = "0.32.2"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 categories.workspace = true
+readme = "README.md"
 
 [dependencies]
 a11y-dom = { workspace = true }

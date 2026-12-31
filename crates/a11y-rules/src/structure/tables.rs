@@ -77,7 +77,7 @@ pub(super) fn table_headers<D: Document>(doc: &D, locale: Locale, out: &mut Vec<
         // dort aber auch keine Kopfzellen stehen — die Auszeichnung sagt „das
         // ist keine Tabelle", die Kopfzellen sagen das Gegenteil, und die
         // Assistenztechnik bekommt widersprüchliche Angaben.
-        if matches!(n.attr("role"), Some("presentation") | Some("none")) {
+        if super::presentational(n) {
             if has_header_cell(n) {
                 out.push(
                     Finding::fail(

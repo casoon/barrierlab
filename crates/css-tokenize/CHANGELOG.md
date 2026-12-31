@@ -5,6 +5,10 @@ Alle nennenswerten Änderungen an `css-tokenize` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Changed
+
+- **Performance:** Der Tokenizer arbeitet direkt auf einem geborgten UTF-8-Byte-/Zeichen-Cursor ohne vorherige `Vec<char>`-Kopie der gesamten Eingabe, parst Zahlen ohne Zwischen-`String` und akkumuliert Hex-Escapes in `u32`.
+
 ## [0.1.1] - 2026-12-25
 
 ### Added

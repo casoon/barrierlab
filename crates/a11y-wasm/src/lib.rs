@@ -172,6 +172,14 @@ impl Scan {
         bounds: Vec<f32>,
     ) -> Result<(), JsValue> {
         rendering::check_layout(version, &flags).map_err(|msg| invalid("layout", msg))?;
+        let n = self.arena.len();
+        if flags.len() != n
+            || order.len() != n
+            || min_width_px.len() != n
+            || bounds.len() != n.saturating_mul(4)
+        {
+            return Err(invalid("layout", "column length mismatch".into()));
+        }
         self.layout = Some(LayoutColumns {
             flags,
             order,

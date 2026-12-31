@@ -7,6 +7,23 @@ in the git history only.
 
 ## [Unreleased]
 
+### Changed
+
+- **Performance:** zero-allocation streaming tokenization over `&str` with coalesced `Text(&str)`
+  data runs, direct `end_position` tracking on start-tag tokens, move-based tree-builder token
+  dispatch, and jump-table tag classification (~70+ MiB/s wall-clock throughput in
+  `benches/parse.rs`).
+
+### Fixed
+
+- **Tokenizer:** failed named character references without a trailing semicolon (`&am;`, `&am<b>`,
+  `&t"`) emit their prefix without re-consuming non-alphanumeric bytes or multi-byte characters,
+  and CRLF normalization skips only the immediate LF of a CR/LF pair.
+- **Tree construction:** `<selectedcontent>` closes an implicitly open `<option>` smoothly via
+  `pop_open_element`, `DOCTYPE` distinguishes absent `PUBLIC`/`SYSTEM` identifiers (`None`) from
+  explicit empty quotes (`Some("")`), and `Document::insert_before` guards against self-insertion
+  cycles.
+
 ## [0.5.3] - 2026-12-29
 
 ### Fixed

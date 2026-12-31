@@ -103,14 +103,32 @@ enum TokenOutcome {
 
 /// True for the five whitespace characters every insertion mode's
 /// "A character token that is one of ..." case lists (tab, LF, FF, CR,
-/// space). This tokenizer's input-stream preprocessing (§13.2.3.5)
-/// normalizes CR/CRLF to LF before tokenization, so a literal `'\r'`
-/// character token can never actually reach here — CR is included
-/// anyway for fidelity to the spec's literal wording, the same stance
-/// taken for other practically-unreachable-but-spec-mandated checks
-/// elsewhere in this file.
+/// space).
 fn is_whitespace(c: char) -> bool {
     matches!(c, '\t' | '\n' | '\x0C' | '\r' | ' ')
+}
+
+/// True if every byte of `s` is HTML ASCII whitespace.
+fn is_all_whitespace(s: &str) -> bool {
+    s.as_bytes()
+        .iter()
+        .all(|&b| matches!(b, b'\t' | b'\n' | b'\x0C' | b'\r' | b' '))
+}
+
+/// Yields each character of `text` (which contains no `\r`, as normalized
+/// by `Tokenizer`) paired with its exact source [`Position`].
+fn char_positions(text: &str, mut pos: Position) -> impl Iterator<Item = (char, Position)> + '_ {
+    text.chars().map(move |c| {
+        let current = pos;
+        if c == '\n' {
+            pos.line += 1;
+            pos.column = 1;
+        } else {
+            pos.column += 1;
+        }
+        pos.byte_offset += c.len_utf8();
+        (c, current)
+    })
 }
 
 /// Where a node should be inserted: as a child of `parent`, immediately
@@ -245,21 +263,30 @@ impl TreeBuilder {
         self.self_closing_flag_acknowledged = true;
     }
 
-    /// The tree-construction dispatcher (§13.2.6): for each token,
-    /// first decides — via [`should_process_as_foreign_content`](Self::should_process_as_foreign_content) —
-    /// whether it's processed "in HTML content" (routed to the handler
-    /// for the current insertion mode) or "in foreign content"
-    /// (§13.2.6.5), looping to reprocess it whenever a handler switches
-    /// modes/context without otherwise consuming the token — the spec's
-    /// "reprocess the token" instruction, which appears throughout both.
-    /// Returns the tokenizer state switch (if any) the caller must
-    /// apply via `Tokenizer::switch_to`, same convention as
-    /// [`generic_text_element_parsing_algorithm`](Self::generic_text_element_parsing_algorithm).
-    pub(crate) fn process_token(
+    /// The tree-construction dispatcher (§13.2.6), taking `TokenKind` by
+    /// value so start-tag names/attributes, comments, DOCTYPEs, and PIs
+    /// move into the arena without heap clones.
+    pub(crate) fn process_token_owned(
         &mut self,
-        kind: &TokenKind,
-        position: Position,
+        mut kind: TokenKind<'_>,
+        mut position: Position,
     ) -> Option<ExternalState> {
+        if std::mem::take(&mut self.skip_next_line_feed) {
+            match &mut kind {
+                TokenKind::Character('\n') => return None,
+                TokenKind::Text(text) if text.starts_with('\n') => {
+                    *text = &text[1..];
+                    if text.is_empty() {
+                        return None;
+                    }
+                    position.line += 1;
+                    position.column = 1;
+                    position.byte_offset += 1;
+                }
+                _ => {}
+            }
+        }
+
         // §13.2.5: "When a start tag token is emitted with its
         // self-closing flag set, if the flag is not acknowledged when it
         // is processed by the tree construction stage, that is a
@@ -267,7 +294,7 @@ impl TreeBuilder {
         // error." Only meaningful for start tags, and only decidable
         // here — the tokenizer cannot know whether an element is void.
         let self_closing_start_tag = matches!(
-            kind,
+            &kind,
             TokenKind::StartTag(tag) if tag.self_closing
         );
         if self_closing_start_tag {
@@ -275,10 +302,10 @@ impl TreeBuilder {
         }
 
         let state = loop {
-            let outcome = if self.should_process_as_foreign_content(kind) {
-                self.process_token_foreign_content(kind, position)
+            let outcome = if self.should_process_as_foreign_content(&kind) {
+                self.process_token_foreign_content(&mut kind, position)
             } else {
-                self.process_token_by_insertion_mode(kind, position)
+                self.process_token_by_insertion_mode(&mut kind, position)
             };
             match outcome {
                 TokenOutcome::Consumed(state) => break state,
@@ -295,24 +322,19 @@ impl TreeBuilder {
         state
     }
 
-    /// Dispatches to the handler for the current insertion mode — "process
-    /// the token according to the rules given in the section corresponding
-    /// to the current insertion mode in HTML content" (§13.2.6.5's "any
-    /// other end tag" rule quotes this exact phrase). Factored out of
-    /// [`process_token`](Self::process_token) so that rule can call it
-    /// directly instead of returning `TokenOutcome::Reprocess`: a
-    /// `Reprocess` result sends the token back through
-    /// [`should_process_as_foreign_content`](Self::should_process_as_foreign_content),
-    /// which for that rule specifically re-examines the very node
-    /// (adjusted current node) whose foreign-namespace-ness triggered
-    /// foreign-content dispatch in the first place — since that rule
-    /// doesn't itself pop or otherwise change the current node before
-    /// deferring to HTML content, nothing about that re-check would ever
-    /// come out different, so `Reprocess` would loop forever instead of
-    /// making progress.
+    #[cfg(test)]
+    pub(crate) fn process_token(
+        &mut self,
+        kind: &TokenKind<'_>,
+        position: Position,
+    ) -> Option<ExternalState> {
+        self.process_token_owned(kind.clone(), position)
+    }
+
+    /// Dispatches to the handler for the current insertion mode.
     fn process_token_by_insertion_mode(
         &mut self,
-        kind: &TokenKind,
+        kind: &mut TokenKind<'_>,
         position: Position,
     ) -> TokenOutcome {
         match self.insertion_mode {
@@ -357,18 +379,11 @@ impl TreeBuilder {
 
     /// "Stop parsing" (§13.2.7 "The end"), run by the driver loop
     /// (`lib.rs::parse`) once the tokenizer has no more tokens, right
-    /// before [`into_document`](Self::into_document). Almost every real
-    /// step here (readiness-state changes, `DOMContentLoaded`/`load`
-    /// events, running deferred scripts, speculative-parser teardown)
-    /// has no tree-shape effect and isn't implemented (no scripting,
-    /// single-pass parser) — except "pop all the nodes off the stack of
-    /// open elements", which for real: popping an `option` element can
-    /// itself run "maybe clone an option into selectedcontent" (see
-    /// `with_option_pop_hook`'s doc comment), so a `<select>` left open
-    /// at EOF still needs its final selected `<option>`'s content
-    /// mirrored.
+    /// before [`into_document`](Self::into_document): pops all remaining
+    /// open elements so a `<select>` left open at EOF still runs the
+    /// `<option>` -> `<selectedcontent>` pop hook.
     pub(crate) fn stop_parsing(&mut self) {
-        self.with_option_pop_hook(|this| while this.open_elements.pop().is_some() {});
+        while self.pop_open_element().is_some() {}
     }
 
     /// Consumes the builder and returns the finished [`Document`] — the

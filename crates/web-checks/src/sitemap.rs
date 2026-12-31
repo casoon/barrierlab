@@ -280,8 +280,11 @@ pub fn parse(xml: &str) -> Result<Sitemap, Error> {
     loop {
         let event = match reader.read_event() {
             Ok(event) => event,
-            // Every syntax error of the reader is input ending inside markup.
-            Err(XmlError::Syntax(_)) => return Err(Error::Truncated),
+            // Input ending inside markup reaches the end of the buffer; a syntax
+            // error earlier in the stream is malformed XML.
+            Err(XmlError::Syntax(_)) if reader.buffer_position() as usize >= xml.len() => {
+                return Err(Error::Truncated);
+            }
             Err(error) => return Err(malformed(&reader, error)),
         };
         match event {

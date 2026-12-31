@@ -226,8 +226,8 @@ expect = "killed"
 id = "targets/size"
 file = "src/heuristics.rs"
 kind = "threshold"
-find = '''                    ((m.0 - km.0).powi(2) + (m.1 - km.1).powi(2)).sqrt() < 2.0 * radius'''
-replace = '''                    ((m.0 - km.0).powi(2) + (m.1 - km.1).powi(2)).sqrt() <= 2.0 * radius'''
+find = '''                dx * dx + dy * dy < diam_sq'''
+replace = '''                dx * dx + dy * dy <= diam_sq'''
 test = "korpus"
 expect = "killed"
 
@@ -235,8 +235,8 @@ expect = "killed"
 id = "targets/size"
 file = "src/heuristics.rs"
 kind = "drop-condition"
-find = '''        if !too_small(r) || in_running_text(*n) || target_by_label(*n, &labels) {'''
-replace = '''        if !too_small(r) || target_by_label(*n, &labels) {'''
+find = '''        if !too_small(r) || in_running_text(*n) || target_by_label(*n, labels) {'''
+replace = '''        if !too_small(r) || target_by_label(*n, labels) {'''
 test = "korpus"
 expect = "killed"
 
@@ -262,7 +262,7 @@ expect = "killed"
 id = "targets/size-enhanced"
 file = "src/heuristics.rs"
 kind = "drop-condition"
-find = '''            || equivalent(doc, *n, &targets, TARGET_ENHANCED_PX)'''
+find = '''            || has_equivalent(*n, &equiv, TARGET_ENHANCED_PX)'''
 replace = '''            || false'''
 test = "korpus"
 expect = "killed"

@@ -251,7 +251,12 @@ impl Directive {
             ValueGrammar::SandboxTokens => DirectiveValue::Sandbox(tokenize(raw)),
             ValueGrammar::Boolean => DirectiveValue::Boolean,
             ValueGrammar::Token => {
-                DirectiveValue::Token(raw.split_ascii_whitespace().next().map(str::to_string))
+                let mut tokens = raw.split_ascii_whitespace();
+                let single = match (tokens.next(), tokens.next()) {
+                    (Some(token), None) => Some(token.to_string()),
+                    _ => None,
+                };
+                DirectiveValue::Token(single)
             }
             ValueGrammar::TokenList => DirectiveValue::TokenList(tokenize(raw)),
             ValueGrammar::TrustedTypes => DirectiveValue::TrustedTypes(tokenize(raw)),
@@ -284,14 +289,17 @@ fn tokenize(raw: &str) -> Vec<String> {
 pub fn ancestor_source_list_is_valid(list: &SourceList) -> bool {
     match list {
         SourceList::None => true,
-        SourceList::Sources(entries) => entries.iter().all(|entry| {
-            matches!(
-                entry.expression,
-                Some(SourceExpression::Scheme(_))
-                    | Some(SourceExpression::Host(_))
-                    | Some(SourceExpression::Keyword(Keyword::SelfKeyword))
-            )
-        }),
+        SourceList::Sources(entries) => {
+            !entries.is_empty()
+                && entries.iter().all(|entry| {
+                    matches!(
+                        entry.expression,
+                        Some(SourceExpression::Scheme(_))
+                            | Some(SourceExpression::Host(_))
+                            | Some(SourceExpression::Keyword(Keyword::SelfKeyword))
+                    )
+                })
+        }
     }
 }
 
@@ -431,5 +439,30 @@ mod tests {
     fn registry_lookup_is_case_insensitive() {
         assert!(registry_lookup("Default-Src").is_some());
         assert!(registry_lookup("DEFAULT-SRC").is_some());
+    }
+
+    #[test]
+    fn empty_frame_ancestors_is_invalid() {
+        for raw in ["frame-ancestors", "frame-ancestors   ; default-src 'self'"] {
+            match directive_value(raw) {
+                DirectiveValue::AncestorSourceList(list) => {
+                    assert!(!ancestor_source_list_is_valid(&list), "{raw}");
+                }
+                other => panic!("expected AncestorSourceList, got {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn token_grammar_rejects_empty_or_multi_token_values() {
+        assert_eq!(directive_value("report-to"), DirectiveValue::Token(None));
+        assert_eq!(
+            directive_value("report-to ep1 ep2"),
+            DirectiveValue::Token(None)
+        );
+        assert_eq!(
+            directive_value("require-trusted-types-for 'script' 'extra'"),
+            DirectiveValue::Token(None)
+        );
     }
 }

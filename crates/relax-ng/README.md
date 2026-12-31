@@ -1,14 +1,31 @@
 # relax-ng
 
-A pure-Rust implementation of [RELAX NG](https://relaxng.org/) — reads a
-RELAX NG schema (compact `.rnc` or XML `.rng` syntax) and validates a
-document's structure against it: which elements/attributes are allowed
-where, in what order, how many times.
+A [RELAX NG](https://relaxng.org/) (ISO/IEC 19757-2) schema compiler and
+validator in safe Rust (`#![forbid(unsafe_code)]`). Compiles schemas in both
+compact (`.rnc`) and XML (`.rng`) syntax and validates documents either over an
+in-memory tree (`Element` trait) or from a push event stream (`StreamValidator`)
+with bounded memory.
 
-Generic and standalone — not tied to HTML, XML parsing, or any specific
-document type. Callers provide their own parsed document via a trait; this
-crate only implements the RELAX NG side (schema parsing, composition,
-pattern matching, datatypes).
+Typical use cases: validating XML streams (`quick-xml`), `roxmltree` documents
+(via [`xml-adapters`](../xml-adapters)), publishing schemas (TEI, DocBook, JATS,
+EPUB), custom configuration formats, or large modular grammars such as HTML5 +
+SVG + MathML without a JVM or `libxml2` C dependency.
+
+- **Official test suites:** passes **385 / 385** schemas and **580 / 580**
+  instances of the OASIS RELAX NG XML test suite, **87 / 87** cases of the
+  official RELAX NG Compact Syntax test suite, and matches `jing`'s verdict
+  across **1,085,250** generated documents (apart from two documented cases
+  where `jing` departs from the specification).
+- **Bounded-memory streaming & reusable validators:** `StreamValidator` keeps
+  only open-element state plus a bounded derivative cache (`< 0.1 MiB` peak heap
+  on 1,000,000 `<item>` elements in ~89–114 ms). `StreamValidator::reset` and
+  `Schema::validator` reuse interned derivatives across document batches.
+- **Prebuilt binary schemas (`serialize` feature):** compile multi-file schemas
+  at build time into `.rngc` artefacts and load the simplified grammar directly
+  at startup.
+- **Parser- and I/O-independent:** contains no XML parser and performs no file
+  or network I/O; `include` and `externalRef` go through a caller-supplied
+  `SchemaResolver`.
 
 ## Usage
 
@@ -52,6 +69,48 @@ assert!(errors.is_empty(), "document is valid");
 See [`examples/validate.rs`](examples/validate.rs) for a complete,
 runnable version (`cargo run --example validate`), and the `Schema`/
 `Element` rustdoc for the full contract.
+
+### Streaming & multi-document reuse
+
+For large XML streams or high-throughput services, use `StreamValidator` (zero
+DOM allocation, constant memory) or `Schema::validator` (reuses the derivative
+memo table across documents):
+
+```rust
+use relax_ng::{DatatypeRegistry, ExpandedName, ResolveError, Schema, SchemaResolver, SchemaSource, SchemaSyntax};
+
+struct NoResolver;
+impl SchemaResolver for NoResolver {
+    fn resolve(&self, h: &str, _: &str) -> Result<SchemaSource, ResolveError> {
+        Err(ResolveError::new(h))
+    }
+}
+
+let src = SchemaSource::new(
+    "element list { element item { attribute id { text }, text }* }",
+    "memory:/list.rnc",
+    SchemaSyntax::Compact,
+);
+let schema = Schema::compile(&src, &NoResolver)?;
+let registry = DatatypeRegistry::new();
+
+let mut stream = schema.stream_validator::<()>(&registry)?;
+for doc_no in 0..3 {
+    stream.start_element(ExpandedName::local("list"), [], [], None)?;
+    stream.start_element(
+        ExpandedName::local("item"),
+        [(ExpandedName::local("id"), doc_no.to_string())],
+        [],
+        None,
+    )?;
+    stream.text("entry")?;
+    stream.end_element()?;
+    stream.end_element()?;
+    let errors = stream.finish_and_reset()?; // keeps warm derivative interner
+    assert!(errors.is_empty());
+}
+# Ok::<(), Box<dyn std::error::Error>>(())
+```
 
 ## Error recovery (opt-in)
 
@@ -121,16 +180,32 @@ The pages come from `crates/html-conform/xtask/real-world-sites.txt`
 (fetched with `fetch-real-world.sh`); `cargo bench -p html-conform --bench
 check -- real_world` measures the whole check over the same set.
 
+### Streaming & multi-document measurements (1M elements & 108k-element manual)
+
+Measured on Apple M4 Pro (release build). Note the architectural difference:
+`StreamValidator` validates RELAX NG events without building a DOM (and requires
+the caller to supply parsed events), whereas `xmllint --relaxng` (`libxml2`)
+parses the XML file into a full `xmlDoc` DOM tree in memory and also supports
+DTDs, XInclude and W3C XML Schema (`.xsd`).
+
+| Workload | `relax-ng` (`StreamValidator`) | `relax-ng` (Tree `Validator`) | `xmllint --relaxng` (`libxml2` DOM) |
+|---|---:|---:|---:|
+| **1,000,000 `<item>` elements** (35.1 MiB XML) | 89–114 ms · < 0.1 MiB heap | 116 ms (198 ms incl. tree, 184.9 MiB) | 338 ms · 461.5 MiB RSS |
+| **108,000-element multi-file manual** (2.71 MiB) | 28.9 ms (warm reusable) | 31.4 ms (cold) / 28.9 ms (warm) | — |
+
+Run `cargo bench -p relax-ng` and `cargo run --release -p relax-ng --example stream_vs_tree -- 1000000 stream` to reproduce locally.
+
 ## Status
 
 Parsing (both `.rnc` and `.rng`), composition/simplification, the
-Brzozowski-derivative validation engine, and the built-in+XSD datatype
-libraries are implemented. The vendored official RELAX NG test suite
-passes at 100% for both schema classification (385 cases) and instance
-validation (580 instances), including the multi-file cases, which the test
-harness serves through an in-memory resolver. The official suite for the
-compact syntax runs as well; the cases that still fail are listed in
-[`tests/compacttest_known_failures.txt`](tests/compacttest_known_failures.txt).
+Brzozowski-derivative validation engine (streaming and tree), optional `.rngc`
+binary serialization (`feature = "serialize"`), and the built-in+XSD datatype
+libraries are complete:
+
+- **Official RELAX NG XML test suite (`spectest.xml`):** **100 %** — 385 of 385
+  schemas and 580 of 580 instances, including multi-file `include`/`externalRef` cases.
+- **Official RELAX NG Compact Syntax test suite (`compacttest.xml`):** **100 %**
+  — all 87 of 87 cases pass (`tests/compacttest_known_failures.txt` is empty).
 
 On random schemas and documents it gives the same verdict as jing, the validator by the authors of
 RELAX NG, apart from two points where jing departs from the specification. Details:

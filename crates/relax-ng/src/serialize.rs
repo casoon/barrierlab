@@ -637,7 +637,11 @@ impl Reader<'_> {
                 return Err(LoadError::Invalid("ref to an undefined definition"));
             }
         }
-        Ok(CompiledSchema { start, definitions })
+        let schema = CompiledSchema { start, definitions };
+        if !crate::simplify::check_compiled_recursion(&schema) {
+            return Err(LoadError::Invalid("illegal recursion in definitions"));
+        }
+        Ok(schema)
     }
 
     fn node(&mut self, tag: u8) -> Result<(), LoadError> {
@@ -882,5 +886,29 @@ mod tests {
             LoadError::BadMagic
         );
         assert!(CompiledSchema::from_bytes(&[]).is_err());
+    }
+
+    #[test]
+    fn crafted_cyclic_rngc_is_rejected_without_stack_overflow() {
+        let mut raw = CompiledSchema {
+            start: Pattern::Ref("a".to_owned()),
+            definitions: Definitions::new(BTreeMap::from([
+                ("a".to_owned(), Pattern::Ref("b".to_owned())),
+                ("b".to_owned(), Pattern::Ref("a".to_owned())),
+            ])),
+        };
+        let bytes = raw.to_bytes().expect("serializes raw cyclic graph");
+        assert_eq!(
+            CompiledSchema::from_bytes(&bytes).unwrap_err(),
+            LoadError::Invalid("illegal recursion in definitions")
+        );
+
+        // Also reject unguarded cycles in definitions reachable only via recovery.
+        raw.start = Pattern::Empty;
+        let bytes = raw.to_bytes().expect("serializes");
+        assert_eq!(
+            CompiledSchema::from_bytes(&bytes).unwrap_err(),
+            LoadError::Invalid("illegal recursion in definitions")
+        );
     }
 }

@@ -504,8 +504,8 @@ impl<'a> Parser<'a> {
         let operand = self.cast_expr()?;
         if self.eat_word("castable")? {
             self.expect_word("as")?;
-            let (ty, optional) = self.single_type()?;
-            return Ok(Expr::Cast(boxed(operand), ty, optional, true));
+            let (prefix, ty, optional) = self.single_type()?;
+            return Ok(Expr::Cast(boxed(operand), prefix, ty, optional, true));
         }
         Ok(operand)
     }
@@ -514,29 +514,23 @@ impl<'a> Parser<'a> {
         let operand = self.unary_expr()?;
         if self.eat_word("cast")? {
             self.expect_word("as")?;
-            let (ty, optional) = self.single_type()?;
-            return Ok(Expr::Cast(boxed(operand), ty, optional, false));
+            let (prefix, ty, optional) = self.single_type()?;
+            return Ok(Expr::Cast(boxed(operand), prefix, ty, optional, false));
         }
         Ok(operand)
     }
 
     /// `AtomicType '?'?` (XPath 2.0 §3.10.2).
-    fn single_type(&mut self) -> Result<(AtomicType, bool), VersionedError> {
+    fn single_type(&mut self) -> Result<(String, AtomicType, bool), VersionedError> {
         let name = self.qname()?;
-        let ty = match (
-            name.prefix.as_deref(),
-            AtomicType::from_local_name(&name.local),
-        ) {
-            (Some("xs"), Some(ty)) => ty,
-            _ => {
-                return Err(VersionedError::Unsupported(format!(
-                    "atomic type `{}{}`",
-                    name.prefix.map(|p| format!("{p}:")).unwrap_or_default(),
-                    name.local
-                )));
-            }
+        let (Some(prefix), Some(ty)) = (name.prefix, AtomicType::from_local_name(&name.local))
+        else {
+            return Err(VersionedError::Unsupported(format!(
+                "atomic type `{}`",
+                name.local
+            )));
         };
-        Ok((ty, self.eat("?")?))
+        Ok((prefix, ty, self.eat("?")?))
     }
 
     fn unary_expr(&mut self) -> Result<Expr, VersionedError> {
@@ -633,7 +627,7 @@ impl<'a> Parser<'a> {
         };
         if self.rest().starts_with("..") {
             self.pos += 2;
-            return Ok(step(Axis::Parent, NodeTest::Node));
+            return self.axis_step_with_predicates(Axis::Parent, NodeTest::Node);
         }
         if c == '@' {
             self.pos += 1;

@@ -53,7 +53,7 @@ mod name;
 mod role;
 
 pub use index::IdIndex;
-pub use name::{description, name, name_rendered};
+pub use name::{description, description_rendered, name, name_rendered};
 pub use role::{allows_name_from_content, implicit, name_is_prohibited, role};
 
 #[cfg(test)]

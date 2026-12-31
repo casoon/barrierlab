@@ -46,7 +46,11 @@ fn run_function<'n, N: Node<'n>>(
             )?,
             None => value,
         };
-        scope.bindings.push((param.name.clone(), Bound::V2(value)));
+        scope.push_qualified(
+            param.namespace.clone(),
+            param.local.clone(),
+            Bound::V2(value),
+        );
     }
     let result = run(env, &function.body, &mut scope, depth)?;
     match &function.result_type {
@@ -71,6 +75,8 @@ fn run<'n, N: Node<'n>>(
         match instruction {
             Instruction::Variable {
                 name,
+                namespace,
+                local,
                 declared,
                 value,
             } => {
@@ -89,7 +95,7 @@ fn run<'n, N: Node<'n>>(
                 if let Some(declared) = declared {
                     value = convert(value, declared, &format!("the variable ${name}"))?;
                 }
-                scope.bindings.push((name.clone(), Bound::V2(value)));
+                scope.push_qualified(namespace.clone(), local.clone(), Bound::V2(value));
             }
             Instruction::Sequence { select } => out.extend(evaluate(env, select, scope, depth)?),
             Instruction::ValueOf { select, separator } => {

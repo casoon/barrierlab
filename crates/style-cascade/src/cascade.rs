@@ -197,17 +197,20 @@ pub struct RuleSet {
 /// Dokumentkennung, gehört die Kaskade zu **einem** Dokument; für das nächste
 /// legt `Cascade::with_rules(Arc::clone(cascade.rules()))` eine neue an. Den
 /// Regelsatz ([`RuleSet`]) teilen beliebig viele Kaskaden.
+type PropCache = HashMap<NodeId, Vec<(Box<str>, Specified)>>;
+
 pub struct Cascade {
     rs: Arc<RuleSet>,
     /// Das Dokument, zu dem die Zwischenspeicher gehören.
     document: Cell<Option<u64>>,
     matched: RefCell<HashMap<NodeId, Matches>>,
     inline: RefCell<HashMap<NodeId, Rc<Vec<Decl>>>>,
-    cache: RefCell<HashMap<(NodeId, String), Specified>>,
+    cache: RefCell<PropCache>,
     pub(crate) sizes: RefCell<HashMap<NodeId, Option<f32>>>,
     pub(crate) min_sizes: RefCell<HashMap<NodeId, Option<f32>>>,
     pub(crate) weights: RefCell<HashMap<NodeId, Option<u16>>>,
     depth: Cell<u32>,
+    active_vars: RefCell<Vec<(NodeId, String)>>,
     /// Das Element, das in dieser Kaskade den Fokus hat (siehe
     /// [`Cascade::focus_indicator`]); sonst ruhen alle.
     focus: Option<NodeId>,
@@ -238,9 +241,15 @@ const FOKUS_HINWEISE: &[&str] = &[
     "border-top-width",
     "border-top-style",
     "border-top-color",
+    "border-right-width",
+    "border-right-style",
+    "border-right-color",
     "border-bottom-width",
     "border-bottom-style",
     "border-bottom-color",
+    "border-left-width",
+    "border-left-style",
+    "border-left-color",
     "border-left",
     "border-right",
     "background-color",
@@ -401,6 +410,9 @@ impl RuleSet {
                     {
                         self.focus_remote = true;
                     }
+                    if selector.is_never() {
+                        continue;
+                    }
                     let idx = self.rules.len();
                     match selector.key() {
                         Some(Key::Id(i)) => self.by_id.entry(i).or_default().push(idx),
@@ -469,6 +481,7 @@ impl Cascade {
             min_sizes: RefCell::default(),
             weights: RefCell::default(),
             depth: Cell::new(0),
+            active_vars: RefCell::default(),
             focus: None,
         }
     }
@@ -594,11 +607,14 @@ impl Cascade {
         };
         let px = |p: &str| {
             v(p).and_then(|x| {
-                x.strip_suffix("px")
-                    .unwrap_or(&x)
-                    .trim()
-                    .parse::<f32>()
-                    .ok()
+                if let Some(n) = x.strip_suffix("px") {
+                    n.trim()
+                        .parse::<f32>()
+                        .ok()
+                        .filter(|val| val.is_finite() && *val >= 0.0)
+                } else {
+                    x.parse::<f32>().ok().filter(|val| *val == 0.0)
+                }
             })
         };
         // `inset(50%)` lässt nichts übrig: gegenüberliegende Seiten ergeben 100 %.
@@ -846,24 +862,37 @@ impl Cascade {
     /// Einzeleigenschaften zerlegt.
     pub fn specified<'a, N: Node<'a>>(&self, n: N, prop: &str) -> Specified {
         self.bind(n);
-        let mut key = (n.id(), prop.to_string());
-        if let Some(s) = self.cache.borrow().get(&key) {
-            return s.clone();
+        if let Some(s) = self.cached_specified(n.id(), prop) {
+            return s;
         }
         // Von oben nach unten: Die Vererbung findet den Elternwert im
         // Zwischenspeicher, statt je DOM-Ebene zu rekursieren.
-        let offen = uncached(n, |id| {
-            key.0 = id;
-            self.cache.borrow().contains_key(&key)
-        });
+        let offen = uncached(n, |id| self.has_cached_specified(id, prop));
+        let prop_box: Box<str> = prop.into();
         for e in offen {
             let s = self.berechne(e, prop);
-            self.cache
-                .borrow_mut()
-                .insert((e.id(), prop.to_string()), s);
+            let mut map = self.cache.borrow_mut();
+            let list = map.entry(e.id()).or_default();
+            if !list.iter().any(|(k, _)| &**k == prop) {
+                list.push((prop_box.clone(), s));
+            }
         }
-        key.0 = n.id();
-        self.cache.borrow()[&key].clone()
+        self.cached_specified(n.id(), prop)
+            .unwrap_or(Specified::Unknown)
+    }
+
+    fn cached_specified(&self, id: NodeId, prop: &str) -> Option<Specified> {
+        let map = self.cache.borrow();
+        let list = map.get(&id)?;
+        list.iter()
+            .find(|(k, _)| &**k == prop)
+            .map(|(_, s)| s.clone())
+    }
+
+    fn has_cached_specified(&self, id: NodeId, prop: &str) -> bool {
+        let map = self.cache.borrow();
+        map.get(&id)
+            .is_some_and(|list| list.iter().any(|(k, _)| &**k == prop))
     }
 
     fn vom_eltern<'a, N: Node<'a>>(&self, n: N, prop: &str) -> Specified {
@@ -947,39 +976,64 @@ impl Cascade {
         wert: &str,
         tiefe: u32,
     ) -> Result<String, Fehler> {
+        const MAX_VAR_BYTES: usize = 64 * 1024;
         if tiefe > 16 {
             return Err(Fehler::Unbekannt);
         }
         let mut out = String::new();
         let mut rest = wert;
-        while let Some(i) = rest.to_ascii_lowercase().find("var(") {
+        while let Some(i) = find_var_call(rest) {
             out.push_str(&rest[..i]);
             let nach = &rest[i + 4..];
             let ende = klammer_ende(nach).ok_or(Fehler::Unbekannt)?;
             let inhalt = &nach[..ende];
-            let (name, ersatz) = match inhalt.split_once(',') {
+            let (name, ersatz) = match split_top_comma(inhalt) {
                 Some((a, b)) => (a.trim(), Some(b.trim())),
                 None => (inhalt.trim(), None),
             };
+            if !name.starts_with("--")
+                || name.len() <= 2
+                || name
+                    .bytes()
+                    .any(|b| b.is_ascii_whitespace() || matches!(b, b'(' | b')' | b'"' | b'\''))
+            {
+                return Err(Fehler::Unbekannt);
+            }
             if self.depth.get() >= MAX_TIEFE {
                 return Err(Fehler::Unbekannt);
             }
+            if self
+                .active_vars
+                .borrow()
+                .iter()
+                .any(|(id, active)| *id == n.id() && active == name)
+            {
+                return Err(Fehler::Unbekannt);
+            }
+            self.active_vars
+                .borrow_mut()
+                .push((n.id(), name.to_string()));
             self.depth.set(self.depth.get() + 1);
             let verwiesen = self.specified(n, name);
             self.depth.set(self.depth.get() - 1);
+            self.active_vars.borrow_mut().pop();
             let w = match verwiesen {
                 Specified::Set(w) => w,
                 Specified::Unknown => return Err(Fehler::Unbekannt),
                 Specified::Unset => match ersatz {
-                    Some(e) if e.to_ascii_lowercase().contains("var(") => {
-                        self.loese_var(n, e, tiefe + 1)?
-                    }
+                    Some(e) if find_var_call(e).is_some() => self.loese_var(n, e, tiefe + 1)?,
                     Some(e) => e.to_string(),
                     None => return Err(Fehler::Ungueltig),
                 },
             };
+            if out.len() + w.len() > MAX_VAR_BYTES {
+                return Err(Fehler::Unbekannt);
+            }
             out.push_str(&w);
             rest = &nach[ende + 1..];
+        }
+        if out.len() + rest.len() > MAX_VAR_BYTES {
+            return Err(Fehler::Unbekannt);
         }
         out.push_str(rest);
         Ok(out)
@@ -1004,13 +1058,100 @@ pub(crate) fn uncached<'a, N: Node<'a>>(n: N, mut cached: impl FnMut(NodeId) -> 
     out
 }
 
+/// Findet den nächsten echten `var(`-Funktionsaufruf außerhalb von Strings.
+fn find_var_call(s: &str) -> Option<usize> {
+    let bytes = s.as_bytes();
+    let mut anf: Option<u8> = None;
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == b'\\' {
+            i = (i + 2).min(bytes.len());
+            continue;
+        }
+        if let Some(q) = anf {
+            if b == q {
+                anf = None;
+            }
+            i += 1;
+            continue;
+        }
+        if matches!(b, b'"' | b'\'') {
+            anf = Some(b);
+            i += 1;
+            continue;
+        }
+        if bytes
+            .get(i..i + 4)
+            .is_some_and(|w| w.eq_ignore_ascii_case(b"var("))
+        {
+            let prev_is_ident = i > 0 && {
+                let p = bytes[i - 1];
+                p.is_ascii_alphanumeric() || p == b'-' || p == b'_' || p >= 0x80
+            };
+            if !prev_is_ident {
+                return Some(i);
+            }
+        }
+        i += 1;
+    }
+    None
+}
+
+/// Teilt am ersten Komma der obersten Ebene außerhalb von Klammern und Strings.
+fn split_top_comma(s: &str) -> Option<(&str, &str)> {
+    let bytes = s.as_bytes();
+    let mut tiefe = 0u32;
+    let mut anf: Option<u8> = None;
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == b'\\' {
+            i = (i + 2).min(bytes.len());
+            continue;
+        }
+        if let Some(q) = anf {
+            if b == q {
+                anf = None;
+            }
+            i += 1;
+            continue;
+        }
+        match b {
+            b'"' | b'\'' => anf = Some(b),
+            b'(' => tiefe += 1,
+            b')' => tiefe = tiefe.saturating_sub(1),
+            b',' if tiefe == 0 => return Some((&s[..i], &s[i + 1..])),
+            _ => {}
+        }
+        i += 1;
+    }
+    None
+}
+
 /// Position der schließenden Klammer zu einer Klammer, die schon geöffnet ist.
 fn klammer_ende(s: &str) -> Option<usize> {
+    let bytes = s.as_bytes();
     let mut tiefe = 1u32;
-    for (i, c) in s.char_indices() {
-        match c {
-            '(' => tiefe += 1,
-            ')' => {
+    let mut anf: Option<u8> = None;
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == b'\\' {
+            i = (i + 2).min(bytes.len());
+            continue;
+        }
+        if let Some(q) = anf {
+            if b == q {
+                anf = None;
+            }
+            i += 1;
+            continue;
+        }
+        match b {
+            b'"' | b'\'' => anf = Some(b),
+            b'(' => tiefe += 1,
+            b')' => {
                 tiefe -= 1;
                 if tiefe == 0 {
                     return Some(i);
@@ -1018,6 +1159,7 @@ fn klammer_ende(s: &str) -> Option<usize> {
             }
             _ => {}
         }
+        i += 1;
     }
     None
 }

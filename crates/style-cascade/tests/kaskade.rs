@@ -1902,3 +1902,96 @@ fn imported_rules_name_the_imported_sheet_as_their_source() {
         ]
     );
 }
+
+#[test]
+fn regressionen_selektoren_var_farben_und_fokus_rahmen() {
+    use style_cascade::selector::{Match, Mode, any_match};
+
+    // 1. `:nth-child` Overflow-Sicherheit (i64::MIN / große Zahlen), `of.foo` ohne Leerzeichen
+    //    und strikte `an+b`-Token-Grenzen (`o d d`, `2 n` ungültig).
+    let d = seite(r#"<ul><li id="a" class="foo">1</li><li id="b">2</li></ul>"#);
+    assert_eq!(
+        any_match(&d, "li:nth-child(-1n-9223372036854775808)", Mode::Resting),
+        Match::No
+    );
+    assert_eq!(
+        any_match(&d, "li:nth-child(2n+1 of.foo)", Mode::Resting),
+        Match::Yes
+    );
+    assert_eq!(
+        any_match(&d, "li:nth-child(o d d)", Mode::Resting),
+        Match::Unknown
+    );
+    assert_eq!(
+        any_match(&d, "li:nth-child(2 n)", Mode::Resting),
+        Match::Unknown
+    );
+
+    // 2. Wurzelelement `<html>` hat kein Elternelement: `:first-child` / `:nth-child(1)` treffen es nicht.
+    assert_eq!(any_match(&d, "html:first-child", Mode::Resting), Match::No);
+    assert_eq!(any_match(&d, "html:nth-child(1)", Mode::Resting), Match::No);
+
+    // 3. Attribut-Escapes (`\"`), ASCII-`i` vs. ungültiges Flag (`z`) und `:is(])`.
+    let d_attr = seite(r#"<p id="q" data-q='a"b'>t</p>"#);
+    assert_eq!(
+        any_match(&d_attr, r#"p[data-q="a\"B" i]"#, Mode::Resting),
+        Match::Yes
+    );
+    assert_eq!(
+        any_match(&d_attr, r#"p[data-q="a\"b" s]"#, Mode::Resting),
+        Match::Yes
+    );
+    assert_eq!(
+        any_match(&d_attr, r#"p[data-q="a\"b" z]"#, Mode::Resting),
+        Match::Unknown
+    );
+    assert_eq!(any_match(&d_attr, "p:is(])", Mode::Resting), Match::Unknown);
+
+    // 4. `:focus { border-left: 3px solid blue }` als gültiger Fokushinweis.
+    assert_eq!(
+        fokus(
+            "a { outline: none } a:focus { border-left: 3px solid blue }",
+            r#"<a id="a" href="/">x</a>"#,
+            "a",
+        ),
+        FocusIndicator::Shown
+    );
+
+    // 5. `var()`: Nicht-Custom-Property (`var(color, #010203)`) ist unbestimmt,
+    //    `var(` innerhalb eines Strings wird nicht ersetzt.
+    let d_var = seite(r#"<p id="b">t</p>"#);
+    let c_bad_var = kaskade("p { color: var(color, #010203) }");
+    assert_eq!(farbe(&c_bad_var, &d_var, "b"), None);
+    let c_str = kaskade(r#"p { --x: "var(--fehlt)"; font-family: var(--x) }"#);
+    assert_eq!(
+        c_str.specified(finde(&d_var, "b"), "font-family"),
+        Specified::Set(r#""var(--fehlt)""#.into())
+    );
+
+    // 6. `border-top-width`: Prozentwerte sind ungültig (`None`), `rem` nutzt Wurzel-Schriftgröße.
+    let d_bw = seite(r#"<p id="p1">t</p><p id="p2">t</p>"#);
+    let c_bw = kaskade(
+        ":root { font-size: 20px }
+         #p1 { border-top: 0.5rem solid red; font-size: clamp(1rem, 2vw, 2rem) }
+         #p2 { border-top-style: solid; border-top-width: 50% }",
+    );
+    assert_eq!(
+        c_bw.computed_style(finde(&d_bw, "p1")).border_top_width_px,
+        Some(10.0)
+    );
+    assert_eq!(
+        c_bw.computed_style(finde(&d_bw, "p2")).border_top_width_px,
+        None
+    );
+
+    // 7. `hsl(0.5turn 100% 50%)` und ungültige `color-mix()`-Prozente (> 100%).
+    assert_eq!(
+        style_cascade::parse_color("hsl(0.5turn 100% 50%)", false),
+        Some(rgb(0, 255, 255))
+    );
+    assert_eq!(
+        style_cascade::parse_color("color-mix(in srgb, red 120%, blue)", false),
+        None
+    );
+    assert_eq!(style_cascade::parse_color("rgb(inf 0 0)", false), None);
+}

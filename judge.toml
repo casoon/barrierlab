@@ -1,0 +1,85 @@
+# Architecture boundaries and workspace context for `cargo judge`.
+# Enforces the four-layer dependency rule and intra-layer invariants documented
+# in `docs/architecture.md` and `CLAUDE.md`.
+
+internal_crates = ["a11y-corpus"]
+
+[layers]
+preset = "layered"
+order = ["L0", "L1", "L2", "L3"]
+
+[layers.assign]
+# L0 — Parsers and engines
+html5-parser = "L0"
+pixel-diff = "L0"
+css-tokenize = "L0"
+csp-parse = "L0"
+media-query-parse = "L0"
+xpath-eval = "L0"
+relax-ng = "L0"
+schematron-engine = "L0"
+
+# L1 — Models and format adapters
+a11y-report = "L1"
+a11y-dom = "L1"
+stylesheet-parse = "L1"
+html-conform = "L1"
+xml-adapters = "L1"
+visual-evidence = "L1"
+
+# L2 — Computation and rules
+accname = "L2"
+style-cascade = "L2"
+a11y-rules = "L2"
+a11y-static = "L2"
+a11y-perception = "L2"
+web-checks = "L2"
+audit-score = "L2"
+visual-audit = "L2"
+
+# L3 — WebAssembly delivery boundaries
+a11y-wasm = "L3"
+html-conform-wasm = "L3"
+visual-wasm = "L3"
+structured-data-wasm = "L3"
+page-resources-wasm = "L3"
+
+# Intra-layer & domain invariants from `docs/architecture.md`
+[[boundary]]
+name = "predicate-crates-stay-report-free"
+from = ["a11y-perception", "web-checks"]
+forbidden = ["a11y-report"]
+reach = "transitive"
+
+[[boundary]]
+name = "xml-engines-stay-format-free"
+from = ["relax-ng", "xpath-eval", "schematron-engine"]
+forbidden = ["html5-parser", "xml-adapters"]
+reach = "transitive"
+
+[[boundary]]
+name = "a11y-wasm-budget-stays-isolated-from-other-suites"
+from = ["a11y-wasm"]
+forbidden = ["html-conform", "visual-audit", "web-checks"]
+reach = "transitive"
+
+[[boundary]]
+name = "lower-layers-never-touch-a11y-corpus"
+from = [
+    "html5-parser",
+    "pixel-diff",
+    "css-tokenize",
+    "csp-parse",
+    "media-query-parse",
+    "xpath-eval",
+    "relax-ng",
+    "schematron-engine",
+    "a11y-report",
+    "a11y-dom",
+    "stylesheet-parse",
+    "html-conform",
+    "xml-adapters",
+    "visual-evidence",
+]
+forbidden = ["a11y-corpus"]
+reach = "transitive"

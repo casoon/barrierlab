@@ -53,12 +53,9 @@ impl AXTree {
             if tree.root_id.is_none() {
                 tree.root_id = Some(node.node_id.clone());
             }
-            if tree
-                .nodes
-                .insert(node.node_id.clone(), node.clone())
-                .is_none()
-            {
-                arrival.push(node.node_id);
+            let id = node.node_id.clone();
+            if tree.nodes.insert(id.clone(), node).is_none() {
+                arrival.push(id);
             }
         }
 
@@ -136,6 +133,13 @@ impl AXTree {
     /// der Schlüssel, mit dem der Journey-Layer ein Element wiederfindet, das
     /// er selbst bedient hat.
     pub fn node_by_backend_id(&self, backend_id: i64) -> Option<&AXNode> {
+        if self.order.len() == self.nodes.len() {
+            return self
+                .order
+                .iter()
+                .filter_map(|id| self.nodes.get(id))
+                .find(|n| n.backend_dom_node_id == Some(backend_id));
+        }
         self.iter_all()
             .find(|n| n.backend_dom_node_id == Some(backend_id))
     }

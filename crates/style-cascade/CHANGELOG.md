@@ -5,6 +5,16 @@ Alle nennenswerten Änderungen an `style-cascade` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Changed
+
+- **Performance:** Kurzschluss-Auswertung beim Selektorabgleich (`zusammen`, `kette`, `hat`, `komplex_liste`), $O(1)$-Abgleich für `:first-child` und `:only-child`, Ausschluss garantiert nicht treffender `:host`-Regeln beim Laden des `RuleSet` sowie allokationsfreie Cache-Treffer in `Cascade::specified`.
+
+### Fixed
+
+- **Selektoren:** `:nth-child(An+B)` rechnet überlaufsicher in `i128` (kein Panic bei `i64::MIN`), prüft Token-Grenzen in `An+B` (`o d d`, `2 n` abgelehnt), erkennt `of`-Selektoren ohne folgendes Leerzeichen (`of.foo`, `of[x]`), trennt `(` und `[` in Pseudoklassen-Argumenten (`:is(])`), entschlüsselt CSS-Escapes in `[attr="…"]`, prüft Attribut-Flags strikt (`i`/`s` ASCII, andere abgelehnt) und lässt Kind-Index-Pseudoklassen (`:first-child`, `:nth-child`) am Wurzelelement `<html>` nicht mehr treffen.
+- **`var()` & Farben:** Direkte Zykluserkennung über den aktiven Variablenstapel samt 64-KiB-Expansionsgrenze, Prüfung auf gültige `--`-Namen, Schutz vor `var(` in String-Literalen, endliche Gleitkommazahlen und `turn`/`rad`/`grad`/`none` in `hsl()`, gültige `[0%, 100%]`-Prozente in `color-mix()`.
+- **Rahmen & Fokus:** `border`, `border-left`, `border-right` und `border-{width,style,color}` zerlegen alle vier Seiten und zählen in `focus_indicator` als Hinweis; `border-top-width` lehnt `%` ab und nutzt für `rem` die tatsächliche Wurzel-Schriftgröße.
+
 ## [0.5.2] - 2026-12-29
 
 ### Changed

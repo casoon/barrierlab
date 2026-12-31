@@ -1,13 +1,17 @@
 # xpath-eval
 
-A pure-Rust implementation of [XPath 1.0](https://www.w3.org/TR/1999/REC-xpath-19991116/),
-with an opt-in subset of XPath 2.0
-— parses an XPath expression and evaluates it against a document.
+An [XPath 1.0](https://www.w3.org/TR/1999/REC-xpath-19991116/) evaluator with an
+opt-in subset of [XPath 2.0](https://www.w3.org/TR/xpath20/) in safe Rust
+(`#![forbid(unsafe_code)]`). Designed for standalone XML queries, ISO Schematron
+assertions, and European e-invoicing rule sets (EN 16931, Peppol BIS Billing 3.0,
+XRechnung 3.0) where exact 38-digit `xs:decimal` arithmetic and linear-time
+Pike-VM regular expressions are needed without an XSLT or JVM runtime.
 
 Generic and standalone — not tied to HTML, XML parsing, Schematron, or any
 specific document type. Callers provide their own parsed document via a
-trait; this crate only implements the XPath side (expression parsing,
-the data model view over the caller's tree, and evaluation).
+trait (or use [`xml-adapters`](../xml-adapters) over `roxmltree`); `DocumentCache`
+provides $O(1)$ element-name and `id()` indexing, $O(|A| + |B|)$ general
+comparisons, and fused `//Name` step evaluation.
 
 ## Status
 

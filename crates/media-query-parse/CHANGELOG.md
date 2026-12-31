@@ -6,6 +6,14 @@ Git-Historie.
 
 ## [Unreleased]
 
+### Changed
+
+- **Performance:** Block- und Komma-Zerlegung arbeiten ohne Token-Kopien auf `&[PositionedToken]`-Slices mit vorab verknüpften relativen Klammer-Offsets.
+
+### Fixed
+
+- **Parser:** Verschachtelte Blöcke sind auf Tiefe 128 begrenzt (kein Stack-Overflow bei tiefen Eingaben), leere Klammern `()` werden als `EmptyMediaQuery` abgelehnt, und beidseitige Intervalle mit Bezeichner am Anfang wie `(foo < width < 400px)` werden nicht mehr still als `<general-enclosed>` akzeptiert.
+
 ## [0.4.0] - 2026-12-29
 
 ### Breaking

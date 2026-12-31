@@ -50,7 +50,7 @@ use std::sync::Arc;
 
 use css_tokenize::{Token, tokenize, tokenize_with_spans};
 
-use crate::parser::{Block, Parser, Raw, components, contains_bad_tokens};
+use crate::parser::{Block, BlockItem, Parser, Raw, components, contains_bad_tokens};
 use crate::serialize::{Writer, serialize};
 
 /// Eine Stelle im Quelltext, wie er hereinkam (vor der Vorverarbeitung nach
@@ -134,6 +134,15 @@ pub struct StyleRule {
     /// nicht die ihres Stylesheets ist — etwa nach dem Einsetzen eines
     /// `@import`. [`parse_stylesheet`] lässt es leer.
     pub source: Option<Arc<str>>,
+    /// Für `nested[i]`: wie viele eigene `declarations` vor dieser
+    /// verschachtelten Regel standen (`CSSNestedDeclarations`-Reihenfolge in
+    /// [`Stylesheet::style_rules`]). Leer bei [`StyleRule::new`].
+    nested_at: Vec<usize>,
+    /// Synthetische `&`-Regel für direkte Deklarationen in einer
+    /// verschachtelten `@media`-/Gruppenregel (`CSSNestedDeclarations`):
+    /// übernimmt in [`Stylesheet::style_rules`] die Elternselektoren direkt
+    /// statt `:is(…)`.
+    implicit_parent: bool,
 }
 
 impl StyleRule {
@@ -145,6 +154,8 @@ impl StyleRule {
             nested,
             position: None,
             source: None,
+            nested_at: Vec::new(),
+            implicit_parent: false,
         }
     }
 }
@@ -357,83 +368,126 @@ fn keyframes_vendor(name: &str) -> Option<Option<String>> {
 fn convert(toks: &[Token], raws: Vec<Raw>, nested: bool) -> Vec<Rule> {
     let mut out = Vec::new();
     for raw in raws {
-        match raw {
-            Raw::Qualified {
-                prelude,
-                position,
-                block,
-            } => {
-                let Some(selectors) = selector_list(toks, prelude, false) else {
-                    continue;
-                };
-                out.push(Rule::Style(StyleRule {
-                    selectors,
-                    declarations: block.declarations,
-                    nested: convert(toks, block.rules, true),
-                    position: Some(position),
-                    source: None,
-                }));
-            }
-            Raw::At {
-                name,
-                prelude,
-                block: Some(block),
-            } if name == "media" || GROUP_NAMES.contains(&name.as_str()) => {
-                let prelude = serialize(&toks[prelude]);
-                let rules = group_body(toks, block, nested);
-                out.push(if name == "media" {
-                    Rule::Media(MediaRule {
-                        condition: prelude,
-                        rules,
-                    })
-                } else {
-                    Rule::Group(GroupRule {
-                        name,
-                        prelude,
-                        rules,
-                    })
-                });
-            }
-            // Andere At-Regeln sind in einer Stilregel ungültig.
-            Raw::At { .. } if nested => {}
-            Raw::At {
-                name,
-                prelude,
-                block: Some(block),
-            } if keyframes_vendor(&name).is_some() => {
-                let vendor = keyframes_vendor(&name).flatten();
-                out.push(Rule::Keyframes(KeyframesRule {
-                    name: keyframes_name(toks, prelude),
-                    vendor,
-                    frames: keyframe_list(toks, block),
-                }));
-            }
-            Raw::At {
-                name,
-                prelude,
-                block,
-            } => out.push(Rule::Other(AtRule {
-                name,
-                prelude: serialize(&toks[prelude]),
-                declarations: block.map(|b| b.declarations).unwrap_or_default(),
-            })),
+        if let Some(rule) = convert_one(toks, raw, nested) {
+            out.push(rule);
         }
     }
     out
 }
 
+fn make_amp_decl_rule(declarations: Vec<Declaration>) -> Rule {
+    let position = declarations.first().and_then(|d| d.position);
+    let mut rule = StyleRule::new(vec!["&".to_owned()], declarations, Vec::new());
+    rule.position = position;
+    rule.implicit_parent = true;
+    Rule::Style(rule)
+}
+
+fn convert_one(toks: &[Token], raw: Raw, nested: bool) -> Option<Rule> {
+    match raw {
+        Raw::Qualified {
+            prelude,
+            position,
+            block,
+        } => {
+            let selectors = selector_list(toks, prelude, false)?;
+            let mut declarations = Vec::new();
+            let mut nested_rules = Vec::new();
+            let mut nested_at = Vec::new();
+            for item in block.items {
+                match item {
+                    BlockItem::Decl(d) => declarations.push(d),
+                    BlockItem::Rule(child_raw) => {
+                        if let Some(converted) = convert_one(toks, child_raw, true) {
+                            nested_at.push(declarations.len());
+                            nested_rules.push(converted);
+                        }
+                    }
+                }
+            }
+            Some(Rule::Style(StyleRule {
+                selectors,
+                declarations,
+                nested: nested_rules,
+                position: Some(position),
+                source: None,
+                nested_at,
+                implicit_parent: false,
+            }))
+        }
+        Raw::At {
+            name,
+            prelude,
+            block: Some(block),
+        } if name == "media" || GROUP_NAMES.contains(&name.as_str()) => {
+            let prelude = serialize(&toks[prelude]);
+            let rules = group_body(toks, block, nested);
+            Some(if name == "media" {
+                Rule::Media(MediaRule {
+                    condition: prelude,
+                    rules,
+                })
+            } else {
+                Rule::Group(GroupRule {
+                    name,
+                    prelude,
+                    rules,
+                })
+            })
+        }
+        // Andere At-Regeln sind in einer Stilregel ungültig.
+        Raw::At { .. } if nested => None,
+        Raw::At {
+            name,
+            prelude,
+            block: Some(block),
+        } if keyframes_vendor(&name).is_some() => {
+            let vendor = keyframes_vendor(&name).flatten();
+            Some(Rule::Keyframes(KeyframesRule {
+                name: keyframes_name(toks, prelude),
+                vendor,
+                frames: keyframe_list(toks, block),
+            }))
+        }
+        Raw::At {
+            name,
+            prelude,
+            block,
+        } => Some(Rule::Other(AtRule {
+            name,
+            prelude: serialize(&toks[prelude]),
+            declarations: block.map(Block::into_all_declarations).unwrap_or_default(),
+        })),
+    }
+}
+
 /// Inhalt von `@media` oder einer Gruppenregel. Verschachtelt gelten
 /// Deklarationen direkt darin der umgebenden Stilregel (CSS Nesting §3.2);
-/// sie werden zur Stilregel `&`. Auf oberster Ebene sind sie ungültig.
+/// sie werden zur Stilregel `&` in exakter Quellreihenfolge (`CSSNestedDeclarations`).
+/// Auf oberster Ebene sind sie ungültig.
 fn group_body(toks: &[Token], block: Block, nested: bool) -> Vec<Rule> {
     let mut rules = Vec::new();
-    if nested && !block.declarations.is_empty() {
-        let position = block.declarations[0].position;
-        let mut rule = StyleRule::new(vec!["&".to_owned()], block.declarations, Vec::new());
-        rule.position = position;
-        rules.push(Rule::Style(rule));
+    let mut pending_decls = Vec::new();
+    for item in block.items {
+        match item {
+            BlockItem::Decl(d) => {
+                if nested {
+                    pending_decls.push(d);
+                }
+            }
+            BlockItem::Rule(raw) => {
+                if let Some(converted) = convert_one(toks, raw, nested) {
+                    if !pending_decls.is_empty() {
+                        rules.push(make_amp_decl_rule(std::mem::take(&mut pending_decls)));
+                    }
+                    rules.push(converted);
+                }
+            }
+        }
     }
-    rules.extend(convert(toks, block.rules, nested));
+    if !pending_decls.is_empty() {
+        rules.push(make_amp_decl_rule(pending_decls));
+    }
     rules
 }
 
@@ -449,14 +503,14 @@ fn keyframes_name(toks: &[Token], prelude: Range<usize>) -> String {
 
 fn keyframe_list(toks: &[Token], block: Block) -> Vec<Keyframe> {
     block
-        .rules
+        .items
         .into_iter()
-        .filter_map(|raw| match raw {
-            Raw::Qualified { prelude, block, .. } => Some(Keyframe {
+        .filter_map(|item| match item {
+            BlockItem::Rule(Raw::Qualified { prelude, block, .. }) => Some(Keyframe {
                 selectors: selector_list(toks, prelude, true)?,
-                declarations: block.declarations,
+                declarations: block.into_all_declarations(),
             }),
-            Raw::At { .. } => None,
+            _ => None,
         })
         .collect()
 }
@@ -541,6 +595,10 @@ fn resolve(selector: &str, parents: &[String]) -> Option<String> {
             is_form()
         }
     };
+    if !selector.contains('&') {
+        let resolved = format!("{} {selector}", leading());
+        return (resolved.len() <= MAX_SELECTOR_LEN).then_some(resolved);
+    }
     let toks = tokenize(selector);
     let has_amp = toks.iter().any(|t| matches!(t, Token::Delim('&')));
     let resolved = if has_amp {
@@ -602,22 +660,44 @@ impl Stylesheet {
 
     /// Jede `@keyframes`-Regel, eingeebnet, mit Kontext.
     pub fn keyframes(&self) -> Vec<(&KeyframesRule, Context<'_>)> {
-        self.collect().keyframes
+        let mut out = Vec::new();
+        collect_keyframes(&self.rules, &Context::default(), &mut out);
+        out
     }
 
     fn collect(&self) -> Collect<'_> {
-        let mut c = Collect {
-            styles: Vec::new(),
-            keyframes: Vec::new(),
-        };
+        let mut c = Collect { styles: Vec::new() };
         c.walk(&self.rules, None, &Context::default());
         c
     }
 }
 
+fn collect_keyframes<'a>(
+    rules: &'a [Rule],
+    ctx: &Context<'a>,
+    out: &mut Vec<(&'a KeyframesRule, Context<'a>)>,
+) {
+    for rule in rules {
+        match rule {
+            Rule::Keyframes(k) => out.push((k, ctx.clone())),
+            Rule::Media(media) => {
+                let mut inner = ctx.clone();
+                inner.media.push(&media.condition);
+                collect_keyframes(&media.rules, &inner, out);
+            }
+            Rule::Group(group) => {
+                let mut inner = ctx.clone();
+                inner.groups.push((&group.name, &group.prelude));
+                collect_keyframes(&group.rules, &inner, out);
+            }
+            Rule::Style(style) => collect_keyframes(&style.nested, ctx, out),
+            Rule::Other(_) => {}
+        }
+    }
+}
+
 struct Collect<'a> {
     styles: Vec<Scoped<'a>>,
-    keyframes: Vec<(&'a KeyframesRule, Context<'a>)>,
 }
 
 impl<'a> Collect<'a> {
@@ -627,32 +707,58 @@ impl<'a> Collect<'a> {
                 Rule::Style(style) => {
                     let selectors: Vec<String> = match parents {
                         None => style.selectors.clone(),
-                        // `&` allein steht für die Elternselektoren selbst.
+                        Some(p) if style.implicit_parent => p.to_vec(),
                         Some(p) => style
                             .selectors
                             .iter()
-                            .flat_map(|s| {
-                                if s == "&" {
-                                    p.to_vec()
-                                } else {
-                                    resolve(s, p).into_iter().collect()
-                                }
-                            })
+                            .filter_map(|s| resolve(s, p))
                             .collect(),
                     };
                     let total: usize = selectors.iter().map(String::len).sum();
                     if selectors.is_empty() || total > MAX_SELECTOR_LEN {
                         continue;
                     }
-                    // Eltern vor Kindern, wie in der Quelle.
-                    self.styles.push(Scoped {
-                        selectors: selectors.clone(),
-                        declarations: &style.declarations,
-                        context: ctx.clone(),
-                        position: style.position,
-                        source: style.source.as_deref(),
-                    });
-                    self.walk(&style.nested, Some(&selectors), ctx);
+                    // Eltern vor Kindern, wie in der Quelle; Deklarationen nach
+                    // verschachtelten Regeln folgen in Quellreihenfolge
+                    // (`CSSNestedDeclarations`, CSS Nesting §4.2).
+                    if style.nested.is_empty() || style.nested_at.len() != style.nested.len() {
+                        self.styles.push(Scoped {
+                            selectors: selectors.clone(),
+                            declarations: &style.declarations,
+                            context: ctx.clone(),
+                            position: style.position,
+                            source: style.source.as_deref(),
+                        });
+                        self.walk(&style.nested, Some(&selectors), ctx);
+                    } else {
+                        let first_end = style.nested_at[0];
+                        self.styles.push(Scoped {
+                            selectors: selectors.clone(),
+                            declarations: &style.declarations[..first_end],
+                            context: ctx.clone(),
+                            position: style.position,
+                            source: style.source.as_deref(),
+                        });
+                        for (idx, child) in style.nested.iter().enumerate() {
+                            self.walk(std::slice::from_ref(child), Some(&selectors), ctx);
+                            let start = style.nested_at[idx];
+                            let end = style
+                                .nested_at
+                                .get(idx + 1)
+                                .copied()
+                                .unwrap_or(style.declarations.len());
+                            if start < end {
+                                let slice = &style.declarations[start..end];
+                                self.styles.push(Scoped {
+                                    selectors: selectors.clone(),
+                                    declarations: slice,
+                                    context: ctx.clone(),
+                                    position: slice[0].position.or(style.position),
+                                    source: style.source.as_deref(),
+                                });
+                            }
+                        }
+                    }
                 }
                 Rule::Media(media) => {
                     let mut inner = ctx.clone();
@@ -664,8 +770,7 @@ impl<'a> Collect<'a> {
                     inner.groups.push((&group.name, &group.prelude));
                     self.walk(&group.rules, parents, &inner);
                 }
-                Rule::Keyframes(k) => self.keyframes.push((k, ctx.clone())),
-                Rule::Other(_) => {}
+                Rule::Keyframes(_) | Rule::Other(_) => {}
             }
         }
     }

@@ -7,6 +7,10 @@ Repository `casoon/a11y-core`.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Deklaratives Shadow DOM:** `Html5Node::tree_scope` vergibt für den Inhalt von `<template shadowrootmode="open|closed">` einen eigenen `TreeScope` je Shadow Root, sodass IDs und ID-Verweise (`aria-labelledby`, `label[for]`) wie im Browser auf ihren Baumbereich begrenzt bleiben.
+
 ## [0.32.2] - 2026-12-29
 
 ### Changed

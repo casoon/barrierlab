@@ -5,6 +5,15 @@ Alle nennenswerten Änderungen an `stylesheet-parse` stehen hier. Das Format fol
 
 ## [Unreleased]
 
+### Changed
+
+- **Performance:** Zeilen- und Spaltenpositionen (`advance`) werden in `parse_stylesheet` nur an echten Regel- und Deklarationsanfängen fortgeschrieben; die Serialisierung vermeidet Zwischen-`String`s.
+
+### Fixed
+
+- **CSS Nesting (`CSSNestedDeclarations`):** Deklarationen, die nach einer verschachtelten Regel stehen, bleiben in `Stylesheet::style_rules` in ihrer Quellreihenfolge hinter der verschachtelten Regel erhalten, statt vor sie gezogen zu werden; direkte Deklarationen in verschachtelten `@media`-/Gruppenregeln behalten die Selektorliste der Elternregel.
+- **Deklarationen:** Werte von Nicht-Custom-Properties mit `{}`-Block auf oberster Ebene (z. B. `color: {}`) werden nach CSS Syntax §5.5.2 verworfen.
+
 ## [0.2.1] - 2026-12-29
 
 ### Fixed

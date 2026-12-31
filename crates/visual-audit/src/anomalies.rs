@@ -46,19 +46,30 @@ pub(crate) fn blank_viewport(
     let (w, h) = (p.view.width, p.view.height);
     let step = stride(u64::from(w) * u64::from(h), MAX_SAMPLES);
     let mut histogram: BTreeMap<[u8; 3], u32> = BTreeMap::new();
+    let mut coarse: BTreeMap<[u8; 3], u32> = BTreeMap::new();
     let mut total = 0u32;
     for y in (0..h).step_by(step as usize) {
         for x in (0..w).step_by(step as usize) {
             let c = p.at(x, y);
             *histogram.entry([c.r, c.g, c.b]).or_insert(0) += 1;
+            *coarse.entry([c.r >> 2, c.g >> 2, c.b >> 2]).or_insert(0) += 1;
             total += 1;
         }
     }
-    // Häufigste Farbe; bei Gleichstand die kleinste (BTreeMap-Reihenfolge).
+    // Häufigste grobe Nachbarschaft (`[r >> 2, g >> 2, b >> 2]`), darin die
+    // häufigste exakte Farbe; bei Gleichstand die kleinste (BTreeMap-Reihenfolge).
+    let mut best_bin = [63u8, 63, 63];
+    let mut best_bin_count = 0u32;
+    for (bin, n) in &coarse {
+        if *n > best_bin_count {
+            best_bin_count = *n;
+            best_bin = *bin;
+        }
+    }
     let mut reference = [255u8, 255, 255];
     let mut best = 0u32;
     for (c, n) in &histogram {
-        if *n > best {
+        if [c[0] >> 2, c[1] >> 2, c[2] >> 2] == best_bin && *n > best {
             best = *n;
             reference = *c;
         }

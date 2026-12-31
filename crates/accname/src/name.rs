@@ -97,12 +97,30 @@ fn name_mit_stil<'a, N: Node<'a>>(
 
 /// Computes the accessible description.
 pub fn description<'a, N: Node<'a>>(node: N, ids: &IdIndex<'a, N>) -> Option<String> {
+    description_mit_stil(node, ids, None)
+}
+
+/// Computes the accessible description using the host's computed styles.
+pub fn description_rendered<'n, D: Rendering>(
+    doc: &'n D,
+    node: D::N<'n>,
+    ids: &IdIndex<'n, D::N<'n>>,
+) -> Option<String> {
+    let stil = |n: D::N<'n>| doc.computed_style(n);
+    description_mit_stil(node, ids, Some(&stil))
+}
+
+fn description_mit_stil<'a, N: Node<'a>>(
+    node: N,
+    ids: &IdIndex<'a, N>,
+    stil: Stil<'_, N>,
+) -> Option<String> {
     // The description follows the same procedure, only with aria-describedby
     // as the entry point and title as the last fallback.
     if let Some(v) = node.attr("aria-describedby") {
         let mut ctx = Ctx {
             ids,
-            stil: None,
+            stil,
             besucht: HashSet::new(),
             ziel: Ziel::Beschreibung,
             verweis_versteckt: false,
@@ -123,22 +141,27 @@ pub fn description<'a, N: Node<'a>>(node: N, ids: &IdIndex<'a, N>) -> Option<Str
     // title serves as description only if it has not already provided the
     // name.
     let title = node.attr("title")?;
-    if title.trim().is_empty() || name_stammt_aus_title(node, ids) {
+    let flat = flatten(title);
+    if flat.is_empty() || name_stammt_aus_title(node, ids, stil) {
         return None;
     }
-    Some(title.trim_ascii().to_string())
+    Some(flat)
 }
 
 /// Whether `title` provides the name: in step 2I or as the native alternative
 /// of an `iframe`.
-fn name_stammt_aus_title<'a, N: Node<'a>>(node: N, ids: &IdIndex<'a, N>) -> bool {
+fn name_stammt_aus_title<'a, N: Node<'a>>(
+    node: N,
+    ids: &IdIndex<'a, N>,
+    stil: Stil<'_, N>,
+) -> bool {
     let mut ctx = Ctx {
         ids,
-        stil: None,
+        stil,
         besucht: HashSet::new(),
         ziel: Ziel::Name,
         // A hidden element keeps the source of its name too.
-        verweis_versteckt: ist_versteckt(node),
+        verweis_versteckt: ist_versteckt(node) || per_stil_versteckt(stil, node, true),
         wurzel: node.id(),
         title_als_name: false,
     };
@@ -209,11 +232,13 @@ fn berechne_knoten<'a, N: Node<'a>>(
     if ctx.ziel == Ziel::Name && !via_verweis {
         if let Some(v) = node.attr("aria-labelledby") {
             let mut teile = Vec::new();
+            let mut selbst_besucht = false;
             for id in v.split_whitespace() {
                 if let Some(ziel) = ctx.ids.get(node, id) {
                     // A self-reference computes the node a second time, without 2B:
-                    // the cycle guard must not swallow it.
-                    if ziel == node {
+                    // the cycle guard must not swallow it on its first appearance.
+                    if ziel == node && !selbst_besucht {
+                        selbst_besucht = true;
                         ctx.besucht.remove(&node.id());
                     }
                     teile.push(berechne(ctx, ziel, true, true));
@@ -543,5 +568,12 @@ fn subtree_plain<'a, N: Node<'a>>(node: N) -> String {
 /// become a single space, leading and trailing ones are dropped. ASCII white
 /// space is meant: a no-break space stays.
 pub(crate) fn flatten(s: &str) -> String {
-    s.split_ascii_whitespace().collect::<Vec<_>>().join(" ")
+    let mut out = String::with_capacity(s.len());
+    for word in s.split_ascii_whitespace() {
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        out.push_str(word);
+    }
+    out
 }

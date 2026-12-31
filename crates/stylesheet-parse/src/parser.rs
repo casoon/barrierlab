@@ -33,11 +33,28 @@ pub(crate) enum Raw {
     },
 }
 
-/// Inhalt eines `{}`-Blocks: Deklarationen und Regeln (§5.4.4).
+/// Ein Eintrag in einem `{}`-Block in exakter Quellreihenfolge (§5.4.5).
+pub(crate) enum BlockItem {
+    Decl(Declaration),
+    Rule(Raw),
+}
+
+/// Inhalt eines `{}`-Blocks: Deklarationen und Regeln in Quellreihenfolge (§5.4.4).
 #[derive(Default)]
 pub(crate) struct Block {
-    pub(crate) declarations: Vec<Declaration>,
-    pub(crate) rules: Vec<Raw>,
+    pub(crate) items: Vec<BlockItem>,
+}
+
+impl Block {
+    pub(crate) fn into_all_declarations(self) -> Vec<Declaration> {
+        self.items
+            .into_iter()
+            .filter_map(|item| match item {
+                BlockItem::Decl(d) => Some(d),
+                BlockItem::Rule(_) => None,
+            })
+            .collect()
+    }
 }
 
 /// Ergebnis von §5.4.6.
@@ -273,18 +290,18 @@ impl<'t> Parser<'t> {
                 Token::Eof | Token::CloseCurly => return block,
                 Token::AtKeyword(_) => {
                     if let Some(r) = self.at_rule(true) {
-                        block.rules.push(r);
+                        block.items.push(BlockItem::Rule(r));
                     }
                 }
                 _ => {
                     let mark = self.pos;
                     match self.declaration() {
-                        Decl::Valid(d) => block.declarations.push(d),
+                        Decl::Valid(d) => block.items.push(BlockItem::Decl(d)),
                         Decl::Dropped => {}
                         Decl::NotADeclaration => {
                             self.pos = mark;
                             if let Some(r) = self.qualified_rule(Some(&Token::Semicolon), true) {
-                                block.rules.push(r);
+                                block.items.push(BlockItem::Rule(r));
                             }
                         }
                     }
@@ -348,8 +365,12 @@ impl<'t> Parser<'t> {
         let has_other = comps
             .iter()
             .any(|r| !is_ws(r, toks) && !matches!(toks[r.start], Token::OpenCurly));
-        if !custom && has_curly && has_other {
-            return Decl::NotADeclaration;
+        if !custom && has_curly {
+            return if has_other {
+                Decl::NotADeclaration
+            } else {
+                Decl::Dropped
+            };
         }
 
         let value_start = comps.first().map_or(start, |f| f.start);

@@ -25,6 +25,31 @@ fn split_ws_set(value: &str) -> impl Iterator<Item = &str> {
     value.split(is_whitespace).filter(|token| !token.is_empty())
 }
 
+/// WHATWG HTML §4.13.3 `PCENChar` production for PotentialCustomElementName.
+fn is_pcen_char(c: char) -> bool {
+    matches!(
+        c,
+        '-'
+            | '.'
+            | '0'..='9'
+            | '_'
+            | 'a'..='z'
+            | '\u{B7}'
+            | '\u{C0}'..='\u{D6}'
+            | '\u{D8}'..='\u{F6}'
+            | '\u{F8}'..='\u{37D}'
+            | '\u{37F}'..='\u{1FFF}'
+            | '\u{200C}'..='\u{200D}'
+            | '\u{203F}'..='\u{2040}'
+            | '\u{2070}'..='\u{218F}'
+            | '\u{2C00}'..='\u{2FEF}'
+            | '\u{3001}'..='\u{D7FF}'
+            | '\u{F900}'..='\u{FDCF}'
+            | '\u{FDF0}'..='\u{FFFD}'
+            | '\u{10000}'..='\u{EFFFF}'
+    )
+}
+
 /// `w:custom-element-name` (`CustomElementName.java`).
 pub(crate) fn check_custom_element_name(value: &str) -> Result<(), String> {
     const PROHIBITED_NAMES: &[&str] = &[
@@ -38,6 +63,12 @@ pub(crate) fn check_custom_element_name(value: &str) -> Result<(), String> {
         "missing-glyph",
     ];
 
+    if !value.as_bytes().contains(&b'-') {
+        return Err(format!(
+            "custom element name must contain a hyphen: {value:?}"
+        ));
+    }
+
     let mut chars = value.chars();
     match chars.next() {
         Some(c) if c.is_ascii_lowercase() => {}
@@ -48,23 +79,12 @@ pub(crate) fn check_custom_element_name(value: &str) -> Result<(), String> {
         }
     }
 
-    let mut has_hyphen = false;
     for c in chars {
-        if c == '-' {
-            has_hyphen = true;
-            continue;
-        }
-        if c.is_ascii_uppercase() || is_whitespace(c) || c == '\0' || c == '/' || c == '>' {
+        if !is_pcen_char(c) {
             return Err(format!(
                 "invalid character {c:?} in custom element name: {value:?}"
             ));
         }
-    }
-
-    if !has_hyphen {
-        return Err(format!(
-            "custom element name must contain a hyphen: {value:?}"
-        ));
     }
 
     if PROHIBITED_NAMES.contains(&value) {
@@ -627,8 +647,13 @@ pub(crate) fn check_script_type(value: &str) -> Result<(), String> {
     }
 
     let full_type = format!("{media_type}/{subtype}");
-    let is_js_type = JAVASCRIPT_MIME_TYPES.contains(&full_type.as_str());
+    let is_js_type = JAVASCRIPT_MIME_TYPES
+        .iter()
+        .any(|m| m.eq_ignore_ascii_case(&full_type));
 
+    while chars.peek().is_some_and(|&c| is_whitespace(c)) {
+        chars.next();
+    }
     if chars.peek().is_none() {
         return Ok(());
     }
@@ -640,6 +665,9 @@ pub(crate) fn check_script_type(value: &str) -> Result<(), String> {
     }
 
     loop {
+        while chars.peek().is_some_and(|&c| is_whitespace(c)) {
+            chars.next();
+        }
         match chars.next() {
             Some(';') => {}
             Some(c) => {

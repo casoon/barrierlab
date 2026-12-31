@@ -7,6 +7,30 @@ in the git history only.
 
 ## [Unreleased]
 
+### Added
+
+- **API:** `StreamValidator::reset` and `StreamValidator::finish_and_reset` reuse a streaming
+  validator and its compiled pattern interner across documents without reallocating derivative
+  tables.
+- **API:** `Validator` (`Schema::validator`) validates multiple `Element` trees while reusing the
+  derivative interner across runs.
+- **Benchmarks:** `benches/validate.rs` covers 1,000,000-element streaming vs. tree validation and
+  cold vs. warm multi-document validation on the 108,000-element manual.
+
+### Fixed
+
+- **Compact syntax:** all 87 cases of the official RELAX NG Compact Syntax test suite
+  (`compacttest.xml`) now pass (`tests/compacttest_known_failures.txt` is empty), covering
+  annotation attributes and elements after primary patterns, C1 control-character rejection,
+  default-namespace inheritance on bare `<value>` tokens, `div` grammar blocks, and grammar-level
+  annotations.
+- **Serialization:** `Schema::from_bytes` rejects cyclic unguarded `Ref` graphs in crafted `.rngc`
+  artefacts instead of overflowing the stack during validation.
+- **XSD datatypes:** `xsd:float` parses at IEEE-754 single precision (`f32`) rather than `f64`,
+  only `"INF"`, `"-INF"` and `"NaN"` are accepted as special float/double literals (rejecting Rust
+  `"inf"`/`"Infinity"` spellings), and `time`, timezone offsets and `duration` enforce strict XSD
+  lexical digit rules.
+
 ## [0.2.13] - 2026-12-30
 
 ### Added

@@ -62,7 +62,7 @@ the rule sets use:
 | `xs:untypedAtomic` | `String` | what atomizing a node gives: there is no schema, no node has a type annotation |
 | `xs:string`, `xs:boolean` | `String`, `bool` | |
 | `xs:integer` | `i128` | overflow raises `FOAR0002` instead of wrapping; a literal or cast beyond 128 bits (39 digits) is *unsupported*. 128 instead of 64 bits because the XRechnung IBAN check reads a number of 24 digits |
-| `xs:decimal` | own `Decimal`, `i128` mantissa and scale | exact, 38 digits, no new dependency; `div` keeps 18 fractional digits (F&O §6.2.4); an operation that does not fit raises `FOAR0002` |
+| `xs:decimal` | own `Decimal`, `i128` mantissa and scale (`U384` intermediate math) | exact, 38 digits, no new dependency; comparison and `div` align mantissas in 384-bit arithmetic (`div` keeps up to 18 fractional digits, F&O §6.2.4); an operation whose result does not fit raises `FOAR0002` |
 | `xs:double` | `f64` | |
 | `xs:date` | year, month, day | no timezone: a date with timezone is *unsupported*, not silently compared |
 

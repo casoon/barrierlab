@@ -38,6 +38,9 @@ pub struct Schema {
     /// ([`crate::SchematronEvalError::is_unsupported`]).
     #[cfg(feature = "xpath2")]
     pub functions: Vec<crate::xslt::XsltFunction>,
+    /// Thread-safe lazy pool of parsed XPath 1.0 and 2.0 expressions shared
+    /// across all `evaluate*` calls on this `Schema`.
+    pub(crate) compiled_exprs: crate::context::SchemaExprPool,
 }
 
 /// A `<diagnostic id="..." role="...">` — referenced by a [`Check`]'s

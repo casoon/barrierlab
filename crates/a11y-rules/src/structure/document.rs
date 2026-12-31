@@ -196,7 +196,7 @@ pub(super) fn scale_value(v: &str) -> Option<f64> {
         "yes" => Some(1.0),
         "no" => Some(0.1),
         "device-width" | "device-height" => Some(10.0),
-        _ => v.parse::<f64>().ok().filter(|s| *s >= 0.0),
+        _ => v.parse::<f64>().ok().filter(|s| s.is_finite() && *s >= 0.0),
     }
 }
 
@@ -207,7 +207,10 @@ pub(super) fn viewport<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Findi
     }
     let mut found = false;
     for n in elements(doc).filter(|n| n.is_element("meta")) {
-        if n.attr("name") != Some("viewport") {
+        if !n
+            .attr("name")
+            .is_some_and(|v| v.trim().eq_ignore_ascii_case("viewport"))
+        {
             continue;
         }
         found = true;

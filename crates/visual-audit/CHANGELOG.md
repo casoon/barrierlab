@@ -5,6 +5,15 @@ Alle nennenswerten Änderungen an `visual-audit` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Changed
+
+- **Performance:** `compare_baseline` lässt die SSIM-Berechnung weg, wenn `min_ssim` nicht gesetzt ist; `run_in` baut den Box-Baum einmal je Lauf mit $O(1)$-Vorfahrenprüfung über DFS-Intervalle.
+
+### Fixed
+
+- **`visual/fixed-obscures-content`:** Ein fixierter Nachfahre innerhalb eines normalen Containers wird nicht mehr wegen der symmetrischen Vorfahrenbeziehung ausgelassen; nur Nachfahren der fixierten Ebene selbst gehören zu ihr.
+- **Geometrie & `blank-viewport`:** Flächenberechnungen nutzen `f64` gegen Überlauf bei großen Boxen, und die Varianzprüfung in `blank_viewport` vergleicht alle Pixel mit demselben Referenzfarbton.
+
 ## [0.2.0] - 2026-12-25
 
 ### Breaking

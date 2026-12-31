@@ -101,15 +101,20 @@ fn is_ident_ci(token: Option<&Token>, keyword: &str) -> bool {
     matches!(token, Some(Token::Ident(s)) if s.eq_ignore_ascii_case(keyword))
 }
 
-/// A token paired with whether a [`Token::Whitespace`] token
-/// immediately preceded it in the raw tokenizer output, before
-/// whitespace tokens are stripped by [`prepare_tokens`]. Needed to
-/// recognize `<mf-lt>`/`<mf-gt>` (`'<' '='?` / `'>' '='?`) as two
-/// *directly adjacent* `Delim` tokens with no space between — after
-/// whitespace tokens are stripped, `<=` and `< =` would otherwise both
-/// tokenize to the same `Delim('<'), Delim('=')` pair and become
-/// indistinguishable. See [`mf_comparison`].
-type PositionedToken = (Token, bool);
+/// Maximum `<media-in-parens>` recursion depth before nested blocks fall
+/// back to `<general-enclosed>` instead of overflowing the call stack on
+/// hostile inputs like `"(".repeat(10_000)`.
+const MAX_DEPTH: usize = 128;
+
+/// A token paired with:
+/// 1. whether a [`Token::Whitespace`] token immediately preceded it in the raw
+///    tokenizer output, before whitespace tokens are stripped by
+///    [`prepare_tokens`] (needed to distinguish adjacent `<=` from `< =`, see
+///    [`mf_comparison`]), and
+/// 2. for opening tokens (`(`, `[`, `{`, `<function-token>`), the index of its
+///    matching closing token in the prepared token slice (`0` for non-openers
+///    or unmatched openers), allowing `O(1)` zero-copy block slicing.
+type PositionedToken = (Token, bool, usize);
 
 /// Cursor over a token slice for the recursive-descent parser. Plays
 /// the role of the `Peekable<Tokenizer>` wrapper, specialized to a slice so that `<media-in-parens>`
@@ -118,19 +123,30 @@ type PositionedToken = (Token, bool);
 struct Parser<'a> {
     tokens: &'a [PositionedToken],
     pos: usize,
+    depth: usize,
 }
 
 impl<'a> Parser<'a> {
     fn new(tokens: &'a [PositionedToken]) -> Self {
-        Self { tokens, pos: 0 }
+        Self::with_depth(tokens, 0)
+    }
+
+    fn with_depth(tokens: &'a [PositionedToken], depth: usize) -> Self {
+        Self {
+            tokens,
+            pos: 0,
+            depth,
+        }
     }
 
     fn peek(&self) -> Option<&Token> {
-        self.tokens.get(self.pos).map(|(token, _)| token)
+        self.tokens.get(self.pos).map(|(token, _, _)| token)
     }
 
     fn peek_at(&self, offset: usize) -> Option<&Token> {
-        self.tokens.get(self.pos + offset).map(|(token, _)| token)
+        self.tokens
+            .get(self.pos + offset)
+            .map(|(token, _, _)| token)
     }
 
     fn advance(&mut self) -> Option<Token> {
@@ -154,35 +170,38 @@ impl<'a> Parser<'a> {
     fn current_preceded_by_whitespace(&self) -> bool {
         self.tokens
             .get(self.pos)
-            .map(|(_, preceded_by_ws)| *preceded_by_ws)
+            .map(|(_, preceded_by_ws, _)| *preceded_by_ws)
             .unwrap_or(false)
     }
 
     /// Consumes a bracketed block starting at the current position
     /// (which must be an opener: `(`, `[`, `{`, or a function token),
-    /// returning the raw tokens strictly between the matching open/
-    /// close (nested blocks of any kind are included whole). This is
-    /// the "consume content as an atomic block" step described in the
-    /// module doc comment — it never backtracks, it only fails if no
-    /// matching closer is found before the input ends.
-    fn consume_block(&mut self) -> Result<Vec<PositionedToken>, ParseError> {
-        let opener = self.tokens[self.pos].0.clone();
-        let mut closers = vec![matching_close(&opener).expect("caller checked an opener")];
-        self.pos += 1;
-        let mut inner = Vec::new();
-        loop {
-            match self.tokens.get(self.pos).cloned() {
-                None => return Err(ParseError::UnbalancedParens),
-                Some((token, preceded_by_ws)) => {
-                    let closed_outermost = track_bracket_depth(&token, &mut closers);
-                    self.pos += 1;
-                    if closed_outermost {
-                        return Ok(inner);
-                    }
-                    inner.push((token, preceded_by_ws));
-                }
+    /// returning a zero-copy slice of the raw tokens strictly between
+    /// the matching open/close (nested blocks of any kind are included
+    /// whole).
+    fn consume_block(&mut self) -> Result<&'a [PositionedToken], ParseError> {
+        let delta = self.tokens[self.pos].2;
+        if delta > 0 && self.pos + delta < self.tokens.len() {
+            let close_idx = self.pos + delta;
+            let inner = &self.tokens[self.pos + 1..close_idx];
+            self.pos = close_idx + 1;
+            return Ok(inner);
+        }
+        // Fallback scan if called on a sub-slice whose indices belong to an
+        // outer buffer: locate the matching closer directly inside `self.tokens`.
+        let opener = &self.tokens[self.pos].0;
+        let mut closers = vec![matching_close(opener).expect("caller checked an opener")];
+        let start = self.pos + 1;
+        self.pos = start;
+        while let Some((token, _, _)) = self.tokens.get(self.pos) {
+            let closed_outermost = track_bracket_depth(token, &mut closers);
+            let end = self.pos;
+            self.pos += 1;
+            if closed_outermost {
+                return Ok(&self.tokens[start..end]);
             }
         }
+        Err(ParseError::UnbalancedParens)
     }
 }
 
@@ -212,11 +231,20 @@ fn track_bracket_depth(token: &Token, closers: &mut Vec<Token>) -> bool {
 /// Parses `tokens` fully with `production`, requiring every token to
 /// be consumed — used to try `<media-condition>` and `<media-feature>`
 /// in turn against an already-isolated `<media-in-parens>` block.
+#[cfg(test)]
 fn parse_fully<T>(
     tokens: &[PositionedToken],
     production: impl Fn(&mut Parser) -> Result<T, ParseError>,
 ) -> Result<T, ParseError> {
-    let mut parser = Parser::new(tokens);
+    parse_fully_at_depth(tokens, 0, production)
+}
+
+fn parse_fully_at_depth<T>(
+    tokens: &[PositionedToken],
+    depth: usize,
+    production: impl Fn(&mut Parser) -> Result<T, ParseError>,
+) -> Result<T, ParseError> {
+    let mut parser = Parser::with_depth(tokens, depth);
     let result = production(&mut parser)?;
     if parser.is_at_end() {
         Ok(result)
@@ -328,24 +356,32 @@ fn media_in_parens(parser: &mut Parser) -> Result<MediaInParens, ParseError> {
     match parser.peek() {
         Some(Token::OpenParen) => {
             let inner = parser.consume_block()?;
-            if let Ok(condition) = parse_fully(&inner, media_condition) {
-                return Ok(MediaInParens::Condition(Box::new(condition)));
+            if inner.is_empty() {
+                return Err(ParseError::EmptyMediaQuery);
             }
-            if let Ok(feature) = parse_fully(&inner, media_feature) {
-                return Ok(MediaInParens::Feature(feature));
+            if parser.depth < MAX_DEPTH {
+                if let Ok(condition) =
+                    parse_fully_at_depth(inner, parser.depth + 1, media_condition)
+                {
+                    return Ok(MediaInParens::Condition(Box::new(condition)));
+                }
+                if let Ok(feature) = parse_fully_at_depth(inner, parser.depth + 1, media_feature) {
+                    return Ok(MediaInParens::Feature(feature));
+                }
             }
-            any_value(&inner)?;
+            any_value(inner)?;
             Ok(MediaInParens::GeneralEnclosed(GeneralEnclosed {
-                tokens: inner.into_iter().map(|(token, _)| token).collect(),
+                tokens: inner.iter().map(|(token, _, _)| token.clone()).collect(),
             }))
         }
         Some(Token::Function(_)) => {
             // <general-enclosed> alternative: [ <function-token> <any-value>? ) ]
             let function_token = parser.tokens[parser.pos].0.clone();
             let inner = parser.consume_block()?;
-            any_value(&inner)?;
-            let mut tokens = vec![function_token];
-            tokens.extend(inner.into_iter().map(|(token, _)| token));
+            any_value(inner)?;
+            let mut tokens = Vec::with_capacity(1 + inner.len());
+            tokens.push(function_token);
+            tokens.extend(inner.iter().map(|(token, _, _)| token.clone()));
             Ok(MediaInParens::GeneralEnclosed(GeneralEnclosed { tokens }))
         }
         other => Err(ParseError::ExpectedMediaInParens(other.cloned())),
@@ -356,7 +392,7 @@ fn media_in_parens(parser: &mut Parser) -> Result<MediaInParens, ParseError> {
 /// no `<bad-string>`, no `<bad-url>`, no unmatched closing token at any depth.
 fn any_value(tokens: &[PositionedToken]) -> Result<(), ParseError> {
     let mut closers: Vec<Token> = Vec::new();
-    for (token, _) in tokens {
+    for (token, _, _) in tokens {
         let unmatched = matches!(
             token,
             Token::CloseParen | Token::CloseSquare | Token::CloseCurly
@@ -472,14 +508,21 @@ fn media_feature(parser: &mut Parser) -> Result<MediaFeature, ParseError> {
             return Ok(MediaFeature::Boolean(mf_name(parser)?));
         }
         if starts_mf_comparison(parser.peek_at(1)) {
+            let saved = parser.pos;
             let name = mf_name(parser)?;
             let operator = mf_comparison(parser)?;
             let value = mf_value(parser)?;
-            return Ok(MediaFeature::Range(MfRange::NameFirst {
-                name,
-                operator,
-                value,
-            }));
+            if parser.is_at_end() {
+                return Ok(MediaFeature::Range(MfRange::NameFirst {
+                    name,
+                    operator,
+                    value,
+                }));
+            }
+            // Trailing tokens remain (e.g. `(foo < width < 400px)` where the
+            // leading `<mf-value>` is an `<ident>`): rewind and parse as
+            // `ValueFirst` / `Interval`.
+            parser.pos = saved;
         }
     }
 
@@ -593,26 +636,36 @@ fn media_query(parser: &mut Parser) -> Result<MediaQuery, ParseError> {
 /// on `Parser`), and pairs each remaining token with whether a
 /// whitespace token immediately preceded it — see [`PositionedToken`].
 fn prepare_tokens(input: &str) -> Vec<PositionedToken> {
-    let mut result = Vec::new();
+    let mut result: Vec<PositionedToken> = Vec::new();
     let mut preceded_by_whitespace = false;
     for token in tokenize(input) {
         match token {
             Token::Whitespace => preceded_by_whitespace = true,
             Token::Eof => {}
             other => {
-                result.push((other, preceded_by_whitespace));
+                result.push((other, preceded_by_whitespace, 0));
                 preceded_by_whitespace = false;
             }
         }
     }
     // CSS Syntax 3 §5.4.7/§5.4.8: a block still open at end of input is
-    // closed implicitly, so `(color` means `(color)`.
-    let mut closers: Vec<Token> = Vec::new();
-    for (token, _) in &result {
-        track_bracket_depth(token, &mut closers);
+    // closed implicitly, so `(color` means `(color)`. While tracking open
+    // brackets, also record each opener's matching close offset so nested
+    // sub-slices still compute relative close positions in `O(1)`.
+    let mut open_stack: Vec<(usize, Token)> = Vec::new();
+    for idx in 0..result.len() {
+        let token = &result[idx].0;
+        if open_stack.last().is_some_and(|(_, closer)| closer == token) {
+            let (open_idx, _) = open_stack.pop().expect("checked non-empty");
+            result[open_idx].2 = idx - open_idx;
+        } else if let Some(closer) = matching_close(token) {
+            open_stack.push((idx, closer));
+        }
     }
-    while let Some(closer) = closers.pop() {
-        result.push((closer, false));
+    while let Some((open_idx, closer)) = open_stack.pop() {
+        let close_idx = result.len();
+        result[open_idx].2 = close_idx - open_idx;
+        result.push((closer, false, 0));
     }
     result
 }
@@ -620,19 +673,23 @@ fn prepare_tokens(input: &str) -> Vec<PositionedToken> {
 /// Splits `tokens` on top-level commas (per `<media-query-list> =
 /// <media-query>#`), respecting bracket nesting so that a comma inside
 /// a `<media-in-parens>` block doesn't split the list.
-fn split_top_level_commas(tokens: &[PositionedToken]) -> Vec<Vec<PositionedToken>> {
+fn split_top_level_commas(tokens: &[PositionedToken]) -> Vec<&[PositionedToken]> {
     let mut segments = Vec::new();
-    let mut current = Vec::new();
-    let mut closers: Vec<Token> = Vec::new();
-    for (token, preceded_by_whitespace) in tokens {
-        if closers.is_empty() && *token == Token::Comma {
-            segments.push(std::mem::take(&mut current));
+    let mut start = 0usize;
+    let mut i = 0usize;
+    while i < tokens.len() {
+        let (token, _, rel_close) = &tokens[i];
+        if *rel_close > 0 {
+            i += *rel_close + 1;
             continue;
         }
-        track_bracket_depth(token, &mut closers);
-        current.push((token.clone(), *preceded_by_whitespace));
+        if *token == Token::Comma {
+            segments.push(&tokens[start..i]);
+            start = i + 1;
+        }
+        i += 1;
     }
-    segments.push(current);
+    segments.push(&tokens[start..]);
     segments
 }
 
@@ -666,7 +723,7 @@ pub fn parse_media_query_list(input: &str) -> Vec<Result<MediaQuery, ParseError>
     }
     split_top_level_commas(&tokens)
         .into_iter()
-        .map(|segment| parse_media_query_tokens(&segment))
+        .map(parse_media_query_tokens)
         .collect()
 }
 
@@ -1350,6 +1407,66 @@ mod tests {
         assert_eq!(
             parse_media_query("(color)"),
             Ok(MediaQuery::Condition(And(vec![feature_boolean("color")])))
+        );
+    }
+
+    #[test]
+    fn deeply_nested_parens_do_not_overflow_or_stall() {
+        let deep = "(".repeat(10_000);
+        assert!(parse_media_query(&deep).is_ok());
+        let deep_valid = format!("{}(color){}", "(".repeat(500), ")".repeat(500));
+        assert!(parse_media_query(&deep_valid).is_ok());
+    }
+
+    #[test]
+    fn empty_parens_are_rejected_while_empty_function_is_general_enclosed() {
+        assert_eq!(parse_media_query("()"), Err(ParseError::EmptyMediaQuery));
+        assert_eq!(parse_media_query("(   )"), Err(ParseError::EmptyMediaQuery));
+        assert_eq!(
+            parse_media_query("screen and ()"),
+            Err(ParseError::EmptyMediaQuery)
+        );
+        assert_eq!(
+            parse_media_query("not ()"),
+            Err(ParseError::EmptyMediaQuery)
+        );
+        assert_eq!(
+            parse_media_query("foo()"),
+            Ok(MediaQuery::Condition(And(vec![InParens::GeneralEnclosed(
+                GeneralEnclosed {
+                    tokens: vec![Token::Function("foo".into())],
+                }
+            )])))
+        );
+    }
+
+    #[test]
+    fn mf_range_interval_with_leading_ident_value() {
+        assert_eq!(
+            parse_media_query("(foo < width < 400px)"),
+            Ok(MediaQuery::Condition(And(vec![feature_range(
+                MfRange::Interval {
+                    lower: MfValue::Ident("foo".into()),
+                    lower_inclusive: false,
+                    name: MfName("width".into()),
+                    upper_inclusive: false,
+                    upper: dim(400.0, "px"),
+                    direction: MfRangeDirection::Ascending,
+                }
+            )])))
+        );
+        assert_eq!(
+            parse_media_query("(foo >= width >= bar)"),
+            Ok(MediaQuery::Condition(And(vec![feature_range(
+                MfRange::Interval {
+                    lower: MfValue::Ident("foo".into()),
+                    lower_inclusive: true,
+                    name: MfName("width".into()),
+                    upper_inclusive: true,
+                    upper: MfValue::Ident("bar".into()),
+                    direction: MfRangeDirection::Descending,
+                }
+            )])))
         );
     }
 }

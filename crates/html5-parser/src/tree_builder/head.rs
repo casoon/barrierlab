@@ -4,19 +4,20 @@ impl TreeBuilder {
     /// The "initial" insertion mode (§13.2.6.4.1).
     pub(super) fn process_token_initial(
         &mut self,
-        kind: &TokenKind,
+        kind: &mut TokenKind<'_>,
         position: Position,
     ) -> TokenOutcome {
         match kind {
             TokenKind::Character(c) if is_whitespace(*c) => TokenOutcome::Consumed(None),
+            TokenKind::Text(s) if is_all_whitespace(s) => TokenOutcome::Consumed(None),
             TokenKind::Comment(data) => {
-                self.append_comment_to_document(data.clone(), position);
+                self.append_comment_to_document(std::mem::take(data), position);
                 TokenOutcome::Consumed(None)
             }
             TokenKind::ProcessingInstruction(pi) => {
                 self.append_processing_instruction_to_document(
-                    pi.target.clone(),
-                    pi.data.clone(),
+                    std::mem::take(&mut pi.target),
+                    std::mem::take(&mut pi.data),
                     position,
                 );
                 TokenOutcome::Consumed(None)
@@ -26,6 +27,7 @@ impl TreeBuilder {
                 // system-identifier shape) are not recorded: html-conform
                 // reports DOCTYPE problems itself, and a parser-level
                 // error would duplicate its finding.
+                self.quirks_mode = determine_quirks_mode(doctype);
                 let root = self.document.root();
                 let has_doctype_or_element_child = self.document.children(root).any(|child| {
                     matches!(
@@ -36,19 +38,14 @@ impl TreeBuilder {
                 if !has_doctype_or_element_child {
                     let doctype_node = self.document.new_node(
                         NodeKind::Doctype {
-                            name: Some(doctype.name.clone().unwrap_or_default()),
-                            public_identifier: Some(
-                                doctype.public_identifier.clone().unwrap_or_default(),
-                            ),
-                            system_identifier: Some(
-                                doctype.system_identifier.clone().unwrap_or_default(),
-                            ),
+                            name: doctype.name.take(),
+                            public_identifier: doctype.public_identifier.take(),
+                            system_identifier: doctype.system_identifier.take(),
                         },
                         Some(position),
                     );
                     self.document.append_child(root, doctype_node);
                 }
-                self.quirks_mode = determine_quirks_mode(doctype);
                 self.insertion_mode = InsertionMode::BeforeHtml;
                 TokenOutcome::Consumed(None)
             }
@@ -68,7 +65,7 @@ impl TreeBuilder {
     /// The "before html" insertion mode (§13.2.6.4.2).
     pub(super) fn process_token_before_html(
         &mut self,
-        kind: &TokenKind,
+        kind: &mut TokenKind<'_>,
         position: Position,
     ) -> TokenOutcome {
         match kind {
@@ -78,18 +75,19 @@ impl TreeBuilder {
                 TokenOutcome::Consumed(None)
             }
             TokenKind::Comment(data) => {
-                self.append_comment_to_document(data.clone(), position);
+                self.append_comment_to_document(std::mem::take(data), position);
                 TokenOutcome::Consumed(None)
             }
             TokenKind::ProcessingInstruction(pi) => {
                 self.append_processing_instruction_to_document(
-                    pi.target.clone(),
-                    pi.data.clone(),
+                    std::mem::take(&mut pi.target),
+                    std::mem::take(&mut pi.data),
                     position,
                 );
                 TokenOutcome::Consumed(None)
             }
             TokenKind::Character(c) if is_whitespace(*c) => TokenOutcome::Consumed(None),
+            TokenKind::Text(s) if is_all_whitespace(s) => TokenOutcome::Consumed(None),
             TokenKind::StartTag(tag) if tag.name == "html" => {
                 let element = self.create_element_for_token(tag, HTML_NAMESPACE, Some(position));
                 let root = self.document.root();
@@ -135,19 +133,20 @@ impl TreeBuilder {
     /// The "before head" insertion mode (§13.2.6.4.3).
     pub(super) fn process_token_before_head(
         &mut self,
-        kind: &TokenKind,
+        kind: &mut TokenKind<'_>,
         position: Position,
     ) -> TokenOutcome {
         match kind {
             TokenKind::Character(c) if is_whitespace(*c) => TokenOutcome::Consumed(None),
+            TokenKind::Text(s) if is_all_whitespace(s) => TokenOutcome::Consumed(None),
             TokenKind::Comment(data) => {
-                self.insert_comment(data.clone(), Some(position));
+                self.insert_comment(std::mem::take(data), Some(position));
                 TokenOutcome::Consumed(None)
             }
             TokenKind::ProcessingInstruction(pi) => {
                 self.insert_processing_instruction(
-                    pi.target.clone(),
-                    pi.data.clone(),
+                    std::mem::take(&mut pi.target),
+                    std::mem::take(&mut pi.data),
                     Some(position),
                 );
                 TokenOutcome::Consumed(None)
@@ -185,12 +184,8 @@ impl TreeBuilder {
     /// `head` start tag (no attributes), remember it via the head
     /// element pointer, switch to "in head", and reprocess.
     pub(super) fn before_head_anything_else(&mut self) -> TokenOutcome {
-        let head_tag = TagToken {
-            name: "head".to_owned(),
-            self_closing: false,
-            attributes: vec![],
-        };
-        let head = self.insert_html_element(&head_tag, None);
+        let mut head_tag = TagToken::synthesized("head");
+        let head = self.insert_html_element(&mut head_tag, None);
         self.head_element_pointer = Some(head);
         self.insertion_mode = InsertionMode::InHead;
         TokenOutcome::Reprocess
@@ -210,7 +205,7 @@ impl TreeBuilder {
     /// scripts.
     pub(super) fn process_token_in_head(
         &mut self,
-        kind: &TokenKind,
+        kind: &mut TokenKind<'_>,
         position: Position,
     ) -> TokenOutcome {
         match kind {
@@ -218,14 +213,18 @@ impl TreeBuilder {
                 self.insert_character(*c, Some(position));
                 TokenOutcome::Consumed(None)
             }
+            TokenKind::Text(s) if is_all_whitespace(s) => {
+                self.insert_str(s, Some(position));
+                TokenOutcome::Consumed(None)
+            }
             TokenKind::Comment(data) => {
-                self.insert_comment(data.clone(), Some(position));
+                self.insert_comment(std::mem::take(data), Some(position));
                 TokenOutcome::Consumed(None)
             }
             TokenKind::ProcessingInstruction(pi) => {
                 self.insert_processing_instruction(
-                    pi.target.clone(),
-                    pi.data.clone(),
+                    std::mem::take(&mut pi.target),
+                    std::mem::take(&mut pi.data),
                     Some(position),
                 );
                 TokenOutcome::Consumed(None)
@@ -306,8 +305,7 @@ impl TreeBuilder {
                     self.error(ParseErrorKind::StrayEndTag, position);
                     return TokenOutcome::Consumed(None);
                 }
-                self.open_elements
-                    .generate_implied_end_tags_thoroughly(&self.document);
+                self.generate_implied_end_tags_thoroughly();
                 // "If the current node is not a template element, then
                 // this is a parse error."
                 self.check_current_node_is(&["template"], position);
@@ -353,7 +351,7 @@ impl TreeBuilder {
     /// elsewhere as its default.
     pub(super) fn process_token_in_head_noscript(
         &mut self,
-        kind: &TokenKind,
+        kind: &mut TokenKind<'_>,
         position: Position,
     ) -> TokenOutcome {
         match kind {
@@ -372,6 +370,9 @@ impl TreeBuilder {
                 TokenOutcome::Consumed(None)
             }
             TokenKind::Character(c) if is_whitespace(*c) => {
+                self.process_token_in_head(kind, position)
+            }
+            TokenKind::Text(s) if is_all_whitespace(s) => {
                 self.process_token_in_head(kind, position)
             }
             TokenKind::Comment(_) | TokenKind::ProcessingInstruction(_) => {
@@ -411,7 +412,7 @@ impl TreeBuilder {
     /// including `</br>`, characters and the end of the file.
     pub(super) fn in_head_noscript_anything_else(
         &mut self,
-        kind: &TokenKind,
+        kind: &TokenKind<'_>,
         position: Position,
     ) -> TokenOutcome {
         self.report_stray_token(kind, position);
@@ -426,7 +427,7 @@ impl TreeBuilder {
     /// else" instead of the (unimplemented) "in frameset" mode.
     pub(super) fn process_token_after_head(
         &mut self,
-        kind: &TokenKind,
+        kind: &mut TokenKind<'_>,
         position: Position,
     ) -> TokenOutcome {
         match kind {
@@ -434,14 +435,18 @@ impl TreeBuilder {
                 self.insert_character(*c, Some(position));
                 TokenOutcome::Consumed(None)
             }
+            TokenKind::Text(s) if is_all_whitespace(s) => {
+                self.insert_str(s, Some(position));
+                TokenOutcome::Consumed(None)
+            }
             TokenKind::Comment(data) => {
-                self.insert_comment(data.clone(), Some(position));
+                self.insert_comment(std::mem::take(data), Some(position));
                 TokenOutcome::Consumed(None)
             }
             TokenKind::ProcessingInstruction(pi) => {
                 self.insert_processing_instruction(
-                    pi.target.clone(),
-                    pi.data.clone(),
+                    std::mem::take(&mut pi.target),
+                    std::mem::take(&mut pi.data),
                     Some(position),
                 );
                 TokenOutcome::Consumed(None)
@@ -525,12 +530,13 @@ impl TreeBuilder {
     /// "After head"'s "anything else" case: insert a synthesized `body`
     /// start tag (no attributes), switch to "in body", and reprocess.
     pub(super) fn after_head_anything_else(&mut self) -> TokenOutcome {
-        let body_tag = TagToken {
+        let mut body_tag = TagToken {
             name: "body".to_owned(),
             self_closing: false,
             attributes: vec![],
+            end_position: None,
         };
-        self.insert_html_element(&body_tag, None);
+        self.insert_html_element(&mut body_tag, None);
         self.insertion_mode = InsertionMode::InBody;
         TokenOutcome::Reprocess
     }

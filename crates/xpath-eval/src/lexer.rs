@@ -69,9 +69,10 @@ pub(crate) enum Token {
 
 pub(crate) struct Lexer<'a> {
     input: &'a str,
-    chars: Vec<(usize, char)>,
-    idx: usize,
-    last_token: Option<Token>,
+    pos: usize,
+    /// Rule 1's trigger flag: true when there is no preceding token or the
+    /// previous token was `@`, `::`, `(`, `[`, `,`, or an `Operator`.
+    expects_operand: bool,
 }
 
 fn is_name_start_char(c: char) -> bool {
@@ -82,22 +83,48 @@ fn is_name_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_' || c == '-' || c == '.'
 }
 
+fn token_forces_operand_after(tok: &Token) -> bool {
+    matches!(
+        tok,
+        Token::At
+            | Token::ColonColon
+            | Token::LParen
+            | Token::LBracket
+            | Token::Comma
+            | Token::Slash
+            | Token::SlashSlash
+            | Token::Pipe
+            | Token::Plus
+            | Token::Minus
+            | Token::Eq
+            | Token::Ne
+            | Token::Lt
+            | Token::Le
+            | Token::Gt
+            | Token::Ge
+            | Token::Star
+            | Token::And
+            | Token::Or
+            | Token::Mod
+            | Token::Div
+    )
+}
+
 impl<'a> Lexer<'a> {
     pub(crate) fn tokenize(input: &'a str) -> Result<Vec<(Token, usize)>, ParseError> {
         let mut lexer = Lexer {
             input,
-            chars: input.char_indices().collect(),
-            idx: 0,
-            last_token: None,
+            pos: 0,
+            expects_operand: true,
         };
         let mut tokens = Vec::new();
         loop {
             lexer.skip_whitespace();
-            let start = lexer.byte_pos();
+            let start = lexer.pos;
             match lexer.next_token()? {
                 None => break,
                 Some(tok) => {
-                    lexer.last_token = Some(tok.clone());
+                    lexer.expects_operand = token_forces_operand_after(&tok);
                     tokens.push((tok, start));
                 }
             }
@@ -105,66 +132,27 @@ impl<'a> Lexer<'a> {
         Ok(tokens)
     }
 
-    fn byte_pos(&self) -> usize {
-        self.chars
-            .get(self.idx)
-            .map(|&(b, _)| b)
-            .unwrap_or(self.input.len())
+    #[inline]
+    fn rest(&self) -> &'a str {
+        &self.input[self.pos..]
     }
 
+    #[inline]
     fn peek_char(&self) -> Option<char> {
-        self.chars.get(self.idx).map(|&(_, c)| c)
+        self.rest().chars().next()
     }
 
-    fn peek_char_at(&self, offset: usize) -> Option<char> {
-        self.chars.get(self.idx + offset).map(|&(_, c)| c)
-    }
-
-    fn advance_char(&mut self) -> Option<char> {
-        let c = self.peek_char();
-        if c.is_some() {
-            self.idx += 1;
-        }
-        c
+    #[inline]
+    fn peek_char_at_one(&self) -> Option<char> {
+        let mut it = self.rest().chars();
+        it.next()?;
+        it.next()
     }
 
     fn skip_whitespace(&mut self) {
-        while matches!(self.peek_char(), Some(' ' | '\t' | '\n' | '\r')) {
-            self.idx += 1;
-        }
-    }
-
-    /// Rule 1's trigger set: true when the previous token is `@`, `::`,
-    /// `(`, `[`, `,`, an `Operator`, or there is no previous token at all
-    /// (start of expression — the rule's antecedent "there is a preceding
-    /// token" is false, so it does not force operator interpretation).
-    fn expects_operand(&self) -> bool {
-        match &self.last_token {
-            None => true,
-            Some(tok) => matches!(
-                tok,
-                Token::At
-                    | Token::ColonColon
-                    | Token::LParen
-                    | Token::LBracket
-                    | Token::Comma
-                    | Token::Slash
-                    | Token::SlashSlash
-                    | Token::Pipe
-                    | Token::Plus
-                    | Token::Minus
-                    | Token::Eq
-                    | Token::Ne
-                    | Token::Lt
-                    | Token::Le
-                    | Token::Gt
-                    | Token::Ge
-                    | Token::Star
-                    | Token::And
-                    | Token::Or
-                    | Token::Mod
-                    | Token::Div
-            ),
+        let bytes = self.input.as_bytes();
+        while self.pos < bytes.len() && matches!(bytes[self.pos], b' ' | b'\t' | b'\n' | b'\r') {
+            self.pos += 1;
         }
     }
 
@@ -173,96 +161,96 @@ impl<'a> Lexer<'a> {
             None => return Ok(None),
             Some(c) => c,
         };
-        let start = self.byte_pos();
+        let start = self.pos;
         let tok = match c {
             '(' => {
-                self.advance_char();
+                self.pos += 1;
                 Token::LParen
             }
             ')' => {
-                self.advance_char();
+                self.pos += 1;
                 Token::RParen
             }
             '[' => {
-                self.advance_char();
+                self.pos += 1;
                 Token::LBracket
             }
             ']' => {
-                self.advance_char();
+                self.pos += 1;
                 Token::RBracket
             }
             ',' => {
-                self.advance_char();
+                self.pos += 1;
                 Token::Comma
             }
             '@' => {
-                self.advance_char();
+                self.pos += 1;
                 Token::At
             }
             '|' => {
-                self.advance_char();
+                self.pos += 1;
                 Token::Pipe
             }
             '+' => {
-                self.advance_char();
+                self.pos += 1;
                 Token::Plus
             }
             '-' => {
-                self.advance_char();
+                self.pos += 1;
                 Token::Minus
             }
             '=' => {
-                self.advance_char();
+                self.pos += 1;
                 Token::Eq
             }
             '!' => {
-                self.advance_char();
-                if self.peek_char() == Some('=') {
-                    self.advance_char();
+                self.pos += 1;
+                if self.input.as_bytes().get(self.pos) == Some(&b'=') {
+                    self.pos += 1;
                     Token::Ne
                 } else {
                     return Err(ParseError::new(start, "expected '=' after '!'"));
                 }
             }
             '<' => {
-                self.advance_char();
-                if self.peek_char() == Some('=') {
-                    self.advance_char();
+                self.pos += 1;
+                if self.input.as_bytes().get(self.pos) == Some(&b'=') {
+                    self.pos += 1;
                     Token::Le
                 } else {
                     Token::Lt
                 }
             }
             '>' => {
-                self.advance_char();
-                if self.peek_char() == Some('=') {
-                    self.advance_char();
+                self.pos += 1;
+                if self.input.as_bytes().get(self.pos) == Some(&b'=') {
+                    self.pos += 1;
                     Token::Ge
                 } else {
                     Token::Gt
                 }
             }
             '/' => {
-                self.advance_char();
-                if self.peek_char() == Some('/') {
-                    self.advance_char();
+                self.pos += 1;
+                if self.input.as_bytes().get(self.pos) == Some(&b'/') {
+                    self.pos += 1;
                     Token::SlashSlash
                 } else {
                     Token::Slash
                 }
             }
             ':' => {
-                self.advance_char();
-                if self.peek_char() == Some(':') {
-                    self.advance_char();
+                self.pos += 1;
+                if self.input.as_bytes().get(self.pos) == Some(&b':') {
+                    self.pos += 1;
                     Token::ColonColon
                 } else {
                     return Err(ParseError::new(start, "unexpected character ':'"));
                 }
             }
             '*' => {
-                self.advance_char();
-                if self.expects_operand() {
+                self.pos += 1;
+                if self.expects_operand {
                     Token::Wildcard
                 } else {
                     Token::Star
@@ -271,12 +259,13 @@ impl<'a> Lexer<'a> {
             '\'' | '"' => self.read_literal(c)?,
             '$' => self.read_variable()?,
             '.' => {
-                if matches!(self.peek_char_at(1), Some(d) if d.is_ascii_digit()) {
+                if matches!(self.input.as_bytes().get(self.pos + 1), Some(d) if d.is_ascii_digit())
+                {
                     self.read_number()
                 } else {
-                    self.advance_char();
-                    if self.peek_char() == Some('.') {
-                        self.advance_char();
+                    self.pos += 1;
+                    if self.input.as_bytes().get(self.pos) == Some(&b'.') {
+                        self.pos += 1;
                         Token::DotDot
                     } else {
                         Token::Dot
@@ -296,22 +285,22 @@ impl<'a> Lexer<'a> {
     }
 
     fn read_literal(&mut self, quote: char) -> Result<Token, ParseError> {
-        let start = self.byte_pos();
-        self.advance_char(); // opening quote
-        let mut s = String::new();
-        loop {
-            match self.advance_char() {
-                None => return Err(ParseError::new(start, "unterminated string literal")),
-                Some(c) if c == quote => break,
-                Some(c) => s.push(c),
-            }
+        let start = self.pos;
+        self.pos += 1; // opening ASCII quote
+        let content_start = self.pos;
+        if let Some(rel_end) = self.input[content_start..].find(quote) {
+            let s = self.input[content_start..content_start + rel_end].to_owned();
+            self.pos = content_start + rel_end + 1;
+            Ok(Token::Literal(s))
+        } else {
+            self.pos = self.input.len();
+            Err(ParseError::new(start, "unterminated string literal"))
         }
-        Ok(Token::Literal(s))
     }
 
     fn read_variable(&mut self) -> Result<Token, ParseError> {
-        let start = self.byte_pos();
-        self.advance_char(); // '$'
+        let start = self.pos;
+        self.pos += 1; // '$'
         if !matches!(self.peek_char(), Some(c) if is_name_start_char(c)) {
             return Err(ParseError::new(start, "expected a name after '$'"));
         }
@@ -322,55 +311,54 @@ impl<'a> Lexer<'a> {
     /// Reads a plain `NCName` or `NCName ':' NCName` (`::` is never
     /// consumed here). Assumes the current char is a name-start char.
     fn read_qname_raw(&mut self) -> (Option<String>, String) {
-        let first = self.read_ncname();
-        if self.peek_char() == Some(':')
-            && self.peek_char_at(1) != Some(':')
-            && let Some(c) = self.peek_char_at(1)
+        let first = self.read_ncname_slice();
+        if self.input.as_bytes().get(self.pos) == Some(&b':')
+            && let Some(c) = self.peek_char_at_one()
+            && c != ':'
             && is_name_start_char(c)
         {
-            self.advance_char(); // ':'
-            let second = self.read_ncname();
-            return (Some(first), second);
+            self.pos += 1; // ':'
+            let second = self.read_ncname_slice();
+            return (Some(first.to_owned()), second.to_owned());
         }
-        (None, first)
+        (None, first.to_owned())
     }
 
-    fn read_ncname(&mut self) -> String {
-        let mut s = String::new();
-        while let Some(c) = self.peek_char() {
-            let ok = if s.is_empty() {
-                is_name_start_char(c)
-            } else {
-                is_name_char(c)
-            };
-            if !ok {
-                break;
+    fn read_ncname_slice(&mut self) -> &'a str {
+        let start = self.pos;
+        let mut chars = self.rest().chars();
+        if let Some(first) = chars.next()
+            && is_name_start_char(first)
+        {
+            self.pos += first.len_utf8();
+            for c in chars {
+                if !is_name_char(c) {
+                    break;
+                }
+                self.pos += c.len_utf8();
             }
-            s.push(c);
-            self.advance_char();
         }
-        s
+        &self.input[start..self.pos]
     }
 
     /// Reads a `Name` token: `NCName`, `NCName ':' NCName`, or
     /// `NCName ':' '*'` (rule handling for `::` disambiguation), applying
     /// rule 1's forced `OperatorName` interpretation where applicable.
     fn read_name(&mut self) -> Token {
-        let first = self.read_ncname();
-        if self.peek_char() == Some(':') && self.peek_char_at(1) != Some(':') {
-            match self.peek_char_at(1) {
-                Some(c) if is_name_start_char(c) => {
-                    self.advance_char(); // ':'
-                    let second = self.read_ncname();
+        let first = self.read_ncname_slice();
+        if self.input.as_bytes().get(self.pos) == Some(&b':') {
+            match self.peek_char_at_one() {
+                Some(c) if c != ':' && is_name_start_char(c) => {
+                    self.pos += 1; // ':'
+                    let second = self.read_ncname_slice();
                     return Token::Name {
-                        prefix: Some(first),
-                        local: second,
+                        prefix: Some(first.to_owned()),
+                        local: second.to_owned(),
                     };
                 }
                 Some('*') => {
-                    self.advance_char(); // ':'
-                    self.advance_char(); // '*'
-                    return Token::NsWildcard(first);
+                    self.pos += 2; // ':*'
+                    return Token::NsWildcard(first.to_owned());
                 }
                 _ => {}
             }
@@ -378,9 +366,9 @@ impl<'a> Lexer<'a> {
         self.name_or_operator(first)
     }
 
-    fn name_or_operator(&self, text: String) -> Token {
-        if !self.expects_operand() {
-            match text.as_str() {
+    fn name_or_operator(&self, text: &str) -> Token {
+        if !self.expects_operand {
+            match text {
                 "and" => return Token::And,
                 "or" => return Token::Or,
                 "mod" => return Token::Mod,
@@ -390,30 +378,23 @@ impl<'a> Lexer<'a> {
         }
         Token::Name {
             prefix: None,
-            local: text,
+            local: text.to_owned(),
         }
     }
 
     fn read_number(&mut self) -> Token {
-        let start_idx = self.idx;
-        while matches!(self.peek_char(), Some(c) if c.is_ascii_digit()) {
-            self.advance_char();
+        let start_byte = self.pos;
+        let bytes = self.input.as_bytes();
+        while self.pos < bytes.len() && bytes[self.pos].is_ascii_digit() {
+            self.pos += 1;
         }
-        if self.peek_char() == Some('.') {
-            self.advance_char();
-            while matches!(self.peek_char(), Some(c) if c.is_ascii_digit()) {
-                self.advance_char();
+        if bytes.get(self.pos) == Some(&b'.') {
+            self.pos += 1;
+            while self.pos < bytes.len() && bytes[self.pos].is_ascii_digit() {
+                self.pos += 1;
             }
         }
-        let end_byte = self.byte_pos();
-        let start_byte = self
-            .chars
-            .get(start_idx)
-            .map(|&(b, _)| b)
-            .unwrap_or(self.input.len());
-        let text = &self.input[start_byte..end_byte];
-        // The tokenizer only ever admits `Digits ('.' Digits?)?` or
-        // `'.' Digits`, both of which `f64::from_str` accepts.
+        let text = &self.input[start_byte..self.pos];
         let value: f64 = text.parse().expect("lexer only emits valid Number text");
         Token::Number(value)
     }

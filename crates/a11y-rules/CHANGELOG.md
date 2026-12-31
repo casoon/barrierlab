@@ -10,6 +10,14 @@ abweichen, steht je Schritt in
 
 ## [Unreleased]
 
+### Changed
+
+- **Performance:** `aria-owns`- und `popovertarget`-Auflösung über einen $O(1)$-ID-Index statt linearer DOM-Suchen, gemeinsamer `x`-sortierter Zielgrößen-Durchlauf für `targets/size` und `targets/size-enhanced` mit $O(1)$-Gegenstück-Index sowie eine Obergrenze von 100.000 Rasterzellen in `tables::unassigned` gegen Speicherexplosion bei extremen `colspan`/`rowspan`-Kombinationen.
+
+### Fixed
+
+- **Tabellen, Viewport & Inline-Stile:** `tables/headers-attr-invalid` weist `headers`-Attribute an verwaisten Zellen außerhalb einer `<table>` ab, `tables/presentational-with-headers` berücksichtigt Konfliktauflösung präsentationaler Rollen, `<meta name="viewport">` wird unabhängig von Groß-/Kleinschreibung und Außenleerraum erkannt (mit endlichen Skalierungswerten), und Inline-`style`-Prüfungen erkennen `! important` mit Leerraum.
+
 ## [0.32.2] - 2026-12-29
 
 ### Added

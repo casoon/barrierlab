@@ -1,14 +1,16 @@
 [package]
 name = "a11y-report"
-description = "Shared finding and report model for accessibility tooling: four outcome states, severity, WCAG mapping and a stable JSON contract."
+description = "Shared finding and report format for accessibility, HTML and visual checks: explicit NotRun/Untested states, WCAG 2.2 mapping, stable JSON and optional SARIF 2.1.0."
 keywords = ["accessibility", "a11y", "wcag", "report", "audit"]
 version = "0.32.2"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 categories.workspace = true
+readme = "README.md"
 
 [features]
 # SARIF 2.1.0 export (`a11y_report::sarif`).

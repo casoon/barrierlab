@@ -5,6 +5,14 @@ Alle nennenswerten Änderungen an `web-checks` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Changed
+
+- **Performance:** `structured_data::resolve_references` nutzt einen `HashMap`-Index und ein Expansionsbudget von 1.024 Auflösungen je Wurzelknoten (Schutz gegen exponentielle `@id`-DAGs); die Tippfehler-Suche in `vocab` arbeitet mit allokationsfreier, längen- und schwellwertbegrenzter Levenshtein-Distanz auf dem Stack.
+
+### Fixed
+
+- **robots, URLs & Sitemap:** `effective_group` normalisiert `User-agent`-Tokens mit `/version` oder angehängtem `*`, URL-Schemaprüfungen in `social::is_absolute_url`, `structured_data::relative_url_fields` und `@context` vergleichen `http(s)://` unabhängig von Groß-/Kleinschreibung, und `sitemap::parse` meldet XML-Syntaxfehler vor dem Eingabeende als `Error::Malformed` statt `Error::Truncated`.
+
 ## [0.15.0] - 2026-12-29
 
 ### Breaking

@@ -10,8 +10,8 @@ use std::fmt;
 
 use crate::{
     CompiledSchema, DatatypeError, DatatypeRegistry, Element, ParseError, SchemaError,
-    SchemaResolver, SchemaSource, StreamValidator, ValidationError, ValidationOptions, parse,
-    simplify, validate, validate_with_options,
+    SchemaResolver, SchemaSource, StreamValidator, ValidationError, ValidationOptions, Validator,
+    parse, simplify, validate, validate_with_options,
 };
 
 /// A parsed and composed ("simplified", in RELAX NG spec terms) schema,
@@ -131,6 +131,16 @@ impl Schema {
         options: ValidationOptions,
     ) -> Result<Vec<ValidationError<E::Location>>, DatatypeError> {
         validate_with_options(&self.compiled, registry, root, options)
+    }
+
+    /// Creates a reusable [`Validator`] that checks datatype support once and
+    /// retains interned patterns and derivative memos across multiple
+    /// documents.
+    pub fn validator<'s>(
+        &'s self,
+        registry: &'s DatatypeRegistry,
+    ) -> Result<Validator<'s>, DatatypeError> {
+        Validator::new(&self.compiled, registry)
     }
 
     /// Starts a push validation of one document against this schema — see

@@ -7,6 +7,23 @@ in the git history only.
 
 ## [Unreleased]
 
+### Changed
+
+- **Performance:** zero-allocation byte-cursor lexing, lazy `following-sibling`/`following`/
+  `attribute`/`namespace` axis iterators, $O(|A| + |B|)$ general node-set equality and relational
+  comparisons, memoized `id()` lookup in `DocumentCache`, XPath 2.0 `//Name` step fusion with
+  `DocumentCache`, binary-search `intersect`/`except`, memoized namespace prefixes, and
+  short-circuiting `evaluate_boolean_versioned`.
+
+### Fixed
+
+- **XPath 1.0 & 2.0:** `round()` preserves `-0.0`, rounds `0.5_f64.next_down()` to `0.0`, and does
+  not shift integers in `[2^52, 2^53]`.
+- **XPath 2.0:** `xs:decimal` comparison and `div` use exact 384-bit intermediate arithmetic
+  (`U384`) without 38-digit overflow mismatches, regex `'x'` flag whitespace stripping tracks
+  character-class escapes (`\[`, `\]`, `\\`), `cast as` / `castable as` resolve custom prefixes
+  bound to the XML Schema namespace, and predicates are accepted after `..` (`..[1]`).
+
 ## [0.4.1] - 2026-12-25
 
 ### Changed

@@ -3,8 +3,16 @@ name = "xpath-eval"
 version = "0.4.1"
 edition = "2024"
 rust-version = "1.88"
-description = "A pure-Rust XPath 1.0 expression evaluator with an opt-in XPath 2.0 subset, generic over the document model"
+description = "XPath 1.0 and XPath 2.0 subset evaluator in safe Rust, generic over any document tree, with exact xs:decimal math for XML and Schematron."
 license = "MIT"
 repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["xpath", "xpath2", "xml", "query", "parser"]
+categories = ["parser-implementations", "web-programming"]
+
+[[bench]]
+name = "eval"
+harness = false
 
 [dependencies]

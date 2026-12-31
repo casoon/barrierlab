@@ -1010,7 +1010,18 @@ impl Cascade {
                 "thin" => Some(1.0),
                 "medium" => Some(3.0),
                 "thick" => Some(5.0),
-                w => em.and_then(|e| laenge(w, e, 16.0)),
+                w if w.ends_with('%') => None,
+                w => {
+                    let px = if w.ends_with("rem") {
+                        self.font_size_px(wurzel(n))
+                            .and_then(|r| laenge(w, 16.0, r))
+                    } else if w.ends_with("em") {
+                        em.and_then(|e| laenge(w, e, 16.0))
+                    } else {
+                        laenge(w, 16.0, 16.0)
+                    };
+                    px.filter(|x| x.is_finite() && *x >= 0.0)
+                }
             },
             _ => None,
         };

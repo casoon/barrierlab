@@ -119,20 +119,36 @@ const RULE_FILES: &[(&str, &str)] = &[
 
 /// Parses every embedded [`RULE_FILES`] entry once, in order, failing loudly
 /// (rather than skipping) if any of them doesn't parse — a broken rule file
-/// is a build-time bug, not a per-document condition.
-fn parse_rule_files() -> Result<Vec<schematron_engine::Schema>, EngineError> {
-    RULE_FILES
-        .iter()
-        .map(|(name, xml)| {
-            schematron_engine::parse(xml)
-                .map_err(|error| EngineError(format!("rules/{name}: {error}")))
-        })
-        .collect()
+/// is a build-time bug, not a per-document condition — and merges their
+/// `<ns>` bindings and `<pattern>`s into a single combined
+/// [`schematron_engine::Schema`] so every document check builds only ONE
+/// `NodeIndex` and reuses one precompiled XPath pool.
+fn parse_rule_files() -> Result<schematron_engine::Schema, EngineError> {
+    let mut iter = RULE_FILES.iter();
+    let (first_name, first_xml) = iter.next().expect("RULE_FILES is non-empty");
+    let mut combined = schematron_engine::parse(first_xml)
+        .map_err(|error| EngineError(format!("rules/{first_name}: {error}")))?;
+
+    for (name, xml) in iter {
+        let schema = schematron_engine::parse(xml)
+            .map_err(|error| EngineError(format!("rules/{name}: {error}")))?;
+        for ns in schema.ns {
+            if !combined
+                .ns
+                .iter()
+                .any(|existing| existing.prefix == ns.prefix)
+            {
+                combined.ns.push(ns);
+            }
+        }
+        combined.patterns.extend(schema.patterns);
+    }
+    Ok(combined)
 }
 
 /// Compiled once (see `src/schema.rs`'s `HTML5_SCHEMA` for the same
 /// pattern) and cached for the process lifetime.
-static RULE_SCHEMAS: LazyLock<Result<Vec<schematron_engine::Schema>, EngineError>> =
+static COMBINED_RULE_SCHEMA: LazyLock<Result<schematron_engine::Schema, EngineError>> =
     LazyLock::new(parse_rule_files);
 
 /// The [`SchematronEngine`] implementation backed by `schematron-engine`
@@ -146,28 +162,24 @@ impl SchematronEngine for RuleSetEngine {
         &self,
         document: &NormalizedHtmlDocument,
     ) -> Result<Vec<AssertionFailure>, EngineError> {
-        let schemas = RULE_SCHEMAS.as_ref().map_err(Clone::clone)?;
+        let schema = COMBINED_RULE_SCHEMA.as_ref().map_err(Clone::clone)?;
 
-        // One memo for all rule files: they query the same document.
-        let cache = xpath_eval::DocumentCache::new();
-        let mut failures = Vec::new();
-        for schema in schemas {
-            let reports = schematron_engine::evaluate_with_cache(schema, document, &cache)
-                .map_err(|error| EngineError(error.to_string()))?;
-            for report in reports {
-                let Some(rule_id) = report.check_id else {
-                    return Err(EngineError(format!(
-                        "fired check in pattern {:?} has no @id — every rules/*.sch assert/report must declare one",
-                        report.pattern_id
-                    )));
-                };
-                failures.push(AssertionFailure {
-                    rule_id,
-                    severity: severity_from_role(report.role.as_deref()),
-                    message: report.message,
-                    location: report.node.position().copied(),
-                });
-            }
+        let reports = schematron_engine::evaluate(schema, document)
+            .map_err(|error| EngineError(error.to_string()))?;
+        let mut failures = Vec::with_capacity(reports.len());
+        for report in reports {
+            let Some(rule_id) = report.check_id else {
+                return Err(EngineError(format!(
+                    "fired check in pattern {:?} has no @id — every rules/*.sch assert/report must declare one",
+                    report.pattern_id
+                )));
+            };
+            failures.push(AssertionFailure {
+                rule_id,
+                severity: severity_from_role(report.role.as_deref()),
+                message: report.message,
+                location: report.node.position().copied(),
+            });
         }
         Ok(failures)
     }
@@ -188,30 +200,28 @@ pub(crate) struct DeclaredRule {
 /// order. Read from the same parsed schemas [`RuleSetEngine`] runs, so it
 /// cannot drift from them.
 pub(crate) fn declared_rules() -> Result<Vec<DeclaredRule>, EngineError> {
-    let schemas = RULE_SCHEMAS.as_ref().map_err(Clone::clone)?;
+    let schema = COMBINED_RULE_SCHEMA.as_ref().map_err(Clone::clone)?;
     let mut declared = Vec::new();
-    for schema in schemas {
-        for check in schema
-            .patterns
+    for check in schema
+        .patterns
+        .iter()
+        .flat_map(|pattern| &pattern.rules)
+        .flat_map(|rule| &rule.checks)
+    {
+        let Some(id) = &check.id else { continue };
+        let text: String = check
+            .message
             .iter()
-            .flat_map(|pattern| &pattern.rules)
-            .flat_map(|rule| &rule.checks)
-        {
-            let Some(id) = &check.id else { continue };
-            let text: String = check
-                .message
-                .iter()
-                .map(|part| match part {
-                    schematron_engine::MessagePart::Text(text) => text.as_str(),
-                    _ => "…",
-                })
-                .collect();
-            declared.push(DeclaredRule {
-                id: id.clone(),
-                severity: severity_from_role(check.role.as_deref()),
-                description: text.split_whitespace().collect::<Vec<_>>().join(" "),
-            });
-        }
+            .map(|part| match part {
+                schematron_engine::MessagePart::Text(text) => text.as_str(),
+                _ => "…",
+            })
+            .collect();
+        declared.push(DeclaredRule {
+            id: id.clone(),
+            severity: severity_from_role(check.role.as_deref()),
+            description: text.split_whitespace().collect::<Vec<_>>().join(" "),
+        });
     }
     Ok(declared)
 }
@@ -251,7 +261,7 @@ mod tests {
 
     fn check_html(html: &str) -> Vec<AssertionFailure> {
         let parsed = parse(html);
-        let document = normalize(parsed.document(), parsed.source());
+        let document = normalize(parsed.document());
         RuleSetEngine
             .check(&document)
             .expect("rule set should evaluate without an engine error")
@@ -463,7 +473,7 @@ mod tests {
     #[test]
     fn schematron_engine_trait_is_swappable_for_a_mock_implementation() {
         let parsed = parse("<p>irrelevant — the mock ignores the document</p>");
-        let document = normalize(parsed.document(), parsed.source());
+        let document = normalize(parsed.document());
 
         let canned = vec![AssertionFailure {
             rule_id: "mock.rule".to_owned(),

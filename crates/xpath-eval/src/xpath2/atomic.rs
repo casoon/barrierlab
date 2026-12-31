@@ -124,6 +124,18 @@ impl AtomicType {
             _ => return None,
         })
     }
+
+    pub(crate) fn local_name(self) -> &'static str {
+        match self {
+            AtomicType::UntypedAtomic => "untypedAtomic",
+            AtomicType::String => "string",
+            AtomicType::Boolean => "boolean",
+            AtomicType::Integer => "integer",
+            AtomicType::Decimal => "decimal",
+            AtomicType::Double => "double",
+            AtomicType::Date => "date",
+        }
+    }
 }
 
 impl Atomic {

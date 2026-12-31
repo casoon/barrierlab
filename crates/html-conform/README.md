@@ -6,7 +6,7 @@ A Rust library for HTML5 specification conformance checking — validated agains
 
 ---
 
-## 🎯 Conformance Profile & Metrics
+## Conformance Profile & Metrics
 
 `html-conform` is validated continuously against the official W3C/vnu differential test suite (**4,977 test fixtures** vendored from [`validator/validator@388cb36`](https://github.com/validator/validator/commit/388cb36)).
 
@@ -17,21 +17,21 @@ A Rust library for HTML5 specification conformance checking — validated agains
 
 ---
 
-## 🔍 Validation Layers
+## Validation Layers
 
 `html-conform` combines **seven independent finding sources** into a single, unified `CheckReport`:
 
 1. **HTML5 Tree Construction (`parser.html5`)** — Spec-compliant, error-tolerant tree parsing via [`html5-parser`](https://crates.io/crates/html5-parser). Emits tokenizer, DOCTYPE, and tree-construction parse findings with line, column, and byte offset locations. Tokenizer errors are complete; tree-construction errors are a subset (see [What's not covered](#-whats-not-covered)).
 2. **Grammar & Content Model (`schema.html5`)** — Validation against the full vendored W3C RELAX NG schema ([`relax-ng`](https://crates.io/crates/relax-ng)), including SVG 1.1 and MathML 3 subtrees.
 3. **Custom Datatype Micro-Syntaxes (`w:*`)** — Full spec-compliant datatype validation for 50 custom W3C attribute microsyntaxes (`w:image-candidate-strings` for `srcset`, `w:content-security-policy`, `w:media-query`, `w:datetime`, `w:iri-ref`, BCP 47 language tags, etc.).
-4. **Schematron Co-Constraints (`rules/*.sch`)** — High-precision assertion rules via [`schematron-engine`](https://crates.io/crates/schematron-engine) and [`xpath-eval`](https://crates.io/crates/xpath-eval) (ARIA 1.2 constraints, structural HTML restrictions, heading hierarchy, link/script attribute combinations).
+4. **Schematron Co-Constraints (`rules/*.sch`)** — Declarative assertion rules via [`schematron-engine`](https://crates.io/crates/schematron-engine) and [`xpath-eval`](https://crates.io/crates/xpath-eval) (ARIA 1.2 constraints, structural HTML restrictions, heading hierarchy, link/script attribute combinations).
 5. **Script & CSP Validation (`scripts.import-map`, `scripts.speculation-rules`, `csp.meta-enforcement`)** — Dedicated JSON validation for `<script type="importmap">` / `<script type="speculationrules">` contents, and Content Security Policy (`<meta http-equiv="Content-Security-Policy">`) enforcement against inline scripts/styles via [`csp-parse`](https://crates.io/crates/csp-parse).
 6. **Table Cell Grid (`tables.integrity`)** — Lays every table out over its `colspan`/`rowspan` values to detect overlapping cells, cells spanning past the end of their row group, and columns that no cell ever begins in — a stateful 2D grid walk that the declarative XPath 1.0 rule layer cannot express.
 7. **Text Normalization (`text.normalization`)** — Warns about a text run that is not in Unicode Normalization Form C.
 
 ---
 
-## 🚧 What's not covered
+## What's not covered
 
 The corpus numbers above only measure what the vendored fixtures exercise. Known gaps that real documents hit:
 
@@ -42,7 +42,7 @@ The [comparison with vnu](https://casoon.github.io/barrierlab/docs/html-conform/
 
 ---
 
-## 🚀 Usage
+## Usage
 
 Add `html-conform` to your `Cargo.toml`:
 
@@ -135,7 +135,7 @@ let report = check_with_options(html, options).unwrap();
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
 ```
                  HTML Source String / Document

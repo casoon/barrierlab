@@ -1733,10 +1733,13 @@ fn collect_relative_urls(
     match value {
         Value::String(s) if expect_url => {
             let trimmed = s.trim();
-            if !trimmed.is_empty()
-                && !trimmed.starts_with("https://")
-                && !trimmed.starts_with("http://")
-            {
+            let is_http = trimmed
+                .get(..8)
+                .is_some_and(|p| p.eq_ignore_ascii_case("https://"))
+                || trimmed
+                    .get(..7)
+                    .is_some_and(|p| p.eq_ignore_ascii_case("http://"));
+            if !trimmed.is_empty() && !is_http {
                 out.push((prefix.to_string(), trimmed.to_string()));
             }
         }

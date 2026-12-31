@@ -7,6 +7,11 @@ git history only.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Host sources:** `://` inside the URL path of a host source without an explicit scheme (such as `example.com/path://x`) is no longer mistaken for a scheme separator.
+- **`frame-ancestors` & `report-to`:** an empty `frame-ancestors` source list is rejected as invalid, and single-token directives (`ValueGrammar::Token`, e.g. `report-to`) reject extra whitespace-separated tokens.
+
 ## [0.1.2] - 2026-12-25
 
 ### Fixed

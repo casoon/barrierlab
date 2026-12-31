@@ -58,8 +58,8 @@ pub enum Expr {
     Unary(bool, Box<Expr>),
     /// §3.3.3 `union`/`|`, `intersect`, `except`.
     SetOperation(Box<Expr>, SetOp, Box<Expr>),
-    /// §3.10.2/§3.10.3 `cast as T?` and `castable as T?`: `(expr, type, optional, castable)`.
-    Cast(Box<Expr>, AtomicType, bool, bool),
+    /// §3.10.2/§3.10.3 `cast as T?` and `castable as T?`: `(expr, prefix, type, optional, castable)`.
+    Cast(Box<Expr>, String, AtomicType, bool, bool),
     /// §3.2 `/`: the root of the tree containing the context node.
     Root,
     /// §3.2 `a/b`: `b` is evaluated once per node of `a`.

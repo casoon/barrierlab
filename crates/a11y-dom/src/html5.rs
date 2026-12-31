@@ -14,9 +14,8 @@
 //!   außerhalb des Dokumentbaums (WHATWG HTML 4.12.3) und erscheint nicht:
 //!   `<template>` hat keine Kinder. Ausnahme ist `shadowrootmode="open"` oder
 //!   `"closed"` (deklarative Shadow Root): Dann wird das Fragment übersprungen
-//!   und der Inhalt erscheint als Kinder des `<template>`-Elements. Ein eigener
-//!   Baumbereich entsteht daraus nicht; jeder Knoten liegt im Bereich des
-//!   Dokuments.
+//!   und der Inhalt erscheint als Kinder des `<template>`-Elements in einem
+//!   eigenen [`TreeScope`].
 //! - **[`Node::id`]** ist der Arena-Index des Parsers. Er folgt der
 //!   Anlegereihenfolge, nicht der Dokumentreihenfolge; [`Node::document_order`]
 //!   ist deshalb überschrieben und läuft über den Baum.
@@ -25,7 +24,7 @@ use std::cmp::Ordering;
 
 use html5_parser::{Document as Html5Document, NodeId as Html5Id, NodeKind as H};
 
-use crate::tree::{Document, Node, NodeId, NodeKind};
+use crate::tree::{Document, Node, NodeId, NodeKind, TreeScope};
 
 /// Ein Handle auf einen Knoten eines `html5_parser::Document`.
 #[derive(Debug, Clone, Copy)]
@@ -133,6 +132,20 @@ impl<'a> Node<'a> for Html5Node<'a> {
             H::Text { content } => content,
             _ => "",
         }
+    }
+
+    fn tree_scope(self) -> TreeScope {
+        let mut cur = self.id;
+        while let Some(parent) = self.doc.parent(cur) {
+            if matches!(self.doc.node(parent).kind, H::DocumentFragment)
+                && let Some(tpl) = self.doc.parent(parent)
+                && is_shadow_root_template(self.doc, tpl)
+            {
+                return TreeScope(tpl.as_u32());
+            }
+            cur = parent;
+        }
+        TreeScope::default()
     }
 
     fn document_identity(self) -> Option<u64> {
@@ -337,6 +350,8 @@ mod tests {
             let b = elements(&doc).find(|n| n.local_name() == "b").unwrap();
             assert_eq!(b.parent().unwrap().local_name(), "template", "{mode}");
             assert_eq!(b.document_order(b.parent().unwrap()), Ordering::Greater);
+            assert_ne!(b.tree_scope(), TreeScope(0), "{mode}");
+            assert_eq!(b.parent().unwrap().tree_scope(), TreeScope(0), "{mode}");
         }
         let doc =
             html5_parser::parse("<div><template shadowrootmode=\"x\"><b></b></template></div>")

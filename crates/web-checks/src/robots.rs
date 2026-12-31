@@ -274,7 +274,7 @@ pub fn classify_bot(user_agent: &str) -> BotClass {
     if user_agent.trim() == "*" {
         return BotClass::Wildcard;
     }
-    let ua = user_agent.to_lowercase();
+    let ua = user_agent.to_ascii_lowercase();
 
     let mut best: Option<(usize, BotClass)> = None;
     for (pat, class) in known_bots() {
@@ -286,6 +286,18 @@ pub fn classify_bot(user_agent: &str) -> BotClass {
         }
     }
     best.map_or(BotClass::Unknown, |(_, class)| class)
+}
+
+/// Normalisiert ein `User-agent`-Produkttoken nach RFC 9309 §2.2.1:
+/// schneidet optionale `/version`-Suffixe und angehängte `*`-Platzhalter ab.
+fn normalize_agent_token(ua: &str) -> String {
+    let trimmed = ua.trim();
+    if trimmed == "*" {
+        return "*".to_string();
+    }
+    let without_version = trimmed.split('/').next().unwrap_or(trimmed).trim();
+    let without_wild = without_version.trim_end_matches('*').trim();
+    without_wild.to_ascii_lowercase()
 }
 
 /// Parst eine robots.txt.
@@ -341,7 +353,7 @@ pub fn parse(text: &str) -> RobotsTxt {
         let Some(trenner) = line.find(':') else {
             continue;
         };
-        let key = line[..trenner].trim().to_lowercase();
+        let key = line[..trenner].trim().to_ascii_lowercase();
         let value = line[trenner + 1..].trim().to_string();
 
         match key.as_str() {
@@ -452,7 +464,7 @@ impl RobotsTxt {
     /// die spezifischste passende Gruppe (längster Präfix-Treffer, mehrere Gruppen
     /// desselben Agenten zusammengeführt), sonst Fallback auf `*`.
     pub fn effective_group(&self, user_agent: &str) -> Option<Group> {
-        let ua_lower = user_agent.trim().to_ascii_lowercase();
+        let ua_lower = normalize_agent_token(user_agent);
         let mut best_len: usize = 0;
         let mut matched: Vec<&Group> = Vec::new();
 
@@ -460,7 +472,7 @@ impl RobotsTxt {
             if g.bot_class == BotClass::Wildcard {
                 continue;
             }
-            let pat = g.user_agent.trim().to_ascii_lowercase();
+            let pat = normalize_agent_token(&g.user_agent);
             if pat.is_empty() {
                 continue;
             }

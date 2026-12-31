@@ -63,6 +63,7 @@ impl<'a, N: Node<'a>> Iterator for Descendants<N> {
 }
 
 /// All descendants of `n`, in document order.
+#[allow(dead_code)]
 fn descendant_vec<'a, N: Node<'a>>(n: N) -> Vec<N> {
     Descendants::of(n).collect()
 }
@@ -115,33 +116,22 @@ pub fn ancestor_or_self<'a, N: Node<'a>>(n: N) -> impl Iterator<Item = N> + 'a {
     std::iter::once(n).chain(ancestors(n))
 }
 
-/// The parent's children of `n`, or empty if `n` is an attribute/namespace
-/// node or has no parent — the shared guard for `following-sibling`/
-/// `preceding-sibling`.
-fn siblings_of<'a, N: Node<'a>>(n: N) -> Vec<N> {
-    if is_attribute_or_namespace(n.kind()) {
-        return Vec::new();
-    }
-    match n.parent() {
-        Some(parent) => parent.children().collect(),
-        None => Vec::new(),
-    }
-}
-
 /// `following-sibling` axis: "contains all the following siblings of the
 /// context node; if the context node is an attribute node or namespace
 /// node, the following-sibling axis is empty".
 pub fn following_sibling<'a, N: Node<'a>>(n: N) -> impl Iterator<Item = N> + 'a {
-    let mut out = Vec::new();
-    let mut found = false;
-    for c in siblings_of(n) {
-        if found {
-            out.push(c);
-        } else if c == n {
-            found = true;
+    let parent = (!is_attribute_or_namespace(n.kind()))
+        .then(|| n.parent())
+        .flatten();
+    parent.into_iter().flat_map(move |p| {
+        let mut children = p.children();
+        for c in children.by_ref() {
+            if c == n {
+                break;
+            }
         }
-    }
-    out.into_iter()
+        children
+    })
 }
 
 /// `preceding-sibling` axis (reverse): "contains all the preceding
@@ -150,36 +140,86 @@ pub fn following_sibling<'a, N: Node<'a>>(n: N) -> impl Iterator<Item = N> + 'a 
 /// nearest-preceding-sibling-first (reverse document order).
 pub fn preceding_sibling<'a, N: Node<'a>>(n: N) -> impl Iterator<Item = N> + 'a {
     let mut out = Vec::new();
-    for c in siblings_of(n) {
-        if c == n {
-            break;
+    if !is_attribute_or_namespace(n.kind())
+        && let Some(parent) = n.parent()
+    {
+        for c in parent.children() {
+            if c == n {
+                break;
+            }
+            out.push(c);
         }
-        out.push(c);
     }
     out.reverse();
     out.into_iter()
 }
 
-/// All nodes after `n`'s entire subtree, in document order: for `n` and
-/// each of its ancestors in turn, the following siblings with their
-/// subtrees. Never contains attribute/namespace nodes, since it is built
-/// purely from `children()`.
-fn following_vec<'a, N: Node<'a>>(n: N) -> Vec<N> {
-    let mut out = Vec::new();
-    let mut cur = n;
-    while let Some(parent) = cur.parent() {
-        let mut found = false;
-        for sibling in parent.children() {
-            if found {
-                out.push(sibling);
-                out.extend(Descendants::of(sibling));
-            } else if sibling == cur {
-                found = true;
+/// Lazy preorder walk over all nodes after `n`'s subtree in document order:
+/// keeps only the current frontier stack and climbs one ancestor level at a
+/// time when the stack empties.
+struct Following<N> {
+    stack: Vec<N>,
+    cur: Option<N>,
+}
+
+impl<N> Following<N> {
+    fn of<'a>(n: N) -> Self
+    where
+        N: Node<'a>,
+    {
+        if is_attribute_or_namespace(n.kind()) {
+            let owner = owner_element(n);
+            let mut stack: Vec<N> = owner.children().collect();
+            stack.reverse();
+            Following {
+                stack,
+                cur: Some(owner),
+            }
+        } else {
+            Following {
+                stack: Vec::new(),
+                cur: Some(n),
             }
         }
-        cur = parent;
     }
-    out
+
+    fn push_children<'a>(&mut self, n: N)
+    where
+        N: Node<'a>,
+    {
+        let start = self.stack.len();
+        self.stack.extend(n.children());
+        self.stack[start..].reverse();
+    }
+}
+
+impl<'a, N: Node<'a>> Iterator for Following<N> {
+    type Item = N;
+
+    fn next(&mut self) -> Option<N> {
+        loop {
+            if let Some(node) = self.stack.pop() {
+                self.push_children(node);
+                return Some(node);
+            }
+            let cur = self.cur?;
+            let Some(parent) = cur.parent() else {
+                self.cur = None;
+                return None;
+            };
+            self.cur = Some(parent);
+            let start = self.stack.len();
+            let mut found = false;
+            for sibling in parent.children() {
+                if found {
+                    self.stack.push(sibling);
+                } else if sibling == cur {
+                    found = true;
+                }
+            }
+            self.stack[start..].reverse();
+        }
+    }
 }
 
 /// All nodes before `n` in document order, excluding `n`'s ancestors, in
@@ -224,15 +264,7 @@ fn owner_element<'a, N: Node<'a>>(n: N) -> N {
 /// its owner element: `following(attr) == descendant(owner) ++
 /// following(owner)`.
 pub fn following<'a, N: Node<'a>>(n: N) -> impl Iterator<Item = N> + 'a {
-    let out: Vec<N> = if is_attribute_or_namespace(n.kind()) {
-        let owner = owner_element(n);
-        let mut v = descendant_vec(owner);
-        v.extend(following_vec(owner));
-        v
-    } else {
-        following_vec(n)
-    };
-    out.into_iter()
+    Following::of(n)
 }
 
 /// `preceding` axis (reverse): "contains all nodes in the same document as
@@ -255,27 +287,22 @@ pub fn preceding<'a, N: Node<'a>>(n: N) -> impl Iterator<Item = N> + 'a {
     out.into_iter()
 }
 
-/// Runs `collect` if `n` is an element, otherwise yields nothing — the
-/// shared "axis is empty unless the context node is an element" guard for
-/// `attribute`/`namespace`.
-fn collect_if_element<'a, N: Node<'a>>(n: N, collect: impl FnOnce(N) -> Vec<N>) -> Vec<N> {
-    if n.kind() == NodeKind::Element {
-        collect(n)
-    } else {
-        Vec::new()
-    }
-}
-
 /// `attribute` axis: "contains the attributes of the context node; the
 /// axis will be empty unless the context node is an element".
 pub fn attribute<'a, N: Node<'a>>(n: N) -> impl Iterator<Item = N> + 'a {
-    collect_if_element(n, |n| n.attributes().collect()).into_iter()
+    (n.kind() == NodeKind::Element)
+        .then_some(n)
+        .into_iter()
+        .flat_map(Node::attributes)
 }
 
 /// `namespace` axis: "contains the namespace nodes of the context node;
 /// the axis will be empty unless the context node is an element".
 pub fn namespace<'a, N: Node<'a>>(n: N) -> impl Iterator<Item = N> + 'a {
-    collect_if_element(n, |n| n.namespaces().collect()).into_iter()
+    (n.kind() == NodeKind::Element)
+        .then_some(n)
+        .into_iter()
+        .flat_map(Node::namespaces)
 }
 
 /// `self` axis: "contains just the context node itself".
