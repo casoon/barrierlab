@@ -613,8 +613,7 @@ fn match_pattern_v1<'a, N: Node<'a>>(
                 }
             }
         }
-        nodes.sort_unstable_by(|a, b| a.document_order(*b));
-        nodes.dedup();
+        sort_dedup_nodes(&mut nodes);
 
         nodes.retain(|&node| {
             claimed
@@ -657,8 +656,7 @@ fn match_pattern_v2<'a, N: Node<'a>>(
                 }
             }
         }
-        nodes.sort_unstable_by(|a, b| a.document_order(*b));
-        nodes.dedup();
+        sort_dedup_nodes(&mut nodes);
         nodes.retain(|&node| {
             claimed
                 .binary_search_by(|probe| probe.document_order(node))
@@ -668,6 +666,40 @@ fn match_pattern_v2<'a, N: Node<'a>>(
         matched.push(nodes);
     }
     Ok(matched)
+}
+
+/// Sorts and deduplicates nodes in document order without pulling std::slice::sort into WASM.
+fn sort_dedup_nodes<'n, N: Node<'n>>(nodes: &mut Vec<N>) {
+    let len = nodes.len();
+    if len >= 2 {
+        let mut start = len / 2;
+        let mut end = len;
+        while end > 1 {
+            if start > 0 {
+                start -= 1;
+            } else {
+                end -= 1;
+                nodes.swap(end, 0);
+            }
+            let mut root = start;
+            loop {
+                let mut child = root * 2 + 1;
+                if child >= end {
+                    break;
+                }
+                if child + 1 < end && nodes[child].document_order(nodes[child + 1]).is_lt() {
+                    child += 1;
+                }
+                if nodes[root].document_order(nodes[child]).is_lt() {
+                    nodes.swap(root, child);
+                    root = child;
+                } else {
+                    break;
+                }
+            }
+        }
+    }
+    nodes.dedup();
 }
 
 /// Merges two node lists that are each in document order and disjoint.

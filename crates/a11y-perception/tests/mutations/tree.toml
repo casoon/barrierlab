@@ -15,10 +15,8 @@ expect = "killed"
 id = "tree/duplicate-id-not-reordered"
 file = "src/tree.rs"
 kind = "invert"
-find = '''.insert(node.node_id.clone(), node.clone())
-                .is_none()'''
-replace = '''.insert(node.node_id.clone(), node.clone())
-                .is_some()'''
+find = "tree.nodes.insert(id.clone(), node).is_none()"
+replace = "tree.nodes.insert(id.clone(), node).is_some()"
 killed_by = "lib:tree::tests"
 expect = "killed"
 

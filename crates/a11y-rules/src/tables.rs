@@ -83,6 +83,7 @@ fn cells<'a, N: Node<'a>>(table: N) -> Cells<N> {
         empty_group: false,
     };
     let mut stack: Vec<N> = table.children().collect();
+    stack.reverse();
     while let Some(n) = stack.pop() {
         if n.kind() != NodeKind::Element || is_table(n) {
             continue;
@@ -94,9 +95,10 @@ fn cells<'a, N: Node<'a>>(table: N) -> Cells<N> {
         } else if is_row_group(n) && !n.children().any(is_row) {
             z.empty_group = true;
         }
+        let at = stack.len();
         stack.extend(n.children());
+        stack[at..].reverse();
     }
-    z.head.sort_by(|a, b| a.document_order(*b));
     z
 }
 

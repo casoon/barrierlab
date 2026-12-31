@@ -305,11 +305,14 @@ fn has_unresolved_reference(value: &Value) -> bool {
 fn requirement_hits_unresolved(content: &Value, requirement: &str) -> bool {
     requirement.split('|').any(|branch| {
         let trimmed = branch.trim();
-        let top_key = trimmed
-            .split(['.', '[', ' ', '='])
-            .next()
-            .unwrap_or(trimmed);
-        content.get(top_key).is_some_and(has_unresolved_reference)
+        let end = trimmed
+            .as_bytes()
+            .iter()
+            .position(|&b| matches!(b, b'.' | b'[' | b' ' | b'='))
+            .unwrap_or(trimmed.len());
+        content
+            .get(&trimmed[..end])
+            .is_some_and(has_unresolved_reference)
     })
 }
 
@@ -1797,12 +1800,12 @@ fn collect_relative_urls(
     match value {
         Value::String(s) if expect_url => {
             let trimmed = s.trim();
-            let is_http = trimmed
+            let b = trimmed.as_bytes();
+            let is_http = b
                 .get(..8)
-                .is_some_and(|p| p.eq_ignore_ascii_case("https://"))
-                || trimmed
-                    .get(..7)
-                    .is_some_and(|p| p.eq_ignore_ascii_case("http://"));
+                .is_some_and(|p| p.eq_ignore_ascii_case(b"https://"))
+                || b.get(..7)
+                    .is_some_and(|p| p.eq_ignore_ascii_case(b"http://"));
             if !trimmed.is_empty() && !is_http {
                 out.push((prefix.to_string(), trimmed.to_string()));
             }

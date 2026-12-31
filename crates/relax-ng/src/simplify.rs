@@ -371,18 +371,21 @@ pub(crate) fn check_compiled_recursion(schema: &CompiledSchema) -> bool {
     let defs = &schema.definitions;
     let count = defs.len();
     let mut state = vec![0_u8; count];
+    let mut def_stamp = vec![0_u32; count];
+    let mut stamp = 0_u32;
 
-    let direct_refs = |pattern: &Pattern| -> Vec<usize> {
+    let mut direct_refs = |pattern: &Pattern| -> Vec<usize> {
+        stamp += 1;
         let mut refs = Vec::new();
-        let mut seen_defs = HashSet::new();
-        let mut seen_slices = HashSet::new();
+        let mut seen_slices: Vec<(usize, usize)> = Vec::new();
         let mut pending = vec![pattern];
         while let Some(pat) = pending.pop() {
             match pat {
                 Pattern::Ref(name) => {
                     if let Some(idx) = defs.position(name)
-                        && seen_defs.insert(idx)
+                        && def_stamp[idx] != stamp
                     {
+                        def_stamp[idx] = stamp;
                         refs.push(idx);
                     }
                 }
@@ -397,7 +400,8 @@ pub(crate) fn check_compiled_recursion(schema: &CompiledSchema) -> bool {
                 | Pattern::Mixed(values)
                 | Pattern::Data { except: values, .. } => {
                     let key = (values.as_ptr() as usize, values.len());
-                    if seen_slices.insert(key) {
+                    if let Err(pos) = seen_slices.binary_search(&key) {
+                        seen_slices.insert(pos, key);
                         pending.extend(values.iter());
                     }
                 }

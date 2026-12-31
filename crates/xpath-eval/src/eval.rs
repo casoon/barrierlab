@@ -717,7 +717,35 @@ fn bool_to_number(b: bool) -> f64 {
 // ---- Location paths / steps / predicates (§2.2-§2.4) -------------------
 
 pub(crate) fn sort_dedup<'a, N: Node<'a>>(nodes: &mut Vec<N>) {
-    nodes.sort_unstable_by(|a, b| a.document_order(*b));
+    let len = nodes.len();
+    if len >= 2 {
+        let mut start = len / 2;
+        let mut end = len;
+        while end > 1 {
+            if start > 0 {
+                start -= 1;
+            } else {
+                end -= 1;
+                nodes.swap(end, 0);
+            }
+            let mut root = start;
+            loop {
+                let mut child = root * 2 + 1;
+                if child >= end {
+                    break;
+                }
+                if child + 1 < end && nodes[child].document_order(nodes[child + 1]).is_lt() {
+                    child += 1;
+                }
+                if nodes[root].document_order(nodes[child]).is_lt() {
+                    nodes.swap(root, child);
+                    root = child;
+                } else {
+                    break;
+                }
+            }
+        }
+    }
     nodes.dedup();
 }
 
@@ -1075,7 +1103,7 @@ impl<'e> AttributeFilter<'e> {
                     .copied()
                     .collect();
                 if values.len() > 1 {
-                    positions.sort_unstable();
+                    sort_u32(&mut positions);
                     positions.dedup();
                 }
                 Some(positions)
@@ -1088,6 +1116,39 @@ impl<'e> AttributeFilter<'e> {
                 &l.positions(cache, key, list, ctx)?,
                 &r.positions(cache, key, list, ctx)?,
             )),
+        }
+    }
+}
+
+fn sort_u32(slice: &mut [u32]) {
+    let len = slice.len();
+    if len < 2 {
+        return;
+    }
+    let mut start = len / 2;
+    let mut end = len;
+    while end > 1 {
+        if start > 0 {
+            start -= 1;
+        } else {
+            end -= 1;
+            slice.swap(end, 0);
+        }
+        let mut root = start;
+        loop {
+            let mut child = root * 2 + 1;
+            if child >= end {
+                break;
+            }
+            if child + 1 < end && slice[child] < slice[child + 1] {
+                child += 1;
+            }
+            if slice[root] < slice[child] {
+                slice.swap(root, child);
+                root = child;
+            } else {
+                break;
+            }
         }
     }
 }

@@ -772,44 +772,39 @@ pub fn extract_entity_summary(node: &Value) -> EntitySummary {
 /// Allokationsfreie Levenshtein-Distanz (ASCII case-insensitive) mit Längen- und
 /// Zeilen-Pruning (`<= max_dist`). Alle bekannten schema.org-Kandidaten `b` sind ASCII < 64 Bytes.
 fn levenshtein_ascii_ci_bounded(a: &str, b: &str, max_dist: usize) -> Option<usize> {
-    const MAX_STACK: usize = 64;
     let bb = b.as_bytes();
-    debug_assert!(b.is_ascii() && bb.len() < MAX_STACK);
-    if bb.len() >= MAX_STACK || a.len() + max_dist < bb.len() {
+    let n = bb.len();
+    if n >= 64 || a.len() + max_dist < n {
         return None;
     }
-    if a.is_ascii() && a.len().abs_diff(bb.len()) > max_dist {
-        return None;
+    let mut dp = [0u8; 64];
+    for (j, slot) in dp.iter_mut().enumerate().take(n + 1) {
+        *slot = j as u8;
     }
-    let mut prev = [0usize; MAX_STACK];
-    let mut curr = [0usize; MAX_STACK];
-    for (j, slot) in prev[..=bb.len()].iter_mut().enumerate() {
-        *slot = j;
-    }
+    let max = max_dist as u8;
     let mut a_chars = 0usize;
-    for (i, ca) in a.chars().enumerate() {
-        a_chars = i + 1;
-        if a_chars > bb.len() + max_dist {
+    for ca in a.chars() {
+        a_chars += 1;
+        if a_chars > n + max_dist {
             return None;
         }
         let ca_low = ca.to_ascii_lowercase();
-        curr[0] = a_chars;
-        let mut row_min = curr[0];
-        for (j, &cb) in bb.iter().enumerate() {
-            let cost = usize::from(ca_low != (cb.to_ascii_lowercase() as char));
-            let val = (prev[j + 1] + 1).min(curr[j] + 1).min(prev[j] + cost);
-            curr[j + 1] = val;
+        let mut prev_diag = dp[0];
+        dp[0] = a_chars as u8;
+        let mut row_min = dp[0];
+        for j in 0..n {
+            let up = dp[j + 1];
+            let cost = u8::from(ca_low != (bb[j].to_ascii_lowercase() as char));
+            let val = (up + 1).min(dp[j] + 1).min(prev_diag + cost);
+            prev_diag = up;
+            dp[j + 1] = val;
             row_min = row_min.min(val);
         }
-        if row_min > max_dist {
+        if row_min > max {
             return None;
         }
-        prev[..=bb.len()].copy_from_slice(&curr[..=bb.len()]);
     }
-    if a_chars.abs_diff(bb.len()) > max_dist {
-        return None;
-    }
-    let dist = prev[bb.len()];
+    let dist = dp[n] as usize;
     (dist <= max_dist).then_some(dist)
 }
 

@@ -1,7 +1,5 @@
 //! JSON-LD-Blöcke lesen und in Knoten zerlegen.
 
-use std::collections::VecDeque;
-
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -213,11 +211,11 @@ pub fn extract_types(node: &Value) -> Vec<String> {
 /// Nur die `@type`-Einträge, die als volle schema.org-IRI dastehen.
 fn schema_org_iri_types(node: &Value) -> Vec<String> {
     let iri = |v: &&str| {
-        let v = v.trim();
-        v.get(..19)
-            .is_some_and(|p| p.eq_ignore_ascii_case("https://schema.org/"))
-            || v.get(..18)
-                .is_some_and(|p| p.eq_ignore_ascii_case("http://schema.org/"))
+        let b = v.trim().as_bytes();
+        b.get(..19)
+            .is_some_and(|p| p.eq_ignore_ascii_case(b"https://schema.org/"))
+            || b.get(..18)
+                .is_some_and(|p| p.eq_ignore_ascii_case(b"http://schema.org/"))
     };
     match node.get("@type") {
         Some(Value::String(value)) => Some(value.as_str())
@@ -342,23 +340,23 @@ pub fn resolve_references(blocks: &[Block]) -> Vec<Vec<Value>> {
 /// `NotEvaluated` statt als fehlendes Pflichtfeld wertet.
 pub fn resolve_references_checked(blocks: &[Block]) -> ResolvedReferences {
     // Sortierter Vec-Index: erste Definition je `@id` gewinnt (O(N log N)).
-    let mut raw_index: Vec<(&str, &Value, usize)> = blocks
-        .iter()
-        .flat_map(|block| &block.nodes)
-        .enumerate()
-        .filter_map(|(order, node)| {
-            node.content
-                .get("@id")
-                .and_then(Value::as_str)
-                .map(|id| (id, &node.content, order))
-        })
-        .collect();
-    raw_index.sort_by(|a, b| a.0.cmp(b.0).then(a.2.cmp(&b.2)));
-    raw_index.dedup_by(|b, a| a.0 == b.0);
-    let index: Vec<(&str, &Value, usize)> = raw_index
-        .into_iter()
-        .map(|(id, content, _)| (id, content, value_cost(content)))
-        .collect();
+    let mut raw_index: Vec<(&str, &Value, usize)> = Vec::new();
+    let mut order = 0usize;
+    for block in blocks {
+        for node in &block.nodes {
+            if let Some(id) = node.content.get("@id").and_then(Value::as_str) {
+                raw_index.push((id, &node.content, order));
+            }
+            order += 1;
+        }
+    }
+    heapsort_by(&mut raw_index, |a, b| (a.0, a.2).cmp(&(b.0, b.2)));
+    let mut index: Vec<(&str, &Value, usize)> = Vec::new();
+    for (id, content, _) in raw_index {
+        if index.last().is_none_or(|&(prev, _, _)| prev != id) {
+            index.push((id, content, value_cost(content)));
+        }
+    }
 
     let mut blocks_out: Vec<Vec<Value>> = blocks
         .iter()
@@ -384,183 +382,183 @@ pub fn resolve_references_checked(blocks: &[Block]) -> ResolvedReferences {
         };
     }
 
-    let mut queue: VecDeque<PendingRef<'_>> = VecDeque::new();
-    let mut path_buf: Vec<Step> = Vec::new();
-    for (b_idx, block) in blocks.iter().enumerate() {
-        for (n_idx, node) in block.nodes.iter().enumerate() {
-            let content = &node.content;
-            let seen: Vec<&str> = content
-                .get("@id")
-                .and_then(Value::as_str)
-                .into_iter()
-                .collect();
-            path_buf.clear();
-            enqueue_children(
-                content,
-                b_idx,
-                n_idx,
-                &mut path_buf,
-                &seen,
-                &index,
-                &mut queue,
-            );
-        }
-    }
+    let mut state = ResolveState {
+        index: &index,
+        remaining_budget: MAX_CLONED_UNITS,
+        budget_exhausted: false,
+        unresolved_count: 0,
+        expanded_any: false,
+    };
+    let mut seen: Vec<&str> = Vec::with_capacity(MAX_REFERENCE_DEPTH);
 
-    let mut remaining_budget = MAX_CLONED_UNITS;
-    let mut budget_exhausted = false;
-    let mut unresolved_count = 0usize;
-
-    while let Some(pending) = queue.pop_front() {
-        let PendingRef {
-            block_idx,
-            node_idx,
-            path,
-            mut seen,
-        } = pending;
-        let Some(slot) = get_mut_at_path(&mut blocks_out[block_idx][node_idx], &path) else {
-            continue;
-        };
-        let Some((id, target, target_cost)) = slot
-            .as_object()
-            .and_then(|obj| obj.get("@id"))
-            .and_then(Value::as_str)
-            .filter(|id| seen.len() < MAX_REFERENCE_DEPTH && !seen.contains(id))
-            .and_then(|id| {
-                index
-                    .binary_search_by_key(&id, |&(known, _, _)| known)
-                    .ok()
-                    .map(|pos| index[pos])
-            })
-        else {
-            continue;
-        };
-
-        if target_cost > remaining_budget {
-            budget_exhausted = true;
-            unresolved_count += 1;
-            truncated_nodes[block_idx][node_idx] = true;
-            if let Value::Object(own) = slot {
-                own.insert(UNRESOLVED_BUDGET_KEY.to_string(), Value::Bool(true));
-            }
-            continue;
-        }
-
-        remaining_budget -= target_cost;
-        let mut merged = target.clone();
-        if let (Value::Object(merged_map), Value::Object(own_map)) = (&mut merged, &mut *slot) {
-            for (key, own_value) in std::mem::take(own_map) {
-                merged_map.insert(key, own_value);
+    for target_depth in 0..MAX_REFERENCE_DEPTH {
+        state.expanded_any = false;
+        for (b_idx, block_nodes) in blocks_out.iter_mut().enumerate() {
+            for (n_idx, content) in block_nodes.iter_mut().enumerate() {
+                seen.clear();
+                if let Some(id) = blocks[b_idx].nodes[n_idx]
+                    .content
+                    .get("@id")
+                    .and_then(Value::as_str)
+                {
+                    seen.push(id);
+                }
+                resolve_children_at_level(
+                    content,
+                    &mut seen,
+                    0,
+                    target_depth,
+                    &mut truncated_nodes[b_idx][n_idx],
+                    &mut state,
+                );
             }
         }
-        *slot = merged;
-        seen.push(id);
-        if seen.len() < MAX_REFERENCE_DEPTH {
-            let mut child_path = path;
-            enqueue_children(
-                slot,
-                block_idx,
-                node_idx,
-                &mut child_path,
-                &seen,
-                &index,
-                &mut queue,
-            );
+        if !state.expanded_any {
+            break;
         }
     }
 
     ResolvedReferences {
         blocks: blocks_out,
-        budget_exhausted,
-        unresolved_count,
+        budget_exhausted: state.budget_exhausted,
+        unresolved_count: state.unresolved_count,
         truncated_nodes,
     }
 }
 
-#[derive(Clone)]
-enum Step {
-    Key(String),
-    Index(usize),
-}
-
-struct PendingRef<'a> {
-    block_idx: usize,
-    node_idx: usize,
-    path: Vec<Step>,
-    seen: Vec<&'a str>,
-}
-
-fn get_mut_at_path<'v>(mut value: &'v mut Value, path: &[Step]) -> Option<&'v mut Value> {
-    for step in path {
-        value = match (value, step) {
-            (Value::Object(map), Step::Key(k)) => map.get_mut(k)?,
-            (Value::Array(items), Step::Index(i)) => items.get_mut(*i)?,
-            _ => return None,
-        };
-    }
-    Some(value)
-}
-
-fn enqueue_children<'a>(
-    node: &Value,
-    block_idx: usize,
-    node_idx: usize,
-    path: &mut Vec<Step>,
-    seen: &[&'a str],
-    index: &[(&'a str, &'a Value, usize)],
-    queue: &mut VecDeque<PendingRef<'a>>,
-) {
-    if seen.len() >= MAX_REFERENCE_DEPTH {
+/// Kompakter In-Place-Heapsort (O(N log N) ohne std::slice::sort-Overhead).
+pub(crate) fn heapsort_by<T, F: FnMut(&T, &T) -> std::cmp::Ordering>(slice: &mut [T], mut cmp: F) {
+    let len = slice.len();
+    if len < 2 {
         return;
     }
-    if let Value::Object(object) = node {
-        for (key, value) in object {
-            if key == "@context" || key == "@id" || key == UNRESOLVED_BUDGET_KEY {
-                continue;
+    let mut start = len / 2;
+    let mut end = len;
+    while end > 1 {
+        if start > 0 {
+            start -= 1;
+        } else {
+            end -= 1;
+            slice.swap(end, 0);
+        }
+        let mut root = start;
+        loop {
+            let mut child = root * 2 + 1;
+            if child >= end {
+                break;
             }
-            path.push(Step::Key(key.clone()));
-            enqueue_value(value, block_idx, node_idx, path, seen, index, queue);
-            path.pop();
+            if child + 1 < end && cmp(&slice[child], &slice[child + 1]).is_lt() {
+                child += 1;
+            }
+            if cmp(&slice[root], &slice[child]).is_lt() {
+                slice.swap(root, child);
+                root = child;
+            } else {
+                break;
+            }
         }
     }
 }
 
-fn enqueue_value<'a>(
-    value: &Value,
-    block_idx: usize,
-    node_idx: usize,
-    path: &mut Vec<Step>,
-    seen: &[&'a str],
+fn lookup_id<'a>(
     index: &[(&'a str, &'a Value, usize)],
-    queue: &mut VecDeque<PendingRef<'a>>,
-) {
-    if seen.len() >= MAX_REFERENCE_DEPTH {
-        return;
+    id: &str,
+) -> Option<(&'a str, &'a Value, usize)> {
+    let mut lo = 0;
+    let mut hi = index.len();
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        match index[mid].0.cmp(id) {
+            std::cmp::Ordering::Less => lo = mid + 1,
+            std::cmp::Ordering::Greater => hi = mid,
+            std::cmp::Ordering::Equal => return Some(index[mid]),
+        }
     }
+    None
+}
+
+struct ResolveState<'a> {
+    index: &'a [(&'a str, &'a Value, usize)],
+    remaining_budget: usize,
+    budget_exhausted: bool,
+    unresolved_count: usize,
+    expanded_any: bool,
+}
+
+fn resolve_children_at_level<'a>(
+    node: &mut Value,
+    seen: &mut Vec<&'a str>,
+    depth: usize,
+    target_depth: usize,
+    truncated: &mut bool,
+    state: &mut ResolveState<'a>,
+) {
+    if let Value::Object(object) = node {
+        for (key, value) in object.iter_mut() {
+            if key != "@context" && key != "@id" && key != UNRESOLVED_BUDGET_KEY {
+                resolve_value_at_level(value, seen, depth, target_depth, truncated, state);
+            }
+        }
+    }
+}
+
+fn resolve_value_at_level<'a>(
+    value: &mut Value,
+    seen: &mut Vec<&'a str>,
+    depth: usize,
+    target_depth: usize,
+    truncated: &mut bool,
+    state: &mut ResolveState<'a>,
+) {
     match value {
         Value::Array(items) => {
-            for (idx, item) in items.iter().enumerate() {
-                path.push(Step::Index(idx));
-                enqueue_value(item, block_idx, node_idx, path, seen, index, queue);
-                path.pop();
+            for item in items {
+                resolve_value_at_level(item, seen, depth, target_depth, truncated, state);
             }
         }
         Value::Object(object) => {
-            let expandable = object.get("@id").and_then(Value::as_str).is_some_and(|id| {
-                !seen.contains(&id)
-                    && index
-                        .binary_search_by_key(&id, |&(known, _, _)| known)
-                        .is_ok()
-            });
-            if expandable {
-                queue.push_back(PendingRef {
-                    block_idx,
-                    node_idx,
-                    path: path.clone(),
-                    seen: seen.to_vec(),
-                });
+            if object.contains_key(UNRESOLVED_BUDGET_KEY) {
+                return;
+            }
+            let target = object
+                .get("@id")
+                .and_then(Value::as_str)
+                .filter(|id| seen.len() < MAX_REFERENCE_DEPTH && !seen.contains(id))
+                .and_then(|id| lookup_id(state.index, id));
+            if let Some((id, target, target_cost)) = target {
+                if depth < target_depth {
+                    seen.push(id);
+                    resolve_children_at_level(
+                        value,
+                        seen,
+                        depth + 1,
+                        target_depth,
+                        truncated,
+                        state,
+                    );
+                    seen.pop();
+                    return;
+                }
+                if target_cost > state.remaining_budget {
+                    state.budget_exhausted = true;
+                    state.unresolved_count += 1;
+                    *truncated = true;
+                    object.insert(UNRESOLVED_BUDGET_KEY.to_string(), Value::Bool(true));
+                    return;
+                }
+                state.remaining_budget -= target_cost;
+                state.expanded_any = true;
+                let mut merged = target.clone();
+                if let (Value::Object(merged_map), Value::Object(own_map)) =
+                    (&mut merged, &mut *value)
+                {
+                    for (key, own_value) in std::mem::take(own_map) {
+                        merged_map.insert(key, own_value);
+                    }
+                }
+                *value = merged;
             } else {
-                enqueue_children(value, block_idx, node_idx, path, seen, index, queue);
+                resolve_children_at_level(value, seen, depth, target_depth, truncated, state);
             }
         }
         _ => {}
