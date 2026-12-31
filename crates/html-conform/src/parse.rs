@@ -292,8 +292,9 @@ fn matches_limited_quirks_doctype(
         return false;
     };
     let starts_with_ci = |prefix: &str| {
-        public_identifier.len() >= prefix.len()
-            && public_identifier[..prefix.len()].eq_ignore_ascii_case(prefix)
+        public_identifier
+            .get(..prefix.len())
+            .is_some_and(|head| head.eq_ignore_ascii_case(prefix))
     };
     let system_id_present = !matches!(system_identifier, None | Some(""));
 

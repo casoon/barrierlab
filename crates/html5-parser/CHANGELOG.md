@@ -7,6 +7,12 @@ in the git history only.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Foreign content:** `</p>` and `</br>` inside `mtext`, `mi`, `mo`, `mn`, `ms`, `desc`, `title`,
+  `foreignObject` or an HTML `annotation-xml` are processed by the rules of the insertion mode. The
+  parser used to loop on them forever and allocate without end, as with `<math><mtext>x</p>`.
+
 ## [0.5.3] - 2026-12-29
 
 ### Fixed

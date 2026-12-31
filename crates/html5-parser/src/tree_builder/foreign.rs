@@ -412,7 +412,11 @@ impl TreeBuilder {
             TokenKind::EndTag(tag) if matches!(tag.name.as_str(), "br" | "p") => {
                 self.error(ParseErrorKind::ForeignContentBreakout, position);
                 self.pop_out_of_foreign_content();
-                TokenOutcome::Reprocess
+                // A direct call, not `TokenOutcome::Reprocess`: the current
+                // node can be an integration point such as `mtext` or
+                // `desc`, where an end tag counts as foreign content, so
+                // the token would come back here forever.
+                self.process_token_by_insertion_mode(kind, position)
             }
             TokenKind::StartTag(tag) => {
                 let namespace = self

@@ -5,6 +5,15 @@ Alle nennenswerten Änderungen an `style-cascade` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Fixed
+
+- **Importe:** `@import "grün.css"` bricht nicht mehr mit einem Panic ab, wenn das vierte Byte mitten in einem Zeichen liegt.
+- **Selektoren:** Ketten wie `.x div div div div p` kosten in tiefen Dokumenten nicht mehr alle Wege durch den Baum, sondern jedes Element einmal je Glied. Dasselbe gilt für `~` und für Ketten in `:has()`.
+- **Selektoren:** Tief geschachtelte `:is()`, `:not()` und `:where()` lassen den Stapel nicht mehr überlaufen; ab der 33. Ebene ist das Argument unbestimmt. `of S` in `:nth-child()` wird zwei Ebenen tief gelesen.
+- **Selektoren:** `:nth-child()` rechnet auch mit Zahlen an der Grenze von `i64` richtig, statt überzulaufen.
+- **Variablen:** Ein Wert, der durch `var()` länger als 1 MiB würde, ist unbestimmt. Wenige Zeilen CSS konnten ihn exponentiell wachsen lassen.
+- **Schriftgröße:** Tief geschachtelte `min()`, `max()` und `clamp()` und ebensolche Bedingungen in `@media` lassen den Stapel nicht mehr überlaufen.
+
 ## [0.5.2] - 2026-12-29
 
 ### Changed

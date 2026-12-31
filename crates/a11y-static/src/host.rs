@@ -201,14 +201,17 @@ impl Rendering for Host<'_> {
     /// the `hidden` attribute through the UA rules), and the node is not
     /// `visibility: hidden|collapse`.
     fn is_rendered<'n>(&'n self, node: Self::N<'n>) -> bool {
-        let visible = self
-            .cascade
-            .computed_style(node)
-            .visibility
-            .is_none_or(|v| v != "hidden" && v != "collapse");
-        let none =
-            |n: Html5Node<'_>| self.cascade.computed_style(n).display.as_deref() == Some("none");
-        visible && !std::iter::once(node).chain(ancestors(node)).any(none)
+        // Only the two values: `computed_style` also walks the ancestors for the
+        // colours, which made this cubic in the nesting depth.
+        let is = |n: Html5Node<'_>, prop: &str, values: &[&str]| {
+            self.value(n, prop)
+                .flatten()
+                .is_some_and(|v| values.contains(&v.as_str()))
+        };
+        !is(node, "visibility", &["hidden", "collapse"])
+            && !std::iter::once(node)
+                .chain(ancestors(node))
+                .any(|n| is(n, "display", &["none"]))
     }
 
     /// The common "screen reader only" patterns, on the node or an ancestor

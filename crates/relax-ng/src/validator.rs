@@ -477,70 +477,67 @@ fn check_datatypes_supported(
     registry: &DatatypeRegistry,
     checked_refs: &mut BTreeSet<String>,
 ) -> Result<(), DatatypeError> {
-    match pattern {
-        Pattern::Data {
-            datatype,
-            datatype_library,
-            params,
-            except,
-            ..
-        } => {
-            let library = datatype_library.as_deref().unwrap_or("");
-            let implementation = registry
-                .get(library)
-                .ok_or_else(|| DatatypeError::unsupported_library(library))?;
-            implementation
-                .validate_params(datatype, &param_pairs(params))
-                .map_err(|reason| DatatypeError::type_problem(library, datatype, &reason))?;
-            for child in except.iter() {
-                check_datatypes_supported(child, definitions, registry, checked_refs)?;
+    // A list instead of recursion, since the way through `ref`s is as long as
+    // the schema has definitions. Children go on it in reverse, so that the
+    // first error in schema order is the one returned.
+    let mut pending = vec![pattern];
+    while let Some(pattern) = pending.pop() {
+        match pattern {
+            Pattern::Data {
+                datatype,
+                datatype_library,
+                params,
+                except,
+                ..
+            } => {
+                let library = datatype_library.as_deref().unwrap_or("");
+                let implementation = registry
+                    .get(library)
+                    .ok_or_else(|| DatatypeError::unsupported_library(library))?;
+                implementation
+                    .validate_params(datatype, &param_pairs(params))
+                    .map_err(|reason| DatatypeError::type_problem(library, datatype, &reason))?;
+                pending.extend(except.iter().rev());
             }
-            Ok(())
-        }
-        Pattern::Value {
-            datatype,
-            datatype_library,
-            ..
-        } => {
-            let library = datatype_library.as_deref().unwrap_or("");
-            let type_name = datatype.as_deref().unwrap_or("token");
-            let implementation = registry
-                .get(library)
-                .ok_or_else(|| DatatypeError::unsupported_library(library))?;
-            implementation
-                .validate_params(type_name, &[])
-                .map_err(|reason| DatatypeError::type_problem(library, type_name, &reason))
-        }
-        Pattern::Element { body, .. } | Pattern::Attribute { body, .. } => {
-            body.iter().try_for_each(|child| {
-                check_datatypes_supported(child, definitions, registry, checked_refs)
-            })
-        }
-        Pattern::Group(values)
-        | Pattern::Interleave(values)
-        | Pattern::Choice(values)
-        | Pattern::OneOrMore(values)
-        | Pattern::List(values) => values.iter().try_for_each(|child| {
-            check_datatypes_supported(child, definitions, registry, checked_refs)
-        }),
-        Pattern::Ref(name) => {
-            if checked_refs.insert(name.clone())
-                && let Some(target) = definitions.get(name)
-            {
-                check_datatypes_supported(target, definitions, registry, checked_refs)?;
+            Pattern::Value {
+                datatype,
+                datatype_library,
+                ..
+            } => {
+                let library = datatype_library.as_deref().unwrap_or("");
+                let type_name = datatype.as_deref().unwrap_or("token");
+                let implementation = registry
+                    .get(library)
+                    .ok_or_else(|| DatatypeError::unsupported_library(library))?;
+                implementation
+                    .validate_params(type_name, &[])
+                    .map_err(|reason| DatatypeError::type_problem(library, type_name, &reason))?;
             }
-            Ok(())
-        }
-        Pattern::Empty | Pattern::NotAllowed | Pattern::Text => Ok(()),
-        Pattern::Optional(_)
-        | Pattern::ZeroOrMore(_)
-        | Pattern::Mixed(_)
-        | Pattern::ExternalRef { .. }
-        | Pattern::ParentRef(_)
-        | Pattern::Grammar(_) => {
-            unreachable!("resolved into other patterns by simplify_pattern")
+            Pattern::Element { body, .. } | Pattern::Attribute { body, .. } => {
+                pending.extend(body.iter().rev());
+            }
+            Pattern::Group(values)
+            | Pattern::Interleave(values)
+            | Pattern::Choice(values)
+            | Pattern::OneOrMore(values)
+            | Pattern::List(values) => pending.extend(values.iter().rev()),
+            Pattern::Ref(name) => {
+                if checked_refs.insert(name.clone()) {
+                    pending.extend(definitions.get(name));
+                }
+            }
+            Pattern::Empty | Pattern::NotAllowed | Pattern::Text => {}
+            Pattern::Optional(_)
+            | Pattern::ZeroOrMore(_)
+            | Pattern::Mixed(_)
+            | Pattern::ExternalRef { .. }
+            | Pattern::ParentRef(_)
+            | Pattern::Grammar(_) => {
+                unreachable!("resolved into other patterns by simplify_pattern")
+            }
         }
     }
+    Ok(())
 }
 
 #[cfg(test)]

@@ -6,6 +6,11 @@ Git-Historie.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Parser:** Tief geschachtelte Bedingungen wie `((((…` lassen den Stapel nicht mehr überlaufen. Ab
+  der 33. Ebene bleibt ein Block `<general-enclosed>`.
+
 ## [0.4.0] - 2026-12-29
 
 ### Breaking

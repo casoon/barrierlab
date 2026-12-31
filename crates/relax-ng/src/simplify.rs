@@ -323,8 +323,14 @@ fn simplify_root(
         definitions: &definitions,
         visiting: BTreeSet::new(),
         verified: BTreeSet::new(),
+        bodies: Vec::new(),
     };
     check_restrictions(&start, false, false, false, false, &mut scope)?;
+    while let Some(body) = scope.bodies.pop() {
+        for child in body {
+            check_restrictions(child, false, false, false, false, &mut scope)?;
+        }
+    }
     // `ref` is transparent above, so every definition was checked under its
     // *actual* ancestor context (which is what §7.1-§7.3 restrict) — a
     // `define` is free to rely on every one of its `ref` sites providing
@@ -366,17 +372,17 @@ fn check_illegal_recursion(
 ) -> Result<(), SchemaError> {
     let mut reachable = BTreeSet::new();
     collect_reachable_defines(start, definitions, &mut reachable);
-    let mut graph: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    let mut graph: RefGraph = BTreeMap::new();
     for name in &reachable {
         let pattern = &definitions[*name];
         let mut edges = Vec::new();
-        collect_ref_edges(pattern, &mut edges);
+        collect_ref_edges(pattern, 1, &mut edges);
         graph.insert(*name, edges);
     }
     let mut state: BTreeMap<&str, RefVisit> = BTreeMap::new();
     for name in graph.keys().copied().collect::<Vec<_>>() {
         if !state.contains_key(name) {
-            visit_ref_graph(name, &graph, &mut state)?;
+            visit_ref_graph(name, 0, &graph, &mut state)?;
         }
     }
     Ok(())
@@ -389,81 +395,103 @@ fn collect_reachable_defines<'a>(
     definitions: &'a BTreeMap<String, Pattern>,
     reachable: &mut BTreeSet<&'a str>,
 ) {
-    match pattern {
-        Pattern::Ref(name) => {
-            if let Some(definition) = definitions.get(name)
-                && reachable.insert(name.as_str())
-            {
-                collect_reachable_defines(definition, definitions, reachable);
+    // A list instead of recursion: a chain of `element`s through `ref`s is as
+    // long as the schema has definitions.
+    let mut pending = vec![pattern];
+    while let Some(pattern) = pending.pop() {
+        match pattern {
+            Pattern::Ref(name) => {
+                if let Some(definition) = definitions.get(name)
+                    && reachable.insert(name.as_str())
+                {
+                    pending.push(definition);
+                }
             }
-        }
-        Pattern::Element { body, .. } | Pattern::Attribute { body, .. } => {
-            for child in body.iter() {
-                collect_reachable_defines(child, definitions, reachable);
+            Pattern::Element { body, .. } | Pattern::Attribute { body, .. } => {
+                pending.extend(body.iter());
             }
+            Pattern::Group(values)
+            | Pattern::Interleave(values)
+            | Pattern::Choice(values)
+            | Pattern::OneOrMore(values)
+            | Pattern::List(values)
+            // Present only pre-simplification (Optional/ZeroOrMore/Mixed are
+            // rewritten away by then) — harmless to include unconditionally.
+            | Pattern::Optional(values)
+            | Pattern::ZeroOrMore(values)
+            | Pattern::Mixed(values) => pending.extend(values.iter()),
+            Pattern::Data { except, .. } => pending.extend(except.iter()),
+            _ => {}
         }
-        Pattern::Group(values)
-        | Pattern::Interleave(values)
-        | Pattern::Choice(values)
-        | Pattern::OneOrMore(values)
-        | Pattern::List(values)
-        // Present only pre-simplification (Optional/ZeroOrMore/Mixed are
-        // rewritten away by then) — harmless to include unconditionally.
-        | Pattern::Optional(values)
-        | Pattern::ZeroOrMore(values)
-        | Pattern::Mixed(values) => {
-            for child in values.iter() {
-                collect_reachable_defines(child, definitions, reachable);
-            }
-        }
-        Pattern::Data { except, .. } => {
-            for child in except.iter() {
-                collect_reachable_defines(child, definitions, reachable);
-            }
-        }
-        _ => {}
     }
 }
+
+/// Longest way through patterns and `ref`s without an `element` between them.
+/// The checks below and the validator recurse along it, so a longer one is an
+/// error instead of a stack overflow. Real schemas stay far below.
+const MAX_REF_DEPTH: usize = 512;
+
+/// Per `define` the `ref`s it leads to without crossing an `element`, each
+/// with how deep in the pattern it stands.
+type RefGraph<'a> = BTreeMap<&'a str, Vec<(&'a str, usize)>>;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum RefVisit {
     Visiting,
-    Done,
+    /// With the longest way down from here.
+    Done(usize),
 }
 
+/// Returns the longest way down from `name`, which is `depth` below the start
+/// of this walk.
 fn visit_ref_graph<'a>(
     name: &'a str,
-    graph: &BTreeMap<&'a str, Vec<&'a str>>,
+    depth: usize,
+    graph: &RefGraph<'a>,
     state: &mut BTreeMap<&'a str, RefVisit>,
-) -> Result<(), SchemaError> {
+) -> Result<usize, SchemaError> {
+    let too_deep = || {
+        SchemaError::new(format!(
+            "`{name}` leads through more than {MAX_REF_DEPTH} nested patterns without an element"
+        ))
+    };
+    if depth > MAX_REF_DEPTH {
+        return Err(too_deep());
+    }
     state.insert(name, RefVisit::Visiting);
+    let mut height = 0;
     if let Some(edges) = graph.get(name) {
-        for &target in edges {
-            match state.get(target) {
+        for &(target, below) in edges {
+            let target_height = match state.get(target) {
                 Some(RefVisit::Visiting) => {
                     return Err(SchemaError::new(format!(
                         "RELAX NG §4.19: `{target}` illegally refers to itself without an intervening element"
                     )));
                 }
-                Some(RefVisit::Done) => {}
+                Some(RefVisit::Done(height)) => *height,
                 None if graph.contains_key(target) => {
-                    visit_ref_graph(target, graph, state)?;
+                    visit_ref_graph(target, depth + below, graph, state)?
                 }
-                None => {}
-            }
+                None => 0,
+            };
+            height = height.max(below + target_height);
         }
     }
-    state.insert(name, RefVisit::Done);
-    Ok(())
+    if height > MAX_REF_DEPTH {
+        return Err(too_deep());
+    }
+    state.insert(name, RefVisit::Done(height));
+    Ok(height)
 }
 
 /// Collects `ref` targets reachable from `pattern` without crossing an
 /// `element` boundary (transparent through `group`/`interleave`/`choice`/
 /// `oneOrMore`; `attribute`/`list`/`data`'s `except` can't contain a `ref`
 /// at all per §7.1.1/§7.1.3/§7.1.4, so they need no special case here).
-fn collect_ref_edges<'a>(pattern: &'a Pattern, edges: &mut Vec<&'a str>) {
+/// `depth` counts the patterns around `pattern`, itself included.
+fn collect_ref_edges<'a>(pattern: &'a Pattern, depth: usize, edges: &mut Vec<(&'a str, usize)>) {
     match pattern {
-        Pattern::Ref(name) => edges.push(name.as_str()),
+        Pattern::Ref(name) => edges.push((name.as_str(), depth)),
         Pattern::Group(values)
         | Pattern::Interleave(values)
         | Pattern::Choice(values)
@@ -473,7 +501,7 @@ fn collect_ref_edges<'a>(pattern: &'a Pattern, edges: &mut Vec<&'a str>) {
         | Pattern::ZeroOrMore(values)
         | Pattern::Mixed(values) => {
             for child in values.iter() {
-                collect_ref_edges(child, edges);
+                collect_ref_edges(child, depth + 1, edges);
             }
         }
         _ => {}
@@ -1085,10 +1113,14 @@ struct RestrictionScope<'a> {
     // a pure function of the definition's structure and these flags), so
     // it's cached and skipped on repeat.
     verified: BTreeSet<(String, bool, bool, bool, bool)>,
+    // The `element` bodies met and not yet checked. An `element` starts over
+    // with every flag `false`, so its body needs no place on the call stack,
+    // which a long chain of `element`s through `ref`s would exhaust.
+    bodies: Vec<&'a [Pattern]>,
 }
 
-fn check_restrictions(
-    pattern: &Pattern,
+fn check_restrictions<'a>(
+    pattern: &'a Pattern,
     in_attribute: bool,
     in_list: bool,
     in_one_or_more: bool,
@@ -1097,7 +1129,7 @@ fn check_restrictions(
     // `oneOrMore { attribute a }` is fine, only wrapping a group/interleave
     // that mixes in an attribute is banned).
     in_one_or_more_container: bool,
-    scope: &mut RestrictionScope,
+    scope: &mut RestrictionScope<'a>,
 ) -> Result<(), SchemaError> {
     match pattern {
         Pattern::Ref(name) => {
@@ -1236,11 +1268,7 @@ fn check_restrictions(
                 )
             })?;
         }
-        Pattern::Element { body, .. } => {
-            body.iter().try_for_each(|child| {
-                check_restrictions(child, false, false, false, false, scope)
-            })?;
-        }
+        Pattern::Element { body, .. } => scope.bodies.push(body),
         Pattern::Data { except, .. } => {
             except.iter().try_for_each(check_except_restrictions)?;
         }
@@ -1296,22 +1324,25 @@ fn check_except_restrictions(pattern: &Pattern) -> Result<(), SchemaError> {
 /// `element`) be composed of `choice` and `ref` around an `element` (or
 /// `notAllowed`) — not `attribute`, `data`, `value`, `text`, `list`,
 /// `group`, `interleave`, `oneOrMore` or `empty`.
+///
+/// `seen` holds the definitions already checked: once is enough, and each
+/// `ref` anew would double the work with every definition that names the next
+/// one twice.
 fn check_start_restrictions(
     pattern: &Pattern,
     definitions: &BTreeMap<String, Pattern>,
-    visiting: &mut BTreeSet<String>,
+    seen: &mut BTreeSet<String>,
 ) -> Result<(), SchemaError> {
     match pattern {
         Pattern::Element { .. } | Pattern::NotAllowed => Ok(()),
         Pattern::Choice(values) => values
             .iter()
-            .try_for_each(|child| check_start_restrictions(child, definitions, visiting)),
+            .try_for_each(|child| check_start_restrictions(child, definitions, seen)),
         Pattern::Ref(name) => {
             if let Some(definition) = definitions.get(name)
-                && visiting.insert(name.clone())
+                && seen.insert(name.clone())
             {
-                check_start_restrictions(definition, definitions, visiting)?;
-                visiting.remove(name);
+                check_start_restrictions(definition, definitions, seen)?;
             }
             Ok(())
         }
@@ -1606,7 +1637,8 @@ fn name_classes_overlap(a: &NameClass, b: &NameClass) -> bool {
 /// What a `group`/`interleave` operand structurally contains, gathered
 /// transparently through everything except `element`/`attribute` bodies
 /// (those start a fresh scope) and `list` (excluded per §7.2) — resolving
-/// `ref`s (with cycle protection, since legal recursive grammars exist)
+/// `ref`s (each definition once, since only what occurs matters, not how
+/// often)
 /// since restrictions apply just as much to factored-out definitions as to
 /// inline patterns.
 #[derive(Default)]
@@ -1625,7 +1657,7 @@ struct Occurrences<'a> {
 fn collect_occurrences<'a>(
     pattern: &'a Pattern,
     definitions: &'a BTreeMap<String, Pattern>,
-    visiting: &mut BTreeSet<String>,
+    seen: &mut BTreeSet<String>,
     out: &mut Occurrences<'a>,
 ) {
     match pattern {
@@ -1650,10 +1682,9 @@ fn collect_occurrences<'a>(
         }
         Pattern::Ref(target) => {
             if let Some(definition) = definitions.get(target)
-                && visiting.insert(target.clone())
+                && seen.insert(target.clone())
             {
-                collect_occurrences(definition, definitions, visiting, out);
-                visiting.remove(target);
+                collect_occurrences(definition, definitions, seen, out);
             }
         }
         Pattern::Group(values)
@@ -1664,7 +1695,7 @@ fn collect_occurrences<'a>(
         | Pattern::OneOrMore(values)
         | Pattern::Mixed(values) => {
             for child in values.iter() {
-                collect_occurrences(child, definitions, visiting, out);
+                collect_occurrences(child, definitions, seen, out);
             }
         }
         Pattern::Grammar(_) | Pattern::ExternalRef { .. } | Pattern::ParentRef(_) => {

@@ -303,7 +303,11 @@ fn is_import(r: &Rule) -> bool {
 
 /// `url(…)`, `url("…")` oder ein String am Anfang; Rest dahinter.
 fn url(p: &str) -> Option<(String, &str)> {
-    let (raw, rest) = if p.len() >= 4 && p[..4].eq_ignore_ascii_case("url(") {
+    // `get`: Bei `"grün.css"` liegt Byte 4 mitten in einem Zeichen.
+    let (raw, rest) = if p
+        .get(..4)
+        .is_some_and(|kopf| kopf.eq_ignore_ascii_case("url("))
+    {
         let r = p[4..].trim_start();
         if let Some(q) = r.chars().next().filter(|c| matches!(c, '"' | '\'')) {
             let end = string_end(r, q)?;
