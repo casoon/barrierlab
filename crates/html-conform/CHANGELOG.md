@@ -15,6 +15,8 @@ All notable changes to this project will be documented in this file. The format 
   identifier.
 - **Media queries:** a deeply nested condition in `media` or `sizes`, such as thousands of `(`, no longer
   overflows the stack.
+- **Parser:** the content after an attribute such as `href="?x=1&t"` is checked. It used to be lost,
+  together with the element itself.
 
 ## [0.10.3] - 2026-12-29
 

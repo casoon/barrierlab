@@ -3165,11 +3165,10 @@ impl Tokenizer {
                 self.state = self.return_state;
             }
             None => {
-                // unknown named character reference attempt: the whole
-                // greedily-examined (but never matching) run is flushed
-                // literally, then the ambiguous ampersand state takes over
-                // from wherever it left off.
-                self.index = cursor;
+                // No name matched, so only the `&` counts as consumed. The
+                // ambiguous ampersand state reads what follows it again:
+                // the last character looked at may be a quote or a `<`.
+                self.index = self.character_reference_start_index + 1;
                 self.flush_literal_character_reference_attempt(self.index, &mut out);
                 self.state = State::AmbiguousAmpersand;
             }
@@ -3686,6 +3685,28 @@ mod tests {
                 }]
             ),
             other => panic!("expected start tag, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn no_beginning_of_a_name_swallows_the_end_of_an_attribute() {
+        for (name, _) in entities::NAMED_CHARACTER_REFERENCES {
+            for end in 1..name.len() {
+                let html = format!("<a href=\"?&{}\">x</a>", &name[..end]);
+                let tokens = tokenize(&html);
+                assert!(
+                    matches!(
+                        kinds(&tokens)[..],
+                        [
+                            TokenKind::StartTag(_),
+                            TokenKind::Character('x'),
+                            TokenKind::EndTag(_),
+                            TokenKind::Eof
+                        ]
+                    ),
+                    "{html}: {tokens:?}"
+                );
+            }
         }
     }
 
