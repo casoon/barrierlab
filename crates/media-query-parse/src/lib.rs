@@ -25,6 +25,10 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
+
 pub mod ast;
 pub mod parser;
 /// The CSS tokenizer now lives in the [`css_tokenize`] crate; this path is

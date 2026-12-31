@@ -20,6 +20,10 @@
 #![forbid(unsafe_code)]
 #![allow(deprecated)]
 
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
+
 mod assertions;
 mod csp_enforcement;
 mod datatypes;
@@ -29,7 +33,7 @@ mod normalization;
 mod parse;
 mod rules;
 mod schema;
-#[cfg(any(test, feature = "runtime-compile", feature = "rdfa-lite"))]
+#[cfg(any(test, feature = "runtime-compile"))]
 mod schema_source;
 mod scripts;
 mod skipped;

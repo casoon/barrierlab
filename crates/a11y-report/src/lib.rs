@@ -77,6 +77,10 @@
 
 #![forbid(unsafe_code)]
 
+#[cfg(all(doctest, feature = "sarif"))]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
+
 mod extra;
 mod finding;
 mod identity;
