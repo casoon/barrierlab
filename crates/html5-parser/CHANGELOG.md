@@ -12,6 +12,9 @@ in the git history only.
 - **Foreign content:** `</p>` and `</br>` inside `mtext`, `mi`, `mo`, `mn`, `ms`, `desc`, `title`,
   `foreignObject` or an HTML `annotation-xml` are processed by the rules of the insertion mode. The
   parser used to loop on them forever and allocate without end, as with `<math><mtext>x</p>`.
+- **Character references:** a `&` followed by the beginning of a name, as in `<a href="?x=1&t">`, no longer
+  swallows the character after it. A quote was lost that way and with it the link and the rest of the
+  document; in text, `a&b<b>` turned the tag into text. An unknown name such as `&t;` is now reported.
 
 ## [0.5.3] - 2026-12-29
 
