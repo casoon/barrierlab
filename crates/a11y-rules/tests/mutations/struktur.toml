@@ -241,8 +241,8 @@ expect = "killed"
 id = "tables/header-without-data"
 file = "src/tables.rs"
 kind = "threshold"
-find = '''        let lonely = if z.data > 0 { unassigned(t) } else { z.head };'''
-replace = '''        let lonely = if z.data > 1 { unassigned(t) } else { z.head };'''
+find = '''        let lonely = if z.data > 0 {'''
+replace = '''        let lonely = if z.data > 1 {'''
 test = "korpus"
 expect = "killed"
 

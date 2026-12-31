@@ -385,9 +385,10 @@ pub(crate) fn video_captions<D: Document>(doc: &D, locale: Locale, out: &mut Vec
 /// craigslist.org lädt so einen Speicherrahmen, duckduckgo.com einen leeren.
 fn strip_important_inline(v: &str) -> &str {
     let v = v.trim();
-    if v.len() >= 9
-        && v[v.len() - 9..].eq_ignore_ascii_case("important")
-        && let Some(before_bang) = v[..v.len() - 9].trim_end().strip_suffix('!')
+    if let Some(split) = v.len().checked_sub(9)
+        && v.get(split..)
+            .is_some_and(|s| s.eq_ignore_ascii_case("important"))
+        && let Some(before_bang) = v.get(..split).and_then(|s| s.trim_end().strip_suffix('!'))
     {
         return before_bang.trim_end();
     }

@@ -300,6 +300,21 @@ fn presentational_frame_still_needs_a_name() {
     );
 }
 
+/// Regression #423 (R1): multibyte UTF-8 characters in `<iframe style="...">`
+/// must not panic when checking `display: none`.
+#[test]
+fn iframe_multibyte_style_does_not_panic() {
+    let src = r#"
+        <iframe id="curly" src="/x" style="display:“none”"></iframe>
+        <iframe id="euro" src="/y" style="display:€€€€€"></iframe>
+        <iframe id="hidden" src="/z" style="display: none !important"></iframe>
+    "#;
+    assert_eq!(
+        findings_at(src, &check(src), "frames/name-missing"),
+        ["curly", "euro"]
+    );
+}
+
 // --- manual/media-alternatives ----------------------------------------------
 
 #[test]

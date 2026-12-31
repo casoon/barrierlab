@@ -1123,6 +1123,48 @@ fn viewport_lock_is_case_insensitive() {
     }
 }
 
+/// Regression #423 (R3): `<meta name=" viewport ">` with surrounding spaces
+/// does not match the HTML `viewport` metadata name (ASCII case-insensitive,
+/// no trimming).
+#[test]
+fn viewport_meta_name_does_not_trim_whitespace() {
+    let padded = Arena::builder()
+        .open("html")
+        .attr("lang", "en")
+        .open("head")
+        .open("title")
+        .text("x")
+        .close()
+        .open("meta")
+        .attr("name", " viewport ")
+        .attr("content", "width=device-width, user-scalable=no")
+        .close()
+        .close()
+        .close()
+        .build();
+    let r = run(&padded);
+    assert!(has(&r, "zoom/viewport-missing"));
+    assert!(!has(&r, "zoom/viewport-locked"));
+
+    let upper = Arena::builder()
+        .open("html")
+        .attr("lang", "en")
+        .open("head")
+        .open("title")
+        .text("x")
+        .close()
+        .open("meta")
+        .attr("name", "VIEWPORT")
+        .attr("content", "width=device-width, user-scalable=no")
+        .close()
+        .close()
+        .close()
+        .build();
+    let r = run(&upper);
+    assert!(!has(&r, "zoom/viewport-missing"));
+    assert!(has(&r, "zoom/viewport-locked"));
+}
+
 /// `role="list"` steht im Markup und ist damit Tier-1-entscheidbar. Bis 0.3.0
 /// sah die Regel nur `<ul>`/`<ol>` und war fuer ARIA-Listen blind.
 #[test]

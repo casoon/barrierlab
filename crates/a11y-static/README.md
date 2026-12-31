@@ -5,26 +5,43 @@ the stylesheet texts you fetched; you get an [`a11y-report`](https://docs.rs/a11
 `Report` back. Fetching and printing stay in your tool.
 
 ```rust
-use a11y_static::{Environment, Page, Sheet, StylesheetRef, audit};
+use a11y_static::{Environment, Sheet, audit};
 
-let html = std::fs::read_to_string("page.html")?;
+fn main() {
+    let html = r#"<!doctype html>
+        <html lang="en"><head><title>Shop</title><link rel="stylesheet" href="site.css"></head>
+        <body><main><h1>Shop</h1><img src="logo.png"><p>Grey text</p></main></body></html>"#;
+    let css = "p { color: #999; background: #fff }";
 
-// One call, when there is nothing to fetch:
-let report = audit(&html, &[], Environment::default());
+    let report = audit(html, &[Sheet::new("site.css", css)], Environment::default());
 
-// Or: discover what to fetch, fetch it, audit.
-let page = Page::parse(&html);
-let mut sheets = Vec::new();
-for r in page.stylesheet_refs() {
-    if let StylesheetRef::Link { href, .. } = r {
-        // Resolving `href` against the page URL and fetching are your code.
-        match fetch(&href) {
-            Ok(css) => sheets.push(Sheet::new(href, css)),
-            Err(e) => sheets.push(Sheet::failed(href, e.to_string())),
+    for finding in &report.findings {
+        println!("{:?} {}: {}", finding.outcome, finding.rule_id, finding.message);
+    }
+    assert!(report.findings.iter().any(|f| f.rule_id == "images/alt-missing"));
+    assert!(report.findings.iter().any(|f| f.rule_id.starts_with("contrast/")));
+}
+```
+
+Or discover referenced stylesheets first, fetch them yourself, and pass the results (including failures) to `Page::audit`:
+
+```rust
+use a11y_static::{Environment, Locale, Page, Sheet, StylesheetRef};
+
+fn audit_file(path: &str) -> std::io::Result<a11y_report::Report> {
+    let page = Page::parse(&std::fs::read_to_string(path)?);
+    let mut sheets = Vec::new();
+    for r in page.stylesheet_refs() {
+        if let StylesheetRef::Link { href, .. } = r {
+            // Your code: resolve `href` against the page URL and fetch it.
+            sheets.push(match std::fs::read_to_string(&href) {
+                Ok(css) => Sheet::new(href, css),
+                Err(e) => Sheet::failed(href, e.to_string()),
+            });
         }
     }
+    Ok(page.audit(&sheets, Environment::default(), Locale::En))
 }
-let report = page.audit(&sheets, Environment::default(), a11y_static::Locale::En);
 ```
 
 ## What it does

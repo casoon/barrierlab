@@ -45,12 +45,102 @@ fn is_visible(doc: &Html5Document, id: Html5Id) -> bool {
     matches!(doc.node(id).kind, H::Element { .. } | H::Text { .. })
 }
 
-/// Ob `id` eine deklarative Shadow Root ist (`<template shadowrootmode>`).
+fn is_html_namespace(namespace: &Option<String>) -> bool {
+    namespace
+        .as_deref()
+        .is_none_or(|ns| ns == "http://www.w3.org/1999/xhtml")
+}
+
+/// Ob `name` ein zulässiger autonomer Custom-Element-Name nach WHATWG HTML
+/// §4.13.3 ist.
+fn is_valid_custom_element_name(name: &str) -> bool {
+    let Some(first) = name.bytes().next() else {
+        return false;
+    };
+    first.is_ascii_lowercase()
+        && name.contains('-')
+        && !name.bytes().any(|b| b.is_ascii_uppercase())
+        && !matches!(
+            name,
+            "annotation-xml"
+                | "color-profile"
+                | "font-face"
+                | "font-face-src"
+                | "font-face-uri"
+                | "font-face-format"
+                | "font-face-name"
+                | "missing-glyph"
+        )
+}
+
+/// Ob `id` ein zulässiger Shadow Host nach WHATWG DOM (`attachShadow`) /
+/// WHATWG HTML §13.2.6.4.4 ist.
+fn is_valid_shadow_host(doc: &Html5Document, id: Html5Id) -> bool {
+    matches!(
+        &doc.node(id).kind,
+        H::Element {
+            name,
+            namespace,
+            ..
+        } if is_html_namespace(namespace)
+            && (matches!(
+                name.as_str(),
+                "article"
+                    | "aside"
+                    | "blockquote"
+                    | "body"
+                    | "div"
+                    | "footer"
+                    | "h1"
+                    | "h2"
+                    | "h3"
+                    | "h4"
+                    | "h5"
+                    | "h6"
+                    | "header"
+                    | "main"
+                    | "nav"
+                    | "p"
+                    | "section"
+                    | "span"
+            ) || is_valid_custom_element_name(name))
+    )
+}
+
+fn has_shadowrootmode_attr(doc: &Html5Document, id: Html5Id) -> bool {
+    matches!(
+        &doc.node(id).kind,
+        H::Element {
+            name,
+            namespace,
+            attributes,
+        } if name == "template"
+            && is_html_namespace(namespace)
+            && attributes.iter().any(|a| {
+                a.name == "shadowrootmode"
+                    && (a.value.eq_ignore_ascii_case("open")
+                        || a.value.eq_ignore_ascii_case("closed"))
+            })
+    )
+}
+
+/// Ob `id` eine deklarative Shadow Root ist (`<template shadowrootmode>`):
+/// nur auf einem gültigen Shadow Host, der noch keine Shadow Root trägt
+/// (WHATWG HTML §13.2.6.4.4); jedes weitere bleibt ein gewöhnliches inerts
+/// `<template>`.
 fn is_shadow_root_template(doc: &Html5Document, id: Html5Id) -> bool {
-    matches!(&doc.node(id).kind, H::Element { attributes, .. } if attributes.iter().any(|a| {
-        a.name == "shadowrootmode"
-            && (a.value.eq_ignore_ascii_case("open") || a.value.eq_ignore_ascii_case("closed"))
-    }))
+    if !has_shadowrootmode_attr(doc, id) {
+        return false;
+    }
+    let Some(host) = doc.parent(id) else {
+        return false;
+    };
+    if !is_valid_shadow_host(doc, host) {
+        return false;
+    }
+    doc.children(host)
+        .find(|&child| has_shadowrootmode_attr(doc, child))
+        == Some(id)
 }
 
 /// Die sichtbaren Kinder von `id`: nur Elemente und Text, das Fragment einer
@@ -357,6 +447,53 @@ mod tests {
             html5_parser::parse("<div><template shadowrootmode=\"x\"><b></b></template></div>")
                 .document;
         assert!(elements(&doc).all(|n| n.local_name() != "b"));
+    }
+
+    #[test]
+    fn second_declarative_shadow_root_on_same_host_stays_inert() {
+        let doc = html5_parser::parse(
+            "<div>\
+                <template shadowrootmode=\"open\"><b>first</b></template>\
+                <template shadowrootmode=\"open\"><i>second</i></template>\
+             </div>",
+        )
+        .document;
+        assert!(elements(&doc).any(|n| n.local_name() == "b"));
+        assert!(elements(&doc).all(|n| n.local_name() != "i"));
+        assert_eq!(subtree_text(trait_root(&doc)), "first");
+    }
+
+    #[test]
+    fn declarative_shadow_root_requires_valid_shadow_host() {
+        // Invalid hosts: non-allowlisted HTML elements, SVG, reserved hyphenated names.
+        for src in [
+            "<button><template shadowrootmode=\"open\"><b>bad</b></template></button>",
+            "<figure><template shadowrootmode=\"open\"><b>bad</b></template></figure>",
+            "<ul><template shadowrootmode=\"open\"><b>bad</b></template></ul>",
+            "<svg><foreignObject><template shadowrootmode=\"open\"><b>bad</b></template></foreignObject></svg>",
+            "<annotation-xml><template shadowrootmode=\"open\"><b>bad</b></template></annotation-xml>",
+        ] {
+            let doc = html5_parser::parse(src).document;
+            assert!(
+                elements(&doc).all(|n| n.local_name() != "b"),
+                "invalid shadow host should keep template inert: {src}"
+            );
+        }
+
+        // Valid autonomous custom element host.
+        let custom = html5_parser::parse(
+            "<my-card><template shadowrootmode=\"open\"><b>ok</b></template></my-card>",
+        )
+        .document;
+        let b = elements(&custom).find(|n| n.local_name() == "b").unwrap();
+        assert_ne!(b.tree_scope(), TreeScope(0));
+
+        // Void elements like `<img>` are also rejected as shadow hosts.
+        let with_img = html5_parser::parse("<img src=\"x\">").document;
+        let img = elements(&with_img)
+            .find(|n| n.local_name() == "img")
+            .unwrap();
+        assert!(!is_valid_shadow_host(&with_img, img.id));
     }
 
     #[test]

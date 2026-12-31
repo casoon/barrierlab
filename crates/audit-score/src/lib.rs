@@ -36,6 +36,10 @@
 
 #![forbid(unsafe_code)]
 
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
+
 use std::collections::BTreeMap;
 
 use a11y_report::{Basis, NotRun, Outcome, Report, Severity};

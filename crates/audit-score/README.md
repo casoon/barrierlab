@@ -17,7 +17,12 @@ Every deduction is listed in `breakdown`, sorted by capped deduction
 (descending), then rule id.
 
 ```rust
-use audit_score::{evaluate, GatePolicy, ScoringProfile};
+use a11y_report::{Finding, Report, Severity};
+use audit_score::{GatePolicy, ScoringProfile, evaluate};
+
+let mut report = Report::new();
+report.push(Finding::fail("images/alt-missing", "no alt").with_severity(Severity::High));
+let report = report.finish();
 
 let result = evaluate(&report, &ScoringProfile::balanced());
 let gate = GatePolicy::default().decide(&result);

@@ -1106,10 +1106,10 @@ id = "text/line-height-tight"
 file = "src/stylesheet_rules.rs"
 kind = "invert"
 find = '''
-        return p.parse::<f64>().ok().map(|p| p / 100.0);
+        p.parse::<f64>().ok()? / 100.0
 '''
 replace = '''
-        return p.parse::<f64>().ok();
+        p.parse::<f64>().ok()?
 '''
 test = "korpus"
 expect = "killed"

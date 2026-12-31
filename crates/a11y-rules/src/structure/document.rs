@@ -209,7 +209,7 @@ pub(super) fn viewport<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Findi
     for n in elements(doc).filter(|n| n.is_element("meta")) {
         if !n
             .attr("name")
-            .is_some_and(|v| v.trim().eq_ignore_ascii_case("viewport"))
+            .is_some_and(|v| v.eq_ignore_ascii_case("viewport"))
         {
             continue;
         }

@@ -161,7 +161,7 @@ fn name_stammt_aus_title<'a, N: Node<'a>>(
         besucht: HashSet::new(),
         ziel: Ziel::Name,
         // A hidden element keeps the source of its name too.
-        verweis_versteckt: ist_versteckt(node) || per_stil_versteckt(stil, node, true),
+        verweis_versteckt: ist_versteckt(node, true) || per_stil_versteckt(stil, node, true),
         wurzel: node.id(),
         title_als_name: false,
     };
@@ -169,7 +169,51 @@ fn name_stammt_aus_title<'a, N: Node<'a>>(
     ctx.title_als_name
 }
 
-/// The core of the computation.
+enum Action<N> {
+    Enter {
+        node: N,
+        rekursion: bool,
+        via_verweis: bool,
+    },
+    Return(String),
+}
+
+enum Frame<N> {
+    RestoreHidden {
+        prev_verweis_versteckt: bool,
+    },
+    LabelledBy {
+        node: N,
+        rekursion: bool,
+        via_verweis: bool,
+        rolle: Option<&'static str>,
+        verboten: bool,
+        remaining: Vec<N>,
+        teile: Vec<String>,
+        selbst_besucht: bool,
+    },
+    Labels {
+        node: N,
+        rekursion: bool,
+        via_verweis: bool,
+        rolle: Option<&'static str>,
+        wert: Option<String>,
+        remaining: Vec<N>,
+        try_wrapping: bool,
+        in_label_prev_hidden: bool,
+        teile: Vec<String>,
+    },
+    Content {
+        node: N,
+        remaining: Vec<N>,
+        out: String,
+        pending_abgesetzt: bool,
+        pending_is_br: bool,
+    },
+}
+
+/// The core of the computation (iterative to avoid stack overflow on deeply
+/// nested trees).
 ///
 /// `rekursion` = the call comes from step 2F (content walk),
 /// `via_verweis` = the node was reached through
@@ -181,88 +225,320 @@ fn berechne<'a, N: Node<'a>>(
     rekursion: bool,
     via_verweis: bool,
 ) -> String {
-    let vorher = ctx.verweis_versteckt;
-    if via_verweis && !vorher && (ist_versteckt(node) || per_stil_versteckt(ctx.stil, node, true)) {
-        ctx.verweis_versteckt = true;
+    let mut frames: Vec<Frame<N>> = Vec::new();
+    let mut action = Action::Enter {
+        node,
+        rekursion,
+        via_verweis,
+    };
+
+    loop {
+        match action {
+            Action::Enter {
+                node,
+                rekursion,
+                via_verweis,
+            } => {
+                let vorher = ctx.verweis_versteckt;
+                if via_verweis
+                    && !vorher
+                    && (ist_versteckt(node, true) || per_stil_versteckt(ctx.stil, node, true))
+                {
+                    ctx.verweis_versteckt = true;
+                    frames.push(Frame::RestoreHidden {
+                        prev_verweis_versteckt: vorher,
+                    });
+                }
+
+                // Step 1: cycle guard. Not a step of its own in the specification,
+                // but it requires in several places that already visited nodes are
+                // skipped.
+                if !ctx.besucht.insert(node.id()) {
+                    action = Action::Return(String::new());
+                    continue;
+                }
+
+                if node.kind() == NodeKind::Text {
+                    // Step 2G
+                    action = Action::Return(node.text().to_string());
+                    continue;
+                }
+
+                let rolle = role(node);
+
+                // Step 2A: hidden nodes do not count, unless they are explicitly
+                // pulled in by IDREF.
+                if !via_verweis
+                    && !ctx.verweis_versteckt
+                    && (ist_versteckt(node, !rekursion)
+                        || per_stil_versteckt(ctx.stil, node, !rekursion))
+                {
+                    action = Action::Return(String::new());
+                    continue;
+                }
+
+                // Roles that prohibit naming: at the root of the computation no
+                // name results at all (accname 1.2, 4.3.2, "Initialization"), not
+                // through aria-labelledby or title either. As part of another
+                // name, 2C and 2D are left out, but their content still counts.
+                let verboten = rolle.is_some_and(name_is_prohibited);
+                if verboten && !rekursion && !via_verweis {
+                    action = Action::Return(String::new());
+                    continue;
+                }
+
+                // Step 2B: aria-labelledby. Applies only at the root of the
+                // computation, not within a reference resolution already in
+                // progress.
+                if ctx.ziel == Ziel::Name
+                    && !via_verweis
+                    && let Some(v) = node.attr("aria-labelledby")
+                {
+                    let mut targets: Vec<N> = v
+                        .split_whitespace()
+                        .filter_map(|id| ctx.ids.get(node, id))
+                        .collect();
+                    if !targets.is_empty() {
+                        targets.reverse();
+                        let ziel = targets.pop().unwrap();
+                        let mut selbst_besucht = false;
+                        // A self-reference computes the node a second time,
+                        // without 2B: the cycle guard must not swallow it on
+                        // its first appearance.
+                        if ziel == node {
+                            selbst_besucht = true;
+                            ctx.besucht.remove(&node.id());
+                        }
+                        frames.push(Frame::LabelledBy {
+                            node,
+                            rekursion,
+                            via_verweis,
+                            rolle,
+                            verboten,
+                            remaining: targets,
+                            teile: Vec::new(),
+                            selbst_besucht,
+                        });
+                        action = Action::Enter {
+                            node: ziel,
+                            rekursion: true,
+                            via_verweis: true,
+                        };
+                        continue;
+                    }
+                }
+
+                action = step_2c_to_2i(
+                    ctx,
+                    &mut frames,
+                    node,
+                    rekursion,
+                    via_verweis,
+                    rolle,
+                    verboten,
+                );
+            }
+            Action::Return(val) => match frames.pop() {
+                None => return val,
+                Some(Frame::RestoreHidden {
+                    prev_verweis_versteckt,
+                }) => {
+                    ctx.verweis_versteckt = prev_verweis_versteckt;
+                    action = Action::Return(val);
+                }
+                Some(Frame::LabelledBy {
+                    node,
+                    rekursion,
+                    via_verweis,
+                    rolle,
+                    verboten,
+                    mut remaining,
+                    mut teile,
+                    mut selbst_besucht,
+                }) => {
+                    teile.push(val);
+                    if let Some(ziel) = remaining.pop() {
+                        if ziel == node && !selbst_besucht {
+                            selbst_besucht = true;
+                            ctx.besucht.remove(&node.id());
+                        }
+                        frames.push(Frame::LabelledBy {
+                            node,
+                            rekursion,
+                            via_verweis,
+                            rolle,
+                            verboten,
+                            remaining,
+                            teile,
+                            selbst_besucht,
+                        });
+                        action = Action::Enter {
+                            node: ziel,
+                            rekursion: true,
+                            via_verweis: true,
+                        };
+                    } else {
+                        let s = teile.join(" ");
+                        if !s.trim().is_empty() {
+                            action = Action::Return(s);
+                        } else {
+                            action = step_2c_to_2i(
+                                ctx,
+                                &mut frames,
+                                node,
+                                rekursion,
+                                via_verweis,
+                                rolle,
+                                verboten,
+                            );
+                        }
+                    }
+                }
+                Some(Frame::Labels {
+                    node,
+                    rekursion,
+                    via_verweis,
+                    rolle,
+                    wert,
+                    mut remaining,
+                    try_wrapping,
+                    in_label_prev_hidden,
+                    mut teile,
+                }) => {
+                    ctx.verweis_versteckt = in_label_prev_hidden;
+                    let t = flatten(&val);
+                    if !t.trim().is_empty() {
+                        teile.push(t);
+                    }
+                    if let Some(next) = remaining.pop() {
+                        let prev_hidden = ctx.verweis_versteckt;
+                        ctx.verweis_versteckt = prev_hidden || ist_versteckt(next, true);
+                        frames.push(Frame::Labels {
+                            node,
+                            rekursion,
+                            via_verweis,
+                            rolle,
+                            wert,
+                            remaining,
+                            try_wrapping,
+                            in_label_prev_hidden: prev_hidden,
+                            teile,
+                        });
+                        action = Action::Enter {
+                            node: next,
+                            rekursion: true,
+                            via_verweis: false,
+                        };
+                    } else if teile.is_empty() && try_wrapping {
+                        if let Some(wrap) = a11y_dom::closest(node, "label") {
+                            let prev_hidden = ctx.verweis_versteckt;
+                            ctx.verweis_versteckt = prev_hidden || ist_versteckt(wrap, true);
+                            frames.push(Frame::Labels {
+                                node,
+                                rekursion,
+                                via_verweis,
+                                rolle,
+                                wert,
+                                remaining: Vec::new(),
+                                try_wrapping: false,
+                                in_label_prev_hidden: prev_hidden,
+                                teile,
+                            });
+                            action = Action::Enter {
+                                node: wrap,
+                                rekursion: true,
+                                via_verweis: false,
+                            };
+                        } else if let Some(s) =
+                            natives_label_fallback(node).filter(|s| !s.trim().is_empty())
+                        {
+                            action = Action::Return(s);
+                        } else {
+                            action = step_2e_to_2i(
+                                ctx,
+                                &mut frames,
+                                node,
+                                rekursion,
+                                via_verweis,
+                                rolle,
+                                wert,
+                            );
+                        }
+                    } else if !teile.is_empty() {
+                        action = Action::Return(teile.join(" "));
+                    } else if let Some(s) =
+                        natives_label_fallback(node).filter(|s| !s.trim().is_empty())
+                    {
+                        action = Action::Return(s);
+                    } else {
+                        action = step_2e_to_2i(
+                            ctx,
+                            &mut frames,
+                            node,
+                            rekursion,
+                            via_verweis,
+                            rolle,
+                            wert,
+                        );
+                    }
+                }
+                Some(Frame::Content {
+                    node,
+                    mut remaining,
+                    mut out,
+                    pending_abgesetzt,
+                    pending_is_br,
+                }) => {
+                    anhaengen(&mut out, &val, pending_abgesetzt);
+                    // A line break separates, although it contributes nothing itself.
+                    if pending_is_br {
+                        out.push(' ');
+                    }
+                    if let Some(kind) = remaining.pop() {
+                        let sep = abgesetzt(ctx.stil, kind);
+                        let is_br = kind.is_element("br");
+                        frames.push(Frame::Content {
+                            node,
+                            remaining,
+                            out,
+                            pending_abgesetzt: sep,
+                            pending_is_br: is_br,
+                        });
+                        action = Action::Enter {
+                            node: kind,
+                            rekursion: true,
+                            via_verweis: false,
+                        };
+                    } else if !out.trim().is_empty() {
+                        action = Action::Return(out);
+                    } else {
+                        action = step_2i(ctx, node);
+                    }
+                }
+            },
+        }
     }
-    let s = berechne_knoten(ctx, node, rekursion, via_verweis);
-    ctx.verweis_versteckt = vorher;
-    s
 }
 
-fn berechne_knoten<'a, N: Node<'a>>(
+fn step_2c_to_2i<'a, N: Node<'a>>(
     ctx: &mut Ctx<'_, 'a, N>,
+    frames: &mut Vec<Frame<N>>,
     node: N,
     rekursion: bool,
     via_verweis: bool,
-) -> String {
-    // Step 1: cycle guard. Not a step of its own in the specification, but it
-    // requires in several places that already visited nodes are skipped.
-    if !ctx.besucht.insert(node.id()) {
-        return String::new();
-    }
-
-    if node.kind() == NodeKind::Text {
-        // Step 2G
-        return node.text().to_string();
-    }
-
-    let rolle = role(node);
-
-    // Step 2A: hidden nodes do not count, unless they are explicitly pulled
-    // in by IDREF.
-    if !via_verweis
-        && !ctx.verweis_versteckt
-        && (ist_versteckt(node) || per_stil_versteckt(ctx.stil, node, !rekursion))
-    {
-        return String::new();
-    }
-
-    // Roles that prohibit naming: at the root of the computation no name
-    // results at all (accname 1.2, 4.3.2, "Initialization"), not through
-    // aria-labelledby or title either. As part of another name, 2C and 2D are
-    // left out, but their content still counts.
-    let verboten = rolle.is_some_and(name_is_prohibited);
-    if verboten && !rekursion && !via_verweis {
-        return String::new();
-    }
-
-    // Step 2B: aria-labelledby. Applies only at the root of the computation,
-    // not within a reference resolution already in progress.
-    if ctx.ziel == Ziel::Name && !via_verweis {
-        if let Some(v) = node.attr("aria-labelledby") {
-            let mut teile = Vec::new();
-            let mut selbst_besucht = false;
-            for id in v.split_whitespace() {
-                if let Some(ziel) = ctx.ids.get(node, id) {
-                    // A self-reference computes the node a second time, without 2B:
-                    // the cycle guard must not swallow it on its first appearance.
-                    if ziel == node && !selbst_besucht {
-                        selbst_besucht = true;
-                        ctx.besucht.remove(&node.id());
-                    }
-                    teile.push(berechne(ctx, ziel, true, true));
-                }
-            }
-            let s = teile.join(" ");
-            if !s.trim().is_empty() {
-                return s;
-            }
-        }
-    }
-
+    rolle: Option<&'static str>,
+    verboten: bool,
+) -> Action<N> {
     // Step 2C: aria-label.
-    if !verboten {
-        if let Some(label) = node.attr("aria-label") {
-            // Only ASCII white space is dropped; U+00A0 is part of the name,
-            // but on its own it is not one.
-            let leer = label.trim().is_empty();
-            let label = label.trim_ascii();
-            // For an embedded control within a recursion its value wins, not
-            // its label.
-            if !leer && !(rekursion && ist_eingebettetes_steuerelement(rolle)) {
-                return label.to_string();
-            }
+    if !verboten && let Some(label) = node.attr("aria-label") {
+        // Only ASCII white space is dropped; U+00A0 is part of the name,
+        // but on its own it is not one.
+        let leer = label.trim().is_empty();
+        let label = label.trim_ascii();
+        // For an embedded control within a recursion its value wins, not
+        // its label.
+        if !leer && !(rekursion && ist_eingebettetes_steuerelement(rolle)) {
+            return Action::Return(label.to_string());
         }
     }
 
@@ -276,18 +552,85 @@ fn berechne_knoten<'a, N: Node<'a>>(
 
     // Step 2D: the text alternative from HTML itself.
     if !verboten && (via_verweis || wert.is_none()) {
-        if let Some(s) = natives_label(ctx, node) {
-            if !s.trim().is_empty() {
+        match natives_label_kind(ctx.stil, node) {
+            NativeLabel::Ready(Some(s)) if !s.trim().is_empty() => {
                 ctx.title_als_name |= node.id() == ctx.wurzel && node.is_element("iframe");
-                return s;
+                return Action::Return(s);
+            }
+            NativeLabel::Ready(_) => {}
+            NativeLabel::FromLabels => {
+                let mut labels: Vec<N> = ctx
+                    .ids
+                    .labels_for(node)
+                    .iter()
+                    .copied()
+                    .filter(|&l| !per_stil_versteckt(ctx.stil, l, true))
+                    .collect();
+                if !labels.is_empty() {
+                    labels.reverse();
+                    let first = labels.pop().unwrap();
+                    let prev_hidden = ctx.verweis_versteckt;
+                    ctx.verweis_versteckt = prev_hidden || ist_versteckt(first, true);
+                    frames.push(Frame::Labels {
+                        node,
+                        rekursion,
+                        via_verweis,
+                        rolle,
+                        wert,
+                        remaining: labels,
+                        try_wrapping: true,
+                        in_label_prev_hidden: prev_hidden,
+                        teile: Vec::new(),
+                    });
+                    return Action::Enter {
+                        node: first,
+                        rekursion: true,
+                        via_verweis: false,
+                    };
+                }
+                if let Some(wrap) = a11y_dom::closest(node, "label") {
+                    let prev_hidden = ctx.verweis_versteckt;
+                    ctx.verweis_versteckt = prev_hidden || ist_versteckt(wrap, true);
+                    frames.push(Frame::Labels {
+                        node,
+                        rekursion,
+                        via_verweis,
+                        rolle,
+                        wert,
+                        remaining: Vec::new(),
+                        try_wrapping: false,
+                        in_label_prev_hidden: prev_hidden,
+                        teile: Vec::new(),
+                    });
+                    return Action::Enter {
+                        node: wrap,
+                        rekursion: true,
+                        via_verweis: false,
+                    };
+                }
+                if let Some(s) = natives_label_fallback(node).filter(|s| !s.trim().is_empty()) {
+                    return Action::Return(s);
+                }
             }
         }
     }
 
+    step_2e_to_2i(ctx, frames, node, rekursion, via_verweis, rolle, wert)
+}
+
+fn step_2e_to_2i<'a, N: Node<'a>>(
+    ctx: &mut Ctx<'_, 'a, N>,
+    frames: &mut Vec<Frame<N>>,
+    node: N,
+    rekursion: bool,
+    via_verweis: bool,
+    rolle: Option<&'static str>,
+    wert: Option<String>,
+) -> Action<N> {
     // Step 2E: embedded control within a recursion; here the value counts, not
     // the label.
     if let Some(wert) = wert {
-        return wert;
+        return Action::Return(wert);
     }
 
     // Step 2F: name from content. Allowed if the role provides for it, if the
@@ -295,29 +638,39 @@ fn berechne_knoten<'a, N: Node<'a>>(
     // walk anyway.
     let aus_inhalt = rolle.is_some_and(allows_name_from_content) || via_verweis || rekursion;
     if aus_inhalt {
-        let mut s = String::new();
-        for kind in node.children() {
-            let teil = berechne(ctx, kind, true, false);
-            anhaengen(&mut s, &teil, abgesetzt(ctx.stil, kind));
-            // A line break separates, although it contributes nothing itself.
-            if kind.is_element("br") {
-                s.push(' ');
-            }
-        }
-        if !s.trim().is_empty() {
-            return s;
+        let mut kids: Vec<N> = node.children().collect();
+        if !kids.is_empty() {
+            kids.reverse();
+            let first = kids.pop().unwrap();
+            let sep = abgesetzt(ctx.stil, first);
+            let is_br = first.is_element("br");
+            frames.push(Frame::Content {
+                node,
+                remaining: kids,
+                out: String::new(),
+                pending_abgesetzt: sep,
+                pending_is_br: is_br,
+            });
+            return Action::Enter {
+                node: first,
+                rekursion: true,
+                via_verweis: false,
+            };
         }
     }
 
+    step_2i(ctx, node)
+}
+
+fn step_2i<'a, N: Node<'a>>(ctx: &mut Ctx<'_, 'a, N>, node: N) -> Action<N> {
     // Step 2I: title as the last fallback.
-    if let Some(t) = node.attr("title") {
-        if !t.trim().is_empty() {
-            ctx.title_als_name |= node.id() == ctx.wurzel;
-            return t.to_string();
-        }
+    if let Some(t) = node.attr("title")
+        && !t.trim().is_empty()
+    {
+        ctx.title_als_name |= node.id() == ctx.wurzel;
+        return Action::Return(t.to_string());
     }
-
-    String::new()
+    Action::Return(String::new())
 }
 
 /// Whether a child is set apart by spaces in the content walk. Without style
@@ -384,11 +737,12 @@ fn per_stil_versteckt<'a, N: Node<'a>>(stil: Stil<'_, N>, node: N, mit_vorfahren
 /// Without rendering data only explicit hiding can be detected:
 /// `aria-hidden="true"` and the `hidden` attribute. `display: none` and
 /// `visibility: hidden` need tier 3 and stay undetected here.
-fn ist_versteckt<'a, N: Node<'a>>(node: N) -> bool {
+fn ist_versteckt<'a, N: Node<'a>>(node: N, mit_vorfahren: bool) -> bool {
     if node.attr("aria-hidden") == Some("true") || node.has_attr("hidden") {
         return true;
     }
-    ancestors(node).any(|a| a.attr("aria-hidden") == Some("true") || a.has_attr("hidden"))
+    mit_vorfahren
+        && ancestors(node).any(|a| a.attr("aria-hidden") == Some("true") || a.has_attr("hidden"))
 }
 
 fn ist_eingebettetes_steuerelement(rolle: Option<&str>) -> bool {
@@ -434,10 +788,14 @@ fn eingebetteter_wert<'a, N: Node<'a>>(node: N, rolle: Option<&str>) -> Option<S
     }
 }
 
+enum NativeLabel {
+    Ready(Option<String>),
+    FromLabels,
+}
+
 /// Step 2D: the text alternative provided by HTML itself, per
 /// [HTML-AAM](https://www.w3.org/TR/html-aam-1.0/).
-fn natives_label<'a, N: Node<'a>>(ctx: &mut Ctx<'_, 'a, N>, node: N) -> Option<String> {
-    let stil = ctx.stil;
+fn natives_label_kind<'a, N: Node<'a>>(stil: Stil<'_, N>, node: N) -> NativeLabel {
     // Labelling elements: with style, the same separation rules as in 2F.
     let beschriftung = |n: N| match stil {
         Some(_) => teilbaum_text(stil, n),
@@ -445,33 +803,56 @@ fn natives_label<'a, N: Node<'a>>(ctx: &mut Ctx<'_, 'a, N>, node: N) -> Option<S
     };
     let tag = node.local_name();
     match tag {
-        "img" | "area" => node.attr("alt").map(str::to_string),
+        "img" | "area" => NativeLabel::Ready(node.attr("alt").map(str::to_string)),
         "input" => {
             let ty = node
                 .attr("type")
                 .map(|t| t.trim().to_ascii_lowercase())
                 .unwrap_or_else(|| "text".into());
             match ty.as_str() {
-                "button" => node.attr("value").map(str::to_string),
-                "submit" => Some(node.attr("value").unwrap_or("Submit").to_string()),
-                "reset" => Some(node.attr("value").unwrap_or("Reset").to_string()),
-                "image" => node
-                    .attr("alt")
-                    .map(str::to_string)
-                    .or_else(|| label_elemente(ctx, node))
-                    .or_else(|| Some("Submit Query".to_string())),
-                _ => label_elemente(ctx, node).or_else(|| placeholder(node)),
+                "button" => NativeLabel::Ready(node.attr("value").map(str::to_string)),
+                "submit" => {
+                    NativeLabel::Ready(Some(node.attr("value").unwrap_or("Submit").to_string()))
+                }
+                "reset" => {
+                    NativeLabel::Ready(Some(node.attr("value").unwrap_or("Reset").to_string()))
+                }
+                "image" => match node.attr("alt") {
+                    Some(alt) => NativeLabel::Ready(Some(alt.to_string())),
+                    None => NativeLabel::FromLabels,
+                },
+                _ => NativeLabel::FromLabels,
             }
         }
-        "textarea" => label_elemente(ctx, node).or_else(|| placeholder(node)),
-        "select" | "meter" | "progress" | "output" => label_elemente(ctx, node),
-        "fieldset" => erstes_kind_mit_tag(node, "legend").map(beschriftung),
-        "figure" => descendants(node)
-            .find(|d| d.is_element("figcaption"))
-            .map(beschriftung),
-        "table" => erstes_kind_mit_tag(node, "caption").map(beschriftung),
-        "svg" => erstes_kind_mit_tag(node, "title").map(subtree_plain),
-        "iframe" => node.attr("title").map(str::to_string),
+        "textarea" | "select" | "meter" | "progress" | "output" => NativeLabel::FromLabels,
+        "fieldset" => NativeLabel::Ready(erstes_kind_mit_tag(node, "legend").map(beschriftung)),
+        "figure" => NativeLabel::Ready(
+            descendants(node)
+                .find(|d| d.is_element("figcaption"))
+                .map(beschriftung),
+        ),
+        "table" => NativeLabel::Ready(erstes_kind_mit_tag(node, "caption").map(beschriftung)),
+        "svg" => NativeLabel::Ready(erstes_kind_mit_tag(node, "title").map(subtree_plain)),
+        "iframe" => NativeLabel::Ready(node.attr("title").map(str::to_string)),
+        _ => NativeLabel::Ready(None),
+    }
+}
+
+/// Fallback for controls whose `<label>` elements yielded no name.
+fn natives_label_fallback<'a, N: Node<'a>>(node: N) -> Option<String> {
+    match node.local_name() {
+        "input" => {
+            let ty = node
+                .attr("type")
+                .map(|t| t.trim().to_ascii_lowercase())
+                .unwrap_or_else(|| "text".into());
+            if ty == "image" {
+                Some("Submit Query".to_string())
+            } else {
+                placeholder(node)
+            }
+        }
+        "textarea" => placeholder(node),
         _ => None,
     }
 }
@@ -489,75 +870,54 @@ fn erstes_kind_mit_tag<'a, N: Node<'a>>(node: N, tag: &str) -> Option<N> {
     node.children().find(|c| c.is_element(tag))
 }
 
-/// The `<label>` elements of a form control: wrapping or via `for`.
-///
-/// The content of a label is computed recursively like any name (accname 1.2,
-/// 2F): image alternatives, embedded values and hidden content count by the same
-/// rules. The control itself is already visited and does not flow back into its
-/// own label.
-///
-/// A label that is not rendered contributes nothing; that is how browsers
-/// compute it (measured in Chrome via CDP: name `""`). Unlike
-/// `aria-labelledby`, HTML-AAM does not pull in hidden labels. Without style
-/// this cannot be detected, and the label counts.
-fn label_elemente<'a, N: Node<'a>>(ctx: &mut Ctx<'_, 'a, N>, node: N) -> Option<String> {
-    let mut teile: Vec<String> = Vec::new();
-
-    let ids = ctx.ids;
-    for &l in ids.labels_for(node) {
-        if per_stil_versteckt(ctx.stil, l, true) {
-            continue;
-        }
-        let t = label_text(ctx, l);
-        if !t.trim().is_empty() {
-            teile.push(t);
-        }
-    }
-    if teile.is_empty() {
-        if let Some(l) = a11y_dom::closest(node, "label") {
-            let t = label_text(ctx, l);
-            if !t.trim().is_empty() {
-                teile.push(t);
-            }
-        }
-    }
-
-    (!teile.is_empty()).then(|| teile.join(" "))
-}
-
-fn label_text<'a, N: Node<'a>>(ctx: &mut Ctx<'_, 'a, N>, label: N) -> String {
-    // A label hidden by attribute is explicitly pulled in: step 2A then does
-    // not apply to its subtree.
-    let outer = ctx.verweis_versteckt;
-    ctx.verweis_versteckt = outer || ist_versteckt(label);
-    let text = berechne(ctx, label, true, false);
-    ctx.verweis_versteckt = outer;
-    flatten(&text)
-}
-
 /// Text of `legend`, `figcaption` and `caption`. Separators per [`abgesetzt`];
-/// with style, subtrees hidden by style drop out.
+/// with style, subtrees hidden by style drop out. Iterative for stack safety.
 fn teilbaum_text<'a, N: Node<'a>>(stil: Stil<'_, N>, wurzel: N) -> String {
-    fn sammle<'a, N: Node<'a>>(stil: Stil<'_, N>, node: N, out: &mut String) {
-        for kind in node.children() {
-            let teil = match kind.kind() {
-                NodeKind::Text => kind.text().to_string(),
-                _ if per_stil_versteckt(stil, kind, false) => continue,
-                _ => {
-                    let mut innen = String::new();
-                    sammle(stil, kind, &mut innen);
-                    innen
+    enum Step<N> {
+        Enter(N),
+        Exit { abgesetzt: bool, is_br: bool },
+    }
+    let mut stack: Vec<Step<N>> = wurzel
+        .children()
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .map(Step::Enter)
+        .collect();
+    let mut buffers: Vec<String> = vec![String::new()];
+    while let Some(step) = stack.pop() {
+        match step {
+            Step::Enter(kind) => match kind.kind() {
+                NodeKind::Text => {
+                    let out = buffers.last_mut().unwrap();
+                    anhaengen(out, kind.text(), abgesetzt(stil, kind));
                 }
-            };
-            anhaengen(out, &teil, abgesetzt(stil, kind));
-            if kind.is_element("br") {
-                out.push(' ');
+                NodeKind::Element if per_stil_versteckt(stil, kind, false) => {}
+                NodeKind::Element => {
+                    let sep = abgesetzt(stil, kind);
+                    let is_br = kind.is_element("br");
+                    buffers.push(String::new());
+                    stack.push(Step::Exit {
+                        abgesetzt: sep,
+                        is_br,
+                    });
+                    let kids: Vec<N> = kind.children().collect();
+                    for k in kids.into_iter().rev() {
+                        stack.push(Step::Enter(k));
+                    }
+                }
+            },
+            Step::Exit { abgesetzt, is_br } => {
+                let innen = buffers.pop().unwrap();
+                let out = buffers.last_mut().unwrap();
+                anhaengen(out, &innen, abgesetzt);
+                if is_br {
+                    out.push(' ');
+                }
             }
         }
     }
-    let mut out = String::new();
-    sammle(stil, wurzel, &mut out);
-    flatten(&out)
+    flatten(&buffers.pop().unwrap())
 }
 
 fn subtree_plain<'a, N: Node<'a>>(node: N) -> String {

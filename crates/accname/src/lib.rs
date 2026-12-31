@@ -737,4 +737,27 @@ mod tests {
         let ids = IdIndex::build(doc.root());
         assert_eq!(name(finde(&doc, "input"), &ids).as_deref(), Some("A B"));
     }
+
+    /// Regression #423: 20,000 nested `<span>` elements inside `<button>` must
+    /// not overflow a 2 MiB stack.
+    #[test]
+    fn deeply_nested_button_name_does_not_overflow_stack() {
+        let handle = std::thread::Builder::new()
+            .stack_size(2 * 1024 * 1024)
+            .spawn(|| {
+                let mut b = Arena::builder().open("button");
+                for _ in 0..20_000 {
+                    b = b.open("span");
+                }
+                b = b.text("Click");
+                for _ in 0..20_000 {
+                    b = b.close();
+                }
+                let doc = b.close().build();
+                let ids = IdIndex::build(doc.root());
+                assert_eq!(name(finde(&doc, "button"), &ids).as_deref(), Some("Click"));
+            })
+            .expect("spawn thread");
+        handle.join().expect("should not overflow 2 MiB stack");
+    }
 }
