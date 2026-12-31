@@ -5,6 +5,12 @@ Alle nennenswerten Änderungen an `style-cascade` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-31
+
+### Breaking
+
+- **Abhängigkeiten:** baut auf `stylesheet-parse` 0.3 und `a11y-dom` 0.33, deren Typen in der öffentlichen API stehen.
+
 ### Changed
 
 - **Performance:** Kurzschluss-Auswertung beim Selektorabgleich (`zusammen`, `hat`, `komplex_liste`), `O(1)`-Abgleich für `:first-child` und `:only-child`, Ausschluss garantiert nicht treffender `:host`-Regeln beim Laden des `RuleSet` sowie Cache-Suche ohne Schlüssel-Allokation in `Cascade::specified` (kompakte Liste bis 16 Einträge pro Knoten, darüber `HashMap` mit `O(1)`-Zugriff auch bei vielen Custom Properties).

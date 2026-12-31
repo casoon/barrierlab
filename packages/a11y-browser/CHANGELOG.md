@@ -5,6 +5,12 @@ All notable changes to `@casoon/a11y-browser` are listed here. The format follow
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-31
+
+### Changed
+
+- **Dependencies:** needs `@casoon/a11y-wasm` 0.20 and, for the visual columns, `@casoon/visual-wasm` 0.3.
+
 ## [0.2.0] - 2026-12-25
 
 ### Changed

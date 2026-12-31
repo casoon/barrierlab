@@ -5,6 +5,12 @@ Alle nennenswerten Änderungen an `visual-wasm` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-31
+
+### Breaking
+
+- **Abhängigkeiten:** baut auf `a11y-report` 0.33, `a11y-dom` 0.33, `visual-audit` 0.3.0, `visual-evidence` 0.1.2 und `pixel-diff` 0.1.2.
+
 ## [0.2.0] - 2026-12-25
 
 ### Breaking

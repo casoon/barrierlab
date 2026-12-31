@@ -7,6 +7,8 @@ in the git history only.
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-31
+
 ### Changed
 
 - **Performance:** byte-cursor lexing, lazy `following-sibling`/`following`/`attribute`/`namespace`

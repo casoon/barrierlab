@@ -1,6 +1,6 @@
 [package]
 name = "html-conform"
-version = "0.10.3"
+version = "0.11.0"
 edition = "2024"
 license = "MIT"
 description = "Offline HTML5 conformance checker in safe Rust (WHATWG parsing, RELAX NG, ARIA/Schematron, 2D table grid) for CI pipelines, static builds and editors."

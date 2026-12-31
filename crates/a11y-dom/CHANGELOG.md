@@ -7,6 +7,16 @@ Repository `casoon/a11y-core`.
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-31
+
+### Breaking
+
+- **Abhängigkeiten:** Der optionale Adapter (Feature `html5-parser`) baut auf `html5-parser` 0.6.
+
+### Changed
+
+- **Gleichschritt:** mit `a11y-rules` 0.33.0.
+
 ### Fixed
 
 - **Deklaratives Shadow DOM:** `Html5Node::tree_scope` vergibt für den Inhalt von `<template shadowrootmode="open|closed">` einen eigenen `TreeScope` je Shadow Root, sodass IDs und ID-Verweise (`aria-labelledby`, `label[for]`) wie im Browser auf ihren Baumbereich begrenzt bleiben.

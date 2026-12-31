@@ -7,6 +7,16 @@ Repository `casoon/a11y-core`.
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-31
+
+### Breaking
+
+- **Abhängigkeiten:** baut auf `a11y-dom` 0.33.
+
+### Changed
+
+- **Gleichschritt:** mit `a11y-rules` 0.33.0.
+
 ### Added
 
 - **Beschreibung mit Stil:** `description_rendered` berechnet die zugängliche Beschreibung unter Berücksichtigung berechneter Stile (`display`, `visibility`), analog zu `name_rendered`.

@@ -4,6 +4,13 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-31
+
+### Breaking
+
+- **`Scan::with_rendering` (`withRendering`):** gibt in Rust `Result<(), JsValue>` statt `()` zurück und wirft in JavaScript einen `Error`, wenn die Spaltenlängen nicht zur Arena passen.
+- **Abhängigkeiten:** baut auf `a11y-dom`, `a11y-report`, `a11y-rules` und `accname` 0.33.
+
 ### Fixed
 
 - **Spaltenprüfung:** `Arena::from_columns` weist ungültige UTF-8-Schnitte im Blob ab, `Scan::with_layout` prüft die Spaltenlängen gegen die Knotenzahl, `RenderArena` sichert Spaltenzugriffe bei abweichenden Längen ab und verlangt endliche, nichtnegative Werte für `bounds`, `font_size_px` und `min_width_px`.

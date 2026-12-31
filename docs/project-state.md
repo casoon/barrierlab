@@ -4,7 +4,7 @@ description: "Was im Repository liegt und wo die offenen Aufgaben stehen."
 order: 5
 ---
 
-**Stand: 2026-12-29**
+**Stand: 2026-12-31**
 
 ## Was ist das
 
@@ -57,7 +57,7 @@ Die visuelle Audit-Suite ist auf crates.io und npm veröffentlicht:
 `pixel-diff` (L0), `visual-evidence` (L1), `visual-audit` und `audit-score` (L2),
 `visual-wasm` (L3). Die Regeln von `visual-audit` sind an einem eigenen Korpus
 und an 24 echten Seiten kalibriert (siehe [visual-audit](packages/visual-audit.md)).
-Die a11y-Crates stehen auf 0.32.2.
+Die a11y-Crates stehen auf 0.33.0.
 
 Die Konsolidierung von Doku, CI, Tests, Locale und `unsafe`-Verbot ist abgeschlossen
 (#304–#309, #315). Offene Aufgaben stehen als GitHub-Issues im Repository; die Liste dort

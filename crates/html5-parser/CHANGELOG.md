@@ -7,15 +7,20 @@ in the git history only.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-31
+
+### Breaking
+
+- **DOCTYPE:** `NodeKind::Doctype` now yields `None` instead of `Some("")` for omitted `PUBLIC`
+  and `SYSTEM` identifiers in `<!DOCTYPE html>`, distinguishing absent identifiers from explicit
+  empty quotes (`Some("")`).
+
 ### Changed
 
 - **Performance:** zero-allocation streaming tokenization over `&str` with coalesced `Text(&str)`
   data runs, direct `end_position` tracking on start-tag tokens, move-based tree-builder token
   dispatch, and jump-table tag classification (~70+ MiB/s wall-clock throughput in
   `benches/parse.rs`).
-- **DOCTYPE:** `NodeKind::Doctype` now yields `None` instead of `Some("")` for omitted `PUBLIC`
-  and `SYSTEM` identifiers in `<!DOCTYPE html>`, distinguishing absent identifiers from explicit
-  empty quotes (`Some("")`).
 - **Parse errors:** `ParseErrorKind::ImpliedEndTagWithUnclosedElements` `Display` text changed from
   `"an implied \"p\" end tag with elements still open"` to
   `"an end tag or implied end tag with elements still open"`.

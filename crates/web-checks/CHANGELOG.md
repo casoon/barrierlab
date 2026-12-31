@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an `web-checks` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-31
+
 ### Added
 
 - **structured_data:** `resolve_references_checked` (mit `ResolvedReferences`) meldet ausdrücklich, ob das seitenweite Kopierbudget für `@id`-Verweise erschöpft war (`budget_exhausted`, `unresolved_count`, `truncated_nodes`).

@@ -1,6 +1,6 @@
 [package]
 name = "relax-ng"
-version = "0.2.13"
+version = "0.2.14"
 edition = "2024"
 rust-version = "1.88"
 description = "RELAX NG (.rnc and .rng) schema compiler and validator in safe Rust: tree validation and bounded-memory XML event streaming."

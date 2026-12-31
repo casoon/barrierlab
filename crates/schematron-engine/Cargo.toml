@@ -1,6 +1,6 @@
 [package]
 name = "schematron-engine"
-version = "0.5.1"
+version = "0.6.0"
 edition = "2024"
 rust-version = "1.88"
 description = "ISO Schematron validator in pure Rust with SVRL output: runs the EN 16931 (en16931), Peppol BIS Billing and XRechnung e-invoicing rules without Java or XSLT"

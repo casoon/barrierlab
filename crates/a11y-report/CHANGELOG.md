@@ -7,6 +7,12 @@ Repository `casoon/a11y-core`.
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-31
+
+### Changed
+
+- **Gleichschritt:** mit `a11y-rules` 0.33.0; Mindest-Rust-Version auf 1.88 angehoben.
+
 ## [0.32.2] - 2026-12-29
 
 ### Changed

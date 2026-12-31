@@ -6,6 +6,12 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-31
+
+### Breaking
+
+- **Dependencies:** `CheckReport::to_report` returns `a11y-report` 0.33; built on `html5-parser` 0.6, `schematron-engine` 0.6, `csp-parse` 0.2, `relax-ng` 0.2.14, `xpath-eval` 0.4.2 and `media-query-parse` 0.4.1.
+
 ### Changed
 
 - **Performance:** merged all 11 Schematron assertion files into one precompiled `Schema`, reused a
