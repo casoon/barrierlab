@@ -37,6 +37,25 @@ Was für jedes Paket in diesem Repository gilt.
 - Öffentliche Fläche klein halten: erst veröffentlichen, wenn ein zweiter
   Konsument sie tatsächlich braucht.
 
+## Eingaben von außen
+
+Parser bekommen fremdes HTML, CSS, XML und Header. Keine Eingabe darf einen Panic,
+einen Stapelüberlauf oder eine Endlosschleife auslösen.
+
+- `unsafe` ist verboten (`[workspace.lints]` in der `Cargo.toml`, dazu
+  `#![forbid(unsafe_code)]` je Bibliothek). Ein neues Crate erbt die Lints mit
+  `[lints] workspace = true`.
+- **Fuzzing:** `fuzz/` hat je Parser ein Ziel für
+  [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz), `crates/html-conform/fuzz` eines
+  für die ganze Prüfung. Vor einer größeren Änderung an einem Parser laufen lassen:
+  `cargo +nightly fuzz run css -- -max_total_time=120 -timeout=10`.
+- **Beweise:** Module `proofs` hinter `cfg(kani)` beweisen kleine Rechenfunktionen mit
+  [Kani](https://model-checking.github.io/kani/) für alle Eingaben im genannten Bereich:
+  `cargo kani -p relax-ng`, ebenso `pixel-diff` und `web-checks`, für `html-conform` mit
+  `--features cli`. Zusammen dauert das einige Minuten.
+
+Beides läuft von Hand, nicht in der CI.
+
 ## Sprache
 
 - Code, Bezeichner, Commit-Titel und veröffentlichte READMEs: Englisch.

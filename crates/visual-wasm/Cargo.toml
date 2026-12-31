@@ -12,6 +12,9 @@ categories = ["accessibility", "web-programming", "wasm"]
 keywords = ["accessibility", "visual-testing", "wasm", "webassembly", "screenshot"]
 readme = "README.md"
 
+[lints]
+workspace = true
+
 [features]
 # Deutsche Befundtexte (`locale: "de"`): +1,8 KiB gzip im WASM-Bundle, deshalb
 # standardmäßig an; `--no-default-features` lässt sie weg.

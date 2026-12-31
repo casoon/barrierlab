@@ -12,6 +12,9 @@ categories = ["multimedia::images", "web-programming"]
 keywords = ["evidence", "screenshot", "audit", "overlay", "accessibility"]
 readme = "README.md"
 
+[lints]
+workspace = true
+
 [features]
 default = ["hash"]
 hash = ["dep:sha2"]

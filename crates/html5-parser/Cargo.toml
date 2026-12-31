@@ -15,4 +15,7 @@ categories = ["parser-implementations", "web-programming"]
 # only; unaffected in the git repo/CI, where `cargo test` still needs it.
 exclude = ["tests/"]
 
+[lints]
+workspace = true
+
 [dependencies]

@@ -10,5 +10,8 @@ rust-version.workspace = true
 authors.workspace = true
 categories.workspace = true
 
+[lints]
+workspace = true
+
 [dependencies]
 html5-parser = { workspace = true, optional = true }

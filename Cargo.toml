@@ -34,9 +34,10 @@ members = [
     "crates/structured-data-wasm",
     "crates/page-resources-wasm",
 ]
-# Eigene Workspaces, die vor dem Umzug schon getrennt waren: Fuzz-Ziele, das
+# Eigene Workspaces: Fuzz-Ziele (nur mit cargo-fuzz zu bauen), das
 # xtask-Hilfsprogramm und der Beispielgenerator.
 exclude = [
+    "fuzz",
     "crates/html-conform/fuzz",
     "crates/html-conform/xtask/check-file",
     "examples/a11y",
@@ -55,6 +56,15 @@ authors = ["Jörn Seidel <info@casoon.de>"]
 repository = "https://github.com/casoon/barrierlab"
 homepage = "https://casoon.github.io/barrierlab"
 categories = ["accessibility", "web-programming"]
+
+[workspace.lints.rust]
+# Jede Bibliothek verbietet unsafe zusätzlich mit `#![forbid(unsafe_code)]`.
+# Hier steht `deny`, weil ein Beispiel es braucht und sich ein `forbid` nicht
+# aufheben ließe: relax-ng/examples/stream_vs_tree.rs misst den Speicher mit
+# einem eigenen Allocator.
+unsafe_code = "deny"
+# `cfg(kani)` setzt nur `cargo kani` (Beweise in den Modulen `proofs`).
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
 
 [workspace.dependencies]
 # Intern: path fuer den lokalen Bau, version fuer die Veroeffentlichung.
@@ -93,6 +103,9 @@ opt-level = 3
 lto = true
 codegen-units = 1
 strip = true
+# Ein Überlauf bricht ab, statt still falsch weiterzurechnen. Auf dem
+# vnu-Korpus ist `html-conform` damit nicht messbar langsamer.
+overflow-checks = true
 
 # Fuer WASM-Artefakte (a11y-wasm, Phase 5): Groesse vor Geschwindigkeit.
 # wasm-pack kennt kein --profile, deshalb ueber `cargo build --profile wasm-release`
@@ -101,3 +114,5 @@ strip = true
 inherits = "release"
 opt-level = "z"
 panic = "abort"
+# Die Prüfungen kosten 2 bis 12 KiB gzip je Paket, mehr als die Budgets lassen.
+overflow-checks = false

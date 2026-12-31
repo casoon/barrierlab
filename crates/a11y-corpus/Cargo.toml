@@ -10,6 +10,9 @@ authors.workspace = true
 # Erst veröffentlichen, wenn das Schema stabil ist (#293).
 publish = false
 
+[lints]
+workspace = true
+
 [dependencies]
 include_dir = "0.7"
 serde = { workspace = true }
