@@ -7,6 +7,8 @@ git history only.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-31
+
 ### Breaking
 
 - **`report-to` (`ValueGrammar::Token`):** Single-token directives (`report-to`) now return `DirectiveValue::Token(None)` when given multiple whitespace-separated tokens (CSP3 §6.5.2).

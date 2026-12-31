@@ -7,6 +7,8 @@ in the git history only.
 
 ## [Unreleased]
 
+## [0.2.14] - 2026-12-31
+
 ### Added
 
 - **API:** `StreamValidator::reset` and `StreamValidator::finish_and_reset` reuse a streaming

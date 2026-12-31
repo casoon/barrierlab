@@ -2,7 +2,7 @@
 name = "a11y-rules"
 description = "WCAG 2.2 accessibility rules generic over the document model: one rule set for build-time, CI and in-page surfaces."
 keywords = ["accessibility", "a11y", "wcag", "rules", "audit"]
-version = "0.32.2"
+version = "0.33.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -11,6 +11,7 @@ rust-version = "1.88"
 authors.workspace = true
 categories.workspace = true
 readme = "README.md"
+exclude = ["/tests"]
 
 [lints]
 workspace = true
@@ -35,3 +36,6 @@ serde = { workspace = true, optional = true }
 accname = { workspace = true }
 # Nur für Tests: die Korpusfälle als HTML statt als Builder-Kette.
 html5-parser = { workspace = true }
+
+[package.metadata.docs.rs]
+all-features = true

@@ -48,7 +48,7 @@ Add `html-conform` to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-html-conform = "0.10"
+html-conform = "0.11"
 ```
 
 ### Basic Check

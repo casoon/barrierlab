@@ -14,7 +14,7 @@ or in `Cargo.toml`:
 
 ```toml
 [dependencies]
-html-conform = "0.10"
+html-conform = "0.11"
 ```
 
 ## Requirements

@@ -5,6 +5,12 @@ Alle nennenswerten Änderungen an `a11y-static` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-31
+
+### Breaking
+
+- **Abhängigkeiten:** baut auf den a11y-Crates 0.33, `style-cascade` 0.6, `stylesheet-parse` 0.3 und `html5-parser` 0.6; die öffentlichen Berichtstypen stammen aus `a11y-report` 0.33.
+
 ### Changed
 
 - **Performance:** `Host::is_rendered` prüft nur noch `display` und `visibility` mit geerbtem Ketten-Cache statt für jeden Knoten und Vorfahren den gesamten `ComputedStyle` zu berechnen; `computed_style` und `accessible_name` werden je Knoten zwischengespeichert.

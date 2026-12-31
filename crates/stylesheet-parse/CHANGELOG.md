@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an `stylesheet-parse` stehen hier. Das Format fol
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-31
+
 ### Breaking
 
 - **CSS Nesting (`Stylesheet::style_rules`):** Deklarationen, die nach einer verschachtelten Regel stehen, werden in `Stylesheet::style_rules` nun als eigene `Scoped`-Einträge in Quellreihenfolge hinter der verschachtelten Regel geliefert (`CSSNestedDeclarations`, CSS Nesting §4.2), statt vor sie gezogen zu werden; Zahl und Reihenfolge der zurückgegebenen Regeln ändern sich entsprechend. Direkte Deklarationen in verschachtelten `@media`-/Gruppenregeln behalten die Selektorliste der Elternregel statt `:is(…)`.

@@ -217,11 +217,14 @@ fn parse_function(function: Node, ns: &[NamespaceBinding]) -> Option<XsltFunctio
 
 fn parse_type(node: Node, ns: &[NamespaceBinding], source: &str) -> SequenceType {
     let trimmed = source.trim();
-    let (item, occurrence) = match trimmed.chars().last() {
-        Some('?') => (&trimmed[..trimmed.len() - 1], Occurrence::ZeroOrOne),
-        Some('*') => (&trimmed[..trimmed.len() - 1], Occurrence::ZeroOrMore),
-        Some('+') => (&trimmed[..trimmed.len() - 1], Occurrence::OneOrMore),
-        _ => (trimmed, Occurrence::One),
+    let (item, occurrence) = if let Some(rest) = trimmed.strip_suffix('?') {
+        (rest, Occurrence::ZeroOrOne)
+    } else if let Some(rest) = trimmed.strip_suffix('*') {
+        (rest, Occurrence::ZeroOrMore)
+    } else if let Some(rest) = trimmed.strip_suffix('+') {
+        (rest, Occurrence::OneOrMore)
+    } else {
+        (trimmed, Occurrence::One)
     };
     let item = item.trim();
     let item = match item {

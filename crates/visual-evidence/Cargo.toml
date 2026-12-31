@@ -1,6 +1,6 @@
 [package]
 name = "visual-evidence"
-version = "0.1.1"
+version = "0.1.2"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -25,3 +25,6 @@ pixel-diff = { workspace = true, features = ["serde"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { version = "0.10", default-features = false, optional = true }
+
+[package.metadata.docs.rs]
+all-features = true

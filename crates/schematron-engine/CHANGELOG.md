@@ -7,6 +7,8 @@ version bump.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-31
+
 ### Breaking
 
 - **API:** `Schema` carries a crate-private compiled expression pool (`compiled_exprs`), so it can

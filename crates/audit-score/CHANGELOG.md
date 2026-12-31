@@ -5,6 +5,12 @@ Alle nennenswerten Änderungen an `audit-score` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-31
+
+### Breaking
+
+- **Abhängigkeiten:** nimmt Berichte aus `a11y-report` 0.33 entgegen.
+
 ## [0.2.0] - 2026-12-25
 
 ### Breaking

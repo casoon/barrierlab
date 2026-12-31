@@ -15,6 +15,38 @@ focus state; this crate answers what follows from it:
 | `linearize`, `ReadingItem` | in which order a screen reader would encounter it |
 | `reading_landmarks`, `Landmark` | which landmark a reading item stands in |
 
+## Example
+
+```rust
+use a11y_perception::{AXNode, AXTree, AnnouncedRole, announce, linearize};
+
+let node = |id: &str, role: &str, name: Option<&str>, children: &[&str]| AXNode {
+    node_id: id.into(),
+    ignored: false,
+    ignored_reasons: Vec::new(),
+    role: Some(role.into()),
+    name: name.map(Into::into),
+    name_source: None,
+    description: None,
+    value: None,
+    properties: Vec::new(),
+    child_ids: children.iter().map(|s| (*s).into()).collect(),
+    parent_id: None,
+    backend_dom_node_id: None,
+};
+
+let tree = AXTree::from_nodes(vec![
+    node("1", "RootWebArea", Some("Demo"), &["2", "3"]),
+    node("2", "heading", Some("Welcome"), &[]),
+    node("3", "button", Some("Continue"), &[]),
+]);
+
+let items = linearize(&tree);
+assert_eq!(items.len(), 3);
+assert_eq!(announce(&items[1]).role, AnnouncedRole::Heading { level: None });
+assert_eq!(announce(&items[2]).name.as_deref(), Some("Continue"));
+```
+
 ## Limits
 
 The projection approximates over browser data. It does not prove what a screen

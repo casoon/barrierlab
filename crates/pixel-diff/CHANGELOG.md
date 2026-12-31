@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an `pixel-diff` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-31
+
 ### Changed
 
 - **Performance:** `ssim` und `ssim_ignoring` berechnen die 8×8-Luminanzfenster direkt aus den RGBA-Zeilen ohne zwei ganzbildgroße `Vec<f64>`-Puffer (spart bei 4K rund 132,7 MB Heap); `diff` überspringt identische Bilder und Zeilen per Byte-Vergleich, und das Clustering nutzt ein flaches Raster ohne verschachtelte Zeilen-`Vec`s.

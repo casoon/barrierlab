@@ -6,6 +6,8 @@ Git-Historie.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-31
+
 ### Changed
 
 - **Performance:** Block- und Komma-Zerlegung arbeiten ohne Token-Kopien auf `&[PositionedToken]`-Slices mit vorab verknüpften relativen Klammer-Offsets.

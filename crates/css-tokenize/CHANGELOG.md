@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an `css-tokenize` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-31
+
 ### Changed
 
 - **Performance:** Der Tokenizer arbeitet direkt auf einem geborgten UTF-8-Byte-/Zeichen-Cursor ohne vorherige `Vec<char>`-Kopie der gesamten Eingabe, parst Zahlen ohne Zwischen-`String` und akkumuliert Hex-Escapes in `u32`. Die anfängliche Vorab-Allokation in `tokenize` ist auf 65.536 Token begrenzt, damit sehr große Kommentare oder Strings nicht Dutzende Megabyte vorab reservieren.

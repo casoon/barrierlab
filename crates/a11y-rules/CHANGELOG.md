@@ -10,12 +10,19 @@ abweichen, steht je Schritt in
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-31
+
+### Breaking
+
+- **Abhängigkeiten:** baut auf `style-cascade` 0.6 und `stylesheet-parse` 0.3, deren Typen in der öffentlichen API stehen.
+
 ### Changed
 
 - **Performance:** `aria-owns`- und `popovertarget`-Auflösung über einen $O(1)$-ID-Index statt linearer DOM-Suchen, gemeinsamer `x`-sortierter Zielgrößen-Durchlauf für `targets/size` und `targets/size-enhanced` mit $O(1)$-Gegenstück-Index sowie eine Obergrenze von 100.000 Rasterzellen in `tables::unassigned` gegen Speicherexplosion bei extremen `colspan`/`rowspan`-Kombinationen.
 
 ### Fixed
 
+- **Medienfragmente:** `media/audio-autoplay` weist nicht-endliche, negative oder umgekehrte Zeitangaben in `#t=…`-Fragmenten (`inf`, `nan`, negativ, `end < start`) ab, statt sie fälschlich als ≤ 3 s durchgehen zu lassen.
 - **Tabellen, Viewport & Inline-Stile:** `tables/headers-attr-invalid` weist `headers`-Attribute an verwaisten Zellen außerhalb einer `<table>` ab, `tables/presentational-with-headers` berücksichtigt Konfliktauflösung präsentationaler Rollen, `<meta name="viewport">` wird unabhängig von Groß-/Kleinschreibung und Außenleerraum erkannt (mit endlichen Skalierungswerten), und Inline-`style`-Prüfungen erkennen `! important` mit Leerraum.
 
 ## [0.32.2] - 2026-12-29

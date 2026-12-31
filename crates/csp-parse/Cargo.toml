@@ -1,6 +1,6 @@
 [package]
 name = "csp-parse"
-version = "0.1.2"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Content Security Policy (CSP Level 3) parser: reads a Content-Security-Policy header into directives, sources, nonces and hashes, and Subresource Integrity (SRI) hashes"

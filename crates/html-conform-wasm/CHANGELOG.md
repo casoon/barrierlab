@@ -5,6 +5,12 @@ All notable changes to this crate are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-31
+
+### Breaking
+
+- **Dependencies:** `report()` returns `a11y-report` 0.33; built on `html-conform` 0.11.0.
+
 ## [0.5.2] - 2026-12-29
 
 ### Changed

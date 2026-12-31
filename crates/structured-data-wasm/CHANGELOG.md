@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an `structured-data-wasm` stehen hier. Das Format
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-31
+
 ### Added
 
 - **api:** `PageAssessment` meldet über `reference_budget_exhausted`, ob das seitenweite Kopierbudget für `@id`-Verweise ausgeschöpft wurde.

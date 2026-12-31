@@ -5,6 +5,12 @@ Alle nennenswerten Änderungen an `visual-audit` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-31
+
+### Breaking
+
+- **Abhängigkeiten:** die öffentlichen Berichts- und DOM-Typen stammen aus `a11y-report` 0.33 und `a11y-dom` 0.33 (mit `a11y-rules` 0.33 und `pixel-diff` 0.1.2).
+
 ### Changed
 
 - **Performance:** `compare_baseline` lässt die SSIM-Berechnung weg, wenn `min_ssim` nicht gesetzt ist; `run_in` baut den Box-Baum einmal je Lauf mit $O(1)$-Vorfahrenprüfung über DFS-Intervalle.

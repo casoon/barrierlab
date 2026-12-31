@@ -1,6 +1,6 @@
 [package]
 name = "xpath-eval"
-version = "0.4.1"
+version = "0.4.2"
 edition = "2024"
 rust-version = "1.88"
 description = "XPath 1.0 parser and evaluator with an XPath 2.0 subset, for any XML tree, without dependencies; runs EN 16931, Peppol and XRechnung rules"

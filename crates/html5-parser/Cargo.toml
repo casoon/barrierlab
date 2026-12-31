@@ -1,6 +1,6 @@
 [package]
 name = "html5-parser"
-version = "0.5.3"
+version = "0.6.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Dependency-free WHATWG HTML5 tokenizer and tree builder in safe Rust, with per-node source positions and typed parse errors for linters and validators."

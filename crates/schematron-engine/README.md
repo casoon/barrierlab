@@ -129,7 +129,7 @@ the test-only fixture adapter doesn't model.
 
 ```toml
 [dependencies]
-schematron-engine = "0.5"
+schematron-engine = "0.6"
 xpath-eval = "0.4" # implement Document/Node over your own document tree
 ```
 
