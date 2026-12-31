@@ -17,3 +17,6 @@ workspace = true
 
 [dependencies]
 html5-parser = { workspace = true, optional = true }
+
+[package.metadata.docs.rs]
+all-features = true

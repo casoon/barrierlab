@@ -315,6 +315,21 @@ fn iframe_multibyte_style_does_not_panic() {
     );
 }
 
+#[test]
+fn autoplay_media_fragment_rejects_non_finite_negative_and_inverted_times() {
+    let src = r#"
+        <audio id="inf" autoplay src="a.mp3#t=inf,0"></audio>
+        <audio id="nan" autoplay src="a.mp3#t=0,nan"></audio>
+        <audio id="neg" autoplay src="a.mp3#t=-5,1"></audio>
+        <audio id="inv" autoplay src="a.mp3#t=10,2"></audio>
+        <audio id="short" autoplay src="a.mp3#t=1,3"></audio>
+    "#;
+    assert_eq!(
+        findings_at(src, &check(src), "media/audio-autoplay"),
+        ["inf", "inv", "nan", "neg"]
+    );
+}
+
 // --- manual/media-alternatives ----------------------------------------------
 
 #[test]

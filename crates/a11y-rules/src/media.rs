@@ -226,9 +226,14 @@ pub(crate) fn object_alt<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Fin
 /// Eine Zeitangabe eines Medienfragments (Media Fragments URI 1.0, 4.2.1,
 /// NPT): Sekunden, `mm:ss` oder `hh:mm:ss`, mit Nachkommastellen.
 fn npt_seconds(v: &str) -> Option<f64> {
-    v.split(':').try_fold(0.0, |acc, part| {
-        Some(acc * 60.0 + part.parse::<f64>().ok()?)
-    })
+    let total = v.split(':').try_fold(0.0, |acc, part| {
+        let val = part.parse::<f64>().ok()?;
+        if !val.is_finite() || val < 0.0 {
+            return None;
+        }
+        Some(acc * 60.0 + val)
+    })?;
+    total.is_finite().then_some(total)
 }
 
 /// Die Länge, die ein Medienfragment `#t=start,end` abspielt; `None` ohne
@@ -243,7 +248,12 @@ fn fragment_length(src: &str) -> Option<f64> {
     } else {
         npt_seconds(start)?
     };
-    Some(npt_seconds(end)? - start)
+    let end = npt_seconds(end)?;
+    if !start.is_finite() || start < 0.0 || !end.is_finite() || end < start {
+        return None;
+    }
+    let len = end - start;
+    len.is_finite().then_some(len)
 }
 
 /// Ob jede Quelle des Mediums ein Fragment von höchstens drei Sekunden

@@ -27,3 +27,6 @@ accname = { workspace = true }
 html5-parser = { workspace = true }
 style-cascade = { workspace = true }
 stylesheet-parse = { workspace = true }
+
+[package.metadata.docs.rs]
+all-features = true

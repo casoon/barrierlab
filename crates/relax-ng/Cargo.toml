@@ -26,3 +26,6 @@ unicode-ident = "1"
 [[bench]]
 name = "validate"
 harness = false
+
+[package.metadata.docs.rs]
+all-features = true
