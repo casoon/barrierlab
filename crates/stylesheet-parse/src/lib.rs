@@ -158,6 +158,30 @@ impl StyleRule {
             implicit_parent: false,
         }
     }
+
+    /// Effektive Trennstellen in `declarations` vor jeder verschachtelten Regel
+    /// (monoton, auf `0..=declarations.len()` begrenzt). Passen `nested_at`
+    /// und `nested` nicht in der Länge (z. B. nach [`StyleRule::new`] oder
+    /// Änderungen an den öffentlichen Feldern), stehen alle Deklarationen vor
+    /// den verschachtelten Regeln.
+    fn effective_nested_at(&self) -> Vec<usize> {
+        if self.nested.is_empty() {
+            return Vec::new();
+        }
+        let len = self.declarations.len();
+        if self.nested_at.len() != self.nested.len() {
+            return vec![len; self.nested.len()];
+        }
+        let mut prev = 0;
+        self.nested_at
+            .iter()
+            .map(|&at| {
+                let clamped = at.min(len).max(prev);
+                prev = clamped;
+                clamped
+            })
+            .collect()
+    }
 }
 
 impl PartialEq for StyleRule {
@@ -165,6 +189,8 @@ impl PartialEq for StyleRule {
         self.selectors == other.selectors
             && self.declarations == other.declarations
             && self.nested == other.nested
+            && self.implicit_parent == other.implicit_parent
+            && self.effective_nested_at() == other.effective_nested_at()
     }
 }
 
@@ -731,7 +757,8 @@ impl<'a> Collect<'a> {
                         });
                         self.walk(&style.nested, Some(&selectors), ctx);
                     } else {
-                        let first_end = style.nested_at[0];
+                        let len = style.declarations.len();
+                        let first_end = style.nested_at[0].min(len);
                         self.styles.push(Scoped {
                             selectors: selectors.clone(),
                             declarations: &style.declarations[..first_end],
@@ -739,14 +766,13 @@ impl<'a> Collect<'a> {
                             position: style.position,
                             source: style.source.as_deref(),
                         });
+                        let mut start = first_end;
                         for (idx, child) in style.nested.iter().enumerate() {
                             self.walk(std::slice::from_ref(child), Some(&selectors), ctx);
-                            let start = style.nested_at[idx];
                             let end = style
                                 .nested_at
                                 .get(idx + 1)
-                                .copied()
-                                .unwrap_or(style.declarations.len());
+                                .map_or(len, |&at| at.min(len).max(start));
                             if start < end {
                                 let slice = &style.declarations[start..end];
                                 self.styles.push(Scoped {
@@ -757,6 +783,7 @@ impl<'a> Collect<'a> {
                                     source: style.source.as_deref(),
                                 });
                             }
+                            start = end;
                         }
                     }
                 }

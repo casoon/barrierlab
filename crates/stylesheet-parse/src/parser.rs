@@ -342,16 +342,17 @@ impl<'t> Parser<'t> {
             .filter(|&i| !is_ws(&comps[i], self.toks))
             .collect();
         let mut important = false;
-        if let [.., bang, imp] = non_ws.as_slice() {
-            if comps[*bang].len() == 1
-                && comps[*imp].len() == 1
-                && matches!(self.toks[comps[*bang].start], Token::Delim('!'))
-                && matches!(&self.toks[comps[*imp].start],
-                    Token::Ident(s) if s.eq_ignore_ascii_case("important"))
-            {
-                important = true;
-                comps.truncate(*bang);
-            }
+        if let [.., bang, imp] = non_ws.as_slice()
+            && comps[*bang].len() == 1
+            && comps[*imp].len() == 1
+            && matches!(self.toks[comps[*bang].start], Token::Delim('!'))
+            && matches!(
+                &self.toks[comps[*imp].start],
+                Token::Ident(s) if s.eq_ignore_ascii_case("important")
+            )
+        {
+            important = true;
+            comps.truncate(*bang);
         }
         while comps.last().is_some_and(|r| is_ws(r, self.toks)) {
             comps.pop();

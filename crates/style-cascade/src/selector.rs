@@ -225,6 +225,12 @@ struct Leser {
     tiefe: u32,
 }
 
+/// CSS-Leerraum nach CSS Syntax Level 3 §4.2: Leerzeichen, Tab, Zeilenumbruch
+/// (`\n`, `\r`, `\x0C`), kein Unicode-NBSP (`\u{00A0}`).
+fn is_css_whitespace(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0C')
+}
+
 impl Leser {
     /// `None` jenseits von [`MAX_SCHACHTELUNG`].
     fn neu(text: &str, tiefe: u32) -> Option<Self> {
@@ -241,10 +247,21 @@ impl Leser {
 
     fn leer(&mut self) -> bool {
         let start = self.i;
-        while self.sieh().is_some_and(char::is_whitespace) {
+        while self.sieh().is_some_and(is_css_whitespace) {
             self.i += 1;
         }
         self.i > start
+    }
+
+    /// Ein einzelner CSS-Leerraum beendet eine Hex-Escape-Folge (CSS Syntax 3 §4.3.7).
+    fn schlucke_escape_leerraum(&mut self) {
+        if self.sieh().is_some_and(is_css_whitespace) {
+            if self.sieh() == Some('\r') && self.z.get(self.i + 1) == Some(&'\n') {
+                self.i += 2;
+            } else {
+                self.i += 1;
+            }
+        }
     }
 
     /// Ein Bezeichner, mit CSS-Escapes (`\\[`, `\\31 0`; CSS Syntax §4.3.7).
@@ -264,10 +281,7 @@ impl Leser {
                         }
                         let hex: String = self.z[start..self.i].iter().collect();
                         let cp = u32::from_str_radix(&hex, 16).ok()?;
-                        // Ein Leerzeichen beendet die Escape-Folge.
-                        if self.sieh().is_some_and(char::is_whitespace) {
-                            self.i += 1;
-                        }
+                        self.schlucke_escape_leerraum();
                         out.push(
                             char::from_u32(cp)
                                 .filter(|&c| c != '\0')
@@ -459,15 +473,7 @@ impl Leser {
                             for &d in &self.z[start..self.i] {
                                 cp = cp * 16 + d.to_digit(16)?;
                             }
-                            if self.sieh().is_some_and(char::is_whitespace) {
-                                if self.sieh() == Some('\r')
-                                    && self.z.get(self.i + 1) == Some(&'\n')
-                                {
-                                    self.i += 2;
-                                } else {
-                                    self.i += 1;
-                                }
-                            }
+                            self.schlucke_escape_leerraum();
                             w.push(
                                 char::from_u32(cp)
                                     .filter(|&c| c != '\0')
@@ -845,15 +851,25 @@ fn einfach<'a, N: Node<'a>>(n: N, e: &Einfach, m: Mode) -> Match {
         Einfach::Hat(l) => hat(n, l, m),
         Einfach::Eines(l) | Einfach::Wo(l) => komplex_liste(n, l, m),
         Einfach::Wurzel => ja(element_parent(n).is_none()),
-        Einfach::ErstesKind => ja(element_parent(n)
-            .and_then(|p| elementkinder(p).next())
-            .is_some_and(|first| first.id() == n.id())),
-        Einfach::LetztesKind => ja(element_parent(n)
-            .and_then(|p| elementkinder(p).last())
-            .is_some_and(|l| l.id() == n.id())),
-        Einfach::EinzigesKind => {
-            ja(element_parent(n).is_some_and(|p| elementkinder(p).take(2).count() == 1))
-        }
+        // Selectors Level 4 §13.3: elternlose Elemente (wie `<html>`) gelten
+        // als einziges Element einer einelementigen Geschwisterliste (1 von 1).
+        Einfach::ErstesKind => ja(match n.parent() {
+            Some(p) => elementkinder(p)
+                .next()
+                .is_some_and(|first| first.id() == n.id()),
+            None => true,
+        }),
+        Einfach::LetztesKind => ja(match n.parent() {
+            Some(p) => elementkinder(p).last().is_some_and(|l| l.id() == n.id()),
+            None => true,
+        }),
+        Einfach::EinzigesKind => ja(match n.parent() {
+            Some(p) => {
+                let mut kids = elementkinder(p);
+                kids.next().is_some_and(|first| first.id() == n.id()) && kids.next().is_none()
+            }
+            None => true,
+        }),
         Einfach::OnlyOfType => nth_abgleich(n, 0, 1, false, true, None, m)
             .und(nth_abgleich(n, 0, 1, true, true, None, m)),
         Einfach::Leer => ja(n.children().all(|k| {
@@ -886,10 +902,10 @@ fn nth_abgleich<'a, N: Node<'a>>(
     von: Option<&[Komplex]>,
     m: Mode,
 ) -> Match {
-    let Some(p) = element_parent(n) else {
-        return Match::No;
+    let mut geschwister: Vec<N> = match n.parent() {
+        Some(p) => elementkinder(p).collect(),
+        None => vec![n],
     };
-    let mut geschwister: Vec<N> = elementkinder(p).collect();
     if letzter {
         geschwister.reverse();
     }

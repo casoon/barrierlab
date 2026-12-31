@@ -29,13 +29,13 @@ pub enum ValueGrammar {
     SandboxTokens,
     /// No value expected (e.g. `upgrade-insecure-requests`).
     Boolean,
-    /// A single raw token (e.g. `report-to`, `require-trusted-types-for`).
+    /// A single raw token (e.g. `report-to`).
     Token,
     /// Whitespace-separated raw tokens with no further structure parsed
     /// by this crate (e.g. `report-uri`'s URI references, `plugin-types`'
-    /// MIME-type patterns -- both grammars this crate deliberately does
-    /// not implement, matching the narrow, generic scope from
-    /// `CLAUDE.md`).
+    /// MIME-type patterns, `require-trusted-types-for`'s sink-group list --
+    /// grammars this crate deliberately does not parse further, matching
+    /// the narrow, generic scope from `CLAUDE.md`).
     TokenList,
     /// `trusted-types`' policy-name list (plus the `'allow-duplicates'`/
     /// `'none'` sentinel tokens), kept as raw tokens for the same reason
@@ -177,10 +177,10 @@ const REGISTRY: &[(&str, ValueGrammar, DirectiveStatus)] = &[
         ValueGrammar::Boolean,
         DirectiveStatus::Deprecated,
     ),
-    // Trusted Types directives.
+    // Trusted Types directives (Trusted Types §4.2.1: `1#required-trusted-types-sink-group`).
     (
         "require-trusted-types-for",
-        ValueGrammar::Token,
+        ValueGrammar::TokenList,
         DirectiveStatus::Current,
     ),
     (
@@ -402,7 +402,11 @@ mod tests {
     fn trusted_types_directives() {
         assert_eq!(
             directive_value("require-trusted-types-for 'script'"),
-            DirectiveValue::Token(Some("'script'".to_string()))
+            DirectiveValue::TokenList(vec!["'script'".to_string()])
+        );
+        assert_eq!(
+            directive_value("require-trusted-types-for 'script' 'script'"),
+            DirectiveValue::TokenList(vec!["'script'".to_string(), "'script'".to_string()])
         );
         assert_eq!(
             directive_value("trusted-types my-policy 'allow-duplicates'"),
@@ -458,10 +462,6 @@ mod tests {
         assert_eq!(directive_value("report-to"), DirectiveValue::Token(None));
         assert_eq!(
             directive_value("report-to ep1 ep2"),
-            DirectiveValue::Token(None)
-        );
-        assert_eq!(
-            directive_value("require-trusted-types-for 'script' 'extra'"),
             DirectiveValue::Token(None)
         );
     }

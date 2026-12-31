@@ -347,19 +347,18 @@ fn media_in_parens(parser: &mut Parser) -> Result<MediaInParens, ParseError> {
     match parser.peek() {
         Some(Token::OpenParen) => {
             let inner = parser.consume_block()?;
-            if inner.is_empty() {
-                return Err(ParseError::EmptyMediaQuery);
-            }
-            let depth = parser.depth + 1;
-            if depth <= MAX_CONDITION_DEPTH {
-                if let Ok(condition) = parse_fully(inner, depth, media_condition) {
+            if !inner.is_empty() {
+                let depth = parser.depth + 1;
+                if depth <= MAX_CONDITION_DEPTH
+                    && let Ok(condition) = parse_fully(inner, depth, media_condition)
+                {
                     return Ok(MediaInParens::Condition(Box::new(condition)));
                 }
+                if let Ok(feature) = parse_fully(inner, depth, media_feature) {
+                    return Ok(MediaInParens::Feature(feature));
+                }
+                any_value(inner)?;
             }
-            if let Ok(feature) = parse_fully(inner, depth, media_feature) {
-                return Ok(MediaInParens::Feature(feature));
-            }
-            any_value(inner)?;
             Ok(MediaInParens::GeneralEnclosed(GeneralEnclosed {
                 tokens: inner.iter().map(|(token, _, _)| token.clone()).collect(),
             }))
@@ -1409,16 +1408,35 @@ mod tests {
     }
 
     #[test]
-    fn empty_parens_are_rejected_while_empty_function_is_general_enclosed() {
-        assert_eq!(parse_media_query("()"), Err(ParseError::EmptyMediaQuery));
-        assert_eq!(parse_media_query("(   )"), Err(ParseError::EmptyMediaQuery));
+    fn empty_parens_and_empty_function_are_general_enclosed() {
+        // Media Queries Level 4 §3: `<general-enclosed> = [ <function-token> <any-value>? ) ] | ( <any-value>? )`
+        let empty = InParens::GeneralEnclosed(GeneralEnclosed { tokens: Vec::new() });
+        assert_eq!(
+            parse_media_query("()"),
+            Ok(MediaQuery::Condition(And(vec![empty.clone()])))
+        );
+        assert_eq!(
+            parse_media_query("(   )"),
+            Ok(MediaQuery::Condition(And(vec![empty.clone()])))
+        );
         assert_eq!(
             parse_media_query("screen and ()"),
-            Err(ParseError::EmptyMediaQuery)
+            Ok(MediaQuery::TypeQuery {
+                modifier: None,
+                media_type: MediaType("screen".into()),
+                condition: Some(MediaConditionWithoutOr::And(vec![empty.clone()])),
+            })
         );
         assert_eq!(
             parse_media_query("not ()"),
-            Err(ParseError::EmptyMediaQuery)
+            Ok(MediaQuery::Condition(Not(empty.clone())))
+        );
+        assert_eq!(
+            parse_media_query("(min-width: 1px) or ()"),
+            Ok(MediaQuery::Condition(Or(vec![
+                feature_plain("min-width", dim(1.0, "px")),
+                empty,
+            ])))
         );
         assert_eq!(
             parse_media_query("foo()"),

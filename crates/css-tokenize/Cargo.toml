@@ -8,7 +8,7 @@ authors.workspace = true
 repository.workspace = true
 homepage.workspace = true
 description = "Dependency-free CSS Syntax Level 3 tokenizer in safe Rust with byte-offset token spans for parsers, linters and CSS tooling."
-keywords = ["css", "tokenizer", "lexer", "syntax"]
+keywords = ["css", "tokenizer", "lexer", "syntax", "css-parser"]
 categories = ["parser-implementations", "web-programming"]
 readme = "README.md"
 

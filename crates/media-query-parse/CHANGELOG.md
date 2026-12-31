@@ -14,7 +14,7 @@ Git-Historie.
 
 - **Parser:** Tief geschachtelte Bedingungen wie `((((…` lassen den Stapel nicht mehr überlaufen. Ab
   der 33. Ebene bleibt ein Block `<general-enclosed>`.
-- **Parser:** Leere Klammern `()` werden als `EmptyMediaQuery` abgelehnt, und beidseitige Intervalle mit Bezeichner am Anfang wie `(foo < width < 400px)` werden nicht mehr still als `<general-enclosed>` akzeptiert.
+- **Parser:** Beidseitige Intervalle mit Bezeichner am Anfang wie `(foo < width < 400px)` werden nicht mehr still als `<general-enclosed>` akzeptiert. Leere Klammern `()` bleiben nach Media Queries Level 4 §3 ein `<general-enclosed>`.
 
 ## [0.4.0] - 2026-12-29
 

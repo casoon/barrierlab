@@ -190,6 +190,65 @@ pub struct RuleSet {
     pseudo_bild: bool,
 }
 
+/// Bis zu dieser Zahl von Eigenschaften pro Knoten reicht ein kompakter `Vec`;
+/// darüber (z. B. `:root` mit hunderten Custom Properties) wechselt der Cache
+/// in eine `HashMap` mit O(1)-Suche.
+const SMALL_PROP_CACHE_CAP: usize = 16;
+
+enum NodeProps {
+    Small(Vec<(Rc<str>, Specified)>),
+    Map(HashMap<Rc<str>, Specified>),
+}
+
+impl Default for NodeProps {
+    fn default() -> Self {
+        Self::Small(Vec::new())
+    }
+}
+
+impl NodeProps {
+    fn get(&self, prop: &str) -> Option<&Specified> {
+        match self {
+            Self::Small(list) => list.iter().find(|(k, _)| &**k == prop).map(|(_, s)| s),
+            Self::Map(map) => map.get(prop),
+        }
+    }
+
+    fn contains(&self, prop: &str) -> bool {
+        match self {
+            Self::Small(list) => list.iter().any(|(k, _)| &**k == prop),
+            Self::Map(map) => map.contains_key(prop),
+        }
+    }
+
+    fn insert_if_absent(&mut self, prop: &Rc<str>, value: Specified) {
+        match self {
+            Self::Small(list) => {
+                if list.iter().any(|(k, _)| k == prop) {
+                    return;
+                }
+                if list.len() < SMALL_PROP_CACHE_CAP {
+                    list.push((Rc::clone(prop), value));
+                } else {
+                    let mut map = HashMap::with_capacity(list.len() * 2);
+                    for (k, v) in list.drain(..) {
+                        map.insert(k, v);
+                    }
+                    map.insert(Rc::clone(prop), value);
+                    *self = Self::Map(map);
+                }
+            }
+            Self::Map(map) => {
+                if !map.contains_key(&**prop) {
+                    map.insert(Rc::clone(prop), value);
+                }
+            }
+        }
+    }
+}
+
+type PropCache = HashMap<NodeId, NodeProps>;
+
 /// Die Kaskade über die Stylesheets einer Seite. Die Zwischenspeicher sind
 /// nach Knotenkennung geordnet und gelten für das Dokument, das zuletzt
 /// gefragt wurde: Kommt ein Knoten eines anderen
@@ -197,8 +256,6 @@ pub struct RuleSet {
 /// Dokumentkennung, gehört die Kaskade zu **einem** Dokument; für das nächste
 /// legt `Cascade::with_rules(Arc::clone(cascade.rules()))` eine neue an. Den
 /// Regelsatz ([`RuleSet`]) teilen beliebig viele Kaskaden.
-type PropCache = HashMap<NodeId, Vec<(Box<str>, Specified)>>;
-
 pub struct Cascade {
     rs: Arc<RuleSet>,
     /// Das Dokument, zu dem die Zwischenspeicher gehören.
@@ -874,14 +931,13 @@ impl Cascade {
         // Von oben nach unten: Die Vererbung findet den Elternwert im
         // Zwischenspeicher, statt je DOM-Ebene zu rekursieren.
         let offen = uncached(n, |id| self.has_cached_specified(id, prop));
-        let prop_box: Box<str> = prop.into();
+        let prop_key: Rc<str> = Rc::from(prop);
         for e in offen {
             let s = self.berechne(e, prop);
             let mut map = self.cache.borrow_mut();
-            let list = map.entry(e.id()).or_default();
-            if !list.iter().any(|(k, _)| &**k == prop) {
-                list.push((prop_box.clone(), s));
-            }
+            map.entry(e.id())
+                .or_default()
+                .insert_if_absent(&prop_key, s);
         }
         self.cached_specified(n.id(), prop)
             .unwrap_or(Specified::Unknown)
@@ -889,16 +945,12 @@ impl Cascade {
 
     fn cached_specified(&self, id: NodeId, prop: &str) -> Option<Specified> {
         let map = self.cache.borrow();
-        let list = map.get(&id)?;
-        list.iter()
-            .find(|(k, _)| &**k == prop)
-            .map(|(_, s)| s.clone())
+        map.get(&id)?.get(prop).cloned()
     }
 
     fn has_cached_specified(&self, id: NodeId, prop: &str) -> bool {
         let map = self.cache.borrow();
-        map.get(&id)
-            .is_some_and(|list| list.iter().any(|(k, _)| &**k == prop))
+        map.get(&id).is_some_and(|props| props.contains(prop))
     }
 
     fn vom_eltern<'a, N: Node<'a>>(&self, n: N, prop: &str) -> Specified {

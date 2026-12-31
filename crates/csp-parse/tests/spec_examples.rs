@@ -147,10 +147,11 @@ fn upgrade_insecure_requests_with_scheme_source() {
 /// Trusted Types, sandbox: less common but well-defined directives.
 #[test]
 fn trusted_types_and_sandbox() {
-    let list = parse_policy_list("require-trusted-types-for 'script'; trusted-types my-policy");
+    let list =
+        parse_policy_list("require-trusted-types-for 'script' 'script'; trusted-types my-policy");
     assert_eq!(
         list.policies[0].directives[0].value(),
-        DirectiveValue::Token(Some("'script'".to_string()))
+        DirectiveValue::TokenList(vec!["'script'".to_string(), "'script'".to_string()])
     );
     assert_eq!(
         list.policies[0].directives[1].value(),

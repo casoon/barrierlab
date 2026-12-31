@@ -811,11 +811,16 @@ impl Iterator for Tokenizer {
     }
 }
 
+/// Upper bound on the initial `Vec::with_capacity` pre-allocation in
+/// [`tokenize`], so a multi-megabyte input with very few tokens (such as a
+/// single huge comment or string) does not over-reserve tens of megabytes.
+const MAX_INITIAL_CAPACITY: usize = 65_536;
+
 /// Tokenizes `input` into a `Vec<Token>`, ending with a single
 /// [`Token::Eof`]. Runs directly over the borrowed `&str` without an
 /// intermediate preprocessing allocation.
 pub fn tokenize(input: &str) -> Vec<Token> {
-    let mut out = Vec::with_capacity(input.len() / 4 + 1);
+    let mut out = Vec::with_capacity((input.len() / 4 + 1).min(MAX_INITIAL_CAPACITY));
     out.extend(BorrowedTokenizer::new(input));
     out
 }
@@ -1088,6 +1093,21 @@ mod tests {
         assert_eq!(
             tokens("\u{0000}"),
             vec![Token::Ident("\u{FFFD}".into()), Token::Eof]
+        );
+    }
+
+    #[test]
+    fn tokenize_caps_initial_capacity_on_huge_few_token_input() {
+        let mut input = String::with_capacity(4 * 1024 * 1024 + 16);
+        input.push_str("/*");
+        input.extend(std::iter::repeat_n('a', 4 * 1024 * 1024));
+        input.push_str("*/a");
+        let toks = tokenize(&input);
+        assert_eq!(toks, vec![Token::Ident("a".into()), Token::Eof]);
+        assert!(
+            toks.capacity() <= MAX_INITIAL_CAPACITY,
+            "capacity {} exceeded cap {MAX_INITIAL_CAPACITY}",
+            toks.capacity()
         );
     }
 }

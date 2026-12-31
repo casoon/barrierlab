@@ -15,12 +15,24 @@ pub fn over(a: Color, b: Color) -> Color {
     a.composite_over(b)
 }
 
+/// Höchste Schachtelungstiefe für rekursive Farbfunktionen (`color-mix()`,
+/// `light-dark()`) und `calc()`-Klammern, damit bösartige Eingaben den Stapel
+/// nicht überlaufen lassen.
+const MAX_COLOR_DEPTH: u32 = 32;
+
 /// Liest eine Farbe. `None` für alles, was sich nicht ohne Weiteres in sRGB
 /// ausdrücken lässt (`color-mix()`, `oklch()`, `var()` …) und für
 /// `currentcolor`, das der Aufrufer auflösen muss.
 ///
 /// `dark` wählt den Zweig von `light-dark(hell, dunkel)`.
 pub fn parse_color(text: &str, dark: bool) -> Option<Color> {
+    parse_color_depth(text, dark, 0)
+}
+
+fn parse_color_depth(text: &str, dark: bool, depth: u32) -> Option<Color> {
+    if depth > MAX_COLOR_DEPTH {
+        return None;
+    }
     let v = text.trim().to_ascii_lowercase();
     let v = v.as_str();
     if let Some(inner) = funktion(v, "light-dark") {
@@ -28,7 +40,7 @@ pub fn parse_color(text: &str, dark: bool) -> Option<Color> {
         let [hell, dunkel] = teile.as_slice() else {
             return None;
         };
-        return parse_color(if dark { dunkel } else { hell }, dark);
+        return parse_color_depth(if dark { dunkel } else { hell }, dark, depth + 1);
     }
     if let Some(hex) = v.strip_prefix('#') {
         return hex_farbe(hex);
@@ -58,7 +70,7 @@ pub fn parse_color(text: &str, dark: bool) -> Option<Color> {
         return color_funktion(inner);
     }
     if let Some(inner) = funktion(v, "color-mix") {
-        return color_mix(inner, dark);
+        return color_mix(inner, dark, depth + 1);
     }
     if v == "transparent" {
         return Some(Color {
@@ -160,13 +172,14 @@ fn hex_farbe(hex: &str) -> Option<Color> {
 }
 
 /// Kanäle und Alpha einer `rgb()`/`hsl()`-Liste, alt (Kommas) oder neu
-/// (Leerzeichen und `/`).
-fn komponenten(inner: &str) -> Option<(Vec<&str>, Option<&str>)> {
+/// (Leerzeichen und `/`). Das dritte Feld meldet, ob Komma-Schreibweise
+/// vorlag (dort verbietet CSS Color 4 §4.4 das Schlüsselwort `none`).
+fn komponenten(inner: &str) -> Option<(Vec<&str>, Option<&str>, bool)> {
     if inner.contains(',') {
         let t = teile_oberste_ebene(inner, ',');
         match t.len() {
-            3 => Some((t, None)),
-            4 => Some((t[..3].to_vec(), Some(t[3]))),
+            3 => Some((t, None, true)),
+            4 => Some((t[..3].to_vec(), Some(t[3]), true)),
             _ => None,
         }
     } else {
@@ -175,59 +188,79 @@ fn komponenten(inner: &str) -> Option<(Vec<&str>, Option<&str>)> {
             None => (inner, None),
         };
         let t: Vec<&str> = farbe.split_whitespace().collect();
-        (t.len() == 3).then_some((t, alpha))
+        (t.len() == 3).then_some((t, alpha, false))
     }
+}
+
+/// Liest ein CSS-`<number>`-Token als `f64`. Literale Bezeichner wie `inf`,
+/// `infinity` oder `nan` werden abgelehnt; übergroße endliche Zahlen (z. B.
+/// `1e39`, die `f32` sprengen würden) bleiben erhalten, damit Kanäle nach
+/// CSS Color 4 §4.1 kappen können.
+fn parse_css_f64(s: &str) -> Option<f64> {
+    let s = s.trim();
+    if s.is_empty()
+        || !s
+            .bytes()
+            .all(|b| b.is_ascii_digit() || matches!(b, b'+' | b'-' | b'.' | b'e' | b'E'))
+    {
+        return None;
+    }
+    s.parse::<f64>().ok().filter(|v| v.is_finite())
 }
 
 fn parse_finite_f32(s: &str) -> Option<f32> {
-    s.trim().parse::<f32>().ok().filter(|v| v.is_finite())
+    let v = parse_css_f64(s)? as f32;
+    v.is_finite().then_some(v)
 }
 
-fn alpha(a: Option<&str>) -> Option<u8> {
+fn alpha(a: Option<&str>, allow_none: bool) -> Option<u8> {
     let Some(a) = a else { return Some(255) };
     let a = a.trim();
     if a == "none" {
-        return Some(0);
+        return allow_none.then_some(0);
     }
     let wert = match a.strip_suffix('%') {
-        Some(p) => parse_finite_f32(p)? / 100.0,
-        None => parse_finite_f32(a)?,
+        Some(p) => parse_css_f64(p)?.clamp(0.0, 100.0) / 100.0,
+        None => parse_css_f64(a)?.clamp(0.0, 1.0),
     };
-    Some((wert.clamp(0.0, 1.0) * 255.0).round() as u8)
+    Some((wert * 255.0).round() as u8)
 }
 
 fn rgb(inner: &str) -> Option<Color> {
-    let (k, a) = komponenten(inner)?;
+    let (k, a, legacy) = komponenten(inner)?;
+    let allow_none = !legacy;
     let kanal = |s: &str| -> Option<u8> {
         let s = s.trim();
         if s == "none" {
-            return Some(0);
+            return allow_none.then_some(0);
         }
         let wert = match s.strip_suffix('%') {
-            Some(p) => parse_finite_f32(p)? * 2.55,
-            None => parse_finite_f32(s)?,
+            Some(p) => parse_css_f64(p)?.clamp(0.0, 100.0) * 2.55,
+            None => parse_css_f64(s)?.clamp(0.0, 255.0),
         };
-        Some(wert.clamp(0.0, 255.0).round() as u8)
+        Some(wert.round() as u8)
     };
     Some(Color {
         r: kanal(k[0])?,
         g: kanal(k[1])?,
         b: kanal(k[2])?,
-        a: alpha(a)?,
+        a: alpha(a, allow_none)?,
     })
 }
 
 fn hsl(inner: &str) -> Option<Color> {
-    let (k, a) = komponenten(inner)?;
-    let h = winkel(k[0])?;
-    let proz = |s: &str| {
+    let (k, a, legacy) = komponenten(inner)?;
+    let allow_none = !legacy;
+    let h = winkel(k[0], allow_none)?;
+    let proz = |s: &str| -> Option<f32> {
         let s = s.trim();
         if s == "none" {
-            return Some(0.0);
+            return allow_none.then_some(0.0);
         }
-        parse_finite_f32(s.strip_suffix('%')?).map(|p| p / 100.0)
+        let p = parse_css_f64(s.strip_suffix('%')?)?.clamp(0.0, 100.0) / 100.0;
+        Some(p as f32)
     };
-    let (s, l) = (proz(k[1])?.clamp(0.0, 1.0), proz(k[2])?.clamp(0.0, 1.0));
+    let (s, l) = (proz(k[1])?, proz(k[2])?);
     let h = h.rem_euclid(360.0) / 60.0;
     let c = (1.0 - (2.0 * l - 1.0).abs()) * s;
     let x = c * (1.0 - (h % 2.0 - 1.0).abs());
@@ -245,7 +278,7 @@ fn hsl(inner: &str) -> Option<Color> {
         r: k8(r),
         g: k8(g),
         b: k8(b),
-        a: alpha(a)?,
+        a: alpha(a, allow_none)?,
     })
 }
 
@@ -256,24 +289,28 @@ fn zahl_oder_prozent(s: &str, prozent_von: f32) -> Option<f32> {
         return Some(0.0);
     }
     match s.strip_suffix('%') {
-        Some(p) => Some(parse_finite_f32(p)? / 100.0 * prozent_von),
+        Some(p) => {
+            let v = parse_finite_f32(p)? / 100.0 * prozent_von;
+            v.is_finite().then_some(v)
+        }
         None => parse_finite_f32(s),
     }
 }
 
-fn winkel(s: &str) -> Option<f32> {
+fn winkel(s: &str, allow_none: bool) -> Option<f32> {
     let s = s.trim();
     if s == "none" {
-        return Some(0.0);
+        return allow_none.then_some(0.0);
     }
     for (suffix, faktor) in [
-        ("deg", 1.0),
-        ("grad", 0.9),
+        ("deg", 1.0_f32),
+        ("grad", 0.9_f32),
         ("rad", 180.0 / std::f32::consts::PI),
-        ("turn", 360.0),
+        ("turn", 360.0_f32),
     ] {
         if let Some(n) = s.strip_suffix(suffix) {
-            return parse_finite_f32(n).map(|n| n * faktor);
+            let deg = parse_finite_f32(n)? * faktor;
+            return deg.is_finite().then_some(deg);
         }
     }
     parse_finite_f32(s)
@@ -339,13 +376,13 @@ fn oklab(inner: &str, polar: bool) -> Option<Color> {
     let l = zahl_oder_prozent(x, 1.0)?;
     let (a_, b_) = if polar {
         let c = zahl_oder_prozent(y, 0.4)?.max(0.0);
-        let h = winkel(z)?.to_radians();
+        let h = winkel(z, true)?.to_radians();
         (c * h.cos(), c * h.sin())
     } else {
         (zahl_oder_prozent(y, 0.4)?, zahl_oder_prozent(z, 0.4)?)
     };
     let (r, g, b) = oklab_zu_linear(l.clamp(0.0, 1.0), a_, b_);
-    Some(aus_linear(r, g, b, alpha(a)?))
+    Some(aus_linear(r, g, b, alpha(a, true)?))
 }
 
 /// CIE-Lab und -LCH (D50) nach sRGB, mit Bradford-Anpassung auf D65.
@@ -359,7 +396,7 @@ fn lab(inner: &str, polar: bool) -> Option<Color> {
     let l = zahl_oder_prozent(x, 100.0)?.clamp(0.0, 100.0);
     let (a_, b_) = if polar {
         let c = zahl_oder_prozent(y, 150.0)?.max(0.0);
-        let h = winkel(z)?.to_radians();
+        let h = winkel(z, true)?.to_radians();
         (c * h.cos(), c * h.sin())
     } else {
         (zahl_oder_prozent(y, 125.0)?, zahl_oder_prozent(z, 125.0)?)
@@ -388,7 +425,7 @@ fn lab(inner: &str, polar: bool) -> Option<Color> {
     let r = 3.240_97 * xd65 - 1.537_383_2 * yd65 - 0.498_610_76 * zd65;
     let g = -0.969_243_6 * xd65 + 1.875_967_5 * yd65 + 0.041_555_06 * zd65;
     let b = 0.055_630_08 * xd65 - 0.203_976_96 * yd65 + 1.056_971_5 * zd65;
-    Some(aus_linear(r, g, b, alpha(a)?))
+    Some(aus_linear(r, g, b, alpha(a, true)?))
 }
 
 fn hwb(inner: &str) -> Option<Color> {
@@ -406,13 +443,13 @@ fn hwb(inner: &str) -> Option<Color> {
     } else {
         (w, b)
     };
-    let reiner = hsl(&format!("{} 100% 50%", winkel(h)?))?;
+    let reiner = hsl(&format!("{} 100% 50%", winkel(h, true)?))?;
     let k = |v: u8| ((f32::from(v) / 255.0 * (1.0 - w - b) + w) * 255.0).round() as u8;
     Some(Color {
         r: k(reiner.r),
         g: k(reiner.g),
         b: k(reiner.b),
-        a: alpha(a)?,
+        a: alpha(a, true)?,
     })
 }
 
@@ -439,10 +476,10 @@ fn color_funktion(inner: &str) -> Option<Color> {
                 r: k(r),
                 g: k(g),
                 b: k(b),
-                a: alpha(a)?,
+                a: alpha(a, true)?,
             })
         }
-        "srgb-linear" => Some(aus_linear(r, g, b, alpha(a)?)),
+        "srgb-linear" => Some(aus_linear(r, g, b, alpha(a, true)?)),
         _ => None,
     }
 }
@@ -452,7 +489,7 @@ fn color_funktion(inner: &str) -> Option<Color> {
 fn prozent(s: &str) -> Option<f32> {
     let s = s.trim();
     if let Some(z) = s.strip_suffix('%') {
-        return z.parse::<f32>().ok().map(|z| z / 100.0);
+        return parse_finite_f32(z).map(|z| z / 100.0);
     }
     let innen = s
         .get(..5)
@@ -462,6 +499,7 @@ fn prozent(s: &str) -> Option<f32> {
     let mut rechner = Rechner {
         z: innen.as_bytes(),
         i: 0,
+        depth: 0,
     };
     let (wert, ist_prozent) = rechner.summe()?;
     rechner.leer();
@@ -473,6 +511,7 @@ fn prozent(s: &str) -> Option<f32> {
 struct Rechner<'a> {
     z: &'a [u8],
     i: usize,
+    depth: u32,
 }
 
 impl Rechner<'_> {
@@ -527,8 +566,13 @@ impl Rechner<'_> {
     fn faktor(&mut self) -> Option<(f32, bool)> {
         self.leer();
         if self.z.get(self.i) == Some(&b'(') {
+            if self.depth >= MAX_COLOR_DEPTH {
+                return None;
+            }
+            self.depth += 1;
             self.i += 1;
             let w = self.summe()?;
+            self.depth -= 1;
             self.leer();
             if self.z.get(self.i) != Some(&b')') {
                 return None;
@@ -562,7 +606,7 @@ impl Rechner<'_> {
 }
 
 /// `color-mix(in srgb|oklab, farbe [p%], farbe [p%])`.
-fn color_mix(inner: &str, dark: bool) -> Option<Color> {
+fn color_mix(inner: &str, dark: bool, depth: u32) -> Option<Color> {
     let teile = teile_oberste_ebene(inner, ',');
     let [raum, f1, f2] = teile.as_slice() else {
         return None;
@@ -582,7 +626,7 @@ fn color_mix(inner: &str, dark: bool) -> Option<Color> {
             [p, f] if prozent(p).is_some() => (*f, Some(valid_pct(p)?)),
             _ => return None,
         };
-        Some((parse_color(farbe, dark)?, p))
+        Some((parse_color_depth(farbe, dark, depth)?, p))
     };
     let (c1, p1) = zerlege(f1)?;
     let (c2, p2) = zerlege(f2)?;
@@ -947,5 +991,69 @@ mod tests {
     #[test]
     fn farbtabelle_ist_sortiert() {
         assert!(FARBEN.windows(2).all(|w| w[0].0 < w[1].0));
+    }
+
+    #[test]
+    fn legacy_comma_syntax_rejects_none_while_modern_accepts_it() {
+        for invalid in [
+            "rgb(none, 0, 0)",
+            "rgb(1, 2, 3, none)",
+            "rgba(1, 2, 3, none)",
+            "hsl(none, 100%, 50%)",
+            "hsl(0, none, 50%)",
+            "hsla(0, 100%, 50%, none)",
+        ] {
+            assert_eq!(parse_color(invalid, false), None, "{invalid}");
+        }
+        assert_eq!(parse_color("rgb(none 0 0)", false), c(0, 0, 0, 255));
+        assert_eq!(parse_color("rgb(1 2 3 / none)", false), c(1, 2, 3, 0));
+        assert_eq!(parse_color("hsl(none 100% 50%)", false), c(255, 0, 0, 255));
+    }
+
+    #[test]
+    fn out_of_range_clamping_vs_overflow_and_non_finite_keywords() {
+        assert_eq!(parse_color("rgb(1e39 0 0)", false), c(255, 0, 0, 255));
+        assert_eq!(parse_color("rgb(-1e39 0 0)", false), c(0, 0, 0, 255));
+        assert_eq!(parse_color("rgb(1e39% 0% 0%)", false), c(255, 0, 0, 255));
+        assert_eq!(parse_color("rgb(0 0 0 / 1e39)", false), c(0, 0, 0, 255));
+        assert_eq!(parse_color("hsl(1e38turn 100% 50%)", false), None);
+        for invalid in [
+            "rgb(inf 0 0)",
+            "rgb(-inf 0 0)",
+            "rgb(infinity 0 0)",
+            "rgb(nan 0 0)",
+            "rgb(0 0 0 / nan)",
+        ] {
+            assert_eq!(parse_color(invalid, false), None, "{invalid}");
+        }
+    }
+
+    #[test]
+    fn deeply_nested_color_functions_do_not_overflow_stack() {
+        std::thread::Builder::new()
+            .stack_size(2 * 1024 * 1024)
+            .spawn(|| {
+                let mix = format!(
+                    "{}red{}",
+                    "color-mix(in srgb, ".repeat(8_000),
+                    ", blue)".repeat(8_000)
+                );
+                assert_eq!(parse_color(&mix, false), None);
+                let ld = format!(
+                    "{}red{}",
+                    "light-dark(".repeat(16_000),
+                    ", blue)".repeat(16_000)
+                );
+                assert_eq!(parse_color(&ld, false), None);
+                let calc = format!(
+                    "color-mix(in srgb, white calc({}50%{}), black)",
+                    "(".repeat(8_000),
+                    ")".repeat(8_000)
+                );
+                assert_eq!(parse_color(&calc, false), None);
+            })
+            .expect("spawn test thread")
+            .join()
+            .expect("parse_color must not overflow the stack");
     }
 }
