@@ -25,32 +25,12 @@ fn split_ws_set(value: &str) -> impl Iterator<Item = &str> {
     value.split(is_whitespace).filter(|token| !token.is_empty())
 }
 
-/// WHATWG HTML §4.13.3 `PCENChar` production for PotentialCustomElementName.
-fn is_pcen_char(c: char) -> bool {
-    matches!(
-        c,
-        '-'
-            | '.'
-            | '0'..='9'
-            | '_'
-            | 'a'..='z'
-            | '\u{B7}'
-            | '\u{C0}'..='\u{D6}'
-            | '\u{D8}'..='\u{F6}'
-            | '\u{F8}'..='\u{37D}'
-            | '\u{37F}'..='\u{1FFF}'
-            | '\u{200C}'..='\u{200D}'
-            | '\u{203F}'..='\u{2040}'
-            | '\u{2070}'..='\u{218F}'
-            | '\u{2C00}'..='\u{2FEF}'
-            | '\u{3001}'..='\u{D7FF}'
-            | '\u{F900}'..='\u{FDCF}'
-            | '\u{FDF0}'..='\u{FFFD}'
-            | '\u{10000}'..='\u{EFFFF}'
-    )
-}
-
-/// `w:custom-element-name` (`CustomElementName.java`).
+/// `w:custom-element-name` (`CustomElementName.java`, WHATWG HTML §4.13.3).
+///
+/// Current WHATWG HTML §4.13.3 defines a valid custom element name as a valid
+/// element local name (no NUL, ASCII whitespace, `/`, or `>`) that starts with
+/// an ASCII lowercase letter, contains `-`, contains no ASCII uppercase
+/// letters, and is not one of the eight prohibited names.
 pub(crate) fn check_custom_element_name(value: &str) -> Result<(), String> {
     const PROHIBITED_NAMES: &[&str] = &[
         "annotation-xml",
@@ -63,12 +43,6 @@ pub(crate) fn check_custom_element_name(value: &str) -> Result<(), String> {
         "missing-glyph",
     ];
 
-    if !value.as_bytes().contains(&b'-') {
-        return Err(format!(
-            "custom element name must contain a hyphen: {value:?}"
-        ));
-    }
-
     let mut chars = value.chars();
     match chars.next() {
         Some(c) if c.is_ascii_lowercase() => {}
@@ -79,12 +53,23 @@ pub(crate) fn check_custom_element_name(value: &str) -> Result<(), String> {
         }
     }
 
+    let mut has_hyphen = false;
     for c in chars {
-        if !is_pcen_char(c) {
+        if c == '-' {
+            has_hyphen = true;
+            continue;
+        }
+        if c.is_ascii_uppercase() || is_whitespace(c) || c == '\0' || c == '/' || c == '>' {
             return Err(format!(
                 "invalid character {c:?} in custom element name: {value:?}"
             ));
         }
+    }
+
+    if !has_hyphen {
+        return Err(format!(
+            "custom element name must contain a hyphen: {value:?}"
+        ));
     }
 
     if PROHIBITED_NAMES.contains(&value) {
@@ -632,6 +617,11 @@ pub(crate) const JAVASCRIPT_MIME_TYPES: &[&str] = &[
 /// special case: for the fixed set of JS type/subtype pairs, no trailing
 /// parameters are allowed at all.
 pub(crate) fn check_script_type(value: &str) -> Result<(), String> {
+    if value.ends_with(is_whitespace) {
+        return Err(format!(
+            "script type must not contain trailing whitespace: {value:?}"
+        ));
+    }
     let mut chars = value.chars().peekable();
 
     let media_type = take_mime_token(&mut chars);
@@ -651,9 +641,6 @@ pub(crate) fn check_script_type(value: &str) -> Result<(), String> {
         .iter()
         .any(|m| m.eq_ignore_ascii_case(&full_type));
 
-    while chars.peek().is_some_and(|&c| is_whitespace(c)) {
-        chars.next();
-    }
     if chars.peek().is_none() {
         return Ok(());
     }
@@ -778,6 +765,18 @@ mod tests {
     #[test]
     fn custom_element_name_accepts_valid_name() {
         assert!(check_custom_element_name("my-element").is_ok());
+        assert!(check_custom_element_name("andy-custom:menu").is_ok());
+        assert!(check_custom_element_name("my-bad$").is_ok());
+        assert!(check_custom_element_name("my-→").is_ok());
+        assert!(check_custom_element_name("my-b$").is_ok());
+    }
+
+    #[test]
+    fn custom_element_name_rejects_invalid_local_name_characters() {
+        assert!(check_custom_element_name("my-a/b").is_err());
+        assert!(check_custom_element_name("my-a>b").is_err());
+        assert!(check_custom_element_name("my-a b").is_err());
+        assert!(check_custom_element_name("my-a\0b").is_err());
     }
 
     #[test]
@@ -930,16 +929,23 @@ mod tests {
     #[test]
     fn script_type_accepts_plain_javascript() {
         assert!(check_script_type("text/javascript").is_ok());
+        assert!(check_script_type("TEXT/JAVASCRIPT").is_ok());
     }
 
     #[test]
-    fn script_type_rejects_javascript_with_params() {
+    fn script_type_rejects_javascript_with_params_or_trailing_whitespace() {
         assert!(check_script_type("text/javascript;charset=utf-8").is_err());
+        assert!(check_script_type("text/javascript ; charset=utf-8").is_err());
+        assert!(check_script_type("TEXT/JAVASCRIPT;charset=utf-8").is_err());
+        assert!(check_script_type("text/javascript ").is_err());
+        assert!(check_script_type("text/plain ").is_err());
+        assert!(check_script_type("text/plain; charset=utf-8 ").is_err());
     }
 
     #[test]
     fn script_type_accepts_non_js_type_with_params() {
         assert!(check_script_type("text/plain;charset=utf-8").is_ok());
+        assert!(check_script_type("text/plain ; charset=utf-8").is_ok());
     }
 
     #[test]

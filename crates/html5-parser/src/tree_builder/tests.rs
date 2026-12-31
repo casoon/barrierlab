@@ -2925,4 +2925,35 @@ mod insertion_mode_tests {
             }
         );
     }
+
+    #[test]
+    fn in_column_group_inside_template_preserves_whitespace_between_ignored_chars() {
+        let parsed = crate::parse("<!DOCTYPE html><template><col>a b</template>");
+        let doc = &parsed.document;
+        let head = doc
+            .children(doc.children(doc.root()).nth(1).unwrap())
+            .next()
+            .unwrap();
+        let template = doc.children(head).next().unwrap();
+        let fragment = doc.children(template).next().unwrap();
+        assert_eq!(doc.node(fragment).kind, NodeKind::DocumentFragment);
+        let children: Vec<_> = doc.children(fragment).collect();
+        assert_eq!(children.len(), 2, "expected <col> and whitespace text node");
+        assert!(matches!(
+            &doc.node(children[0]).kind,
+            NodeKind::Element { name, .. } if name == "col"
+        ));
+        assert_eq!(
+            doc.node(children[1]).kind,
+            NodeKind::Text {
+                content: " ".to_owned(),
+            }
+        );
+        let misplaced = parsed
+            .errors
+            .iter()
+            .filter(|e| e.kind == crate::ParseErrorKind::MisplacedTokenInTable)
+            .count();
+        assert_eq!(misplaced, 2);
+    }
 }

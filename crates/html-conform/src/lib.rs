@@ -702,10 +702,34 @@ mod tests {
             .is_empty()
         );
 
-        // 4. Non-PCENChar custom element names must be rejected:
-        assert!(!rule_ids_for_body("<my-bad$></my-bad$>").is_empty());
+        // 4. Current WHATWG HTML §4.13.3 valid custom element names (valid element
+        // local name, starts with lowercase ASCII, contains '-', no ASCII uppercase):
+        for valid in [
+            "<andy-custom:menu></andy-custom:menu>",
+            "<my-bad$></my-bad$>",
+            "<my-→></my-→>",
+            r#"<button is="my-b$">x</button>"#,
+        ] {
+            assert!(rule_ids_for_body(valid).is_empty(), "{valid}");
+        }
+        assert!(!rule_ids_for_body("<font-face></font-face>").is_empty());
 
-        // 5. Duplicate BCP 47 variants / singletons must be rejected:
+        // 5. `<script type="text/javascript ">` with trailing whitespace must emit
+        // a schema error in addition to any unnecessary-type info finding:
+        let script_report = check(
+            r#"<!DOCTYPE html><html lang="en"><title>t</title><script type="text/javascript "></script>"#,
+        )
+        .unwrap();
+        assert!(
+            script_report
+                .findings
+                .iter()
+                .any(|f| f.severity == crate::Severity::Error && f.rule_id == "schema.html5"),
+            "expected schema error for trailing whitespace in script type, got {:?}",
+            script_report.findings
+        );
+
+        // 6. Duplicate BCP 47 variants / singletons must be rejected:
         assert!(
             !check(r#"<!DOCTYPE html><html lang="de-1996-1996"><title>t</title>"#)
                 .unwrap()

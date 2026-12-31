@@ -99,10 +99,10 @@
             }
           ],
           "message": {
-            "text": "an implied \"p\" end tag with elements still open"
+            "text": "an end tag or implied end tag with elements still open"
           },
           "partialFingerprints": {
-            "htmlConform/v1": "0686c327a7c2d229:1"
+            "htmlConform/v1": "f5526b1c8a5d2945:1"
           },
           "ruleId": "parser.html5",
           "ruleIndex": 2

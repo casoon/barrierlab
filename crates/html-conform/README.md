@@ -2,16 +2,16 @@
 
 **Website and documentation:** [casoon.github.io/barrierlab](https://casoon.github.io/barrierlab/docs/html-conform/)
 
-A Rust library for HTML5 specification conformance checking — validated against the [Nu Html Checker (vnu)](https://validator.github.io/validator/)'s differential test corpus (0 false positives, 99.98 % accuracy across 4,977 fixtures), without a JVM, subprocesses, or HTTP network requests. Embeddable directly into any Rust application, CLI, or web service.
+A Rust library for HTML5 specification conformance checking — validated against the [Nu Html Checker (vnu)](https://validator.github.io/validator/)'s differential test corpus (0 false positives, 99.98 % pass/fail agreement across 4,977 vendored fixtures), without a JVM, subprocesses, or HTTP network requests. Embeddable directly into any Rust application, CLI, or web service.
 
 ---
 
 ## Conformance Profile & Metrics
 
-`html-conform` is validated continuously against the official W3C/vnu differential test suite (**4,977 test fixtures** vendored from [`validator/validator@388cb36`](https://github.com/validator/validator/commit/388cb36)).
+`html-conform` is validated continuously against the official W3C/vnu differential test suite (**4,977 test fixtures** vendored from [`validator/validator@388cb36`](https://github.com/validator/validator/commit/388cb36); from `tests/html-svg`, only the 6 vnu-authored fixtures out of 522 are vendored because the remaining 516 are W3C-copyrighted).
 
-- **Precision Floor:** **0 False Positives (`BASELINE_FALSE_POSITIVE = 0`)** — zero false alarms across all 4,977 test cases.
-- **Accuracy:** **99.98 % overall accuracy** across the entire corpus (**3,794 True Positives**, **1,182 True Negatives**).
+- **Precision Floor:** **0 False Positives** — zero false alarms across all 4,977 vendored test cases.
+- **Agreement:** **99.98 % overall pass/fail agreement** across the vendored corpus (**3,794 True Positives**, **1,182 True Negatives**). This counts whether a fixture produces any finding; on 103 of the 3,794 true positives, `html-conform` reports a finding of a different class than vnu (see [Comparison with vnu](https://casoon.github.io/barrierlab/docs/html-conform/guides/vnu-comparison/)).
 - **Residual False Negatives:** **1 / 4,977**, deliberate rather than unimplemented: flagging a mistyped property name inside `<style>` needs a real CSS parser plus the full CSS property registry (vnu delegates this to a vendored W3C CSS Validator; a single corpus fixture is too little evidence for that surface area). It is a documented, deliberate limitation, not a silent gap. (The 2D table cell grid, formerly the largest remaining gap, landed as `src/table_integrity.rs`; tree-construction errors come from [`html5-parser`](https://crates.io/crates/html5-parser), which does not report every one the specification names, see [What's not covered](#-whats-not-covered).)
 - **One measured deviation from the corpus, by design:** the missing-`lang` warning. vnu's own test runner sets `nu.validator.checker.ignoreMissingLang=true` globally and flips it to `false` only for the single fixture whose filename contains `missing-lang`, so 752 expected-clean fixtures have no `lang` attribute merely because the check was switched off when their expectations were recorded. Real, production vnu warns on all of them, and so does `html-conform` — the differential test corrects for the harness artifact in its comparison (`tests/differential.rs`'s `has_findings_for_comparison`) instead of the checker shipping less than vnu.
 
@@ -126,18 +126,20 @@ gh attestation verify html-conform-vX.Y.Z-<target>.tar.gz --repo casoon/barrierl
 ```rust
 use html_conform::{CheckOptions, check_with_options};
 
+let html = "<!DOCTYPE html><html lang=en><title>t</title><p>Hello</p></html>";
 let options = CheckOptions {
     include_parse_errors: false, // exclude tokenizer/parser diagnostics
 };
 
 let report = check_with_options(html, options).unwrap();
+println!("{}", report.has_errors());
 ```
 
 ---
 
 ## Architecture
 
-```
+```text
                  HTML Source String / Document
                                │
                                ▼

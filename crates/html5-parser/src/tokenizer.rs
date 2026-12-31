@@ -4662,6 +4662,28 @@ mod tests {
     }
 
     #[test]
+    fn no_beginning_of_a_name_swallows_the_end_of_an_attribute() {
+        for (name, _) in entities::NAMED_CHARACTER_REFERENCES {
+            for end in 1..name.len() {
+                let html = format!("<a href=\"?&{}\">x</a>", &name[..end]);
+                let tokens = tokenize(&html);
+                assert!(
+                    matches!(
+                        kinds(&tokens)[..],
+                        [
+                            TokenKind::StartTag(_),
+                            TokenKind::Character('x') | TokenKind::Text("x"),
+                            TokenKind::EndTag(_),
+                            TokenKind::Eof
+                        ]
+                    ),
+                    "{html}: {tokens:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn named_character_reference_prefix_backtracks_without_eating_delimiter_or_tags() {
         let tokens = tokenize(r#"<a href="https://example.com/?x=1&t">Hello</a>"#);
         match &tokens[0].kind {

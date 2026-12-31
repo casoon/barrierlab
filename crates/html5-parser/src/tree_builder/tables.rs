@@ -419,6 +419,20 @@ impl TreeBuilder {
                     .current_node()
                     .is_some_and(|node| self.node_has_html_name(node, "colgroup"))
                 {
+                    if let TokenKind::Text(s) = *kind {
+                        // §13.2.6.4.12 operates on individual character tokens:
+                        // ASCII whitespace is inserted, while each non-whitespace
+                        // character records a parse error and is ignored without
+                        // swallowing later whitespace in the same coalesced slice.
+                        for (c, char_pos) in char_positions(s, position) {
+                            if is_whitespace(c) {
+                                self.insert_character(c, Some(char_pos));
+                            } else {
+                                self.error(ParseErrorKind::MisplacedTokenInTable, char_pos);
+                            }
+                        }
+                        return TokenOutcome::Consumed(None);
+                    }
                     // "...then this is a parse error; ignore the token."
                     let error_kind = if matches!(kind, TokenKind::EndTag(_)) {
                         ParseErrorKind::StrayEndTagInTable

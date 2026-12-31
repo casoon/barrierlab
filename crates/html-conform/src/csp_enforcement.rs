@@ -97,20 +97,17 @@ fn script_kind(attributes: &[Attribute]) -> Option<Kind> {
         (Some(value), _) => value.to_owned(),
         (None, Some(language)) => format!("text/{language}"),
     };
-    let trimmed = type_string.trim_matches(|c: char| c.is_ascii_whitespace());
-    let essence = trimmed
-        .split(';')
-        .next()
-        .unwrap_or("")
-        .trim_matches(|c: char| c.is_ascii_whitespace());
+    let essence = type_string.trim_matches(|c: char| c.is_ascii_whitespace());
     if JAVASCRIPT_MIME_TYPES
         .iter()
         .any(|mime| mime.eq_ignore_ascii_case(essence))
     {
         attribute("nomodule").is_none().then_some(SCRIPT_ELEM)
-    } else if trimmed.eq_ignore_ascii_case("module") || trimmed.eq_ignore_ascii_case("importmap") {
+    } else if type_string.eq_ignore_ascii_case("module")
+        || type_string.eq_ignore_ascii_case("importmap")
+    {
         Some(SCRIPT_ELEM)
-    } else if trimmed.eq_ignore_ascii_case("speculationrules") {
+    } else if type_string.eq_ignore_ascii_case("speculationrules") {
         Some(SPECULATION_RULES)
     } else {
         None
@@ -233,6 +230,81 @@ fn source_list_verdict(source_list: &SourceList, kind: Kind, nonce: Option<&str>
     }
 }
 
+const HTML_NAMESPACE: &str = "http://www.w3.org/1999/xhtml";
+
+/// Returns whether `id` is an HTML element permitted to host a shadow root per
+/// WHATWG DOM §4.8 (`Element.attachShadow()`).
+fn is_valid_shadow_host(document: &Document, id: NodeId) -> bool {
+    let NodeKind::Element {
+        name, namespace, ..
+    } = &document.node(id).kind
+    else {
+        return false;
+    };
+    if namespace.as_deref() != Some(HTML_NAMESPACE) {
+        return false;
+    }
+    matches!(
+        name.as_str(),
+        "article"
+            | "aside"
+            | "blockquote"
+            | "body"
+            | "div"
+            | "footer"
+            | "h1"
+            | "h2"
+            | "h3"
+            | "h4"
+            | "h5"
+            | "h6"
+            | "header"
+            | "main"
+            | "nav"
+            | "p"
+            | "section"
+            | "span"
+    ) || crate::datatypes::structural::check_custom_element_name(name).is_ok()
+}
+
+/// Returns whether a `NodeKind::DocumentFragment` is the content of a
+/// declarative shadow root (`<template shadowrootmode="open"|"closed">` as the
+/// first such child of a valid shadow host, HTML §13.2.6.4.4).
+fn is_declarative_shadow_root(document: &Document, fragment_id: NodeId) -> bool {
+    let Some(template_id) = document.parent(fragment_id) else {
+        return false;
+    };
+    let has_shadowrootmode = |id: NodeId| {
+        matches!(
+            &document.node(id).kind,
+            NodeKind::Element {
+                name,
+                namespace,
+                attributes,
+            } if namespace.as_deref() == Some(HTML_NAMESPACE)
+                && name == "template"
+                && attributes.iter().any(|attr| {
+                    attr.name.eq_ignore_ascii_case("shadowrootmode")
+                        && (attr.value.eq_ignore_ascii_case("open")
+                            || attr.value.eq_ignore_ascii_case("closed"))
+                })
+        )
+    };
+    if !has_shadowrootmode(template_id) {
+        return false;
+    }
+    let Some(host_id) = document.parent(template_id) else {
+        return false;
+    };
+    if !is_valid_shadow_host(document, host_id) {
+        return false;
+    }
+    document
+        .children(host_id)
+        .take_while(|&sibling| sibling != template_id)
+        .all(|sibling| !has_shadowrootmode(sibling))
+}
+
 fn collect_violations(
     document: &Document,
     id: NodeId,
@@ -240,7 +312,8 @@ fn collect_violations(
     findings: &mut Vec<Finding>,
 ) {
     let node = document.node(id);
-    if matches!(node.kind, NodeKind::DocumentFragment) {
+    if matches!(node.kind, NodeKind::DocumentFragment) && !is_declarative_shadow_root(document, id)
+    {
         return;
     }
     policies.extend(meta_policy(document, id));
@@ -248,7 +321,6 @@ fn collect_violations(
         name, attributes, ..
     } = &node.kind
     {
-        let is_custom_element = name.contains('-');
         let location = node.position.map(|position| SourceLocation {
             line: position.line,
             column: position.column,
@@ -275,24 +347,24 @@ fn collect_violations(
             );
         }
         // Attributes can only be allowed by 'unsafe-inline' (nonces do not
-        // apply; 'unsafe-hashes' is not evaluated).
-        if !is_custom_element {
-            for attribute in attributes {
-                if attribute.name.len() > 2
-                    && attribute.name.as_bytes()[0..2].eq_ignore_ascii_case(b"on")
-                    && attribute.name.as_bytes()[2].is_ascii_alphabetic()
-                {
-                    report(
-                        verdict(policies, SCRIPT_ATTR, None),
-                        format!(
-                            "Event handler attribute \"{}\" violates Content Security Policy \
-                             (meta tag): blocked by \"script-src\" directive.",
-                            attribute.name
-                        ),
-                        location,
-                        findings,
-                    );
-                }
+        // apply; 'unsafe-hashes' is not evaluated). Event handler content
+        // attributes apply to all HTML elements including custom elements
+        // (HTML §8.1.8.2).
+        for attribute in attributes {
+            if attribute.name.len() > 2
+                && attribute.name.as_bytes()[0..2].eq_ignore_ascii_case(b"on")
+                && attribute.name.as_bytes()[2].is_ascii_alphabetic()
+            {
+                report(
+                    verdict(policies, SCRIPT_ATTR, None),
+                    format!(
+                        "Event handler attribute \"{}\" violates Content Security Policy \
+                         (meta tag): blocked by \"script-src\" directive.",
+                        attribute.name
+                    ),
+                    location,
+                    findings,
+                );
             }
         }
 
@@ -587,5 +659,59 @@ mod tests {
              <meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'self'\">",
         );
         assert!(findings.is_empty(), "{findings:?}");
+    }
+
+    #[test]
+    fn custom_element_event_handler_is_flagged() {
+        let findings = csp_findings(
+            "<!doctype html><title>t</title>\
+             <meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'self'\">\
+             <body><my-el onclick=\"x()\"></my-el></body>",
+        );
+        assert_eq!(findings.len(), 1, "{findings:?}");
+    }
+
+    #[test]
+    fn declarative_shadow_root_is_checked_while_inert_template_is_skipped() {
+        let meta = "<!doctype html><title>t</title>\
+             <meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'self'\">";
+
+        // Declarative shadow roots execute scripts and event handlers.
+        for body in [
+            "<div><template shadowrootmode=\"open\"><script>x()</script></template></div>",
+            "<div><template shadowrootmode=\"CLOSED\"><button onclick=\"x()\">b</button></template></div>",
+            "<my-el><template shadowrootmode=\"open\"><script>x()</script></template></my-el>",
+            "<template shadowrootmode=\"open\"><script>x()</script></template>",
+        ] {
+            let findings = csp_findings(&format!("{meta}<body>{body}</body>"));
+            assert_eq!(findings.len(), 1, "{body}: {findings:?}");
+        }
+
+        // Ordinary inert templates, invalid shadowrootmode, non-shadow-host
+        // parents, and a second declarative shadow root on the same host stay inert.
+        for body in [
+            "<div><template><script>x()</script><button onclick=\"x()\">b</button></template></div>",
+            "<div><template shadowrootmode=\"invalid\"><script>x()</script></template></div>",
+            "<table><template shadowrootmode=\"open\"><script>x()</script></template></table>",
+            "<div><template shadowrootmode=\"open\"></template><template shadowrootmode=\"open\"><script>x()</script></template></div>",
+        ] {
+            let findings = csp_findings(&format!("{meta}<body>{body}</body>"));
+            assert!(findings.is_empty(), "{body}: {findings:?}");
+        }
+    }
+
+    #[test]
+    fn script_type_parameters_and_padded_keywords_are_data_blocks() {
+        let meta = "<!doctype html><title>t</title>\
+             <meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'self'\">";
+        for script in [
+            "<script type=\"text/javascript; charset=utf-8\">x()</script>",
+            "<script type=\" module \">x()</script>",
+            "<script type=\" importmap \">{}</script>",
+            "<script type=\" speculationrules \">{}</script>",
+        ] {
+            let findings = csp_findings(&format!("{meta}{script}"));
+            assert!(findings.is_empty(), "{script}: {findings:?}");
+        }
     }
 }

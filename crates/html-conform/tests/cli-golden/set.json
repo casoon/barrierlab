@@ -43,7 +43,7 @@
       "rule_id": "parser.html5",
       "outcome": "fail",
       "severity": "medium",
-      "message": "an implied \"p\" end tag with elements still open",
+      "message": "an end tag or implied end tag with elements still open",
       "location": {
         "file": "invalid.html",
         "source_hint": "8:21",

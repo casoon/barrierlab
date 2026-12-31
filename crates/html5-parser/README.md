@@ -110,7 +110,7 @@ not a source to copy code from.
 
 ## Architecture (working title)
 
-```
+```text
 HTML input (string) → tokenizer (WHATWG tokenizer state machine)
                      → tree_builder (WHATWG tree-construction algorithm,
                        incl. foreign content / SVG / MathML)
