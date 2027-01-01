@@ -329,9 +329,9 @@ assert!(res.diff_ratio <= 0.001, "changed clusters: {:?}", res.clusters);`}
     <p class="note">
       Open-source checkers from the W3C ACT list compared with BarrierLab’s own runs (static run verified 31 Dec 2026 on `a11y-static` 0.8.0 / `a11y-rules` 0.33.0; commercial tools on the W3C list reach up to 48 rules, read 29 Dec 2026).
     </p>
-    <Diagram name="gds-audit" format="svg" narrow={{ width: 380, height: 560 }} />
+    <Diagram name="gds-audit" format="svg" narrow={{ width: 380, height: 480 }} />
     <p class="note">
-      Independent UK GDS Accessibility Tool Audit (`alphagov/accessibility-tool-audit`, 142 barriers across 19 categories) run statically with `a11y-static` 0.8.0 without a browser on 31 Dec 2026. Each barrier is matched only to the rule(s) directly testing it; browser-dependent layout checks are reported as `not_run`.
+      Independent UK GDS Accessibility Tool Audit (`alphagov/accessibility-tool-audit`, 142 barriers across 19 categories): BarrierLab (`a11y-static` 0.8.0, no browser, 31 Dec 2026) flags 62 barriers (31 failures, 31 review) and marks 4 more as `not_run`. Historical comparison figures (2017–2019, mostly browser-based) are from GDS’s `analysis.json` for context, not same-day head-to-head runs.
     </p>
   </Section>
 
