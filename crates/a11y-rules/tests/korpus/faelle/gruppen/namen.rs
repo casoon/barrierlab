@@ -355,6 +355,13 @@ fn link_texts() -> Vec<Fall> {
             "WCAG 2.4.4: ein einzelnes Zeichen nennt keinen Zweck",
         )
         .count(1),
+        fail(
+            "links/single-character-name",
+            r#"<div><a href="https://example.org">.</a></div>"#,
+            "WCAG 2.4.4: reines Satzzeichen als Linkname nennt keinen Zweck",
+        )
+        .variant("Satzzeichen")
+        .count(1),
         negative(
             "links/single-character-name",
             r#"<div><a href="/close">xy</a></div>"#,
@@ -1368,13 +1375,13 @@ fn media() -> Vec<Fall> {
 fn empty_alt_with_title() -> Vec<Fall> {
     const ID: &str = "images/alt-empty-with-title";
     vec![
-        review(
+        fail(
             ID,
             r#"<img alt="" src="bbc.png" title="BBC">"#,
-            "HTML-AAM 1.0 (img): alt=\"\" nimmt das Bild aus dem Baum, title zählt nicht; H67; GDS accessibility-tool-audit",
+            "WCAG 1.1.1, H67: alt=\"\" nimmt das Bild aus dem Baum, während title Text nur für Mausnutzende zeigt",
         )
         .count(1),
-        review(
+        fail(
             ID,
             r#"<img alt=" " src="bbc.png" title="BBC">"#,
             "HTML-AAM 1.0: gekürzt leer wie leer",

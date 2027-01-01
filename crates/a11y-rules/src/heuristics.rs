@@ -278,17 +278,34 @@ fn moving_content<'d, D: Rendering>(doc: &'d D, locale: Locale, out: &mut Vec<Fi
     }
     let reported = motion_groups(endless_hits, endless);
     for n in &reported {
-        out.push(motion_finding(
-            "motion/infinite-animation",
-            pick!(
-                locale,
-                "An animation repeats endlessly. Check that it can be paused, stopped or \
-                 hidden, or that it ends within five seconds.",
-                "Eine Animation wiederholt sich endlos. Prüfen, ob sie sich anhalten, \
-                 beenden oder ausblenden lässt oder nach fünf Sekunden endet.",
-            ),
-            n.id(),
-        ));
+        let is_marquee = n.is_element("marquee") || n.children().any(|c| c.is_element("marquee"));
+        if is_marquee {
+            crate::emit(
+                out,
+                true,
+                "motion/infinite-animation",
+                pick!(
+                    locale,
+                    "<marquee> scrolls content endlessly without a user pause mechanism (F16).",
+                    "<marquee> bewegt Inhalt endlos ohne Anhalte-Mechanismus für Nutzende (F16).",
+                ),
+                Severity::High,
+                &["2.2.2"],
+                n.id(),
+            );
+        } else {
+            out.push(motion_finding(
+                "motion/infinite-animation",
+                pick!(
+                    locale,
+                    "An animation repeats endlessly. Check that it can be paused, stopped or \
+                     hidden, or that it ends within five seconds.",
+                    "Eine Animation wiederholt sich endlos. Prüfen, ob sie sich anhalten, \
+                     beenden oder ausblenden lässt oder nach fünf Sekunden endet.",
+                ),
+                n.id(),
+            ));
+        }
     }
     let reported: HashSet<NodeId> = reported.iter().map(|n| n.id()).collect();
     for n in motion_groups(long_hits, long) {
@@ -409,21 +426,25 @@ fn only_pointer<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
         let with_content = n.has_attr("onclick")
             || descendants(n).any(|d| d.kind() == NodeKind::Text && !d.text().trim().is_empty());
         if clickable && !inherited && with_content {
-            out.push(
-                Finding::review(
-                    "keyboard/pointer-only",
-                    pick!(
-                        locale,
-                        "The element looks clickable (cursor: pointer or onclick) but has no role \
-                         and no tabindex. If it does something, keyboard users cannot reach it.",
-                        "Das Element sieht anklickbar aus (cursor: pointer oder onclick), hat aber \
-                         weder Rolle noch tabindex. Wenn es etwas auslöst, erreicht die Tastatur \
-                         es nicht.",
-                    ),
-                )
-                .with_severity(Severity::High)
-                .with_wcag(["2.1.1", "4.1.2"])
-                .at(at(n.id())),
+            let onclick_only = n.has_attr("onclick")
+                && !n.has_attr("onkeydown")
+                && !n.has_attr("onkeyup")
+                && !n.has_attr("onkeypress");
+            crate::emit(
+                out,
+                onclick_only,
+                "keyboard/pointer-only",
+                pick!(
+                    locale,
+                    "The element looks clickable (cursor: pointer or onclick) but has no role \
+                     and no tabindex. If it does something, keyboard users cannot reach it.",
+                    "Das Element sieht anklickbar aus (cursor: pointer oder onclick), hat aber \
+                     weder Rolle noch tabindex. Wenn es etwas auslöst, erreicht die Tastatur \
+                     es nicht.",
+                ),
+                Severity::High,
+                &["2.1.1", "4.1.2"],
+                n.id(),
             );
         }
     }

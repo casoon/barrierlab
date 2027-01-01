@@ -1447,18 +1447,18 @@ pub(crate) fn group_name_missing<D: Semantics>(doc: &D, locale: Locale, out: &mu
         if !form_group || crate::semantics::named(doc, n) {
             continue;
         }
-        out.push(
-            Finding::review(
-                "forms/group-name-missing",
-                pick!(
-                    locale,
-                    "The form group has no name (legend or aria-labelledby).",
-                    "Die Formulargruppe hat keinen Namen (legend oder aria-labelledby).",
-                ),
-            )
-            .with_severity(Severity::Medium)
-            .with_wcag(["1.3.1", "3.3.2"])
-            .at(at(n.id())),
+        crate::emit(
+            out,
+            n.is_element("fieldset"),
+            "forms/group-name-missing",
+            pick!(
+                locale,
+                "The form group has no name (legend or aria-labelledby).",
+                "Die Formulargruppe hat keinen Namen (legend oder aria-labelledby).",
+            ),
+            Severity::Medium,
+            &["1.3.1", "3.3.2"],
+            n.id(),
         );
     }
 }

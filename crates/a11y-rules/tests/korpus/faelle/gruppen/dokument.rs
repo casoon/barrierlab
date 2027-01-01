@@ -664,10 +664,10 @@ fn images() -> Vec<Fall> {
             r#"<img src="a.png" alt="image">"#,
             "WCAG 1.1.1, F30: Füllwort statt Beschreibung — REVIEW",
         ),
-        review(
+        fail(
             "images/alt-suspicious",
             r#"<img src="a.png" alt="photo_2024.jpg">"#,
-            "F30: Dateiname als Textalternative",
+            "WCAG 1.1.1, F30: reiner Dateiname als Textalternative ist ein sicherer Verstoß",
         )
         .variant("Dateiname"),
         review(
@@ -779,10 +779,10 @@ fn label() -> Vec<Fall> {
         )
         .variant("versteckt"),
         // --- forms/placeholder-as-label
-        review(
+        fail(
             "forms/placeholder-as-label",
             r#"<input type="text" placeholder="Search">"#,
-            "WCAG 3.3.2: Platzhalter verschwindet beim Tippen, stiftet aber den Namen (docs/packages/a11y-rules.md) — REVIEW",
+            "WCAG 3.3.2 / HTML Living Standard: reiner Platzhalter ohne Label, aria-label, aria-labelledby oder title",
         ),
         review(
             "forms/placeholder-as-label",

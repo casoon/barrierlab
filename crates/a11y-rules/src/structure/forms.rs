@@ -78,34 +78,36 @@ pub(super) fn form_labels<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Fi
                 .at(at(n.id())),
             );
         } else if placeholder && !n.has_attr("aria-labelledby") && !for_labelled && !wrapped {
-            // `aria-label` ist nicht sichtbar: Neben ihm bleibt der Platzhalter
-            // die einzige sichtbare Beschriftung (3.3.2).
-            // Der Platzhalter ist sichtbar, solange das Feld leer ist, und
-            // stiftet den Namen; 3.3.2 ist damit nicht sicher verletzt. Ob er
-            // als Beschriftung genügt, ist eine Frage an den Prüfer
-            // (auditmysite#779).
-            out.push(
-                Finding::review(
-                    "forms/placeholder-as-label",
-                    pick!(
-                        locale,
-                        "The field uses the placeholder instead of a label.",
-                        "Das Feld nutzt den Platzhalter anstelle eines Labels.",
-                    ),
-                )
-                .with_severity(Severity::Medium)
-                .with_wcag(["3.3.2"])
-                .at(at(n.id())),
+            // Ohne `<label>`, `aria-label`, `aria-labelledby` und `title` ist
+            // der Platzhalter die einzige Kennzeichnung — er verschwindet beim
+            // Tippen (WCAG 3.3.2 / HTML Living Standard: Fail). Neben
+            // `aria-label` oder `title` besteht ein programmatischer Name, nur
+            // die sichtbare Beschriftung bleibt offen (Review).
+            let pure_placeholder = !aria_named && !titled;
+            crate::emit(
+                out,
+                pure_placeholder,
+                "forms/placeholder-as-label",
+                pick!(
+                    locale,
+                    "The field uses the placeholder instead of a label.",
+                    "Das Feld nutzt den Platzhalter anstelle eines Labels.",
+                ),
+                if pure_placeholder {
+                    Severity::High
+                } else {
+                    Severity::Medium
+                },
+                &["3.3.2"],
+                n.id(),
             );
         }
 
-        // Mehrere Labels sind zulässig, und HTML-AAM 1.0 reiht ihre Texte zum
-        // Namen: 4.1.2 ist damit erfüllt. Oft gehört aber eines davon zur
-        // ganzen Gruppe („Ausstellungsdatum" am Feld „Tag"), und die übrigen
-        // Felder erfahren es nicht. Das entscheidet ein Mensch: `REVIEW`. Ein
-        // Name aus `aria-label` oder `aria-labelledby` geht den Labels vor.
-        // Bei doppelter ID bekommt das erste Element die Labels, deshalb der
-        // Austausch gegen 0.
+        // Mehrere Labels am selben Feld werden von Assistenztechnik nicht
+        // zuverlässig gemeinsam angesagt (axe form-field-multiple-labels,
+        // WCAG 3.3.2). Ein Name aus `aria-label` oder `aria-labelledby` geht
+        // den Labels vor. Bei doppelter ID bekommt das erste Element die
+        // Labels, deshalb der Austausch gegen 0.
         let by_id = n
             .attr("id")
             .and_then(|id| targets.get_mut(&scoped_id(n, id)))
@@ -114,18 +116,16 @@ pub(super) fn form_labels<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Fi
             closest(n, "label").is_some_and(|l| !l.has_attr("for") && labels_with_text(l)) as usize;
         if !aria_named && by_id + around > 1 {
             out.push(
-                Finding::review(
+                Finding::fail(
                     "forms/label-multiple",
                     tr!(
                         locale,
-                        "{} labels name this field. Check that all of them describe this field \
-                         and none belongs to a group of fields.",
-                        "{} Labels benennen dieses Feld. Prüfen, ob alle dieses Feld \
-                         beschreiben und keines zu einer Gruppe von Feldern gehört.",
+                        "{} labels name this field; use a single label or aria-labelledby instead.",
+                        "{} Labels benennen dieses Feld; ein einzelnes Label oder aria-labelledby verwenden.",
                         by_id + around
                     ),
                 )
-                .with_severity(Severity::Low)
+                .with_severity(Severity::Medium)
                 .with_wcag(["3.3.2"])
                 .at(at(n.id())),
             );

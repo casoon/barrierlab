@@ -548,7 +548,7 @@ pub(crate) fn header_empty<D: Document>(doc: &D, locale: Locale, out: &mut Vec<F
                 continue;
             }
             out.push(
-                Finding::best_practice(
+                Finding::fail(
                     "tables/header-empty",
                     pick!(
                         locale,
@@ -556,7 +556,8 @@ pub(crate) fn header_empty<D: Document>(doc: &D, locale: Locale, out: &mut Vec<F
                         "Die Kopfzelle ist leer.",
                     ),
                 )
-                .with_severity(Severity::Low)
+                .with_severity(Severity::Medium)
+                .with_wcag(["1.3.1"])
                 .at(at(cell.id())),
             );
         }

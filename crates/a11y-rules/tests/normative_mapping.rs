@@ -276,20 +276,36 @@ fn svg_without_role_is_review() {
     assert_eq!(f.outcome, Outcome::Fail);
 }
 
-/// Der Platzhalter stiftet den Namen (ACT e086e5 besteht): kein
-/// unbeschriftetes Feld, sondern eine Frage an den Prüfer.
+/// Der Platzhalter stiftet den Namen (ACT e086e5 besteht), sodass
+/// `forms/label-missing` schweigt; ohne jedes Label/aria-label/title bleibt
+/// ein reiner Platzhalter aber ein Verstoß nach WCAG 3.3.2 (`Fail`), während
+/// `placeholder` neben `aria-label` ein Prüfhinweis (`Review`) bleibt.
 #[test]
 fn placeholder_is_no_missing_label() {
     let body = r#"<main><h1>A</h1><input id="p" placeholder="Suche"></main>"#;
     assert!(findings(body, "forms/label-missing").is_empty());
-    review(body, "forms/placeholder-as-label", &["3.3.2"]);
+    let f = a(body, "forms/placeholder-as-label");
+    assert_eq!(f.outcome, Outcome::Fail);
+    assert_eq!(f.wcag, ["3.3.2"]);
+    review(
+        r#"<main><h1>A</h1><input id="p" placeholder="Suche" aria-label="Suche"></main>"#,
+        "forms/placeholder-as-label",
+        &["3.3.2"],
+    );
 }
 
-/// Ein `fieldset` kann auch nur gestalten.
+/// Ein `<fieldset>` ohne `<legend>`/`aria-label` verletzt H71 (`Fail`),
+/// während ein allgemeines `role="group"` ein Prüfhinweis (`Review`) bleibt.
 #[test]
-fn fieldset_without_legend_is_review() {
-    review(
+fn fieldset_without_legend_is_fail_generic_group_is_review() {
+    let f = a(
         r#"<main><h1>A</h1><fieldset><input type="checkbox" aria-label="Ja"></fieldset></main>"#,
+        "forms/group-name-missing",
+    );
+    assert_eq!(f.outcome, Outcome::Fail);
+    assert_eq!(f.wcag, ["1.3.1", "3.3.2"]);
+    review(
+        r#"<main><h1>A</h1><div role="group"><input type="checkbox" aria-label="Ja"></div></main>"#,
         "forms/group-name-missing",
         &["1.3.1", "3.3.2"],
     );

@@ -69,6 +69,20 @@ pub(super) fn bold_header_row<'a, N: Node<'a>>(table: N) -> bool {
             .all(|c| c.is_element("td") && bold_only_cell(*c))
 }
 
+/// F91 / HTML §4.9.5: Ein ausdrücklicher `<thead>`-Kopfabschnitt enthält
+/// `<td>`-Zellen mit Text, während die Tabelle nirgends ein `<th>` hat.
+fn thead_td_header_row<'a, N: Node<'a>>(table: N) -> bool {
+    table.children().any(|c| {
+        c.is_element("thead")
+            && own_descendants(c).any(|d| {
+                d.is_element("td")
+                    && a11y_dom::descendants(d).any(|t| {
+                        t.kind() == a11y_dom::NodeKind::Text && !t.text().trim().is_empty()
+                    })
+            })
+    })
+}
+
 pub(super) fn table_headers<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
     for n in elements(doc)
         .filter(|n| n.is_element("table") || matches!(n.attr("role"), Some("table") | Some("grid")))
@@ -96,9 +110,18 @@ pub(super) fn table_headers<D: Document>(doc: &D, locale: Locale, out: &mut Vec<
             (a.is_element("table") || matches!(a.attr("role"), Some("table") | Some("grid")))
                 && !super::presentational(a)
         }) {
+            let in_header = a11y_dom::ancestors(n).any(|a| {
+                a.is_element("th") || matches!(a.attr("role"), Some("columnheader" | "rowheader"))
+            });
+            let data_in_data = has_header_cell(n)
+                && a11y_dom::ancestors(n).any(|a| {
+                    (a.is_element("table") || matches!(a.attr("role"), Some("table" | "grid")))
+                        && !super::presentational(a)
+                        && has_header_cell(a)
+                });
             crate::emit(
                 out,
-                false,
+                in_header || data_in_data,
                 "tables/nested",
                 pick!(
                     locale,
@@ -150,6 +173,20 @@ pub(super) fn table_headers<D: Document>(doc: &D, locale: Locale, out: &mut Vec<
                          bold text, and the table has no <th> header cells.",
                         "Die erste Zeile sieht nur wie eine Kopfzeile aus: ihre Zellen sind \
                          <td> mit fettem Text, und die Tabelle hat keine <th>-Kopfzellen.",
+                    ),
+                )
+                .with_severity(Severity::High)
+                .with_wcag(["1.3.1"])
+                .at(at(n.id())),
+            );
+        } else if !has_header_cell(n) && thead_td_header_row(n) {
+            out.push(
+                Finding::fail(
+                    "tables/header-missing",
+                    pick!(
+                        locale,
+                        "The table has a <thead> section with <td> cells instead of <th> header cells.",
+                        "Die Tabelle hat einen <thead>-Abschnitt mit <td>- statt <th>-Kopfzellen.",
                     ),
                 )
                 .with_severity(Severity::High)

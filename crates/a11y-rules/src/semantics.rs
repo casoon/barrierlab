@@ -452,19 +452,23 @@ fn single_character_link_names<D: Semantics>(doc: &D, locale: Locale, out: &mut 
         if c.is_ascii_digit() || MEANINGLESS.contains(&key(&name).as_str()) {
             continue;
         }
-        out.push(
-            Finding::review(
-                "links/single-character-name",
-                tr!(
-                    locale,
-                    "The link is named by a single character: \"{}\".",
-                    "Der Link heißt nur \"{}\" — ein einzelnes Zeichen.",
-                    name
-                ),
-            )
-            .with_severity(Severity::Medium)
-            .with_wcag(["2.4.4"])
-            .at(at(n.id())),
+        let punct = matches!(
+            c,
+            '.' | ',' | ';' | ':' | '_' | '|' | '/' | '\\' | '!' | '·' | '•' | '…'
+        );
+        crate::emit(
+            out,
+            punct,
+            "links/single-character-name",
+            &tr!(
+                locale,
+                "The link is named by a single character: \"{}\".",
+                "Der Link heißt nur \"{}\" — ein einzelnes Zeichen.",
+                name
+            ),
+            Severity::Medium,
+            &["2.4.4"],
+            n.id(),
         );
     }
 }

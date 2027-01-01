@@ -40,11 +40,11 @@
     },
     {
       "category": "Forms",
-      "fail": 6,
+      "fail": 10,
       "flagged": 15,
       "none": 4,
       "not_run": 0,
-      "review": 9,
+      "review": 5,
       "total": 19
     },
     {
@@ -76,11 +76,11 @@
     },
     {
       "category": "Images",
-      "fail": 1,
+      "fail": 4,
       "flagged": 5,
       "none": 5,
       "not_run": 0,
-      "review": 4,
+      "review": 1,
       "total": 10
     },
     {
@@ -103,11 +103,11 @@
     },
     {
       "category": "Links",
-      "fail": 4,
+      "fail": 6,
       "flagged": 18,
       "none": 2,
       "not_run": 0,
-      "review": 14,
+      "review": 12,
       "total": 20
     },
     {
@@ -157,20 +157,20 @@
     },
     {
       "category": "Tables",
-      "fail": 2,
+      "fail": 6,
       "flagged": 8,
       "none": 3,
       "not_run": 0,
-      "review": 6,
+      "review": 2,
       "total": 11
     },
     {
       "category": "Typography",
-      "fail": 1,
+      "fail": 2,
       "flagged": 7,
       "none": 1,
       "not_run": 0,
-      "review": 6,
+      "review": 5,
       "total": 8
     }
   ],
@@ -449,7 +449,7 @@
       ],
       "name": "Empty legend",
       "notRunRules": [],
-      "status": "review"
+      "status": "fail"
     },
     {
       "category": "Forms",
@@ -517,7 +517,7 @@
       ],
       "name": "Fieldset without a legend",
       "notRunRules": [],
-      "status": "review"
+      "status": "fail"
     },
     {
       "category": "Forms",
@@ -649,7 +649,7 @@
       ],
       "name": "Placeholder no label",
       "notRunRules": [],
-      "status": "review"
+      "status": "fail"
     },
     {
       "category": "Forms",
@@ -662,7 +662,7 @@
       ],
       "name": "Two unique labels, but identical for= attributes",
       "notRunRules": [],
-      "status": "review"
+      "status": "fail"
     },
     {
       "category": "Frames",
@@ -874,7 +874,7 @@
       ],
       "name": "Image alt attribute contains image file name",
       "notRunRules": [],
-      "status": "review"
+      "status": "fail"
     },
     {
       "category": "Images",
@@ -900,7 +900,7 @@
       ],
       "name": "Image has empty alt and non-empty title",
       "notRunRules": [],
-      "status": "review"
+      "status": "fail"
     },
     {
       "category": "Images",
@@ -953,7 +953,7 @@
       ],
       "name": "Image with presentation role has non-empty alt",
       "notRunRules": [],
-      "status": "review"
+      "status": "fail"
     },
     {
       "category": "Keyboard Access",
@@ -1317,7 +1317,7 @@
       ],
       "name": "Link contains only a full stop",
       "notRunRules": [],
-      "status": "review"
+      "status": "fail"
     },
     {
       "category": "Links",
@@ -1435,7 +1435,7 @@
       ],
       "name": "Link to javascript, invalid hypertext reference",
       "notRunRules": [],
-      "status": "review"
+      "status": "fail"
     },
     {
       "category": "Links",
@@ -1666,7 +1666,7 @@
       ],
       "name": "Table has an empty table header",
       "notRunRules": [],
-      "status": "review"
+      "status": "fail"
     },
     {
       "category": "Tables",
@@ -1692,7 +1692,7 @@
       ],
       "name": "Table has no table headings",
       "notRunRules": [],
-      "status": "review"
+      "status": "fail"
     },
     {
       "category": "Tables",
@@ -1718,7 +1718,7 @@
       ],
       "name": "Table nested within table",
       "notRunRules": [],
-      "status": "review"
+      "status": "fail"
     },
     {
       "category": "Tables",
@@ -1731,7 +1731,7 @@
       ],
       "name": "Table nested within table header",
       "notRunRules": [],
-      "status": "review"
+      "status": "fail"
     },
     {
       "category": "Tables",
@@ -1871,7 +1871,7 @@
       ],
       "name": "Marquee element found",
       "notRunRules": [],
-      "status": "review"
+      "status": "fail"
     },
     {
       "category": "Typography",
@@ -1888,11 +1888,11 @@
     }
   ],
   "counts": {
-    "fail": 37,
+    "fail": 51,
     "flagged": 93,
     "none": 47,
     "not_run": 2,
-    "review": 56
+    "review": 42
   },
   "host": "BarrierLab a11y-static",
   "source": "https://github.com/alphagov/accessibility-tool-audit",

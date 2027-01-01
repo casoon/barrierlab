@@ -513,6 +513,13 @@ fn tables() -> Vec<Fall> {
         ),
         fail(
             HEAD,
+            r#"<table><thead><tr><td>Name</td><td>Age</td></tr></thead><tbody><tr><td>Jackie</td><td>5</td></tr></tbody></table>"#,
+            "WCAG 1.3.1, F91 / HTML §4.9.5: <thead> mit <td>-Zellen statt <th>",
+        )
+        .variant("thead mit td")
+        .count(1),
+        fail(
+            HEAD,
             r#"<table><tr><td><b>Day</b></td><td><b>From</b></td></tr><tr><td>Mon</td><td>9</td></tr></table>"#,
             "WCAG F91; barrierlab.eu test bench (article page): a first row of bold <td> cells is a header in looks only",
         )
@@ -821,13 +828,13 @@ fn empty_headers() -> Vec<Fall> {
     const REL: &str = "tables/header-without-data";
     const Q: &str = "HTML „Forming relationships between data cells and header cells“: leere Zellen fallen aus der Kopfzellenliste";
     vec![
-        review(
+        fail(
             ID,
             r#"<table><caption>Shelly's Daughters</caption><thead><tr><th></th><th scope="col">Age</th></tr></thead><tbody><tr><th scope="row">Jackie</th><td>5</td></tr></tbody></table>"#,
-            "GDS accessibility-tool-audit „Table has an empty table header“; Best Practice, HTML streicht leere Kopfzellen",
+            "WCAG 1.3.1; axe empty-table-header; GDS accessibility-tool-audit „Table has an empty table header“",
         )
         .count(1),
-        review(
+        fail(
             ID,
             r#"<table><caption>T</caption><tr><th>A</th><th><span> </span><img src="i.png" alt=""></th></tr><tr><td>1</td><td>2</td></tr></table>"#,
             Q,

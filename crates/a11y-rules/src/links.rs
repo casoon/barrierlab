@@ -263,16 +263,21 @@ pub(crate) fn link_checks<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Fi
                         .get(..11)
                         .is_some_and(|s| s.eq_ignore_ascii_case("javascript:")))
             {
+                let is_js = href != "#";
                 crate::emit(
                     out,
-                    false,
+                    is_js,
                     "links/invalid-href",
                     pick!(
                         locale,
                         "Link uses href=\"#\" or javascript:; use a real URL or <button>.",
                         "Link nutzt href=\"#\" oder javascript:; echte URL oder <button> verwenden.",
                     ),
-                    Severity::Low,
+                    if is_js {
+                        Severity::Medium
+                    } else {
+                        Severity::Low
+                    },
                     &["2.1.1", "4.1.2"],
                     n.id(),
                 );
