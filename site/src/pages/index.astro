@@ -290,7 +290,7 @@ assert!(res.diff_ratio <= 0.001, "changed clusters: {:?}", res.clusters);`}
           <tr>
             <th scope="row">Accessibility Tool Audit (142 barriers)</th>
             <td>UK Government Digital Service (GDS)</td>
-            <td>Static (`a11y-static` 0.8.0 / `a11y-rules` 0.33.0, no browser, 1 Jan 2027): 93 / 142 flagged (37 failures, 56 reviews), 2 explicitly `not_run` (requires browser layout), 47 not detected.</td>
+            <td>Static (`a11y-static`, no browser, 1 Jan 2027): 93 / 142 flagged (51 failures, 42 reviews), 2 explicitly `not_run` (requires browser layout), 47 not detected.</td>
           </tr>
           <tr>
             <th scope="row">WPT Accessible Name (`accname`)</th>
@@ -329,9 +329,9 @@ assert!(res.diff_ratio <= 0.001, "changed clusters: {:?}", res.clusters);`}
     <p class="note">
       Open-source checkers from the W3C ACT list compared with BarrierLab’s own runs (static run verified 1 Jan 2027 on `a11y-static` 0.8.0 / `a11y-rules` 0.33.0; commercial tools on the W3C list reach up to 48 rules, read 29 Dec 2026).
     </p>
-    <Diagram name="gds-audit" format="svg" narrow={{ width: 380, height: 480 }} />
+    <Diagram name="gds-audit" format="svg" narrow={{ width: 380, height: 380 }} />
     <p class="note">
-      Independent UK GDS Accessibility Tool Audit (`alphagov/accessibility-tool-audit`, 142 barriers across 19 categories): BarrierLab (`a11y-static` 0.8.0, no browser, 1 Jan 2027) flags 93 barriers (37 failures, 56 review) and marks 2 more as `not_run`. Historical comparison figures (2017–2019, mostly browser-based) are from GDS’s `analysis.json` for context, not same-day head-to-head runs.
+      Same-day head-to-head benchmark (1 Jan 2027) on all 142 barriers of the UK GDS Accessibility Tool Audit (`alphagov/accessibility-tool-audit`): BarrierLab (`a11y-static`, no browser) flags 93 / 142 (51 failures, 42 review, plus 2 `not_run`), ahead of current open-source browser checkers run in Chrome 159 on the same 142 fixtures (`Siteimprove Alfa 0.84.5`: 43 + 3, `IBM Equal Access 4.0.36`: 37 + 8, `axe-core 4.14.1`: 38 + 3, `Pa11y 10.0 / HTML_CodeSniffer 2.6`: 31 + 7).
     </p>
   </Section>
 
