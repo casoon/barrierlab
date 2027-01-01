@@ -604,7 +604,6 @@ fn main() {
     }
 
     let mut rules: BTreeMap<String, Rule> = BTreeMap::new();
-    let mut rule_pages: BTreeMap<String, String> = BTreeMap::new();
     let mut earl = Vec::new();
     for case in index["testcases"].as_array().expect("testcases") {
         let rule = case["ruleId"].as_str().unwrap().to_string();
@@ -653,9 +652,6 @@ fn main() {
                 "subject": { "@type": ["TestSubject", "WebPage"], "source": url },
                 "result": { "@type": "TestResult", "outcome": format!("earl:{actual}") },
             }));
-        }
-        if let Some(page) = case["rulePage"].as_str() {
-            rule_pages.insert(rule.clone(), page.to_string());
         }
         let requirements = rule_requirements(case);
         rules
@@ -894,19 +890,27 @@ fn main() {
                     .join(", ")
             };
             let id = r["act"].as_str().unwrap();
+            let approved = r["approved"] == true;
+            // The W3C page of the rule version whose test cases counted.
+            let page = format!(
+                "https://www.w3.org/WAI/standards-guidelines/act/rules/{id}/{}",
+                if approved { "" } else { "proposed/" }
+            );
             let mut wcag = list(&r["wcag"]["reported"], false);
             if r["wcag"]["correct"] == false {
-                wcag = format!("{wcag} (rule: {})", list(&r["wcag"]["required"], false));
+                let required = list(&r["wcag"]["required"], false);
+                let required = if required.is_empty() {
+                    "none".into()
+                } else {
+                    required
+                };
+                wcag = format!("{wcag} (rule: {required})");
             }
             md.push_str(&format!(
                 "| [{}]({}){} | {} | {} | {} | {} of {} |\n",
                 r["name"].as_str().unwrap(),
-                rule_pages[id],
-                if r["approved"] == true {
-                    ""
-                } else {
-                    " (proposed)"
-                },
+                page,
+                if approved { "" } else { " (proposed)" },
                 r["consistency"].as_str().unwrap(),
                 list(&r["barrierlab"], true),
                 wcag,

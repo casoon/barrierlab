@@ -5,9 +5,9 @@
     "wrong": 25
   },
   "consistency": {
-    "consistent": 22,
+    "consistent": 23,
     "not consistent": 10,
-    "partial": 17,
+    "partial": 16,
     "untested": 38
   },
   "host": "BarrierLab (a11y-static)",
@@ -76,9 +76,10 @@
           "2.1.1",
           "2.1.3"
         ],
-        "correct": false,
+        "correct": true,
         "reported": [
-          "2.1.1"
+          "2.1.1",
+          "2.1.3"
         ],
         "required": [
           "2.1.1",
@@ -439,7 +440,7 @@
         "images/input-alt-missing"
       ],
       "cases": 12,
-      "consistency": "partial",
+      "consistency": "consistent",
       "deprecated": false,
       "name": "Image button has non-empty accessible name",
       "wcag": {
@@ -447,9 +448,10 @@
           "1.1.1",
           "4.1.2"
         ],
-        "correct": false,
+        "correct": true,
         "reported": [
-          "1.1.1"
+          "1.1.1",
+          "4.1.2"
         ],
         "required": [
           "1.1.1",
@@ -1762,9 +1764,9 @@
   "testcases": 1213,
   "w3c": {
     "approvedRules": {
-      "complete": 18,
+      "complete": 19,
       "inconsistent": 6,
-      "partial": 9,
+      "partial": 8,
       "untested": 4
     },
     "proposedRules": {
