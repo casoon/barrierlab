@@ -543,7 +543,7 @@ pub const METAS: &[Meta] = &[
         ids: &["images/input-alt-missing"],
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
-        wcag: &["1.1.1"],
+        wcag: &["1.1.1", "4.1.2"],
         primary_wcag: Some("1.1.1"),
         severity: Severity::High,
         help: "An <input type=\"image\"> needs alt text describing its action.",

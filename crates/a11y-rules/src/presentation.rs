@@ -450,7 +450,7 @@ fn has_content<'a, N: Node<'a>>(n: N) -> bool {
             .any(|d| d.is_element("img") && d.attr("alt").is_some_and(|a| !a.trim().is_empty()))
 }
 
-/// 2.1.1: Ein Bereich, dessen Inhalt scrollt, muss per Tastatur erreichbar
+/// 2.1.1 (und damit 2.1.3, ACT 0ssw9k): Ein Bereich, dessen Inhalt scrollt, muss per Tastatur erreichbar
 /// sein — selbst (`tabindex="0"`) oder über ein fokussierbares Element darin.
 /// Sonst bleibt der verdeckte Teil für Tastaturnutzer unerreichbar.
 ///
@@ -489,7 +489,7 @@ pub(crate) fn scroll_area<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<F
                      aber weder er noch etwas darin kann den Tastaturfokus bekommen."
             ),
             Severity::High,
-            &["2.1.1"],
+            &["2.1.1", "2.1.3"],
             n.id(),
         );
     }
@@ -619,7 +619,7 @@ pub(crate) const METAS: [Meta; 4] = [
         ids: &["keyboard/scrollable-region-not-focusable"],
         tier: Tier::Rendering,
         scope: Scope::AccessibilityTree,
-        wcag: &["2.1.1"],
+        wcag: &["2.1.1", "2.1.3"],
         primary_wcag: Some("2.1.1"),
         severity: Severity::High,
         help: "A scrollable region needs keyboard access: tabindex=\"0\" on the region or a \
