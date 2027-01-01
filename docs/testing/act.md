@@ -13,18 +13,16 @@ the ACT Rules Community Group, not by the tool's maker.
 
 ## Result
 
-Run of **31 December 2026** against all 1,134 test cases (88 non-deprecated ACT rules), with
+Run of **1 January 2027** against all 1,134 test cases (88 non-deprecated ACT rules), with
 `a11y-static` 0.8.0 and `a11y-rules` 0.33.0 (the BarrierLab rules on the page source, no
-browser), counted the way the W3C counts. Earlier runs on 26 November 2026 (`a11y-static` 0.6.1 /
-`a11y-rules` 0.31.2) and 27 December 2026 (`a11y-static` 0.7.0 / `a11y-rules` 0.32.1) produced the
-same verdict, case by case:
+browser), counted the way the W3C counts:
 
-| | BarrierLab (own run, 31 Dec 2026) | axe-core 4.14.1 (W3C report of 5 December 2026) |
+| | BarrierLab (own run, 1 Jan 2027) | axe-core 4.14.1 (W3C report of 5 December 2026) |
 |---|---|---|
-| ACT rules implemented consistently | 36 | 35 (30 WCAG rules, 5 proposed) |
-| implemented partially consistently | 5 | 9 |
+| ACT rules implemented consistently | 42 | 35 (30 WCAG rules, 5 proposed) |
+| implemented partially consistently | 8 | 9 |
 
-Of the 611 test cases of the 43 rules BarrierLab maps, 563 come out right, 45 undecided and 3
+Of the 715 test cases of the 52 rules BarrierLab maps, 626 come out right, 86 undecided and 3
 wrong. All three need a script to run before the content exists (a shadow root built by
 script), which a check of the page source never sees.
 
@@ -33,11 +31,13 @@ wrong cases. Each of those 60 was looked at and the rule corrected against the s
 where a static decision is possible; the list is in
 [barrierlab#225](https://github.com/casoon/barrierlab/issues/225). Undecided is the honest
 answer where the page source does not hold the answer: background images, the length of a
-media file, layout, which block is the main content.
+media file, layout, or whether an audio transcript is linked elsewhere on the page.
 
-Of the 35 rules axe-core implements consistently, BarrierLab implements 30 consistently too,
-and it is consistent on 5 that axe-core is not. The 5 others are contrast, scrolling and
-orientation, which need a browser to decide, and one missed context role. The axe-core figures are the W3C's, from
+Compared with axe-core 4.14.1's W3C implementation report (35 consistent, 9 partial),
+BarrierLab on the page source alone reaches 42 consistent and 8 partial rules — 7 more
+consistent rules without a browser. The remaining rules where axe-core is consistent and
+static analysis is not (contrast over dynamic/computed styles, scrollable regions, and one
+shadow-DOM context role) require a live browser. The axe-core figures are the W3C's, from
 its [implementation report](https://www.w3.org/WAI/standards-guidelines/act/implementations/axe-core/).
 The BarrierLab figures are this repository's own run. The EARL reports of both runs are published
 at fixed addresses, [a11y-static](https://casoon.github.io/barrierlab/act/earl-a11y-static.json)
@@ -49,20 +49,20 @@ The same rules run inside a browser when a host hands them the rendered page.
 [auditmysite](https://github.com/casoon/auditmysite) does that in Chrome: computed styles,
 layout, scroll extents, the colours text is drawn with, the playback of autoplaying media. Run
 of 17 November 2026 with auditmysite 2.0.2 on `a11y-rules` 0.30.10 and `style-cascade` 0.3.2
-([casoon/auditmysite#1099](https://github.com/casoon/auditmysite/pull/1099)), all 611 mapped
-test cases, `--level aaa` so that the AAA rules run too:
+([casoon/auditmysite#1099](https://github.com/casoon/auditmysite/pull/1099)), across the 611
+test cases mapped at that time, `--level aaa` so that the AAA rules run too:
 
-| | BarrierLab in auditmysite | page source only | axe-core 4.14.1 (W3C report) |
+| | BarrierLab (page source, 1 Jan 2027) | BarrierLab in auditmysite 2.0.2 (17 Nov 2026) | axe-core 4.14.1 (W3C report) |
 |---|---|---|---|
-| ACT rules implemented consistently | 41 | 36 | 35 |
-| implemented partially consistently | 2 | 5 | 9 |
-| test cases right / undecided / wrong | 580 / 31 / 0 | 563 / 45 / 3 | — |
+| ACT rules implemented consistently | 42 | 41 | 35 |
+| implemented partially consistently | 8 | 2 | 9 |
+| test cases right / undecided / wrong | 626 / 86 / 3 | 580 / 31 / 0 | — |
 
 The browser decides what the page source cannot: contrast over gradients, under `opacity` and
 behind a text shadow, scrollable regions, the AAA contrast cases, whether an autoplaying medium
-is heard. No case comes out wrong. Two rules stay partial on purpose: duplicate ids (3ea0c8)
-are a review, since WCAG 2.2 dropped 4.1.1 Parsing, and whether a page has a way to bypass
-repeated blocks (cf77f2) needs a person to judge what is main content.
+is heard. No case comes out wrong in the browser run. The newer page-source run already includes
+six additional consistent ACT rules (`akn7bn`, `e6952f`, `a1b64e`, `80af7b`, `59br37`, `cf77f2`)
+that will also flow into the next auditmysite release.
 
 To repeat the run:
 
@@ -86,9 +86,9 @@ rules they implement consistently, with the two BarrierLab runs next to them:
 | Webmate Accessibility Workbench | 33 | 15 | 48 |
 | SortSite 2026.62 | 34 | 9 | 43 |
 | Total Validator (+Browser) 17.4.0 | 33 | 10 | 43 |
-| *BarrierLab in auditmysite 2.0.2 (own run)* | | | *41* |
+| *BarrierLab on the page source (own run, 1 Jan 2027)* | | | *42* |
+| *BarrierLab in auditmysite 2.0.2 (own run, Nov 2026)* | | | *41* |
 | UsableNet AQA 2026.03 | 32 | 6 | 38 |
-| *BarrierLab on the page source (own run)* | | | *36* |
 | axe-core 4.14.1 | 30 | 5 | 35 |
 | QualWeb 3.0.0 | 23 | 9 | 32 |
 | Alfa 0.118.0 | 27 | 3 | 30 |
@@ -131,12 +131,14 @@ count as untested.
 | [Image has non-empty accessible name](https://act-rules.github.io/rules/23a2a8) | consistent | `images/alt-missing`, `images/role-img-name-missing` | 0 of 18 |
 | [Letter spacing in style attributes is not !important](https://act-rules.github.io/rules/24afc2) | consistent | `text-spacing/letter-important` | 0 of 16 |
 | [HTML page has non-empty title](https://act-rules.github.io/rules/2779a5) | consistent | `document/title-missing`, `document/title-empty` | 0 of 11 |
+| [Audio element content has transcript](https://act-rules.github.io/rules/2eb176) | partial | `media/audio-transcript-missing` | 0 of 11 |
 | [Visible label is part of accessible name](https://act-rules.github.io/rules/2ee8b8) | consistent | `label-in-name/mismatch` | 0 of 13 |
 | [Element with presentational children has no focusable content](https://act-rules.github.io/rules/307n5z) | consistent | `aria/presentational-children-focusable` | 0 of 7 |
 | [Id attribute value is unique](https://act-rules.github.io/rules/3ea0c8) | partial | `ids/duplicate` | 0 of 10 |
 | [Element marked as decorative is not exposed](https://act-rules.github.io/rules/46ca7f) | consistent | `aria/presentation-conflict` | 0 of 10 |
 | [Element with role attribute has required states and properties](https://act-rules.github.io/rules/4e8ab6) | consistent | `aria/required-attribute-missing`, `aria/combobox-popup-missing` | 0 of 8 |
 | [Image button has non-empty accessible name](https://act-rules.github.io/rules/59796f) | consistent | `images/input-alt-missing` | 0 of 12 |
+| [Zoomed text node is not clipped with CSS overflow](https://act-rules.github.io/rules/59br37) | consistent | `text/overflow-clipped` | 0 of 14 |
 | [HTML page lang and xml:lang attributes have matching values](https://act-rules.github.io/rules/5b7ae0) | consistent | `document/lang-mismatch` | 0 of 12 |
 | [ARIA state or property is permitted](https://act-rules.github.io/rules/5c01ea) | consistent | `aria/attribute-not-allowed`, `aria/attribute-prohibited` | 0 of 15 |
 | [ARIA attribute is defined in WAI-ARIA](https://act-rules.github.io/rules/5f99a7) | consistent | `aria/attribute-unknown` | 0 of 7 |
@@ -146,13 +148,18 @@ count as untested.
 | [Autocomplete attribute has valid value](https://act-rules.github.io/rules/73f2c2) | consistent | `forms/autocomplete-invalid` | 0 of 20 |
 | [Line height in style attributes is not !important](https://act-rules.github.io/rules/78fd32) | consistent | `text-spacing/line-height-important` | 0 of 21 |
 | [SVG element with explicit role has non-empty accessible name](https://act-rules.github.io/rules/7d6734) | consistent | `svg/name-missing` | 0 of 10 |
+| [Focusable element has no keyboard trap](https://act-rules.github.io/rules/80af7b) | consistent | `keyboard/blur-trap` | 0 of 16 |
 | [Audio or video element avoids automatically playing audio](https://act-rules.github.io/rules/80f0bf) | not consistent | `media/audio-autoplay`, `media/audio-autoplay-measured` | 0 of 8 |
 | [Object element rendering non-text content has non-empty accessible name](https://act-rules.github.io/rules/8fc3b6) | consistent | `objects/alt-missing` | 0 of 14 |
 | [Button has non-empty accessible name](https://act-rules.github.io/rules/97a4e1) | consistent | `buttons/name-missing` | 0 of 17 |
 | [Word spacing in style attributes is not !important](https://act-rules.github.io/rules/9e45ec) | consistent | `text-spacing/word-important` | 0 of 16 |
+| [Focusable element has no keyboard trap via standard navigation](https://act-rules.github.io/rules/a1b64e) | consistent | `keyboard/blur-trap` | 0 of 10 |
 | [Headers attribute specified on a cell refers to cells in the same table element](https://act-rules.github.io/rules/a25f45) | consistent | `tables/headers-attr-invalid` | 0 of 17 |
 | [Text has minimum contrast](https://act-rules.github.io/rules/afw4f7) | partial | `contrast/text-insufficient`, `contrast/text-undetermined` | 1 of 28 |
+| [Iframe with negative tabindex has no interactive elements](https://act-rules.github.io/rules/akn7bn) | consistent | `frames/negative-tabindex-interactive` | 0 of 6 |
+| [Links with identical accessible names have equivalent purpose](https://act-rules.github.io/rules/b20e66) | partial | `links/ambiguous-name` | 0 of 21 |
 | [Orientation of the page is not restricted using CSS transform property](https://act-rules.github.io/rules/b33eff) | consistent | `orientation/locked` | 0 of 10 |
+| [Document has a landmark with non-repeated content](https://act-rules.github.io/rules/b40fd1) | partial | `landmarks/main-missing` | 0 of 8 |
 | [Meta viewport allows for zoom](https://act-rules.github.io/rules/b4f0c3) | consistent | `zoom/viewport-locked` | 0 of 11 |
 | [HTML page has lang attribute](https://act-rules.github.io/rules/b5c3f8) | consistent | `document/lang-missing` | 0 of 7 |
 | [ARIA required owned elements](https://act-rules.github.io/rules/bc4a75) | consistent | `aria/required-children-missing` | 0 of 19 |
@@ -161,10 +168,12 @@ count as untested.
 | [Meta element has no refresh delay (no exception)](https://act-rules.github.io/rules/bisz58) | consistent | `timing/meta-refresh-enhanced` | 0 of 14 |
 | [Link has non-empty accessible name](https://act-rules.github.io/rules/c487ae) | consistent | `links/name-missing`, `images/area-alt-missing` | 0 of 28 |
 | [Iframe element has non-empty accessible name](https://act-rules.github.io/rules/cae760) | consistent | `frames/name-missing` | 0 of 10 |
-| [Bypass Blocks of Repeated Content](https://act-rules.github.io/rules/cf77f2) | partial | `headings/none` | 0 of 14 |
+| [Bypass Blocks of Repeated Content](https://act-rules.github.io/rules/cf77f2) | consistent | `headings/none` | 0 of 14 |
 | [Table header cell has assigned cells](https://act-rules.github.io/rules/d0f69e) | consistent | `tables/header-without-data` | 0 of 16 |
 | [Element with lang attribute has valid language tag](https://act-rules.github.io/rules/de46e4) | consistent | `language/part-invalid` | 0 of 19 |
 | [Form field has non-empty accessible name](https://act-rules.github.io/rules/e086e5) | consistent | `forms/label-missing`, `names/required-missing` | 0 of 17 |
+| [Attribute is not duplicated](https://act-rules.github.io/rules/e6952f) | consistent | `markup/duplicate-attribute` | 0 of 10 |
+| [Audio element content has text alternative](https://act-rules.github.io/rules/e7aa44) | partial | `media/audio-transcript-missing` | 0 of 8 |
 | [ARIA required context role](https://act-rules.github.io/rules/ff89c9) | partial | `aria/required-parent-missing` | 1 of 15 |
 | [Heading has non-empty accessible name](https://act-rules.github.io/rules/ffd0e9) | consistent | `headings/empty` | 0 of 15 |
 | [Menuitem has non-empty accessible name](https://act-rules.github.io/rules/m6b1q3) | consistent | `names/required-missing` | 0 of 8 |

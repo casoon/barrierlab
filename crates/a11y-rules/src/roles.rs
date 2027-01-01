@@ -19,7 +19,7 @@ use crate::locale::{Locale, pick, tr};
 use crate::structure::explicit_role;
 
 fn at(id: NodeId) -> Location {
-    Location::node(id.to_string())
+    crate::node_loc(id)
 }
 
 fn not_empty(v: Option<&str>) -> bool {

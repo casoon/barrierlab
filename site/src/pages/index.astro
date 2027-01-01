@@ -54,7 +54,7 @@ const compareTabs = technicalComparisons('en');
     items={[
       { value: '25', label: 'safe-Rust crates on crates.io' },
       { value: '5', label: 'WebAssembly & TypeScript packages on npm' },
-      { value: '188', label: 'WCAG 2.2 rule IDs (EN & DE findings)' },
+      { value: '212', label: 'WCAG 2.2 rule IDs (EN & DE findings)' },
       { value: '4,976', label: 'of 4,977 Nu Html Checker fixtures matched' },
     ]}
   />
@@ -81,7 +81,7 @@ const compareTabs = technicalComparisons('en');
     links={[
       { label: 'Quickstart in Rust', href: url('docs/a11y/getting-started/schnellstart/') },
       { label: 'Rule tiers & not_run', href: url('docs/a11y/concepts/tiers/') },
-      { label: 'All 188 rules', href: url('docs/a11y/reference/regeln/') },
+      { label: 'All 212 rules', href: url('docs/a11y/reference/regeln/') },
     ]}
   >
     <CodeBlock
@@ -273,7 +273,7 @@ assert!(res.diff_ratio <= 0.001, "changed clusters: {:?}", res.clusters);`}
       style="--label-2: 'Published by'; --label-3: 'Result'"
     >
       <table>
-        <caption id="public-suites-caption">Public conformance suites run in CI or from this repository (status: 31 December 2026)</caption>
+        <caption id="public-suites-caption">Public conformance suites run in CI or from this repository (status: 1 January 2027)</caption>
         <thead>
           <tr>
             <th scope="col">Suite</th>
@@ -283,14 +283,14 @@ assert!(res.diff_ratio <= 0.001, "changed clusters: {:?}", res.clusters);`}
         </thead>
         <tbody>
           <tr>
-            <th scope="row">ACT Rules test cases (43 mapped rules)</th>
+            <th scope="row">ACT Rules test cases (52 mapped rules)</th>
             <td>W3C ACT Rules CG</td>
-            <td>Chrome (`auditmysite` 2.0.2, Nov 2026): 41 consistent, 2 partial (580 / 611 right, 31 undecided, 0 wrong). Static (`a11y-static` 0.8.0 / `a11y-rules` 0.33.0, 31 Dec 2026): 36 consistent, 5 partial (563 / 611, 45 undecided, 3 wrong).</td>
+            <td>Static (`a11y-static` 0.8.0 / `a11y-rules` 0.33.0, 1 Jan 2027): 42 consistent, 8 partial (626 / 715 right, 86 undecided, 3 wrong). Chrome (`auditmysite` 2.0.2, Nov 2026, 43 rules mapped then): 41 consistent, 2 partial (580 / 611 right, 31 undecided, 0 wrong).</td>
           </tr>
           <tr>
             <th scope="row">Accessibility Tool Audit (142 barriers)</th>
             <td>UK Government Digital Service (GDS)</td>
-            <td>Static (`a11y-static` 0.8.0 / `a11y-rules` 0.33.0, no browser, 31 Dec 2026): 62 / 142 flagged (31 failures, 31 reviews), 4 explicitly `not_run` (requires browser layout), 76 not detected.</td>
+            <td>Static (`a11y-static` 0.8.0 / `a11y-rules` 0.33.0, no browser, 1 Jan 2027): 93 / 142 flagged (37 failures, 56 reviews), 2 explicitly `not_run` (requires browser layout), 47 not detected.</td>
           </tr>
           <tr>
             <th scope="row">WPT Accessible Name (`accname`)</th>
@@ -327,11 +327,11 @@ assert!(res.diff_ratio <= 0.001, "changed clusters: {:?}", res.clusters);`}
     </div>
     <Diagram name="act-rules" format="svg" narrow={{ width: 380, height: 420 }} />
     <p class="note">
-      Open-source checkers from the W3C ACT list compared with BarrierLab’s own runs (static run verified 31 Dec 2026 on `a11y-static` 0.8.0 / `a11y-rules` 0.33.0; commercial tools on the W3C list reach up to 48 rules, read 29 Dec 2026).
+      Open-source checkers from the W3C ACT list compared with BarrierLab’s own runs (static run verified 1 Jan 2027 on `a11y-static` 0.8.0 / `a11y-rules` 0.33.0; commercial tools on the W3C list reach up to 48 rules, read 29 Dec 2026).
     </p>
     <Diagram name="gds-audit" format="svg" narrow={{ width: 380, height: 480 }} />
     <p class="note">
-      Independent UK GDS Accessibility Tool Audit (`alphagov/accessibility-tool-audit`, 142 barriers across 19 categories): BarrierLab (`a11y-static` 0.8.0, no browser, 31 Dec 2026) flags 62 barriers (31 failures, 31 review) and marks 4 more as `not_run`. Historical comparison figures (2017–2019, mostly browser-based) are from GDS’s `analysis.json` for context, not same-day head-to-head runs.
+      Independent UK GDS Accessibility Tool Audit (`alphagov/accessibility-tool-audit`, 142 barriers across 19 categories): BarrierLab (`a11y-static` 0.8.0, no browser, 1 Jan 2027) flags 93 barriers (37 failures, 56 review) and marks 2 more as `not_run`. Historical comparison figures (2017–2019, mostly browser-based) are from GDS’s `analysis.json` for context, not same-day head-to-head runs.
     </p>
   </Section>
 

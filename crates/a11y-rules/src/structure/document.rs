@@ -46,46 +46,53 @@ pub(super) fn lang<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>)
     }
 }
 
+pub(super) struct PackedLang(&'static [u8], usize);
+
+impl PackedLang {
+    pub(super) fn contains(&self, code: &&str) -> bool {
+        let b = code.as_bytes();
+        b.len() == self.1 && self.0.chunks_exact(self.1).any(|c| c == b)
+    }
+}
+
 /// Die zweibuchstabigen Primärsubtags der IANA Language Subtag Registry: alle
 /// Kennungen aus ISO 639-1 und die veralteten, aber registrierten `in`, `iw`,
 /// `ji`, `jw`, `mo`. ISO 639-1 ist abgeschlossen; die Liste ändert sich nicht.
-pub(super) const ISO_639_1: &[&str] = &[
-    "aa", "ab", "ae", "af", "ak", "am", "an", "ar", "as", "av", "ay", "az", "ba", "be", "bg", "bh",
-    "bi", "bm", "bn", "bo", "br", "bs", "ca", "ce", "ch", "co", "cr", "cs", "cu", "cv", "cy", "da",
-    "de", "dv", "dz", "ee", "el", "en", "eo", "es", "et", "eu", "fa", "ff", "fi", "fj", "fo", "fr",
-    "fy", "ga", "gd", "gl", "gn", "gu", "gv", "ha", "he", "hi", "ho", "hr", "ht", "hu", "hy", "hz",
-    "ia", "id", "ie", "ig", "ii", "ik", "in", "io", "is", "it", "iu", "iw", "ja", "ji", "jv", "jw",
-    "ka", "kg", "ki", "kj", "kk", "kl", "km", "kn", "ko", "kr", "ks", "ku", "kv", "kw", "ky", "la",
-    "lb", "lg", "li", "ln", "lo", "lt", "lu", "lv", "mg", "mh", "mi", "mk", "ml", "mn", "mo", "mr",
-    "ms", "mt", "my", "na", "nb", "nd", "ne", "ng", "nl", "nn", "no", "nr", "nv", "ny", "oc", "oj",
-    "om", "or", "os", "pa", "pi", "pl", "ps", "pt", "qu", "rm", "rn", "ro", "ru", "rw", "sa", "sc",
-    "sd", "se", "sg", "sh", "si", "sk", "sl", "sm", "sn", "so", "sq", "sr", "ss", "st", "su", "sv",
-    "sw", "ta", "te", "tg", "th", "ti", "tk", "tl", "tn", "to", "tr", "ts", "tt", "tw", "ty", "ug",
-    "uk", "ur", "uz", "ve", "vi", "vo", "wa", "wo", "xh", "yi", "yo", "za", "zh", "zu",
-];
+pub(super) const ISO_639_1: PackedLang = PackedLang(
+    concat!(
+        "aaabaeafakamanarasavayazbabebgbhbibmbnbobrbscacechcocrcscucv",
+        "cydadedvdzeeeleneoeseteufafffifjfofrfygagdglgngugvhahehihohr",
+        "hthuhyhziaidieigiiikinioisitiuiwjajijvjwkakgkikjkkklkmknkokr",
+        "kskukvkwkylalblglilnloltlulvmgmhmimkmlmnmomrmsmtmynanbndneng",
+        "nlnnnonrnvnyocojomorospapiplpsptqurmrnrorurwsascsdsesgshsisk",
+        "slsmsnsosqsrssstsusvswtatetgthtitktltntotrtstttwtyugukuruzve",
+        "vivowawoxhyiyozazhzu",
+    )
+    .as_bytes(),
+    2,
+);
 
 /// Dreibuchstabige Kennungen (ISO 639-2/T und /B) der Sprachen, die eine
 /// Kennung aus ISO 639-1 haben. RFC 5646 2.2.1: Hat eine Sprache beide, steht
 /// nur die zweibuchstabige in der Registry — `eng` ist kein gültiges
 /// Primärsubtag, `en` ist es (ACT bf051a, Failed Example „eng").
-pub(super) const ISO_639_2_WITH_639_1: &[&str] = &[
-    "aar", "abk", "afr", "aka", "alb", "amh", "ara", "arg", "arm", "asm", "ava", "ave", "aym",
-    "aze", "bak", "bam", "baq", "bel", "ben", "bih", "bis", "bod", "bos", "bre", "bul", "bur",
-    "cat", "ces", "cha", "che", "chi", "chu", "chv", "cor", "cos", "cre", "cym", "cze", "dan",
-    "deu", "div", "dut", "dzo", "ell", "eng", "epo", "est", "eus", "ewe", "fao", "fas", "fij",
-    "fin", "fra", "fre", "fry", "ful", "geo", "ger", "gla", "gle", "glg", "glv", "gre", "grn",
-    "guj", "hat", "hau", "heb", "her", "hin", "hmo", "hrv", "hun", "hye", "ibo", "ice", "ido",
-    "iii", "iku", "ile", "ina", "ind", "ipk", "isl", "ita", "jav", "jpn", "kal", "kan", "kas",
-    "kat", "kau", "kaz", "khm", "kik", "kin", "kir", "kom", "kon", "kor", "kua", "kur", "lao",
-    "lat", "lav", "lim", "lin", "lit", "ltz", "lub", "lug", "mac", "mah", "mal", "mao", "mar",
-    "may", "mkd", "mlg", "mlt", "mon", "mri", "msa", "mya", "nau", "nav", "nbl", "nde", "ndo",
-    "nep", "nld", "nno", "nob", "nor", "nya", "oci", "oji", "ori", "orm", "oss", "pan", "per",
-    "pli", "pol", "por", "pus", "que", "roh", "ron", "rum", "run", "rus", "sag", "san", "sin",
-    "slk", "slo", "slv", "sme", "smo", "sna", "snd", "som", "sot", "spa", "sqi", "srd", "srp",
-    "ssw", "sun", "swa", "swe", "tah", "tam", "tat", "tel", "tgk", "tgl", "tha", "tib", "tir",
-    "ton", "tsn", "tso", "tuk", "tur", "twi", "uig", "ukr", "urd", "uzb", "ven", "vie", "vol",
-    "wel", "wln", "wol", "xho", "yid", "yor", "zha", "zho", "zul",
-];
+pub(super) const ISO_639_2_WITH_639_1: PackedLang = PackedLang(
+    concat!(
+        "aarabkafrakaalbamharaargarmasmavaaveaymazebakbambaqbelbenbih",
+        "bisbodbosbrebulburcatceschachechichuchvcorcoscrecymczedandeu",
+        "divdutdzoellengepoesteusewefaofasfijfinfrafrefryfulgeogergla",
+        "gleglgglvgregrngujhathauhebherhinhmohrvhunhyeiboiceidoiiiiku",
+        "ileinaindipkislitajavjpnkalkankaskatkaukazkhmkikkinkirkomkon",
+        "korkuakurlaolatlavlimlinlitltzlublugmacmahmalmaomarmaymkdmlg",
+        "mltmonmrimsamyanaunavnblndendonepnldnnonobnornyaociojioriorm",
+        "osspanperplipolporpusquerohronrumrunrussagsansinslksloslvsme",
+        "smosnasndsomsotspasqisrdsrpsswsunswaswetahtamtatteltgktgltha",
+        "tibtirtontsntsotukturtwiuigukrurduzbvenvievolwelwlnwolxhoyid",
+        "yorzhazhozul",
+    )
+    .as_bytes(),
+    3,
+);
 
 /// Prüfung auf BCP 47: Primärkennung aus zwei oder drei Buchstaben, danach nur
 /// alphanumerische Untertags. Ein zweibuchstabiges Primärsubtag muss in der
@@ -280,6 +287,25 @@ pub(super) fn viewport<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Findi
             )
             .with_severity(Severity::High)
             .at(at(doc.root().id())),
+        );
+    }
+}
+
+/// 2.2.2 (F47): Das `<blink>`-Element lässt Text unkontrollierbar blinken.
+pub(super) fn blink_element<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
+    for n in elements(doc).filter(|n| n.is_element("blink")) {
+        crate::emit(
+            out,
+            true,
+            "motion/blink-element",
+            pick!(
+                locale,
+                "<blink> causes blinking text that users cannot pause or stop.",
+                "<blink> erzeugt blinkenden Text, der sich nicht anhalten lässt.",
+            ),
+            Severity::High,
+            &["2.2.2"],
+            n.id(),
         );
     }
 }

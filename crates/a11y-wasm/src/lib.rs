@@ -588,6 +588,8 @@ mod tests {
             "color/link-indistinct",
             "contrast/control-insufficient",
             "contrast/control-undetermined",
+            // Der Live-DOM-Collector kennt keine HTML-Tokenizer-Duplikate.
+            "markup/duplicate-attribute",
         ];
         let offen = report
             .rule_runs

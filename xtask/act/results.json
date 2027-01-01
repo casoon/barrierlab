@@ -1,14 +1,14 @@
 {
   "cases": {
-    "cantTell": 45,
-    "correct": 563,
+    "cantTell": 86,
+    "correct": 626,
     "wrong": 3
   },
   "consistency": {
-    "consistent": 36,
+    "consistent": 42,
     "not consistent": 2,
-    "partial": 5,
-    "untested": 45
+    "partial": 8,
+    "untested": 36
   },
   "host": "BarrierLab a11y-static",
   "perRule": [
@@ -123,9 +123,11 @@
     },
     {
       "act": "2eb176",
-      "barrierlab": null,
+      "barrierlab": [
+        "media/audio-transcript-missing"
+      ],
       "cases": 11,
-      "consistency": "untested",
+      "consistency": "partial",
       "deprecated": false,
       "name": "Audio element content has transcript",
       "wrong": []
@@ -235,9 +237,11 @@
     },
     {
       "act": "59br37",
-      "barrierlab": null,
+      "barrierlab": [
+        "text/overflow-clipped"
+      ],
       "cases": 14,
-      "consistency": "untested",
+      "consistency": "consistent",
       "deprecated": false,
       "name": "Zoomed text node is not clipped with CSS overflow",
       "wrong": []
@@ -362,9 +366,11 @@
     },
     {
       "act": "80af7b",
-      "barrierlab": null,
+      "barrierlab": [
+        "keyboard/blur-trap"
+      ],
       "cases": 16,
-      "consistency": "untested",
+      "consistency": "consistent",
       "deprecated": false,
       "name": "Focusable element has no keyboard trap",
       "wrong": []
@@ -434,9 +440,11 @@
     },
     {
       "act": "a1b64e",
-      "barrierlab": null,
+      "barrierlab": [
+        "keyboard/blur-trap"
+      ],
       "cases": 10,
-      "consistency": "untested",
+      "consistency": "consistent",
       "deprecated": false,
       "name": "Focusable element has no keyboard trap via standard navigation",
       "wrong": []
@@ -517,18 +525,22 @@
     },
     {
       "act": "akn7bn",
-      "barrierlab": null,
+      "barrierlab": [
+        "frames/negative-tabindex-interactive"
+      ],
       "cases": 6,
-      "consistency": "untested",
+      "consistency": "consistent",
       "deprecated": false,
       "name": "Iframe with negative tabindex has no interactive elements",
       "wrong": []
     },
     {
       "act": "b20e66",
-      "barrierlab": null,
+      "barrierlab": [
+        "links/ambiguous-name"
+      ],
       "cases": 21,
-      "consistency": "untested",
+      "consistency": "partial",
       "deprecated": false,
       "name": "Links with identical accessible names have equivalent purpose",
       "wrong": []
@@ -546,9 +558,11 @@
     },
     {
       "act": "b40fd1",
-      "barrierlab": null,
+      "barrierlab": [
+        "landmarks/main-missing"
+      ],
       "cases": 8,
-      "consistency": "untested",
+      "consistency": "partial",
       "deprecated": false,
       "name": "Document has a landmark with non-repeated content",
       "wrong": []
@@ -702,7 +716,7 @@
         "headings/none"
       ],
       "cases": 14,
-      "consistency": "partial",
+      "consistency": "consistent",
       "deprecated": false,
       "name": "Bypass Blocks of Repeated Content",
       "wrong": []
@@ -752,18 +766,22 @@
     },
     {
       "act": "e6952f",
-      "barrierlab": null,
+      "barrierlab": [
+        "markup/duplicate-attribute"
+      ],
       "cases": 10,
-      "consistency": "untested",
+      "consistency": "consistent",
       "deprecated": false,
       "name": "Attribute is not duplicated",
       "wrong": []
     },
     {
       "act": "e7aa44",
-      "barrierlab": null,
+      "barrierlab": [
+        "media/audio-transcript-missing"
+      ],
       "cases": 8,
-      "consistency": "untested",
+      "consistency": "partial",
       "deprecated": false,
       "name": "Audio element content has text alternative",
       "wrong": []

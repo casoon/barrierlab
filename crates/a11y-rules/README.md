@@ -35,7 +35,7 @@ assert!(report.findings.iter().any(|f| f.rule_id == "images/alt-missing"));
 
 // Not judged: the tier 2 and tier 3 rules and the stylesheet rules, because this
 // host provides neither semantics nor rendering nor stylesheets.
-assert_eq!(report.summary.rules_not_run, 72);
+assert_eq!(report.summary.rules_not_run, 82);
 ```
 
 With a host that implements `Semantics`, those rules run via `run_with_semantics`;

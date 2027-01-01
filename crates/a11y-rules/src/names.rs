@@ -25,7 +25,7 @@ use crate::locale::{Locale, pick, tr};
 use crate::semantics::named;
 
 fn at(id: NodeId) -> Location {
-    Location::node(id.to_string())
+    crate::node_loc(id)
 }
 
 // --- names/required-missing -----------------------------------------------

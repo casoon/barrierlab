@@ -21,7 +21,7 @@ use crate::registry::{Meta, SemanticsRule};
 use crate::visibility::Scope;
 
 fn at(id: NodeId) -> Location {
-    Location::node(id.to_string())
+    crate::node_loc(id)
 }
 
 /// Ob ein Zeichen im Private Use Area liegt. Symbolschriften (Font Awesome,
@@ -79,6 +79,12 @@ fn link_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
 
 fn button_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
     for n in elements(doc) {
+        if n.is_element("summary") || doc.is_ignored(n) {
+            continue;
+        }
+        let is_img_input = n.is_element("input")
+            && n.attr("type")
+                .is_some_and(|t| t.trim().eq_ignore_ascii_case("image"));
         // Ein `<button role="none">`, dessen Rolle greift (deaktiviert, ohne
         // globales ARIA), ist kein Button mehr (WAI-ARIA 1.2,
         // „Presentational Roles Conflict Resolution"; ACT 97a4e1).
@@ -86,12 +92,10 @@ fn button_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
         let is_button = role.as_deref() == Some("button")
             || (n.is_element("button")
                 && !matches!(role.as_deref(), Some("none" | "presentation")));
-        // Eine `<summary>` meldet `summary/name-missing` — `accname` gibt ihr
-        // die Rolle `button`, Chrome nicht; so meldet jeder Host sie einmal.
-        if !is_button || n.is_element("summary") || doc.is_ignored(n) {
+        if !is_button && !is_img_input {
             continue;
         }
-        if !named(doc, n) {
+        if is_button && !named(doc, n) {
             out.push(
                 Finding::fail(
                     "buttons/name-missing",
@@ -105,6 +109,27 @@ fn button_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
                 .with_wcag(["4.1.2"])
                 .at(at(n.id())),
             );
+        } else if let Some(name) = doc.accessible_name(n) {
+            let norm = key(&name);
+            let img_ext = is_img_input
+                && [".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".avif"]
+                    .iter()
+                    .any(|e| norm.ends_with(e));
+            if !norm.is_empty() && (GENERIC_BUTTONS.contains(&norm.as_str()) || img_ext) {
+                crate::emit(
+                    out,
+                    false,
+                    "buttons/generic-name",
+                    pick!(
+                        locale,
+                        "The button name does not describe its action.",
+                        "Der Button-Name beschreibt seine Aktion nicht.",
+                    ),
+                    Severity::Medium,
+                    &["2.4.6", "1.1.1"],
+                    n.id(),
+                );
+            }
         }
     }
 }
@@ -195,244 +220,51 @@ fn svg_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
 /// „Start", „Weiter", „Download" oder „Info" — sie benennen eine Handlung,
 /// aber kein Ziel. Ob der Zusammenhang das Ziel klärt, entscheidet
 /// [`has_context`] über die Schwere, nicht über die Meldung.
-const MEANINGLESS: &[&str] = &[
-    // Englisch
-    "click here",
-    "click",
-    "here",
-    "read more",
-    "more",
-    "learn more",
-    "info",
-    "information",
-    "details",
-    "link",
-    "this link",
-    "link here",
-    "go",
-    "continue",
-    "download",
-    "view",
-    "see more",
-    "see all",
-    "read",
-    "begin",
-    "submit",
-    "next",
-    "previous",
-    // Deutsch
-    "weiterlesen",
-    "mehr erfahren",
-    "mehr",
-    "mehr dazu",
-    "mehr lesen",
-    "hier klicken",
-    "klick hier",
-    "klicken sie hier",
-    "siehe hier",
-    "hier",
-    "weiter",
-    "dieser link",
-    "alle anzeigen",
-    "ansehen",
-    "jetzt lesen",
-    "öffnen",
-    // Französisch
-    "cliquez ici",
-    "ici",
-    "en savoir plus",
-    "lire la suite",
-    "lire plus",
-    "plus",
-    "voir plus",
-    "voir tout",
-    "continuer",
-    "télécharger",
-    "suivant",
-    "précédent",
-    "commencer",
-    // Spanisch
-    "haz clic aquí",
-    "aquí",
-    "leer más",
-    "más",
-    "saber más",
-    "ver más",
-    "ver todo",
-    "continuar",
-    "descargar",
-    "siguiente",
-    "anterior",
-    "empezar",
-    // Italienisch
-    "clicca qui",
-    "qui",
-    "leggi di più",
-    "scopri di più",
-    "più",
-    "vedi di più",
-    "vedi tutto",
-    "continua",
-    "scarica",
-    "successivo",
-    "precedente",
-    "inizia",
-    // Portugiesisch
-    "clique aqui",
-    "aqui",
-    "leia mais",
-    "saiba mais",
-    "mais",
-    "ver mais",
-    "ver tudo",
-    "baixar",
-    "próximo",
-    "começar",
-    // Niederländisch
-    "klik hier",
-    "meer lezen",
-    "lees meer",
-    "meer",
-    "bekijk meer",
-    "volgende",
-    "vorige",
-    "downloaden",
-    "beginnen",
-    // Schwedisch
-    "klicka här",
-    "här",
-    "läs mer",
-    "mer",
-    "nästa",
-    "föregående",
-    "ladda ner",
-    "börja",
-    // Norwegisch
-    "klikk her",
-    "her",
-    "les mer",
-    "neste",
-    "forrige",
-    "last ned",
-    // Dänisch
-    "klik her",
-    "læs mere",
-    "mere",
-    "næste",
-    // Finnisch
-    "klikkaa tästä",
-    "lue lisää",
-    "lisää",
-    "seuraava",
-    "edellinen",
-    "lataa",
-    // Polnisch
-    "kliknij tutaj",
-    "tutaj",
-    "czytaj więcej",
-    "więcej",
-    "następny",
-    "poprzedni",
-    "pobierz",
-    // Türkisch
-    "buraya tıklayın",
-    "devamını oku",
-    "daha fazla",
-    "sonraki",
-    "önceki",
-    "indir",
-    // Tschechisch / Slowakisch
-    "klikněte zde",
-    "zde",
-    "číst více",
-    "více",
-    "další",
-    "předchozí",
-    "stáhnout",
-    // Rumänisch
-    "citește mai mult",
-    "mai mult",
-    "următor",
-    "descărcați",
-    // Ungarisch
-    "tovább olvas",
-    "több",
-    "következő",
-    "előző",
-    "letöltés",
-    // Zeichen
-    "...",
-    ">",
-    ">>",
-    "→",
-];
+struct WordList(&'static str);
+
+impl WordList {
+    fn contains(&self, s: &&str) -> bool {
+        self.0.split('\0').any(|w| w == *s)
+    }
+}
+
+const MEANINGLESS: WordList = WordList(concat!(
+    "click here\0click\0here\0read more\0more\0learn more\0info\0information\0",
+    "details\0link\0this link\0link here\0go\0continue\0download\0view\0",
+    "see more\0see all\0read\0begin\0submit\0next\0previous\0weiterlesen\0",
+    "mehr erfahren\0mehr\0mehr dazu\0mehr lesen\0hier klicken\0klick hier\0",
+    "klicken sie hier\0siehe hier\0hier\0weiter\0dieser link\0alle anzeigen\0",
+    "ansehen\0jetzt lesen\0öffnen\0cliquez ici\0ici\0en savoir plus\0",
+    "lire la suite\0lire plus\0plus\0voir plus\0voir tout\0continuer\0",
+    "télécharger\0suivant\0précédent\0commencer\0haz clic aquí\0aquí\0leer más\0",
+    "más\0saber más\0ver más\0ver todo\0continuar\0descargar\0siguiente\0",
+    "anterior\0empezar\0clicca qui\0qui\0leggi di più\0scopri di più\0più\0",
+    "vedi di più\0vedi tutto\0continua\0scarica\0successivo\0precedente\0inizia\0",
+    "clique aqui\0aqui\0leia mais\0saiba mais\0mais\0ver mais\0ver tudo\0baixar\0",
+    "próximo\0começar\0klik hier\0meer lezen\0lees meer\0meer\0bekijk meer\0",
+    "volgende\0vorige\0downloaden\0beginnen\0klicka här\0här\0läs mer\0mer\0",
+    "nästa\0föregående\0ladda ner\0börja\0klikk her\0her\0les mer\0neste\0",
+    "forrige\0last ned\0klik her\0læs mere\0mere\0næste\0klikkaa tästä\0",
+    "lue lisää\0lisää\0seuraava\0edellinen\0lataa\0kliknij tutaj\0tutaj\0",
+    "czytaj więcej\0więcej\0następny\0poprzedni\0pobierz\0buraya tıklayın\0",
+    "devamını oku\0daha fazla\0sonraki\0önceki\0indir\0klikněte zde\0zde\0",
+    "číst více\0více\0další\0předchozí\0stáhnout\0citește mai mult\0mai mult\0",
+    "următor\0descărcați\0tovább olvas\0több\0következő\0előző\0letöltés\0...\0",
+    ">\0>>\0→",
+));
 
 /// Für 2.4.9 (AAA) reicht der Linktext allein; Zusammenhang zählt nicht.
 /// Deshalb eine weitere Liste: Wörter, die eine Handlung oder Gattung nennen,
 /// aber kein Ziel („Seite", „Artikel", „Öffnen", „Speichern").
-const ONLY_LINK_TEXT_VAGUE: &[&str] = &[
-    "click here",
-    "click",
-    "here",
-    "read more",
-    "more",
-    "learn more",
-    "info",
-    "information",
-    "details",
-    "link",
-    "this link",
-    "go",
-    "continue",
-    "download",
-    "view",
-    "see more",
-    "see all",
-    "read",
-    "begin",
-    "submit",
-    "next",
-    "previous",
-    "page",
-    "article",
-    "post",
-    "weiterlesen",
-    "mehr erfahren",
-    "mehr",
-    "hier klicken",
-    "klicken sie hier",
-    "hier",
-    "weiter",
-    "alle anzeigen",
-    "ansehen",
-    "jetzt lesen",
-    "öffnen",
-    "seite",
-    "yes",
-    "no",
-    "ok",
-    "okay",
-    "open",
-    "close",
-    "show",
-    "hide",
-    "toggle",
-    "buy",
-    "get",
-    "add",
-    "remove",
-    "edit",
-    "update",
-    "save",
-    "send",
-    "try",
-    "see",
-    "...",
-    ">",
-    ">>",
-    "→",
-    "»",
-];
+const ONLY_LINK_TEXT_VAGUE: WordList = WordList(concat!(
+    "click here\0click\0here\0read more\0more\0learn more\0info\0information\0",
+    "details\0link\0this link\0go\0continue\0download\0view\0see more\0see all\0",
+    "read\0begin\0submit\0next\0previous\0page\0article\0post\0weiterlesen\0",
+    "mehr erfahren\0mehr\0hier klicken\0klicken sie hier\0hier\0weiter\0",
+    "alle anzeigen\0ansehen\0jetzt lesen\0öffnen\0seite\0yes\0no\0ok\0okay\0",
+    "open\0close\0show\0hide\0toggle\0buy\0get\0add\0remove\0edit\0update\0save\0",
+    "send\0try\0see\0...\0>\0>>\0→\0»",
+));
 
 /// Der Vergleichsschlüssel eines Linknamens: getrimmt, kleingeschrieben,
 /// ohne nachgestellte Pfeile und Satzzeichen („Mehr ›", „Weiter →").
@@ -660,30 +492,54 @@ const NEW_WINDOW: &[&str] = &[
 /// gemeinten Fall.
 fn new_window_links<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
     for (n, name) in links_with_names(doc) {
-        if !n
-            .attr("target")
-            .is_some_and(|t| t.trim().eq_ignore_ascii_case("_blank"))
-        {
-            continue;
-        }
         let small = lower(&name);
-        if NEW_WINDOW.iter().any(|h| small.contains(h)) {
-            continue;
+        if n.attr("target")
+            .is_some_and(|t| t.trim().eq_ignore_ascii_case("_blank"))
+            && !NEW_WINDOW.iter().any(|h| small.contains(h))
+        {
+            out.push(
+                Finding::review(
+                    "links/new-window-unannounced",
+                    tr!(
+                        locale,
+                        "The link \"{}\" opens a new window without saying so.",
+                        "Der Link \"{}\" öffnet ein neues Fenster, ohne es anzukündigen.",
+                        name
+                    ),
+                )
+                .with_severity(Severity::Low)
+                .with_wcag(["3.2.5"])
+                .at(at(n.id())),
+            );
         }
-        out.push(
-            Finding::review(
-                "links/new-window-unannounced",
-                tr!(
-                    locale,
-                    "The link \"{}\" opens a new window without saying so.",
-                    "Der Link \"{}\" öffnet ein neues Fenster, ohne es anzukündigen.",
-                    name
-                ),
-            )
-            .with_severity(Severity::Low)
-            .with_wcag(["3.2.5"])
-            .at(at(n.id())),
-        );
+        if let Some(href) = n.attr("href") {
+            let path = href
+                .trim()
+                .split(['?', '#'])
+                .next()
+                .unwrap_or("")
+                .trim_end_matches('/');
+            if let Some((_, ext)) = path.rsplit_once('.')
+                && !ext.contains('/')
+                && ext.len() <= 5
+                && let Some(keywords) = file_format_keywords(&ext.to_ascii_lowercase())
+                && !keywords.iter().any(|k| small.contains(k))
+            {
+                crate::emit(
+                    out,
+                    false,
+                    "links/file-format-unannounced",
+                    pick!(
+                        locale,
+                        "Link points to a non-HTML file without stating its format in the link text.",
+                        "Link verweist auf eine Nicht-HTML-Datei, ohne das Format im Linktext zu nennen.",
+                    ),
+                    Severity::Low,
+                    &["2.4.4"],
+                    n.id(),
+                );
+            }
+        }
     }
 }
 
@@ -718,10 +574,25 @@ fn ambiguous_link_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Fin
     let mut links: Vec<(NodeId, String, String)> = Vec::new();
 
     for n in elements(doc) {
-        if !n.is_element("a") || doc.is_ignored(n) {
+        if doc.is_ignored(n) {
             continue;
         }
-        let (Some(name), Some(href)) = (doc.accessible_name(n), n.attr("href")) else {
+        let is_link = match doc.role(n).as_deref() {
+            Some("link") => true,
+            Some(_) => false,
+            None => n.is_element("a") && n.has_attr("href"),
+        };
+        if !is_link {
+            continue;
+        }
+        let Some(name) = doc.accessible_name(n) else {
+            continue;
+        };
+        let target = n
+            .attr("href")
+            .or_else(|| n.attr("xlink:href"))
+            .or_else(|| n.attr("onclick"));
+        let Some(href) = target else {
             continue;
         };
         let key = lower(name.trim());
@@ -756,6 +627,109 @@ fn ambiguous_link_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Fin
     }
 }
 
+const GENERIC_BUTTONS: &[&str] = &[
+    "click",
+    "click here",
+    "here",
+    "button",
+    "image",
+    "graphic",
+    "icon",
+    "img",
+    "photo",
+    "picture",
+    "klicken",
+    "hier klicken",
+    "hier",
+    "schaltfläche",
+    "bild",
+    "grafik",
+];
+
+fn file_format_keywords(ext: &str) -> Option<&'static [&'static str]> {
+    Some(match ext {
+        "pdf" => &["pdf"],
+        "doc" | "docx" | "odt" | "rtf" => &["doc", "docx", "word", "odt", "rtf"],
+        "xls" | "xlsx" | "ods" | "csv" => &["xls", "xlsx", "excel", "ods", "csv"],
+        "ppt" | "pptx" | "odp" => &["ppt", "pptx", "powerpoint", "odp"],
+        "zip" => &["zip", "archiv", "archive"],
+        "mp3" | "wav" | "ogg" | "flac" | "aac" | "m4a" | "wma" => &[
+            "mp3", "wav", "ogg", "flac", "aac", "m4a", "audio", "sound", "podcast", "ton",
+        ],
+        "mp4" | "mov" | "webm" | "avi" | "wmv" | "mkv" | "m4v" => &[
+            "mp4", "mov", "webm", "avi", "mkv", "video", "film", "clip", "movie",
+        ],
+        "jpg" | "jpeg" | "png" | "gif" | "webp" | "svg" | "bmp" | "tif" | "tiff" => &[
+            "jpg", "jpeg", "png", "gif", "webp", "svg", "image", "photo", "picture", "bild",
+            "foto", "grafik",
+        ],
+        _ => return None,
+    })
+}
+
+// --- forms/duplicate-label --------------------------------------------------
+
+fn duplicate_form_labels<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
+    // Gruppiert nach (form, fieldset, tr, normalisierter Name): so lösen zwei
+    // gleich beschriftete Felder in getrennten Feldgruppen (Rechnungs-/Liefer-
+    // adresse) oder Tabellenzeilen keinen Fehlalarm aus. `Vec` statt `HashMap`
+    // spart eine eigene HashMap-Monomorphisierung im WASM-Artefakt.
+    let mut seen: Vec<([Option<NodeId>; 3], String, bool)> = Vec::new();
+    for n in elements(doc) {
+        if doc.is_ignored(n) || !matches!(n.local_name(), "input" | "select" | "textarea") {
+            continue;
+        }
+        if n.is_element("input")
+            && n.attr("type").is_some_and(|t| {
+                matches!(
+                    t.trim().to_ascii_lowercase().as_str(),
+                    "hidden" | "radio" | "checkbox" | "submit" | "button" | "reset" | "image"
+                )
+            })
+        {
+            continue;
+        }
+        let Some(name) = doc.accessible_name(n) else {
+            continue;
+        };
+        let norm = lower(&name.split_whitespace().collect::<Vec<_>>().join(" "));
+        if norm.is_empty() {
+            continue;
+        }
+        let ctx = [
+            a11y_dom::ancestors(n)
+                .find(|a| a.is_element("form"))
+                .map(|a| a.id()),
+            a11y_dom::ancestors(n)
+                .find(|a| a.is_element("fieldset"))
+                .map(|a| a.id()),
+            a11y_dom::ancestors(n)
+                .find(|a| a.is_element("tr"))
+                .map(|a| a.id()),
+        ];
+        if let Some((_, _, reported)) = seen.iter_mut().find(|(c, s, _)| *c == ctx && *s == norm) {
+            if !*reported {
+                *reported = true;
+                crate::emit(
+                    out,
+                    false,
+                    "forms/duplicate-label",
+                    pick!(
+                        locale,
+                        "Multiple form fields share the same label; make labels distinct.",
+                        "Mehrere Formularfelder tragen dieselbe Beschriftung; Labels eindeutig wählen.",
+                    ),
+                    Severity::Medium,
+                    &["2.4.6", "3.3.2"],
+                    n.id(),
+                );
+            }
+        } else {
+            seen.push((ctx, norm, false));
+        }
+    }
+}
+
 /// Die Deklarationen. Siehe [`crate::structure::METAS`] zur Begründung der
 /// Trennung von den Funktionen.
 pub const METAS: &[Meta] = &[
@@ -770,14 +744,14 @@ pub const METAS: &[Meta] = &[
         help_de: de_text!("Jeder Link braucht einen Namen, der sein Ziel beschreibt."),
     },
     Meta {
-        ids: &["buttons/name-missing"],
+        ids: &["buttons/name-missing", "buttons/generic-name"],
         tier: Tier::Semantics,
         scope: Scope::AccessibilityTree,
-        wcag: &["4.1.2"],
+        wcag: &["4.1.2", "2.4.6", "1.1.1"],
         primary_wcag: Some("4.1.2"),
         severity: Severity::Critical,
-        help: "Every button needs a name that describes what it does.",
-        help_de: de_text!("Jeder Button braucht einen Namen, der seine Wirkung beschreibt."),
+        help: "Every button needs a descriptive name that states what it does.",
+        help_de: de_text!("Jeder Button braucht einen beschreibenden Namen für seine Wirkung."),
     },
     Meta {
         ids: &["svg/name-missing"],
@@ -832,15 +806,18 @@ pub const METAS: &[Meta] = &[
         help_de: de_text!("Ein einzelnes Zeichen benennt kein Linkziel."),
     },
     Meta {
-        ids: &["links/new-window-unannounced"],
+        ids: &[
+            "links/new-window-unannounced",
+            "links/file-format-unannounced",
+        ],
         tier: Tier::Semantics,
         scope: Scope::AccessibilityTree,
-        wcag: &["3.2.5"],
+        wcag: &["3.2.5", "2.4.4"],
         primary_wcag: Some("3.2.5"),
         severity: Severity::Low,
-        help: "Say in the link text when a link opens a new window or tab.",
+        help: "Announce in the link text when a link opens a new window or points to a non-HTML file.",
         help_de: de_text!(
-            "Im Linktext ankündigen, wenn ein Link ein neues Fenster oder Tab öffnet."
+            "Im Linktext ankündigen, wenn ein Link ein neues Fenster öffnet oder auf eine Nicht-HTML-Datei zeigt."
         ),
     },
     Meta {
@@ -1121,10 +1098,22 @@ pub const METAS: &[Meta] = &[
             "Jeder Rahmen braucht einen Namen, meist einen title, der sagt, was er enthält."
         ),
     },
+    Meta {
+        ids: &["forms/duplicate-label"],
+        tier: Tier::Semantics,
+        scope: Scope::AccessibilityTree,
+        wcag: &["2.4.6", "3.3.2"],
+        primary_wcag: Some("2.4.6"),
+        severity: Severity::Medium,
+        help: "Give distinct labels to form controls within the same form group.",
+        help_de: de_text!(
+            "Formularfeldern innerhalb derselben Gruppe eindeutige Beschriftungen geben."
+        ),
+    },
 ];
 
 /// Die Auswertungsfunktionen, in derselben Reihenfolge wie [`METAS`].
-fn functions<D: Semantics>() -> [fn(&D, Locale, &mut Vec<Finding>); 32] {
+pub(crate) fn functions<D: Semantics>() -> [fn(&D, Locale, &mut Vec<Finding>); 33] {
     [
         link_names,
         button_names,
@@ -1158,10 +1147,13 @@ fn functions<D: Semantics>() -> [fn(&D, Locale, &mut Vec<Finding>); 32] {
         crate::landmarks::dialog_focusable,
         crate::landmarks::accordion_controls,
         crate::media::frame_names,
+        duplicate_form_labels,
     ]
 }
 
-const _: () = assert!(METAS.len() == 32);
+const _: () = assert!(METAS.len() == 33);
+
+pub(crate) const RUN_METAS: [crate::registry::RunMeta; 33] = crate::registry::run_metas(METAS);
 
 /// Alle Tier-2-Regeln.
 pub fn rules<D: Semantics>() -> Vec<SemanticsRule<D>> {

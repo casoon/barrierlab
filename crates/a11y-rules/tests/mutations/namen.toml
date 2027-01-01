@@ -24,13 +24,13 @@ id = "buttons/name-missing"
 file = "src/semantics.rs"
 kind = "invert"
 find = '''
-        if !named(doc, n) {
+        if is_button && !named(doc, n) {
             out.push(
                 Finding::fail(
                     "buttons/name-missing",
 '''
 replace = '''
-        if named(doc, n) {
+        if is_button && named(doc, n) {
             out.push(
                 Finding::fail(
                     "buttons/name-missing",
@@ -114,10 +114,10 @@ id = "links/new-window-unannounced"
 file = "src/semantics.rs"
 kind = "drop-condition"
 find = '''
-        if NEW_WINDOW.iter().any(|h| small.contains(h)) {
+            && !NEW_WINDOW.iter().any(|h| small.contains(h))
 '''
 replace = '''
-        if false && NEW_WINDOW.iter().any(|h| small.contains(h)) {
+            && !(false && NEW_WINDOW.iter().any(|h| small.contains(h)))
 '''
 test = "korpus"
 expect = "killed"

@@ -5,26 +5,26 @@
     {
       "category": "Buttons",
       "fail": 3,
-      "flagged": 3,
-      "none": 1,
+      "flagged": 4,
+      "none": 0,
       "not_run": 0,
-      "review": 0,
+      "review": 1,
       "total": 4
     },
     {
       "category": "CSS",
       "fail": 0,
-      "flagged": 0,
-      "none": 3,
-      "not_run": 2,
-      "review": 0,
+      "flagged": 3,
+      "none": 2,
+      "not_run": 0,
+      "review": 3,
       "total": 5
     },
     {
       "category": "Colour and Contrast",
-      "fail": 4,
-      "flagged": 4,
-      "none": 2,
+      "fail": 5,
+      "flagged": 5,
+      "none": 1,
       "not_run": 0,
       "review": 0,
       "total": 6
@@ -41,10 +41,10 @@
     {
       "category": "Forms",
       "fail": 6,
-      "flagged": 13,
-      "none": 6,
+      "flagged": 15,
+      "none": 4,
       "not_run": 0,
-      "review": 7,
+      "review": 9,
       "total": 19
     },
     {
@@ -77,44 +77,44 @@
     {
       "category": "Images",
       "fail": 1,
-      "flagged": 3,
-      "none": 7,
+      "flagged": 5,
+      "none": 5,
       "not_run": 0,
-      "review": 2,
+      "review": 4,
       "total": 10
     },
     {
       "category": "Keyboard Access",
       "fail": 1,
-      "flagged": 4,
-      "none": 12,
+      "flagged": 6,
+      "none": 10,
       "not_run": 0,
-      "review": 3,
+      "review": 5,
       "total": 16
     },
     {
       "category": "Language of content",
-      "fail": 4,
-      "flagged": 4,
-      "none": 5,
+      "fail": 6,
+      "flagged": 7,
+      "none": 2,
       "not_run": 0,
-      "review": 0,
+      "review": 1,
       "total": 9
     },
     {
       "category": "Links",
-      "fail": 3,
-      "flagged": 10,
-      "none": 10,
+      "fail": 4,
+      "flagged": 18,
+      "none": 2,
       "not_run": 0,
-      "review": 7,
+      "review": 14,
       "total": 20
     },
     {
       "category": "Lists",
-      "fail": 2,
-      "flagged": 3,
-      "none": 1,
+      "fail": 3,
+      "flagged": 4,
+      "none": 0,
       "not_run": 0,
       "review": 1,
       "total": 4
@@ -122,10 +122,10 @@
     {
       "category": "Multimedia",
       "fail": 0,
-      "flagged": 1,
-      "none": 2,
+      "flagged": 2,
+      "none": 1,
       "not_run": 0,
-      "review": 1,
+      "review": 2,
       "total": 3
     },
     {
@@ -158,19 +158,19 @@
     {
       "category": "Tables",
       "fail": 2,
-      "flagged": 5,
-      "none": 6,
+      "flagged": 8,
+      "none": 3,
       "not_run": 0,
-      "review": 3,
+      "review": 6,
       "total": 11
     },
     {
       "category": "Typography",
-      "fail": 0,
-      "flagged": 3,
-      "none": 5,
+      "fail": 1,
+      "flagged": 7,
+      "none": 1,
       "not_run": 0,
-      "review": 3,
+      "review": 6,
       "total": 8
     }
   ],
@@ -221,47 +221,60 @@
       "category": "Buttons",
       "fixture": "tests/buttons-uninformative-alt-attribute-value-on-image-button.html",
       "mappedRules": [
-        "images/alt-suspicious"
+        "images/alt-suspicious",
+        "buttons/generic-name"
       ],
-      "matchedRules": [],
+      "matchedRules": [
+        "buttons/generic-name"
+      ],
       "name": "Uninformative alt attribute value on image button",
       "notRunRules": [],
-      "status": "none"
+      "status": "review"
     },
     {
       "category": "CSS",
       "fixture": "tests/css-content-is-not-readable-and-functional-when-text-is-increased.html",
       "mappedRules": [
-        "text-spacing/clipped"
+        "text-spacing/clipped",
+        "text/overflow-clipped"
       ],
-      "matchedRules": [],
+      "matchedRules": [
+        "text/overflow-clipped"
+      ],
       "name": "Content is not readable and functional when text is increased",
       "notRunRules": [
         "text-spacing/clipped"
       ],
-      "status": "not_run"
+      "status": "review"
     },
     {
       "category": "CSS",
       "fixture": "tests/css-non-decorative-content-inserted-using-css.html",
-      "mappedRules": null,
-      "matchedRules": [],
+      "mappedRules": [
+        "css/generated-content"
+      ],
+      "matchedRules": [
+        "css/generated-content"
+      ],
       "name": "Non-decorative content inserted using CSS",
       "notRunRules": [],
-      "status": "none"
+      "status": "review"
     },
     {
       "category": "CSS",
       "fixture": "tests/css-page-zoom-boxes-that-dont-expand-with-the-text.html",
       "mappedRules": [
-        "text-spacing/clipped"
+        "text-spacing/clipped",
+        "text/overflow-clipped"
       ],
-      "matchedRules": [],
+      "matchedRules": [
+        "text/overflow-clipped"
+      ],
       "name": "Page zoom - boxes that don't expand with the text",
       "notRunRules": [
         "text-spacing/clipped"
       ],
-      "status": "not_run"
+      "status": "review"
     },
     {
       "category": "CSS",
@@ -297,10 +310,12 @@
         "focus/indicator-missing",
         "focus/outline-removed"
       ],
-      "matchedRules": [],
+      "matchedRules": [
+        "focus/indicator-missing"
+      ],
       "name": "Focus not visible",
       "notRunRules": [],
-      "status": "none"
+      "status": "fail"
     },
     {
       "category": "Colour and Contrast",
@@ -508,12 +523,15 @@
       "category": "Forms",
       "fixture": "tests/forms-form-control-that-changes-context-without-warning.html",
       "mappedRules": [
-        "context/on-input"
+        "context/on-input",
+        "forms/no-submit"
       ],
-      "matchedRules": [],
+      "matchedRules": [
+        "forms/no-submit"
+      ],
       "name": "Form control that changes context without warning",
       "notRunRules": [],
-      "status": "none"
+      "status": "review"
     },
     {
       "category": "Forms",
@@ -609,11 +627,15 @@
     {
       "category": "Forms",
       "fixture": "tests/forms-non-unique-field-label-found.html",
-      "mappedRules": null,
-      "matchedRules": [],
+      "mappedRules": [
+        "forms/duplicate-label"
+      ],
+      "matchedRules": [
+        "forms/duplicate-label"
+      ],
       "name": "Non-unique field label found",
       "notRunRules": [],
-      "status": "none"
+      "status": "review"
     },
     {
       "category": "Forms",
@@ -857,11 +879,15 @@
     {
       "category": "Images",
       "fixture": "tests/images-image-has-alt-and-title-that-are-different.html",
-      "mappedRules": null,
-      "matchedRules": [],
+      "mappedRules": [
+        "images/alt-title-mismatch"
+      ],
+      "matchedRules": [
+        "images/alt-title-mismatch"
+      ],
       "name": "Image has alt and title that are different",
       "notRunRules": [],
-      "status": "none"
+      "status": "review"
     },
     {
       "category": "Images",
@@ -919,20 +945,28 @@
     {
       "category": "Images",
       "fixture": "tests/images-image-with-presentation-role-has-non-empty-alt.html",
-      "mappedRules": null,
-      "matchedRules": [],
+      "mappedRules": [
+        "images/presentation-with-alt"
+      ],
+      "matchedRules": [
+        "images/presentation-with-alt"
+      ],
       "name": "Image with presentation role has non-empty alt",
       "notRunRules": [],
-      "status": "none"
+      "status": "review"
     },
     {
       "category": "Keyboard Access",
       "fixture": "tests/keyboard-access-accesskey-attribute-used.html",
-      "mappedRules": null,
-      "matchedRules": [],
+      "mappedRules": [
+        "keyboard/accesskey-used"
+      ],
+      "matchedRules": [
+        "keyboard/accesskey-used"
+      ],
       "name": "Accesskey attribute used",
       "notRunRules": [],
-      "status": "none"
+      "status": "review"
     },
     {
       "category": "Keyboard Access",
@@ -1064,11 +1098,15 @@
     {
       "category": "Keyboard Access",
       "fixture": "tests/keyboard-access-link-with-a-rolebutton-does-not-work-with-space-bar.html",
-      "mappedRules": null,
-      "matchedRules": [],
+      "mappedRules": [
+        "links/role-button"
+      ],
+      "matchedRules": [
+        "links/role-button"
+      ],
       "name": "Link with a role=button does not work with space bar",
       "notRunRules": [],
-      "status": "none"
+      "status": "review"
     },
     {
       "category": "Keyboard Access",
@@ -1095,20 +1133,28 @@
     {
       "category": "Language of content",
       "fixture": "tests/language-of-content-text-language-changed-without-required-change-in-direction.html",
-      "mappedRules": null,
-      "matchedRules": [],
+      "mappedRules": [
+        "language/direction-mismatch"
+      ],
+      "matchedRules": [
+        "language/direction-mismatch"
+      ],
       "name": "Text language changed without required change in direction",
       "notRunRules": [],
-      "status": "none"
+      "status": "fail"
     },
     {
       "category": "Language of content",
       "fixture": "tests/language-of-content-text-language-is-in-the-wrong-direction.html",
-      "mappedRules": null,
-      "matchedRules": [],
+      "mappedRules": [
+        "language/direction-mismatch"
+      ],
+      "matchedRules": [
+        "language/direction-mismatch"
+      ],
       "name": "Text language is in the wrong direction",
       "notRunRules": [],
-      "status": "none"
+      "status": "fail"
     },
     {
       "category": "Language of content",
@@ -1140,11 +1186,15 @@
     {
       "category": "Language of content",
       "fixture": "example-pages/inappropriate.html",
-      "mappedRules": null,
-      "matchedRules": [],
+      "mappedRules": [
+        "document/lang-content-mismatch"
+      ],
+      "matchedRules": [
+        "document/lang-content-mismatch"
+      ],
       "name": "html element has lang attribute set to wrong language",
       "notRunRules": [],
-      "status": "none"
+      "status": "review"
     },
     {
       "category": "Language of content",
@@ -1195,11 +1245,15 @@
     {
       "category": "Links",
       "fixture": "tests/links-adjacent-links-going-to-the-same-destination.html",
-      "mappedRules": null,
-      "matchedRules": [],
+      "mappedRules": [
+        "links/adjacent-same-href"
+      ],
+      "matchedRules": [
+        "links/adjacent-same-href"
+      ],
       "name": "Adjacent links going to the same destination",
       "notRunRules": [],
-      "status": "none"
+      "status": "review"
     },
     {
       "category": "Links",
@@ -1228,11 +1282,15 @@
     {
       "category": "Links",
       "fixture": "tests/links-image-link-alt-text-repeats-text-in-the-link.html",
-      "mappedRules": null,
-      "matchedRules": [],
+      "mappedRules": [
+        "links/image-alt-duplicates-text"
+      ],
+      "matchedRules": [
+        "links/image-alt-duplicates-text"
+      ],
       "name": "Image link alt text repeats text in the link",
       "notRunRules": [],
-      "status": "none"
+      "status": "fail"
     },
     {
       "category": "Links",
@@ -1317,47 +1375,67 @@
     {
       "category": "Links",
       "fixture": "tests/links-link-to-,-invalid-hypertext-reference.html",
-      "mappedRules": null,
-      "matchedRules": [],
+      "mappedRules": [
+        "links/invalid-href"
+      ],
+      "matchedRules": [
+        "links/invalid-href"
+      ],
       "name": "Link to #, invalid hypertext reference",
       "notRunRules": [],
-      "status": "none"
+      "status": "review"
     },
     {
       "category": "Links",
       "fixture": "tests/links-link-to-pdf-does-not-include-information-on-file-format-and-file-size.html",
-      "mappedRules": null,
-      "matchedRules": [],
+      "mappedRules": [
+        "links/file-format-unannounced"
+      ],
+      "matchedRules": [
+        "links/file-format-unannounced"
+      ],
       "name": "Link to PDF does not include information on file format and file size",
       "notRunRules": [],
-      "status": "none"
+      "status": "review"
     },
     {
       "category": "Links",
       "fixture": "tests/links-link-to-a-multimedia-file-no-transcript.html",
-      "mappedRules": null,
-      "matchedRules": [],
+      "mappedRules": [
+        "links/file-format-unannounced"
+      ],
+      "matchedRules": [
+        "links/file-format-unannounced"
+      ],
       "name": "Link to a multimedia file, no transcript",
       "notRunRules": [],
-      "status": "none"
+      "status": "review"
     },
     {
       "category": "Links",
       "fixture": "tests/links-link-to-an-image-no-text-alternative.html",
-      "mappedRules": null,
-      "matchedRules": [],
+      "mappedRules": [
+        "links/file-format-unannounced"
+      ],
+      "matchedRules": [
+        "links/file-format-unannounced"
+      ],
       "name": "Link to an image, no text alternative",
       "notRunRules": [],
-      "status": "none"
+      "status": "review"
     },
     {
       "category": "Links",
       "fixture": "tests/links-link-to-javascript-invalid-hypertext-reference.html",
-      "mappedRules": null,
-      "matchedRules": [],
+      "mappedRules": [
+        "links/invalid-href"
+      ],
+      "matchedRules": [
+        "links/invalid-href"
+      ],
       "name": "Link to javascript, invalid hypertext reference",
       "notRunRules": [],
-      "status": "none"
+      "status": "review"
     },
     {
       "category": "Links",
@@ -1371,11 +1449,15 @@
     {
       "category": "Links",
       "fixture": "tests/links-links-to-a-sound-file-no-transcript.html",
-      "mappedRules": null,
-      "matchedRules": [],
+      "mappedRules": [
+        "links/file-format-unannounced"
+      ],
+      "matchedRules": [
+        "links/file-format-unannounced"
+      ],
       "name": "Links to a sound file, no transcript",
       "notRunRules": [],
-      "status": "none"
+      "status": "review"
     },
     {
       "category": "Links",
@@ -1427,10 +1509,12 @@
         "lists/invalid-structure",
         "lists/item-outside-list"
       ],
-      "matchedRules": [],
+      "matchedRules": [
+        "lists/item-outside-list"
+      ],
       "name": "DT or DD elements that are not contained within a DL element",
       "notRunRules": [],
-      "status": "none"
+      "status": "fail"
     },
     {
       "category": "Lists",
@@ -1474,11 +1558,15 @@
     {
       "category": "Multimedia",
       "fixture": "tests/multimedia-embedded-audio-file-is-missing-text-alternative.html",
-      "mappedRules": null,
-      "matchedRules": [],
+      "mappedRules": [
+        "media/audio-transcript-missing"
+      ],
+      "matchedRules": [
+        "media/audio-transcript-missing"
+      ],
       "name": "Embedded audio file is missing text alternative",
       "notRunRules": [],
-      "status": "none"
+      "status": "review"
     },
     {
       "category": "Multimedia",
@@ -1622,20 +1710,28 @@
     {
       "category": "Tables",
       "fixture": "tests/tables-table-nested-within-table.html",
-      "mappedRules": null,
-      "matchedRules": [],
+      "mappedRules": [
+        "tables/nested"
+      ],
+      "matchedRules": [
+        "tables/nested"
+      ],
       "name": "Table nested within table",
       "notRunRules": [],
-      "status": "none"
+      "status": "review"
     },
     {
       "category": "Tables",
       "fixture": "tests/tables-table-nested-within-table-header.html",
-      "mappedRules": null,
-      "matchedRules": [],
+      "mappedRules": [
+        "tables/nested"
+      ],
+      "matchedRules": [
+        "tables/nested"
+      ],
       "name": "Table nested within table header",
       "notRunRules": [],
-      "status": "none"
+      "status": "review"
     },
     {
       "category": "Tables",
@@ -1662,11 +1758,15 @@
     {
       "category": "Tables",
       "fixture": "tests/tables-table-with-column-headers-and-double-row-headers.html",
-      "mappedRules": null,
-      "matchedRules": [],
+      "mappedRules": [
+        "tables/complex-headers-unassociated"
+      ],
+      "matchedRules": [
+        "tables/complex-headers-unassociated"
+      ],
       "name": "Table with column headers and double row headers",
       "notRunRules": [],
-      "status": "none"
+      "status": "review"
     },
     {
       "category": "Tables",
@@ -1689,20 +1789,28 @@
     {
       "category": "Typography",
       "fixture": "tests/typography-all-caps-text-found.html",
-      "mappedRules": null,
-      "matchedRules": [],
+      "mappedRules": [
+        "text/all-caps"
+      ],
+      "matchedRules": [
+        "text/all-caps"
+      ],
       "name": "All caps text found",
       "notRunRules": [],
-      "status": "none"
+      "status": "review"
     },
     {
       "category": "Typography",
       "fixture": "tests/typography-blink-element-found.html",
-      "mappedRules": null,
-      "matchedRules": [],
+      "mappedRules": [
+        "motion/blink-element"
+      ],
+      "matchedRules": [
+        "motion/blink-element"
+      ],
       "name": "Blink element found",
       "notRunRules": [],
-      "status": "none"
+      "status": "fail"
     },
     {
       "category": "Typography",
@@ -1720,11 +1828,15 @@
     {
       "category": "Typography",
       "fixture": "tests/typography-italics-used-on-long-sections-of-text.html",
-      "mappedRules": null,
-      "matchedRules": [],
+      "mappedRules": [
+        "text/italic-long"
+      ],
+      "matchedRules": [
+        "text/italic-long"
+      ],
       "name": "Italics used on long sections of text",
       "notRunRules": [],
-      "status": "none"
+      "status": "review"
     },
     {
       "category": "Typography",
@@ -1764,19 +1876,23 @@
     {
       "category": "Typography",
       "fixture": "tests/typography-very-small-text-found.html",
-      "mappedRules": null,
-      "matchedRules": [],
+      "mappedRules": [
+        "text/small-font"
+      ],
+      "matchedRules": [
+        "text/small-font"
+      ],
       "name": "Very small text found",
       "notRunRules": [],
-      "status": "none"
+      "status": "review"
     }
   ],
   "counts": {
-    "fail": 31,
-    "flagged": 62,
-    "none": 76,
-    "not_run": 4,
-    "review": 31
+    "fail": 37,
+    "flagged": 93,
+    "none": 47,
+    "not_run": 2,
+    "review": 56
   },
   "host": "BarrierLab a11y-static",
   "source": "https://github.com/alphagov/accessibility-tool-audit",

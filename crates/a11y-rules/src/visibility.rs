@@ -220,6 +220,7 @@ impl Hidden {
 /// nicht dar, er bleibt aber dessen Textalternative (H53).
 fn invisible_by_ua<'a, N: Node<'a>>(n: N) -> bool {
     n.is_element("area")
+        || n.is_element("track")
         || (n.is_element("audio") && !n.has_attr("controls"))
         || n.parent().is_some_and(|p| p.is_element("object"))
 }
@@ -340,6 +341,10 @@ impl<D: Document> Document for Visibility<'_, D> {
     fn node_count(&self) -> Option<usize> {
         self.doc.node_count()
     }
+
+    fn duplicate_attributes(&self) -> Option<Vec<(u32, u32, usize)>> {
+        self.doc.duplicate_attributes()
+    }
 }
 
 /// Rolle und Name kommen vom Host, über den ganzen Baum: Ein Name darf per
@@ -425,6 +430,11 @@ impl<D: Rendering> Rendering for Visibility<'_, D> {
     fn frame_reachable<'n>(&'n self, node: Self::N<'n>) -> Option<bool> {
         let doc: &'n D = self.doc;
         doc.frame_reachable(node.inner)
+    }
+
+    fn frame_has_focusable<'n>(&'n self, node: Self::N<'n>) -> Option<bool> {
+        let doc: &'n D = self.doc;
+        doc.frame_has_focusable(node.inner)
     }
 
     fn box_transform<'n>(&'n self, node: Self::N<'n>) -> Option<a11y_dom::BoxTransform> {
@@ -532,6 +542,10 @@ mod tests {
             Some(false)
         }
 
+        fn frame_has_focusable<'n>(&'n self, _: Self::N<'n>) -> Option<bool> {
+            Some(true)
+        }
+
         fn box_transform<'n>(&'n self, _: Self::N<'n>) -> Option<a11y_dom::BoxTransform> {
             Some(a11y_dom::BoxTransform::default())
         }
@@ -580,6 +594,7 @@ mod tests {
         assert_eq!(visibility.font_size_min_px(n), Some(26.0));
         assert!(visibility.sampled_backdrop(n).is_some());
         assert_eq!(visibility.frame_reachable(n), Some(false));
+        assert_eq!(visibility.frame_has_focusable(n), Some(true));
         assert!(visibility.box_transform(n).is_some());
         assert_eq!(visibility.finite_animation_s(n), Some(6.0));
         assert_eq!(visibility.focus_cover(n).map(|c| c.covered), Some(3));

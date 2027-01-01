@@ -150,14 +150,73 @@ fn adopt(doc: &html5_parser::Document, id: html5_parser::NodeId, b: ArenaBuilder
     }
 }
 
+/// Wie [`document`], liefert zusätzlich doppelte Attribute aus dem Parser.
+pub fn document_with_duplicates(src: &str) -> (Arena, Vec<(u32, u32, usize)>) {
+    let s = src.trim_start();
+    if let Some(rest) = s.strip_prefix("<?xml") {
+        let rest = rest.split_once("?>").map_or(rest, |(_, r)| r);
+        let parsed = html5_parser::parse(rest);
+        fn first(
+            d: &html5_parser::Document,
+            id: html5_parser::NodeId,
+        ) -> Option<html5_parser::NodeId> {
+            d.children(id).find_map(|c| match &d.node(c).kind {
+                H::Element { name, .. } if !matches!(name.as_str(), "html" | "head" | "body") => {
+                    Some(c)
+                }
+                _ => first(d, c),
+            })
+        }
+        let root =
+            first(&parsed.document, parsed.document.root()).expect("Fremddokument ohne Element");
+        let dups = parsed
+            .errors
+            .into_iter()
+            .filter(|e| e.kind == html5_parser::ParseErrorKind::DuplicateAttribute)
+            .map(|e| (e.position.line, e.position.column, e.position.byte_offset))
+            .collect();
+        return (
+            adopt(&parsed.document, root, Arena::builder()).build(),
+            dups,
+        );
+    }
+    let source =
+        if s.starts_with("<!DOCTYPE") || s.starts_with("<!doctype") || s.starts_with("<html") {
+            src.to_string()
+        } else {
+            format!(
+                "<!DOCTYPE html><html lang=\"en\"><head><title>Test</title>\
+             <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"></head>\
+             <body>{src}</body></html>"
+            )
+        };
+    let parsed = html5_parser::parse(&source);
+    let root = parsed
+        .document
+        .children(parsed.document.root())
+        .find(|&c| matches!(parsed.document.node(c).kind, H::Element { .. }))
+        .expect("Dokument ohne Wurzelelement");
+    let dups = parsed
+        .errors
+        .into_iter()
+        .filter(|e| e.kind == html5_parser::ParseErrorKind::DuplicateAttribute)
+        .map(|e| (e.position.line, e.position.column, e.position.byte_offset))
+        .collect();
+    (
+        adopt(&parsed.document, root, Arena::builder()).build(),
+        dups,
+    )
+}
+
 pub struct Host<'a> {
     doc: &'a Arena,
     ids: IdIndex<'a, ArenaNode<'a>>,
     unmeasured: Vec<String>,
+    duplicate_attrs: Vec<(u32, u32, usize)>,
 }
 
 impl<'a> Host<'a> {
-    pub fn new(doc: &'a Arena) -> Self {
+    pub fn with_duplicates(doc: &'a Arena, duplicate_attrs: Vec<(u32, u32, usize)>) -> Self {
         let unmeasured = declarations(doc.root())
             .into_iter()
             .find(|(k, _)| k == "--unmeasured")
@@ -167,6 +226,7 @@ impl<'a> Host<'a> {
             ids: IdIndex::build(doc.root()),
             doc,
             unmeasured,
+            duplicate_attrs,
         }
     }
 
@@ -198,6 +258,11 @@ impl Document for Host<'_> {
 
     fn root(&self) -> Self::N<'_> {
         self.doc.root()
+    }
+
+    fn duplicate_attributes(&self) -> Option<Vec<(u32, u32, usize)>> {
+        self.measures("duplicates")
+            .then(|| self.duplicate_attrs.clone())
     }
 }
 
@@ -710,5 +775,20 @@ impl Rendering for Host<'_> {
             halo: colors(own(node, "--halo")),
             opacity: own(node, "--opacity").and_then(|v| v.trim().parse().ok()),
         })
+    }
+
+    fn frame_has_focusable<'n>(&'n self, node: Self::N<'n>) -> Option<bool> {
+        if !self.measures("frames") || !node.is_element("iframe") {
+            return None;
+        }
+        let srcdoc = node.attr("srcdoc")?;
+        let parsed = document(srcdoc);
+        let has = elements(&parsed).any(|n| {
+            !std::iter::once(n)
+                .chain(ancestors(n))
+                .any(|a| a.has_attr("hidden") || a.has_attr("inert"))
+                && a11y_rules::per_tab_reachable(n)
+        });
+        Some(has)
     }
 }

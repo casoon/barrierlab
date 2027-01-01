@@ -24,7 +24,7 @@ use crate::semantics::named;
 use crate::structure::{explicit_role, is_document_wide};
 
 fn at(id: NodeId) -> Location {
-    Location::node(id.to_string())
+    crate::node_loc(id)
 }
 
 // --- Landmark-Rolle ----------------------------------------------------------

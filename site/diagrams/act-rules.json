@@ -3,7 +3,7 @@
   "type": "bar",
   "orientation": "horizontal",
   "title": "W3C ACT rules implemented consistently",
-  "description": "BarrierLab in Chrome (auditmysite 2.0.2, Nov 2026) 41, BarrierLab from page source (a11y-static 0.8.0 / a11y-rules 0.33.0, 31 Dec 2026) 36, axe-core 4.14.1 35, QualWeb 3.0.0 32, Alfa 0.118.0 30, IBM Equal Access 3.1.42 23. The BarrierLab figures are its own runs, the others are the W3C's, read on 29 December 2026; WCAG rules and proposed rules added up.",
+  "description": "BarrierLab from page source (a11y-static 0.8.0 / a11y-rules 0.33.0, 1 Jan 2027) 42, BarrierLab in Chrome (auditmysite 2.0.2, Nov 2026) 41, axe-core 4.14.1 35, QualWeb 3.0.0 32, Alfa 0.118.0 30, IBM Equal Access 3.1.42 23. The BarrierLab figures are its own runs, the others are the W3C's, read on 29 December 2026; WCAG rules and proposed rules added up.",
   "source": "w3.org/WAI/standards-guidelines/act/implementations/",
   "width": 720,
   "height": 340,
@@ -13,13 +13,13 @@
   },
   "data": [
     {
-      "label": "BarrierLab in Chrome",
-      "value": 41,
+      "label": "BarrierLab, page source",
+      "value": 42,
       "group": "BarrierLab, own run"
     },
     {
-      "label": "BarrierLab, page source",
-      "value": 36,
+      "label": "BarrierLab in Chrome",
+      "value": 41,
       "group": "BarrierLab, own run"
     },
     {

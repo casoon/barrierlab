@@ -50,8 +50,8 @@ fn all_ids() -> BTreeSet<&'static str> {
 
 /// Führt einen Fall so aus, wie ein Host es täte, der alle Tiers liefert.
 fn report(fall: &Fall) -> Report {
-    let doc = korpus::host::document(fall.html);
-    let host = Host::new(&doc);
+    let (doc, dups) = korpus::host::document_with_duplicates(fall.html);
+    let host = Host::with_duplicates(&doc, dups);
     let sheets = host.stylesheets();
     match fall.mode {
         Mode::Full => a11y_rules::run_stylesheets(a11y_rules::run_full(&host), &host, &sheets),

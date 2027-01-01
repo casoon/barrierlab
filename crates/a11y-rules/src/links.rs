@@ -18,7 +18,7 @@ use crate::locale::{Locale, pick};
 use crate::structure::{explicit_role, per_tab_reachable};
 
 fn at(id: NodeId) -> Location {
-    Location::node(id.to_string())
+    crate::node_loc(id)
 }
 
 /// Rollen, die ein Element bedienbar machen. Dieselbe Menge wie in
@@ -195,5 +195,119 @@ pub(crate) fn location<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Findi
             .with_wcag(["2.4.8"])
             .at(at(doc.root().id())),
         );
+    }
+}
+
+fn eq_norm_ws(a: &str, b: &str) -> bool {
+    let mut ia = a.split_whitespace();
+    let mut ib = b.split_whitespace();
+    loop {
+        match (ia.next(), ib.next()) {
+            (Some(x), Some(y)) if x.eq_ignore_ascii_case(y) => continue,
+            (None, None) => return true,
+            _ => return false,
+        }
+    }
+}
+
+/// Gebündelte Tier-1-Linkprüfungen im AccessibilityTree-Durchlauf:
+/// `links/image-alt-duplicates-text` (H2), `links/adjacent-same-href` (H2),
+/// `links/invalid-href` (`#` / `javascript:`), `links/role-button`.
+pub(crate) fn link_checks<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
+    for n in elements(doc) {
+        if n.is_element("a")
+            && let Some(href) = n.attr("href").map(str::trim)
+        {
+            let link_text = a11y_dom::subtree_text(n);
+            if !link_text.trim().is_empty()
+                && descendants(n).any(|d| {
+                    d.is_element("img")
+                        && !crate::structure::presentational(d)
+                        && d.attr("alt")
+                            .is_some_and(|a| !a.trim().is_empty() && eq_norm_ws(a, &link_text))
+                })
+            {
+                crate::emit(
+                    out,
+                    true,
+                    "links/image-alt-duplicates-text",
+                    pick!(
+                        locale,
+                        "Image alt repeats the link text; set alt=\"\" on the image (H2).",
+                        "Das Bild-alt wiederholt den Linktext; alt=\"\" am Bild setzen (H2).",
+                    ),
+                    Severity::Medium,
+                    &["1.1.1", "2.4.4"],
+                    n.id(),
+                );
+            }
+            if explicit_role(n) == Some("button") {
+                if !n.has_attr("onkeydown") && !n.has_attr("onkeyup") && !n.has_attr("onkeypress") {
+                    crate::emit(
+                        out,
+                        false,
+                        "links/role-button",
+                        pick!(
+                            locale,
+                            "Link with role=\"button\" does not activate on Space without script; prefer <button>.",
+                            "Link mit role=\"button\" reagiert ohne Skript nicht auf Leertaste; besser <button>.",
+                        ),
+                        Severity::Medium,
+                        &["2.1.1", "4.1.2"],
+                        n.id(),
+                    );
+                }
+            } else if !n.has_attr("onclick")
+                && (href == "#"
+                    || href
+                        .get(..11)
+                        .is_some_and(|s| s.eq_ignore_ascii_case("javascript:")))
+            {
+                crate::emit(
+                    out,
+                    false,
+                    "links/invalid-href",
+                    pick!(
+                        locale,
+                        "Link uses href=\"#\" or javascript:; use a real URL or <button>.",
+                        "Link nutzt href=\"#\" oder javascript:; echte URL oder <button> verwenden.",
+                    ),
+                    Severity::Low,
+                    &["2.1.1", "4.1.2"],
+                    n.id(),
+                );
+            }
+        }
+        let mut prev_href: Option<&str> = None;
+        for child in n.children() {
+            match child.kind() {
+                a11y_dom::NodeKind::Text if child.text().trim().is_empty() => continue,
+                a11y_dom::NodeKind::Element
+                    if child.is_element("a")
+                        && child
+                            .attr("href")
+                            .is_some_and(|h| !h.trim().is_empty() && h.trim() != "#") =>
+                {
+                    let href = child.attr("href").unwrap().trim();
+                    if prev_href == Some(href) {
+                        crate::emit(
+                            out,
+                            false,
+                            "links/adjacent-same-href",
+                            pick!(
+                                locale,
+                                "Adjacent links share the same destination; combine them (H2).",
+                                "Benachbarte Links zeigen auf dasselbe Ziel; zusammenfassen (H2).",
+                            ),
+                            Severity::Low,
+                            &["2.4.4"],
+                            child.id(),
+                        );
+                    }
+                    prev_href = Some(href);
+                }
+                _ => prev_href = None,
+            }
+        }
     }
 }

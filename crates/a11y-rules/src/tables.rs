@@ -24,7 +24,7 @@ use crate::not_run;
 use crate::structure::explicit_role;
 
 fn at(id: NodeId) -> Location {
-    Location::node(id.to_string())
+    crate::node_loc(id)
 }
 
 /// Eine Tabelle: `<table>` ohne fremde Rolle oder `table`, `grid`,
@@ -631,5 +631,51 @@ pub(crate) fn headers_attr<D: Document>(doc: &D, locale: Locale, out: &mut Vec<F
                 .with_wcag(["1.3.1"])
                 .at(at(cell.id())),
         );
+    }
+}
+
+/// 1.3.1 (H43/H63): Eine Zeile einer Datentabelle enthält mehrere Kopfzellen
+/// (`<th>`) und Datenzellen (`<td>`), ohne `scope` oder `headers`/`id` — bei
+/// mehrstufigen Zeilenköpfen ist die Zuordnung ohne ausdrückliche Verknüpfung
+/// mehrdeutig.
+pub(crate) fn complex_headers<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
+    for table in elements(doc).filter(|n| is_table(*n)) {
+        let mut cell_buf = Vec::new();
+        let mut flagged = false;
+        for (row, _) in rows(table) {
+            cell_buf.clear();
+            row_cells(row, &mut cell_buf);
+            let headers: Vec<_> = cell_buf
+                .iter()
+                .copied()
+                .filter(|c| is_header_cell(*c) && !is_empty_cell(*c))
+                .collect();
+            let has_data = cell_buf.iter().any(|c| is_data_cell(*c));
+            if headers.len() >= 2
+                && has_data
+                && headers.iter().any(|h| {
+                    header_scope(*h) == HeaderScope::Auto
+                        && h.attr("id").is_none_or(|id| id.trim().is_empty())
+                })
+            {
+                flagged = true;
+                break;
+            }
+        }
+        if flagged {
+            crate::emit(
+                out,
+                false,
+                "tables/complex-headers-unassociated",
+                pick!(
+                    locale,
+                    "Table rows have multiple header cells and data cells without scope or headers/id (H43).",
+                    "Tabellenzeilen haben mehrere Kopf- und Datenzellen ohne scope oder headers/id (H43).",
+                ),
+                Severity::Medium,
+                &["1.3.1"],
+                table.id(),
+            );
+        }
     }
 }

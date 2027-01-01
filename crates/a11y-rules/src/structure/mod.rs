@@ -27,7 +27,7 @@ pub(crate) use headings::{Naming, labelledby};
 pub(crate) use landmarks::is_document_wide;
 
 use aria::{aria_references, aria_required_attributes, aria_roles, duplicate_ids};
-use document::{lang, title, viewport};
+use document::{blink_element, lang, title, viewport};
 use focus::{hidden_focusable, tabindex};
 use forms::form_labels;
 use headings::headings;
@@ -37,7 +37,7 @@ use lists::{list_structure, visual_lists};
 use tables::table_headers;
 
 fn at(id: NodeId) -> Location {
-    Location::node(id.to_string())
+    crate::node_loc(id)
 }
 
 /// Ein Element im Textfluss, das keine Zeile umbricht. `<br>` zählt nicht dazu.
@@ -149,6 +149,8 @@ pub const METAS: &[Meta] = &[
             "images/alt-missing",
             "images/alt-suspicious",
             "images/alt-empty-with-title",
+            "images/presentation-with-alt",
+            "images/alt-title-mismatch",
         ],
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
@@ -215,14 +217,20 @@ pub const METAS: &[Meta] = &[
         help_de: de_text!("Eine ID, auf die ein anderes Element verweist, muss eindeutig sein."),
     },
     Meta {
-        ids: &["keyboard/positive-tabindex"],
+        ids: &[
+            "keyboard/positive-tabindex",
+            "keyboard/accesskey-used",
+            "keyboard/blur-trap",
+        ],
         tier: Tier::Structure,
         scope: Scope::Rendered,
-        wcag: &["2.4.3"],
+        wcag: &["2.4.3", "2.1.4", "2.1.2"],
         primary_wcag: Some("2.4.3"),
         severity: Severity::High,
-        help: "Positive tabindex values break the tab order.",
-        help_de: de_text!("Positive tabindex-Werte brechen die Tabreihenfolge."),
+        help: "Positive tabindex values break tab order, accesskey can conflict with shortcuts, and onblur must not trap focus.",
+        help_de: de_text!(
+            "Positive tabindex-Werte brechen die Tabreihenfolge, accesskey kann mit Kürzeln kollidieren und onblur darf den Fokus nicht einfangen."
+        ),
     },
     Meta {
         ids: &["keyboard/hidden-focusable"],
@@ -258,6 +266,7 @@ pub const METAS: &[Meta] = &[
             "tables/header-missing",
             "tables/name-missing",
             "tables/presentational-with-headers",
+            "tables/nested",
         ],
         tier: Tier::Structure,
         scope: Scope::AccessibilityTree,
@@ -865,10 +874,83 @@ pub const METAS: &[Meta] = &[
         help: "A <th> needs text; an empty corner cell is a <td>.",
         help_de: de_text!("Ein <th> braucht Text; eine leere Eckzelle ist ein <td>."),
     },
+    Meta {
+        ids: &["motion/blink-element"],
+        tier: Tier::Structure,
+        scope: Scope::Rendered,
+        wcag: &["2.2.2"],
+        primary_wcag: Some("2.2.2"),
+        severity: Severity::High,
+        help: "Do not use <blink>; blinking text cannot be paused or stopped.",
+        help_de: de_text!("Kein <blink> verwenden; blinkender Text lässt sich nicht anhalten."),
+    },
+    Meta {
+        ids: &["language/direction-mismatch"],
+        tier: Tier::Structure,
+        scope: Scope::Rendered,
+        wcag: &["1.3.2"],
+        primary_wcag: Some("1.3.2"),
+        severity: Severity::Medium,
+        help: "Set dir=\"rtl\" for right-to-left languages and do not set dir=\"rtl\" on left-to-right text.",
+        help_de: de_text!(
+            "dir=\"rtl\" für Rechts-nach-links-Sprachen setzen und nicht für Links-nach-rechts-Text."
+        ),
+    },
+    Meta {
+        ids: &["document/lang-content-mismatch"],
+        tier: Tier::Structure,
+        scope: Scope::AccessibilityTree,
+        wcag: &["3.1.1"],
+        primary_wcag: Some("3.1.1"),
+        severity: Severity::Medium,
+        help: "The lang attribute on <html> should match the actual language of the page.",
+        help_de: de_text!(
+            "Das lang-Attribut an <html> muss zur tatsächlichen Sprache der Seite passen."
+        ),
+    },
+    Meta {
+        ids: &[
+            "links/image-alt-duplicates-text",
+            "links/adjacent-same-href",
+            "links/invalid-href",
+            "links/role-button",
+        ],
+        tier: Tier::Structure,
+        scope: Scope::AccessibilityTree,
+        wcag: &["1.1.1", "2.1.1", "2.4.4", "4.1.2"],
+        primary_wcag: Some("2.4.4"),
+        severity: Severity::Medium,
+        help: "Avoid duplicate image alt text in links, adjacent duplicate links, href=\"#\"/javascript: links, and unscripted role=\"button\" links.",
+        help_de: de_text!(
+            "Doppelten Bild-Alt-Text in Links, benachbarte identische Links, href=\"#\"/javascript:-Links und Links mit role=\"button\" ohne Leertasten-Handler vermeiden."
+        ),
+    },
+    Meta {
+        ids: &["media/audio-transcript-missing"],
+        tier: Tier::Structure,
+        scope: Scope::Rendered,
+        wcag: &["1.2.1"],
+        primary_wcag: Some("1.2.1"),
+        severity: Severity::Medium,
+        help: "Provide a text transcript for prerecorded audio content.",
+        help_de: de_text!("Für aufgezeichnete Audioinhalte ein Texttranskript bereitstellen."),
+    },
+    Meta {
+        ids: &["tables/complex-headers-unassociated"],
+        tier: Tier::Structure,
+        scope: Scope::AccessibilityTree,
+        wcag: &["1.3.1"],
+        primary_wcag: Some("1.3.1"),
+        severity: Severity::Medium,
+        help: "Associate complex multi-level table headers explicitly using scope or headers/id.",
+        help_de: de_text!(
+            "Mehrstufige Tabellenköpfe ausdrücklich über scope oder headers/id verknüpfen."
+        ),
+    },
 ];
 
 /// Die Auswertungsfunktionen, in derselben Reihenfolge wie [`METAS`].
-fn functions<D: Document>() -> [fn(&D, Locale, &mut Vec<Finding>); 64] {
+pub(crate) fn functions<D: Document>() -> [fn(&D, Locale, &mut Vec<Finding>); 70] {
     [
         lang,
         title,
@@ -934,10 +1016,18 @@ fn functions<D: Document>() -> [fn(&D, Locale, &mut Vec<Finding>); 64] {
         crate::roles::tooltip,
         visual_lists,
         crate::tables::header_empty,
+        blink_element,
+        crate::document::direction_mismatch,
+        crate::document::lang_content_mismatch,
+        crate::links::link_checks,
+        crate::media::audio_transcript,
+        crate::tables::complex_headers,
     ]
 }
 
-const _: () = assert!(METAS.len() == 64);
+const _: () = assert!(METAS.len() == 70);
+
+pub(crate) const RUN_METAS: [crate::registry::RunMeta; 70] = crate::registry::run_metas(METAS);
 
 /// Alle Tier-1-Regeln.
 pub fn rules<D: Document>() -> Vec<StructureRule<D>> {

@@ -57,7 +57,7 @@ const compareTabs = technicalComparisons('de');
     items={[
       { value: '25', label: 'Safe-Rust-Crates auf crates.io' },
       { value: '5', label: 'WebAssembly- & TypeScript-Pakete auf npm' },
-      { value: '188', label: 'WCAG-2.2-Regel-IDs (Befunde auf DE & EN)' },
+      { value: '212', label: 'WCAG-2.2-Regel-IDs (Befunde auf DE & EN)' },
       { value: '4.976', label: 'von 4.977 Testdateien des Nu Html Checkers übereinstimmend' },
     ]}
   />
@@ -84,7 +84,7 @@ const compareTabs = technicalComparisons('de');
     links={[
       { label: 'Schnellstart in Rust (englisch)', href: url('docs/a11y/getting-started/schnellstart/') },
       { label: 'Regelstufen & not_run', href: url('docs/a11y/concepts/tiers/') },
-      { label: 'Alle 188 Regeln', href: url('docs/a11y/reference/regeln/') },
+      { label: 'Alle 212 Regeln', href: url('docs/a11y/reference/regeln/') },
     ]}
   >
     <CodeBlock
@@ -277,7 +277,7 @@ assert!(res.diff_ratio <= 0.001, "Geänderte Bereiche: {:?}", res.clusters);`}
       style="--label-2: 'Herausgeber'; --label-3: 'Ergebnis'"
     >
       <table>
-        <caption id="public-suites-caption-de">Öffentliche Testsuiten in CI bzw. im Repository (Stand: 31. Dezember 2026)</caption>
+        <caption id="public-suites-caption-de">Öffentliche Testsuiten in CI bzw. im Repository (Stand: 1. Januar 2027)</caption>
         <thead>
           <tr>
             <th scope="col">Suite</th>
@@ -287,14 +287,14 @@ assert!(res.diff_ratio <= 0.001, "Geänderte Bereiche: {:?}", res.clusters);`}
         </thead>
         <tbody>
           <tr>
-            <th scope="row">ACT Rules Testfälle (43 zugeordnete Regeln)</th>
+            <th scope="row">ACT Rules Testfälle (52 zugeordnete Regeln)</th>
             <td>W3C ACT Rules CG</td>
-            <td>Chrome (`auditmysite` 2.0.2, Nov. 2026): 41 konsistent, 2 teilweise (580 / 611 richtig, 31 unentschieden, 0 falsch). Statisch (`a11y-static` 0.8.0 / `a11y-rules` 0.33.0, 31. Dez. 2026): 36 konsistent, 5 teilweise (563 / 611, 45 unentschieden, 3 falsch).</td>
+            <td>Statisch (`a11y-static` 0.8.0 / `a11y-rules` 0.33.0, 1. Jan. 2027): 42 konsistent, 8 teilweise (626 / 715 richtig, 86 unentschieden, 3 falsch). Chrome (`auditmysite` 2.0.2, Nov. 2026, damals 43 Regeln): 41 konsistent, 2 teilweise (580 / 611 richtig, 31 unentschieden, 0 falsch).</td>
           </tr>
           <tr>
             <th scope="row">Accessibility Tool Audit (142 Barrieren)</th>
             <td>UK Government Digital Service (GDS)</td>
-            <td>Statisch (`a11y-static` 0.8.0 / `a11y-rules` 0.33.0, ohne Browser, 31. Dez. 2026): 62 / 142 erkannt (31 Fehler, 31 Prüfhinweise), 4 explizit `not_run` (Browser-Layout nötig), 76 nicht erkannt.</td>
+            <td>Statisch (`a11y-static` 0.8.0 / `a11y-rules` 0.33.0, ohne Browser, 1. Jan. 2027): 93 / 142 erkannt (37 Fehler, 56 Prüfhinweise), 2 explizit `not_run` (Browser-Layout nötig), 47 nicht erkannt.</td>
           </tr>
           <tr>
             <th scope="row">WPT Accessible Name (`accname`)</th>
@@ -331,11 +331,11 @@ assert!(res.diff_ratio <= 0.001, "Geänderte Bereiche: {:?}", res.clusters);`}
     </div>
     <Diagram name="act-rules" format="svg" lang="de" narrow={{ width: 380, height: 420 }} />
     <p class="note">
-      Quelloffene Prüfwerkzeuge aus der W3C-ACT-Liste im Vergleich zu eigenen Läufen von BarrierLab (statischer Lauf am 31. Dez. 2026 mit `a11y-static` 0.8.0 / `a11y-rules` 0.33.0 verifiziert; kommerzielle Werkzeuge der W3C-Liste erreichen bis zu 48 Regeln, Stand 29. Dez. 2026).
+      Quelloffene Prüfwerkzeuge aus der W3C-ACT-Liste im Vergleich zu eigenen Läufen von BarrierLab (statischer Lauf am 1. Jan. 2027 mit `a11y-static` 0.8.0 / `a11y-rules` 0.33.0 verifiziert; kommerzielle Werkzeuge der W3C-Liste erreichen bis zu 48 Regeln, Stand 29. Dez. 2026).
     </p>
     <Diagram name="gds-audit" format="svg" lang="de" narrow={{ width: 380, height: 480 }} />
     <p class="note">
-      Unabhängiges UK GDS Accessibility Tool Audit (`alphagov/accessibility-tool-audit`, 142 Barrieren in 19 Kategorien): BarrierLab (`a11y-static` 0.8.0, ohne Browser, 31. Dez. 2026) meldet 62 Barrieren (31 Fehler, 31 zur Prüfung) und 4 weitere als `not_run`. Die historischen Vergleichswerte (2017–2019, überwiegend im Browser) stammen aus der GDS-`analysis.json` zur Einordnung des Korpus, nicht aus tagesgleichen Vergleichsläufen.
+      Unabhängiges UK GDS Accessibility Tool Audit (`alphagov/accessibility-tool-audit`, 142 Barrieren in 19 Kategorien): BarrierLab (`a11y-static` 0.8.0, ohne Browser, 1. Jan. 2027) meldet 93 Barrieren (37 Fehler, 56 zur Prüfung) und 2 weitere als `not_run`. Die historischen Vergleichswerte (2017–2019, überwiegend im Browser) stammen aus der GDS-`analysis.json` zur Einordnung des Korpus, nicht aus tagesgleichen Vergleichsläufen.
     </p>
   </Section>
 

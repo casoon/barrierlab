@@ -5,6 +5,10 @@ Alle nennenswerten Änderungen an `a11y-static` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Added
+
+- **Host-Daten:** `Page` behält `ParseErrorKind::DuplicateAttribute`-Positionen aus `html5-parser` für `Document::duplicate_attributes`, und `Host::frame_has_focusable` prüft fokussierbare Elemente in `iframe[srcdoc]`.
+
 ## [0.8.0] - 2026-12-31
 
 ### Breaking

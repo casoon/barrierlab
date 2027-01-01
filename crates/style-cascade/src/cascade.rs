@@ -335,6 +335,69 @@ fn rahmen_ist_weg(stil: &Specified, breite: &Specified) -> bool {
     weg_stil || weg_breite
 }
 
+fn px_val(s: &Specified) -> Option<f32> {
+    let Specified::Set(v) = s else { return None };
+    let v = v.trim();
+    if let Some(n) = v.strip_suffix("px") {
+        n.trim().parse::<f32>().ok().filter(|x| x.is_finite())
+    } else if v == "0" {
+        Some(0.0)
+    } else {
+        None
+    }
+}
+
+/// Geometrische Gleichheit: Im Ruhezustand trägt das Element einen einheitlichen
+/// Rahmen (`border: W style color`), beim Fokussieren schrumpft der Rahmen auf
+/// `W1` und ein unmittelbar anliegender `outline` (`outline-offset: 0`,
+/// identische Farbe und Stil) füllt genau `W2 = W - W1` — die gezeichnete
+/// Kontur bleibt pixelidentisch und zeigt keinen Fokuswechsel.
+fn border_outline_identical<'a, N: Node<'a>>(rest: &Cascade, focus: &Cascade, n: N) -> bool {
+    // Im Ruhezustand kein eigener Outline; im Fokus offset == 0 (oder unset).
+    if matches!(rest.specified(n, "outline-style"), Specified::Set(s) if !matches!(s.trim().to_ascii_lowercase().as_str(), "none" | "hidden"))
+    {
+        return false;
+    }
+    if let Specified::Set(off) = focus.specified(n, "outline-offset")
+        && px_val(&Specified::Set(off)).is_none_or(|v| v.abs() > 0.01)
+    {
+        return false;
+    }
+    let Some(ow) = px_val(&focus.specified(n, "outline-width")).filter(|w| *w > 0.0) else {
+        return false;
+    };
+    let Specified::Set(os) = focus.specified(n, "outline-style") else {
+        return false;
+    };
+    let Specified::Set(oc) = focus.specified(n, "outline-color") else {
+        return false;
+    };
+    let norm = |s: &str| s.trim().to_ascii_lowercase();
+    let (os, oc) = (norm(&os), norm(&oc));
+    for side in ["top", "right", "bottom", "left"] {
+        let wp = format!("border-{side}-width");
+        let sp = format!("border-{side}-style");
+        let cp = format!("border-{side}-color");
+        let (Some(rw), Some(fw)) = (
+            px_val(&rest.specified(n, &wp)),
+            px_val(&focus.specified(n, &wp)),
+        ) else {
+            return false;
+        };
+        if (fw + ow - rw).abs() > 0.01 {
+            return false;
+        }
+        let same = |prop: &str, want: &str| {
+            matches!(rest.specified(n, prop), Specified::Set(v) if norm(&v) == want)
+                && matches!(focus.specified(n, prop), Specified::Set(v) if norm(&v) == want)
+        };
+        if !same(&sp, &os) || !same(&cp, &oc) {
+            return false;
+        }
+    }
+    true
+}
+
 /// Wie tief sich `var()`-Verweise schachteln, bevor ein Zyklus angenommen
 /// wird. Die Vererbung im DOM zählt nicht dazu.
 const MAX_TIEFE: u32 = 64;
@@ -613,7 +676,8 @@ impl Cascade {
         if stil == Specified::Unknown || breite == Specified::Unknown {
             return FocusIndicator::Unknown;
         }
-        if !rahmen_ist_weg(&stil, &breite) {
+        let border_outline_same = border_outline_identical(self, &fokus, n);
+        if !rahmen_ist_weg(&stil, &breite) && !border_outline_same {
             let beide_leer = FOKUS_RAHMEN
                 .iter()
                 .all(|p| fokussiert(p) == Specified::Unset);
@@ -626,6 +690,9 @@ impl Cascade {
         }
         let mut unbekannt = false;
         for p in FOKUS_HINWEISE {
+            if border_outline_same && p.starts_with("border") {
+                continue;
+            }
             match (ruhe(p), fokussiert(p)) {
                 (Specified::Unknown, _) | (_, Specified::Unknown) => unbekannt = true,
                 (a, b) if a != b => return FocusIndicator::Shown,

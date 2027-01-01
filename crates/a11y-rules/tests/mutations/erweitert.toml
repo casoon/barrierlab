@@ -1,0 +1,221 @@
+# Mutationskatalog für die erweiterten WCAG-2.2-, HTML- und W3C-ACT-Regeln.
+
+[[mutation]]
+id = "images/presentation-with-alt"
+file = "src/structure/images.rs"
+kind = "invert"
+find = '''            if presentational(n) && n.attr("alt").is_some_and(|a| !a.trim().is_empty()) {'''
+replace = '''            if presentational(n) && n.attr("alt").is_some_and(|a| a.trim().is_empty()) {'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "images/alt-title-mismatch"
+file = "src/structure/images.rs"
+kind = "invert"
+find = '''                        !t.is_empty() && crate::names::lower(alt.trim()) != crate::names::lower(t)'''
+replace = '''                        !t.is_empty() && crate::names::lower(alt.trim()) == crate::names::lower(t)'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "keyboard/accesskey-used"
+file = "src/structure/focus.rs"
+kind = "invert"
+find = '''        if n.attr("accesskey").is_some_and(|v| !v.trim().is_empty()) {'''
+replace = '''        if n.attr("accesskey").is_some_and(|v| v.trim().is_empty()) {'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "keyboard/blur-trap"
+file = "src/structure/focus.rs"
+kind = "invert"
+find = '''            let trap = compact.contains(".focus(") && !has_escape;'''
+replace = '''            let trap = compact.contains(".focus(") && has_escape;'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "language/direction-mismatch"
+file = "src/document.rs"
+kind = "invert"
+find = '''        if has_lang && RTL_LANGS.contains(&lang.as_str()) && dir == "ltr" {'''
+replace = '''        if has_lang && RTL_LANGS.contains(&lang.as_str()) && dir != "ltr" {'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "document/lang-content-mismatch"
+file = "src/document.rs"
+kind = "threshold"
+find = '''    if word_count < 20 {'''
+replace = '''    if word_count < 200 {'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "links/image-alt-duplicates-text"
+file = "src/links.rs"
+kind = "invert"
+find = '''                            .is_some_and(|a| !a.trim().is_empty() && eq_norm_ws(a, &link_text))'''
+replace = '''                            .is_some_and(|a| !a.trim().is_empty() && !eq_norm_ws(a, &link_text))'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "links/adjacent-same-href"
+file = "src/links.rs"
+kind = "invert"
+find = '''                    if prev_href == Some(href) {'''
+replace = '''                    if prev_href != Some(href) {'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "links/invalid-href"
+file = "src/links.rs"
+kind = "invert"
+find = '''                && (href == "#"'''
+replace = '''                && (href != "#"'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "links/role-button"
+file = "src/links.rs"
+kind = "drop-condition"
+find = '''                if !n.has_attr("onkeydown") && !n.has_attr("onkeyup") && !n.has_attr("onkeypress") {'''
+replace = '''                if !n.has_attr("onkeyup") && !n.has_attr("onkeypress") {'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "buttons/generic-name"
+file = "src/semantics.rs"
+kind = "invert"
+find = '''            if !norm.is_empty() && (GENERIC_BUTTONS.contains(&norm.as_str()) || img_ext) {'''
+replace = '''            if !norm.is_empty() && !(GENERIC_BUTTONS.contains(&norm.as_str()) || img_ext) {'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "links/file-format-unannounced"
+file = "src/semantics.rs"
+kind = "invert"
+find = '''                && !keywords.iter().any(|k| small.contains(k))'''
+replace = '''                && keywords.iter().any(|k| small.contains(k))'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "forms/duplicate-label"
+file = "src/semantics.rs"
+kind = "invert"
+find = '''        if let Some((_, _, reported)) = seen.iter_mut().find(|(c, s, _)| *c == ctx && *s == norm) {'''
+replace = '''        if let Some((_, _, reported)) = seen.iter_mut().find(|(c, s, _)| *c != ctx && *s == norm) {'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "media/audio-transcript-missing"
+file = "src/media.rs"
+kind = "invert"
+find = '''        if !n.children().any(|c| c.is_element("track")) {'''
+replace = '''        if n.children().any(|c| c.is_element("track")) {'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "frames/negative-tabindex-interactive"
+file = "src/probes.rs"
+kind = "invert"
+find = '''        if !crate::landmarks::tabindex(n).is_some_and(|t| t < 0)'''
+replace = '''        if crate::landmarks::tabindex(n).is_some_and(|t| t < 0)'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "tables/nested"
+file = "src/structure/tables.rs"
+kind = "invert"
+find = '''        if a11y_dom::ancestors(n).any(|a| {'''
+replace = '''        if !a11y_dom::ancestors(n).any(|a| {'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "tables/complex-headers-unassociated"
+file = "src/tables.rs"
+kind = "threshold"
+find = '''            if headers.len() >= 2'''
+replace = '''            if headers.len() >= 3'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "motion/blink-element"
+file = "src/structure/document.rs"
+kind = "invert"
+find = '''    for n in elements(doc).filter(|n| n.is_element("blink")) {'''
+replace = '''    for n in elements(doc).filter(|n| !n.is_element("blink")) {'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "markup/duplicate-attribute"
+file = "src/probes.rs"
+kind = "drop-condition"
+find = '''    for (line, column, byte_offset) in positions {'''
+replace = '''    for (line, column, byte_offset) in positions.into_iter().take(0) {'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "css/generated-content"
+file = "src/stylesheet_rules.rs"
+kind = "threshold"
+find = '''    (alpha >= 2).then_some(out)'''
+replace = '''    (alpha >= 1).then_some(out)'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "text/overflow-clipped"
+file = "src/stylesheet_rules.rs"
+kind = "invert"
+find = '''            let f = if h_px.is_some_and(|px| px > 1.0 && px < font_px) {'''
+replace = '''            let f = if h_px.is_some_and(|px| px > 1.0 && px > font_px) {'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "text/all-caps"
+file = "src/stylesheet_rules.rs"
+kind = "threshold"
+find = '''        if len >= 100
+            && let Some((v, place)) = effective(*p, "text-transform", &transforms)'''
+replace = '''        if len >= 500
+            && let Some((v, place)) = effective(*p, "text-transform", &transforms)'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "text/italic-long"
+file = "src/stylesheet_rules.rs"
+kind = "threshold"
+find = '''        if len >= 150
+            && let Some((v, place)) = effective(*p, "font-style", &styles)'''
+replace = '''        if len >= 500
+            && let Some((v, place)) = effective(*p, "font-style", &styles)'''
+test = "korpus"
+expect = "killed"
+
+[[mutation]]
+id = "text/small-font"
+file = "src/stylesheet_rules.rs"
+kind = "threshold"
+find = '''            && css_px(&v).is_some_and(|px| px > 0.0 && px < 10.0)'''
+replace = '''            && css_px(&v).is_some_and(|px| px > 0.0 && px < 5.0)'''
+test = "korpus"
+expect = "killed"

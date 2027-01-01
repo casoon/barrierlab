@@ -21,7 +21,7 @@ use crate::locale::{Locale, pick, tr};
 use crate::structure::{VALID_ROLES, explicit_role};
 
 fn at(id: NodeId) -> Location {
-    Location::node(id.to_string())
+    crate::node_loc(id)
 }
 
 // --- Tabellen -------------------------------------------------------------

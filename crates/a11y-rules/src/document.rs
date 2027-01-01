@@ -15,7 +15,7 @@ use a11y_report::{Finding, Location, Severity};
 use crate::locale::{Locale, pick, tr};
 
 fn at(id: NodeId) -> Location {
-    Location::node(id.to_string())
+    crate::node_loc(id)
 }
 
 /// Die Primärkennung eines Sprach-Tags, klein geschrieben: `de` aus `de-AT`.
@@ -88,7 +88,9 @@ fn exempt<'a, N: Node<'a>>(n: N) -> bool {
 /// eingebettetes `<style>` ist kein Lesetext — sparkasse.de setzt es in
 /// Listeneinträge, und sein CSS las sich sonst als Englisch.
 fn reading_text<'a, N: Node<'a>>(n: N, out: &mut String) {
-    for k in n.children() {
+    let mut stack: Vec<N> = n.children().collect();
+    stack.reverse();
+    while let Some(k) = stack.pop() {
         match k.kind() {
             NodeKind::Text => {
                 out.push_str(k.text());
@@ -98,7 +100,9 @@ fn reading_text<'a, N: Node<'a>>(n: N, out: &mut String) {
                 if !matches!(k.local_name(), "script" | "style" | "template")
                     && !k.attr("lang").is_some_and(|lang| !lang.trim().is_empty()) =>
             {
-                reading_text(k, out);
+                let at = stack.len();
+                stack.extend(k.children());
+                stack[at..].reverse();
             }
             _ => {}
         }
@@ -459,4 +463,198 @@ pub(crate) fn section_without_heading<D: Document>(
         .with_wcag(["2.4.10"])
         .at(at(doc.root().id())),
     );
+}
+
+// --- language/direction-mismatch --------------------------------------------
+
+/// Eindeutige Rechts-nach-links-Sprachen (ISO 639-1 + veraltete `iw`, `ji`).
+const RTL_LANGS: &[&str] = &["ar", "he", "iw", "fa", "ur", "yi", "ji", "ps", "dv"];
+
+/// Sprachen, die in RTL- oder gemischter Schrift geschrieben werden können
+/// (für die Gegenprüfung `dir="rtl"` bei klarer LTR-Sprache).
+const RTL_OR_BISCRIPT: &[&str] = &[
+    "ar", "az", "dv", "fa", "ha", "he", "iw", "ji", "ks", "ku", "pa", "ps", "sd", "ug", "ur", "yi",
+];
+
+fn effective_dir<'a, N: Node<'a>>(n: N) -> &'static str {
+    for a in std::iter::once(n).chain(ancestors(n)) {
+        if let Some(d) = a.attr("dir").map(str::trim) {
+            if d.eq_ignore_ascii_case("rtl") {
+                return "rtl";
+            }
+            if d.eq_ignore_ascii_case("ltr") {
+                return "ltr";
+            }
+            if d.eq_ignore_ascii_case("auto") {
+                return "auto";
+            }
+        }
+    }
+    "ltr"
+}
+
+fn carries_own_lang_text<'a, N: Node<'a>>(n: N) -> bool {
+    let mut stack: Vec<N> = n.children().collect();
+    while let Some(k) = stack.pop() {
+        match k.kind() {
+            NodeKind::Text if !k.text().trim().is_empty() => return true,
+            NodeKind::Element
+                if !matches!(k.local_name(), "script" | "style" | "template")
+                    && !k.has_attr("lang")
+                    && !k.has_attr("dir") =>
+            {
+                stack.extend(k.children());
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
+/// 1.3.2 (H56): Eine RTL-Sprache ohne `dir="rtl"` (oder `dir="auto"`), oder
+/// ausdrückliches `dir="rtl"` an Text in einer reinen LTR-Sprache.
+pub(crate) fn direction_mismatch<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
+    for n in elements(doc) {
+        let has_lang = n.attr("lang").is_some_and(|l| !l.trim().is_empty());
+        let explicit_rtl = n
+            .attr("dir")
+            .is_some_and(|d| d.trim().eq_ignore_ascii_case("rtl"));
+        if !has_lang && !explicit_rtl {
+            continue;
+        }
+        if !carries_own_lang_text(n) {
+            continue;
+        }
+        let eff_lang = std::iter::once(n)
+            .chain(ancestors(n))
+            .find_map(|a| a.attr("lang").filter(|l| !l.trim().is_empty()))
+            .map(primary);
+        let Some(lang) = eff_lang else {
+            continue;
+        };
+        let dir = effective_dir(n);
+        if has_lang && RTL_LANGS.contains(&lang.as_str()) && dir == "ltr" {
+            crate::emit(
+                out,
+                true,
+                "language/direction-mismatch",
+                pick!(
+                    locale,
+                    "Right-to-left language set without dir=\"rtl\".",
+                    "Rechts-nach-links-Sprache ohne dir=\"rtl\" gesetzt.",
+                ),
+                Severity::Medium,
+                &["1.3.2"],
+                n.id(),
+            );
+        } else if explicit_rtl
+            && lang.len() == 2
+            && crate::structure::is_plausible_lang(&lang)
+            && !RTL_OR_BISCRIPT.contains(&lang.as_str())
+        {
+            crate::emit(
+                out,
+                true,
+                "language/direction-mismatch",
+                pick!(
+                    locale,
+                    "dir=\"rtl\" set on a left-to-right language.",
+                    "dir=\"rtl\" für eine Links-nach-rechts-Sprache gesetzt.",
+                ),
+                Severity::Medium,
+                &["1.3.2"],
+                n.id(),
+            );
+        }
+    }
+}
+
+// --- document/lang-content-mismatch -----------------------------------------
+
+const MARKER_FR: &[&str] = &[
+    "le", "la", "les", "des", "une", "est", "sont", "dans", "pour", "avec", "sur", "pas", "plus",
+    "qui", "que",
+];
+const MARKER_ES: &[&str] = &[
+    "el", "los", "las", "una", "con", "por", "para", "que", "del", "como", "pero", "más", "este",
+    "esta",
+];
+const MARKER_NL: &[&str] = &[
+    "het", "een", "van", "dat", "niet", "zijn", "met", "voor", "maar", "ook", "naar", "wordt",
+    "deze",
+];
+
+/// 3.1.1: Der Haupttext der Seite passt offensichtlich nicht zur Sprache in
+/// `<html lang="…">`. Heuristisch über Funktionswörter ab 20 Wörtern: `REVIEW`.
+pub(crate) fn lang_content_mismatch<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
+    let root = doc.root();
+    if !root.is_element("html") {
+        return;
+    }
+    let Some(raw) = root.attr("lang").filter(|l| !l.trim().is_empty()) else {
+        return;
+    };
+    if !crate::structure::is_plausible_lang(raw) {
+        return;
+    }
+    let declared = primary(raw);
+    let Some(body) = elements(doc).find(|n| n.is_element("body")) else {
+        return;
+    };
+    let mut text = String::new();
+    reading_text(body, &mut text);
+    let profiles: &[(&str, &[&str])] = &[
+        ("en", MARKER_EN),
+        ("de", MARKER_DE),
+        ("fr", MARKER_FR),
+        ("es", MARKER_ES),
+        ("nl", MARKER_NL),
+    ];
+    let mut scores = [0usize; 5];
+    let mut word_count = 0usize;
+    for w in text
+        .split(|c: char| !c.is_alphabetic())
+        .filter(|w| !w.is_empty())
+    {
+        word_count += 1;
+        for (i, &(_, list)) in profiles.iter().enumerate() {
+            if list.iter().any(|m| w.eq_ignore_ascii_case(m)) {
+                scores[i] += 1;
+            }
+        }
+    }
+    if word_count < 20 {
+        return;
+    }
+    let mut best = ("", 0usize);
+    let mut declared_score = 0usize;
+    for (i, &(code, _)) in profiles.iter().enumerate() {
+        let s = scores[i];
+        if code == declared {
+            declared_score = s;
+        }
+        if s > best.1 {
+            best = (code, s);
+        }
+    }
+    if !best.0.is_empty()
+        && best.0 != declared
+        && best.1 >= 5
+        && declared_score <= 1
+        && best.1 >= declared_score.saturating_mul(3).max(5)
+    {
+        crate::emit(
+            out,
+            false,
+            "document/lang-content-mismatch",
+            pick!(
+                locale,
+                "The page text does not appear to match the lang attribute on <html>.",
+                "Der Seitentext scheint nicht zum lang-Attribut an <html> zu passen.",
+            ),
+            Severity::Medium,
+            &["3.1.1"],
+            root.id(),
+        );
+    }
 }

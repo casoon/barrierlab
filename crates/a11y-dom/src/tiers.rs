@@ -585,6 +585,13 @@ pub trait Rendering: Document {
         None
     }
 
+    /// Ob das eingebettete Dokument eines `<iframe>` mindestens ein per Tab
+    /// erreichbares Element enthält (ACT akn7bn). Vorgabe `None`: nicht
+    /// geprüft.
+    fn frame_has_focusable<'n>(&'n self, _node: Self::N<'n>) -> Option<bool> {
+        None
+    }
+
     /// Berechnetes `transform` und `rotate` des Knotens, mindestens für
     /// `html` und `body`. Ein Quarterdreh der Wurzel ist der Fehler, den
     /// `orientation/root-rotated` sieht. Vorgabe `None`: nicht gemessen.

@@ -92,6 +92,25 @@ pub(super) fn table_headers<D: Document>(doc: &D, locale: Locale, out: &mut Vec<
             continue;
         }
 
+        if a11y_dom::ancestors(n).any(|a| {
+            (a.is_element("table") || matches!(a.attr("role"), Some("table") | Some("grid")))
+                && !super::presentational(a)
+        }) {
+            crate::emit(
+                out,
+                false,
+                "tables/nested",
+                pick!(
+                    locale,
+                    "Table nested inside another table complicates screen reader navigation.",
+                    "Verschachtelte Tabelle erschwert die Navigation per Screenreader.",
+                ),
+                Severity::Medium,
+                &["1.3.1"],
+                n.id(),
+            );
+        }
+
         // Ein Name macht aus einer Tabelle erst eine auffindbare Tabelle: Wer
         // sich eine Tabellenliste ausgeben lässt, sieht sonst nur „Tabelle".
         // Heuristisch, weil eine Tabelle ohne Namen nicht zwingend falsch ist

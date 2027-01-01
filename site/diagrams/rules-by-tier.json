@@ -2,17 +2,17 @@
   "schemaVersion": 1,
   "type": "bar",
   "orientation": "horizontal",
-  "title": "182 rule IDs, grouped by what the host must provide",
-  "description": "Rule IDs declared by a11y-rules 0.31. Structure rules run on any host; the others only run when the host supplies semantics, rendering data or parsed stylesheets, and are reported as not run otherwise.",
-  "source": "examples/a11y/rules.json (a11y-rules 0.31)",
+  "title": "212 rule IDs, grouped by what the host must provide",
+  "description": "Rule IDs declared by a11y-rules 0.33. Structure rules run on any host; the others only run when the host supplies semantics, rendering data or parsed stylesheets, and are reported as not run otherwise.",
+  "source": "examples/a11y/rules.json (a11y-rules 0.33)",
   "width": 720,
   "height": 300,
   "showValues": true,
   "valueAxis": { "title": "Rule IDs" },
   "data": [
-    { "label": "Structure (Document)", "value": 112 },
-    { "label": "Semantics (role, accessible name)", "value": 38 },
-    { "label": "Rendering (styles, geometry)", "value": 23 },
-    { "label": "Stylesheets", "value": 9 }
+    { "label": "Structure (Document)", "value": 130 },
+    { "label": "Semantics (role, accessible name)", "value": 41 },
+    { "label": "Rendering (styles, geometry)", "value": 27 },
+    { "label": "Stylesheets", "value": 14 }
   ]
 }

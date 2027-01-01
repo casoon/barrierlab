@@ -44,8 +44,8 @@ const libraryFamiliesData: {
       de: 'Barrierefreiheitsregeln & zugängliche Namen',
     },
     body: {
-      en: '`a11y-static`, `a11y-rules`, `accname` and `@casoon/a11y-wasm` evaluate 188 WCAG 2.2 rule IDs and WAI-ARIA 1.2 names on static HTML + CSS or a live DOM, marking missing layout inputs explicitly as `not_run`.',
-      de: '`a11y-static`, `a11y-rules`, `accname` und `@casoon/a11y-wasm` werten 188 WCAG-2.2-Regeln und WAI-ARIA-1.2-Namen auf statischem HTML + CSS oder im Live-DOM aus und kennzeichnen fehlende Layoutdaten explizit als `not_run`.',
+      en: '`a11y-static`, `a11y-rules`, `accname` and `@casoon/a11y-wasm` evaluate 212 WCAG 2.2 rule IDs and WAI-ARIA 1.2 names on static HTML + CSS or a live DOM, marking missing layout inputs explicitly as `not_run`.',
+      de: '`a11y-static`, `a11y-rules`, `accname` und `@casoon/a11y-wasm` werten 212 WCAG-2.2-Regeln und WAI-ARIA-1.2-Namen auf statischem HTML + CSS oder im Live-DOM aus und kennzeichnen fehlende Layoutdaten explizit als `not_run`.',
     },
     tags: {
       en: ['Static builds & CI', 'Browser extensions', 'Edge Workers', 'Screen-reader diffs'],

@@ -65,6 +65,36 @@ impl Meta {
     }
 }
 
+/// Laufzeit-Metadaten ohne Hilfetexte: erlaubt LTO/DCE, unbenutzte
+/// `Meta::help`-Strings in Hosts wie `a11y-wasm` zu entfernen, die nur
+/// `run_*` aufrufen.
+#[derive(Clone, Copy)]
+pub(crate) struct RunMeta {
+    pub ids: &'static [&'static str],
+    pub scope: Scope,
+    pub wcag: &'static [&'static str],
+}
+
+pub(crate) const fn run_metas<const N: usize>(metas: &'static [Meta]) -> [RunMeta; N] {
+    assert!(metas.len() == N);
+    let mut out = [RunMeta {
+        ids: &[],
+        scope: Scope::Markup,
+        wcag: &[],
+    }; N];
+    let mut i = 0;
+    while i < N {
+        let m = metas[i];
+        out[i] = RunMeta {
+            ids: m.ids,
+            scope: m.scope,
+            wcag: m.wcag,
+        };
+        i += 1;
+    }
+    out
+}
+
 /// Eine Regel auf [`Tier::Structure`] — Tags, Attribute, Text, Hierarchie.
 pub struct StructureRule<D: Document> {
     pub meta: Meta,

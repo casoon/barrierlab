@@ -13,27 +13,27 @@ The test cases are maintained outside BarrierLab and released under the MIT Lice
 
 ## Result
 
-Run of **31 December 2026** against all 142 test cases of
+Run of **1 January 2027** against all 142 test cases of
 `alphagov/accessibility-tool-audit` (upstream commit `e9e46115caf5`, 22 May 2019), using
 `a11y-static` 0.8.0 and `a11y-rules` 0.33.0 on the HTML source and linked CSS (`tests.css`),
 without a browser:
 
 | Classification | Barriers | Share |
 |---|---:|---:|
-| Reported as failure (`Fail`) | 31 | 21.8% |
-| Handed to a person (`Review`) | 31 | 21.8% |
-| **Total flagged (`Fail` + `Review`)** | **62** | **43.7%** |
-| Explicitly `not_run` (requires browser layout/geometry) | 4 | 2.8% |
-| Not detected (`None`) | 76 | 53.5% |
+| Reported as failure (`Fail`) | 37 | 26.1% |
+| Handed to a person (`Review`) | 56 | 39.4% |
+| **Total flagged (`Fail` + `Review`)** | **93** | **65.5%** |
+| Explicitly `not_run` (requires browser layout/geometry) | 2 | 1.4% |
+| Not detected (`None`) | 47 | 33.1% |
 | **Total** | **142** | **100%** |
 
-Without a browser, `a11y-static` flags **62 of 142** barriers (31 definite failures and 31
-targeted review findings) and explicitly records **4** further layout/geometry barriers as
-`not_run` (`text-spacing/clipped`, `targets/size` / `targets/size-enhanced`, and
+Without a browser, `a11y-static` flags **93 of 142** barriers (37 definite failures and 56
+targeted review findings) and explicitly records **2** further layout/geometry barriers as
+`not_run` (`targets/size` / `targets/size-enhanced` and
 `reflow/min-width` / `keyboard/scrollable-region-not-focusable`) instead of treating them as
 passed.
 
-The remaining 76 barriers are not detected statically. Most of them inherently require a live
+The remaining 47 barriers are not detected statically. Most of them inherently require a live
 browser, JavaScript execution, visual inspection, or human judgment (plain language, reading
 order via CSS floats, lightbox focus trapping and ESC handling, animated GIFs, descriptive alt
 text, link destinations, colour-only meaning, or deprecated non-WCAG HTML syntax such as
@@ -43,26 +43,26 @@ text, link destinations, colour-only meaning, or deprecated non-WCAG HTML syntax
 
 | Category | Barriers | Fail | Review | Flagged | Not run (needs browser) | Not detected |
 |---|---:|---:|---:|---:|---:|---:|
-| Buttons | 4 | 3 | 0 | 3 | 0 | 1 |
-| CSS | 5 | 0 | 0 | 0 | 2 | 3 |
-| Colour and Contrast | 6 | 4 | 0 | 4 | 0 | 2 |
+| Buttons | 4 | 3 | 1 | 4 | 0 | 0 |
+| CSS | 5 | 0 | 3 | 3 | 0 | 2 |
+| Colour and Contrast | 6 | 5 | 0 | 5 | 0 | 1 |
 | Content | 5 | 0 | 1 | 1 | 0 | 4 |
-| Forms | 19 | 6 | 7 | 13 | 0 | 6 |
+| Forms | 19 | 6 | 9 | 15 | 0 | 4 |
 | Frames | 2 | 1 | 0 | 1 | 0 | 1 |
 | HTML | 11 | 1 | 0 | 1 | 0 | 10 |
 | Headings | 4 | 1 | 3 | 4 | 0 | 0 |
-| Images | 10 | 1 | 2 | 3 | 0 | 7 |
-| Keyboard Access | 16 | 1 | 3 | 4 | 0 | 12 |
-| Language of content | 9 | 4 | 0 | 4 | 0 | 5 |
-| Links | 20 | 3 | 7 | 10 | 0 | 10 |
-| Lists | 4 | 2 | 1 | 3 | 0 | 1 |
-| Multimedia | 3 | 0 | 1 | 1 | 0 | 2 |
+| Images | 10 | 1 | 4 | 5 | 0 | 5 |
+| Keyboard Access | 16 | 1 | 5 | 6 | 0 | 10 |
+| Language of content | 9 | 6 | 1 | 7 | 0 | 2 |
+| Links | 20 | 4 | 14 | 18 | 0 | 2 |
+| Lists | 4 | 3 | 1 | 4 | 0 | 0 |
+| Multimedia | 3 | 0 | 2 | 2 | 0 | 1 |
 | Navigation | 1 | 0 | 0 | 0 | 1 | 0 |
 | Page Layout | 1 | 0 | 0 | 0 | 1 | 0 |
 | Page Title | 3 | 2 | 0 | 2 | 0 | 1 |
-| Tables | 11 | 2 | 3 | 5 | 0 | 6 |
-| Typography | 8 | 0 | 3 | 3 | 0 | 5 |
-| **Total** | **142** | **31** | **31** | **62** | **4** | **76** |
+| Tables | 11 | 2 | 6 | 8 | 0 | 3 |
+| Typography | 8 | 1 | 6 | 7 | 0 | 1 |
+| **Total** | **142** | **37** | **56** | **93** | **2** | **47** |
 
 ## Methodology and strict matching criteria
 
@@ -103,9 +103,10 @@ form, or AAA contrast on a hint text). Therefore:
 - **`HTML` obsolete elements and parse errors** — `<center>`, `<font>`, and mismatched closing
   tags are HTML conformance errors checked by [`html-conform`](../html-conform/index.md), not
   WCAG rules in `a11y-static`, and are counted as **not detected** here.
-- **`Tables: Table used for layout` and `Table nested within table`** — Both are **excluded**
-  even though `tables/name-missing` and `tables/header-missing` fire, because those rules assume
-  a data table rather than identifying layout or nested tables.
+- **`Tables: Table used for layout`** — **Excluded** even though `tables/name-missing` and
+  `tables/header-missing` fire, because those rules assume a data table rather than identifying
+  a layout table. (`Table nested within table` and `Table nested within table header` are flagged
+  specifically by `tables/nested`.)
 - **`Tables: Table has no scope attributes`** — Counted as `Fail` via
   `tables/header-without-data`: in GDS's two-axis table with an empty `<td>` corner cell,
   omitting `scope` leaves all five `<th>` headers unassigned to any data cell under the WHATWG
@@ -122,9 +123,9 @@ issues when manual checks were included (for example: SortSite 57 + 0, Tenon 48 
 
 Those historical figures are **not** a same-day head-to-head comparison: the tools in GDS's table
 were measured 7–9 years ago (many major versions earlier) and mostly ran inside a browser,
-whereas the BarrierLab run above evaluates static HTML + CSS without a browser on 31 December
-2026. They are cited solely to illustrate the design of the GDS benchmark, where roughly half of
-the 142 barriers lie outside static automated detection for any checker.
+whereas the BarrierLab run above evaluates static HTML + CSS without a browser on 1 January
+2027. They are cited solely to illustrate the design of the GDS benchmark, where roughly a third
+to half of the 142 barriers lie outside static automated detection for any checker.
 
 ## Run it yourself
 

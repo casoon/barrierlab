@@ -30,7 +30,7 @@ use crate::names::lower;
 use crate::structure::explicit_role;
 
 fn at(id: NodeId) -> Location {
-    Location::node(id.to_string())
+    crate::node_loc(id)
 }
 
 fn input_type<'a, N: Node<'a>>(n: N) -> String {

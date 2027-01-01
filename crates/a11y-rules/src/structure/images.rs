@@ -32,6 +32,21 @@ pub(super) fn alternative_without_alt<'a, N: Node<'a>>(n: N) -> bool {
 pub(super) fn images<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
     for n in elements(doc).filter(|n| n.is_element("img")) {
         if explicitly_decorative(n) {
+            if presentational(n) && n.attr("alt").is_some_and(|a| !a.trim().is_empty()) {
+                crate::emit(
+                    out,
+                    false,
+                    "images/presentation-with-alt",
+                    pick!(
+                        locale,
+                        "Image has role=\"presentation\"/\"none\" with non-empty alt; remove the role or set alt=\"\".",
+                        "Bild hat role=\"presentation\"/\"none\" mit nicht leerem alt; Rolle entfernen oder alt=\"\" setzen.",
+                    ),
+                    Severity::Low,
+                    &["1.1.1"],
+                    n.id(),
+                );
+            }
             continue;
         }
         if n.attr("alt").is_none() && alternative_without_alt(n) {
@@ -117,6 +132,27 @@ pub(super) fn images<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding
                 .with_wcag(["1.1.1"])
                 .at(at(n.id())),
             ),
+            Some(alt)
+                if !alt.trim().is_empty()
+                    && n.attr("title").is_some_and(|t| {
+                        let t = t.trim();
+                        !t.is_empty() && crate::names::lower(alt.trim()) != crate::names::lower(t)
+                    }) =>
+            {
+                crate::emit(
+                    out,
+                    false,
+                    "images/alt-title-mismatch",
+                    pick!(
+                        locale,
+                        "Image alt and title differ; ensure alt contains all essential information.",
+                        "alt und title des Bildes weichen ab; sicherstellen, dass alt alle wesentlichen Infos enthält.",
+                    ),
+                    Severity::Low,
+                    &["1.1.1"],
+                    n.id(),
+                );
+            }
             _ => {}
         }
     }

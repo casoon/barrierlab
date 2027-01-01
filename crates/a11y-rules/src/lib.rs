@@ -33,7 +33,7 @@
 //! // Stylesheets, weil dieser Host weder Semantik noch Darstellung noch
 //! // Stylesheets liefert. Sie fehlen nicht im Bericht, sie stehen mit
 //! // `NotRun::CapabilityMissing` darin.
-//! assert_eq!(report.summary.rules_not_run, 72);
+//! assert_eq!(report.summary.rules_not_run, 82);
 //! ```
 //!
 //! Mit einem Host, der [`a11y_dom::Semantics`] erfüllt, laufen die
@@ -75,13 +75,45 @@ pub use best_practice::{BEST_PRACTICE_RULES, BestPracticeRule, best_practice_rul
 pub use catalogue::{catalogue, meta_for, primary_wcag_of, wcag_level_of};
 pub use locale::Locale;
 use locale::pick;
+use registry::RunMeta;
 pub use registry::{Meta, RenderingRule, SemanticsRule, StructureRule, StylesheetRule};
 pub use structure::per_tab_reachable;
 pub use visibility::Scope;
 use visibility::{Hidden, Visibility};
 
-use a11y_dom::{Document, Rendering, Semantics};
-use a11y_report::{Finding, NotRun, Report, RuleRun};
+use a11y_dom::{Document, NodeId, Rendering, Semantics};
+use a11y_report::{Finding, Location, NotRun, Report, RuleRun, Severity};
+
+/// Gemeinsame, nicht geinlinte Ortskonstruktion — spart hunderte Kopien von
+/// `NodeId::to_string()` im WASM-Artefakt.
+#[inline(never)]
+pub(crate) fn node_loc(id: NodeId) -> Location {
+    Location::node(id.to_string())
+}
+
+/// Gemeinsamer, nicht geinlinter Befund-Helfer für neue Regeln — vermeidet
+/// wiederholte Builder-Ketten im WASM-Artefakt.
+#[inline(never)]
+pub(crate) fn emit(
+    out: &mut Vec<Finding>,
+    fail: bool,
+    id: &'static str,
+    msg: &str,
+    sev: Severity,
+    wcag: &'static [&'static str],
+    node: NodeId,
+) {
+    let f = if fail {
+        Finding::fail(id, msg)
+    } else {
+        Finding::review(id, msg)
+    };
+    out.push(
+        f.with_severity(sev)
+            .with_wcag(wcag.iter().copied())
+            .at(node_loc(node)),
+    );
+}
 
 /// Alle Tier-1-Regeln.
 pub fn structure_rules<D: Document>() -> Vec<StructureRule<D>> {
@@ -130,7 +162,7 @@ pub fn stylesheet_rules<D: Document>() -> Vec<StylesheetRule<D>> {
 /// Der Vermerk läuft über die **Befund**-Kennungen, nicht über eine
 /// übergeordnete Regelkennung. Nur so benutzen `rule_runs` und `findings`
 /// dieselbe Namensmenge und lassen sich verbinden.
-fn record_runs(meta: &Meta, found: Vec<Finding>, report: &mut Report) {
+fn record_runs(meta: &RunMeta, found: Vec<Finding>, report: &mut Report) {
     // Eine Regel, der die Messung des Hosts fehlt, meldet das als Vermerk
     // (`not_run::note`): kein Befund, sondern `NotRun::CapabilityMissing`.
     // Hat sie trotzdem Befunde (`<marquee>`, `onclick`), ist sie gelaufen und
@@ -156,7 +188,7 @@ fn record_runs(meta: &Meta, found: Vec<Finding>, report: &mut Report) {
 /// Das ist die Umsetzung von „nicht geprüft ist nicht bestanden": Eine Regel,
 /// deren Tier dieser Host nicht bedient, verschwindet nicht aus dem Bericht,
 /// sondern steht mit `NotRun::CapabilityMissing` darin.
-fn record_not_run(metas: &'static [Meta], reason: &str, report: &mut Report) {
+fn record_not_run(metas: &[RunMeta], reason: &str, report: &mut Report) {
     for meta in metas {
         for id in meta.ids {
             report.record(
@@ -193,14 +225,17 @@ fn without_stylesheets_reason(locale: Locale) -> &'static str {
 }
 
 fn run_structure<D: Document>(doc: &D, v: &Hidden, locale: Locale, report: &mut Report) {
-    for rule in structure_rules::<Visibility<'_, D>>() {
+    for (meta, run) in structure::RUN_METAS
+        .iter()
+        .zip(structure::functions::<Visibility<'_, D>>())
+    {
         let mut out: Vec<Finding> = Vec::new();
-        (rule.run)(
-            &Visibility::new(doc, v, rule.meta.scope, rule.meta.ids),
+        run(
+            &Visibility::new(doc, v, meta.scope, meta.ids),
             locale,
             &mut out,
         );
-        record_runs(&rule.meta, out, report);
+        record_runs(meta, out, report);
     }
 }
 
@@ -218,17 +253,17 @@ pub fn run_in<D: Document>(doc: &D, locale: Locale) -> Report {
     let mut report = Report::new();
     run_structure(doc, &v, locale, &mut report);
     record_not_run(
-        semantics_metas(),
+        &semantics::RUN_METAS,
         without_semantics_reason(locale),
         &mut report,
     );
     record_not_run(
-        rendering_metas(),
+        &rendering::RUN_METAS,
         without_presentation_reason(locale),
         &mut report,
     );
     record_not_run(
-        stylesheet_metas(),
+        &stylesheet_rules::RUN_METAS,
         without_stylesheets_reason(locale),
         &mut report,
     );
@@ -247,12 +282,12 @@ pub fn run_with_semantics_in<D: Semantics>(doc: &D, locale: Locale) -> Report {
     run_structure(doc, &v, locale, &mut report);
     run_semantics(doc, &v, locale, &mut report);
     record_not_run(
-        rendering_metas(),
+        &rendering::RUN_METAS,
         without_presentation_reason(locale),
         &mut report,
     );
     record_not_run(
-        stylesheet_metas(),
+        &stylesheet_rules::RUN_METAS,
         without_stylesheets_reason(locale),
         &mut report,
     );
@@ -260,26 +295,32 @@ pub fn run_with_semantics_in<D: Semantics>(doc: &D, locale: Locale) -> Report {
 }
 
 fn run_semantics<D: Semantics>(doc: &D, v: &Hidden, locale: Locale, report: &mut Report) {
-    for rule in semantics_rules::<Visibility<'_, D>>() {
+    for (meta, run) in semantics::RUN_METAS
+        .iter()
+        .zip(semantics::functions::<Visibility<'_, D>>())
+    {
         let mut out: Vec<Finding> = Vec::new();
-        (rule.run)(
-            &Visibility::new(doc, v, rule.meta.scope, rule.meta.ids),
+        run(
+            &Visibility::new(doc, v, meta.scope, meta.ids),
             locale,
             &mut out,
         );
-        record_runs(&rule.meta, out, report);
+        record_runs(meta, out, report);
     }
 }
 
 fn run_rendering<D: Rendering>(doc: &D, v: &Hidden, locale: Locale, report: &mut Report) {
-    for rule in rendering_rules::<Visibility<'_, D>>() {
+    for (meta, run) in rendering::RUN_METAS
+        .iter()
+        .zip(rendering::functions::<Visibility<'_, D>>())
+    {
         let mut out: Vec<Finding> = Vec::new();
-        (rule.run)(
-            &Visibility::new(doc, v, rule.meta.scope, rule.meta.ids),
+        run(
+            &Visibility::new(doc, v, meta.scope, meta.ids),
             locale,
             &mut out,
         );
-        record_runs(&rule.meta, out, report);
+        record_runs(meta, out, report);
     }
 }
 
@@ -300,7 +341,7 @@ pub fn run_full_in<D: Semantics + Rendering>(doc: &D, locale: Locale) -> Report 
     run_semantics(doc, &v, locale, &mut report);
     run_rendering(doc, &v, locale, &mut report);
     record_not_run(
-        stylesheet_metas(),
+        &stylesheet_rules::RUN_METAS,
         without_stylesheets_reason(locale),
         &mut report,
     );
@@ -320,13 +361,13 @@ pub fn run_with_rendering_in<D: Rendering>(doc: &D, locale: Locale) -> Report {
     let mut report = Report::new();
     run_structure(doc, &v, locale, &mut report);
     record_not_run(
-        semantics_metas(),
+        &semantics::RUN_METAS,
         without_semantics_reason(locale),
         &mut report,
     );
     run_rendering(doc, &v, locale, &mut report);
     record_not_run(
-        stylesheet_metas(),
+        &stylesheet_rules::RUN_METAS,
         without_stylesheets_reason(locale),
         &mut report,
     );
@@ -364,7 +405,7 @@ pub fn run_stylesheets_in<D: Document>(
     sheets: &[stylesheet_parse::Stylesheet],
     locale: Locale,
 ) -> Report {
-    let ids: Vec<&str> = stylesheet_metas()
+    let ids: Vec<&str> = stylesheet_rules::RUN_METAS
         .iter()
         .flat_map(|m| m.ids.iter().copied())
         .collect();
@@ -372,15 +413,18 @@ pub fn run_stylesheets_in<D: Document>(
         .rule_runs
         .retain(|r| !ids.contains(&r.rule_id.as_str()));
     let v = Hidden::by_attribute(doc);
-    for rule in stylesheet_rules::<Visibility<'_, D>>() {
+    for (meta, run) in stylesheet_rules::RUN_METAS
+        .iter()
+        .zip(stylesheet_rules::functions::<Visibility<'_, D>>())
+    {
         let mut out: Vec<Finding> = Vec::new();
-        (rule.run)(
-            &Visibility::new(doc, &v, rule.meta.scope, rule.meta.ids),
+        run(
+            &Visibility::new(doc, &v, meta.scope, meta.ids),
             sheets,
             locale,
             &mut out,
         );
-        record_runs(&rule.meta, out, &mut report);
+        record_runs(meta, out, &mut report);
     }
     report.finish()
 }
