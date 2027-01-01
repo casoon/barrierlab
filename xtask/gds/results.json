@@ -1,0 +1,1786 @@
+{
+  "a11yRulesVersion": "0.33.0",
+  "a11yStaticVersion": "0.8.0",
+  "byCategory": [
+    {
+      "category": "Buttons",
+      "fail": 3,
+      "flagged": 3,
+      "none": 1,
+      "not_run": 0,
+      "review": 0,
+      "total": 4
+    },
+    {
+      "category": "CSS",
+      "fail": 0,
+      "flagged": 0,
+      "none": 3,
+      "not_run": 2,
+      "review": 0,
+      "total": 5
+    },
+    {
+      "category": "Colour and Contrast",
+      "fail": 4,
+      "flagged": 4,
+      "none": 2,
+      "not_run": 0,
+      "review": 0,
+      "total": 6
+    },
+    {
+      "category": "Content",
+      "fail": 0,
+      "flagged": 1,
+      "none": 4,
+      "not_run": 0,
+      "review": 1,
+      "total": 5
+    },
+    {
+      "category": "Forms",
+      "fail": 6,
+      "flagged": 13,
+      "none": 6,
+      "not_run": 0,
+      "review": 7,
+      "total": 19
+    },
+    {
+      "category": "Frames",
+      "fail": 1,
+      "flagged": 1,
+      "none": 1,
+      "not_run": 0,
+      "review": 0,
+      "total": 2
+    },
+    {
+      "category": "HTML",
+      "fail": 1,
+      "flagged": 1,
+      "none": 10,
+      "not_run": 0,
+      "review": 0,
+      "total": 11
+    },
+    {
+      "category": "Headings",
+      "fail": 1,
+      "flagged": 4,
+      "none": 0,
+      "not_run": 0,
+      "review": 3,
+      "total": 4
+    },
+    {
+      "category": "Images",
+      "fail": 1,
+      "flagged": 3,
+      "none": 7,
+      "not_run": 0,
+      "review": 2,
+      "total": 10
+    },
+    {
+      "category": "Keyboard Access",
+      "fail": 1,
+      "flagged": 4,
+      "none": 12,
+      "not_run": 0,
+      "review": 3,
+      "total": 16
+    },
+    {
+      "category": "Language of content",
+      "fail": 4,
+      "flagged": 4,
+      "none": 5,
+      "not_run": 0,
+      "review": 0,
+      "total": 9
+    },
+    {
+      "category": "Links",
+      "fail": 3,
+      "flagged": 10,
+      "none": 10,
+      "not_run": 0,
+      "review": 7,
+      "total": 20
+    },
+    {
+      "category": "Lists",
+      "fail": 2,
+      "flagged": 3,
+      "none": 1,
+      "not_run": 0,
+      "review": 1,
+      "total": 4
+    },
+    {
+      "category": "Multimedia",
+      "fail": 0,
+      "flagged": 1,
+      "none": 2,
+      "not_run": 0,
+      "review": 1,
+      "total": 3
+    },
+    {
+      "category": "Navigation",
+      "fail": 0,
+      "flagged": 0,
+      "none": 0,
+      "not_run": 1,
+      "review": 0,
+      "total": 1
+    },
+    {
+      "category": "Page Layout",
+      "fail": 0,
+      "flagged": 0,
+      "none": 0,
+      "not_run": 1,
+      "review": 0,
+      "total": 1
+    },
+    {
+      "category": "Page Title",
+      "fail": 2,
+      "flagged": 2,
+      "none": 1,
+      "not_run": 0,
+      "review": 0,
+      "total": 3
+    },
+    {
+      "category": "Tables",
+      "fail": 2,
+      "flagged": 5,
+      "none": 6,
+      "not_run": 0,
+      "review": 3,
+      "total": 11
+    },
+    {
+      "category": "Typography",
+      "fail": 0,
+      "flagged": 3,
+      "none": 5,
+      "not_run": 0,
+      "review": 3,
+      "total": 8
+    }
+  ],
+  "cases": [
+    {
+      "category": "Buttons",
+      "fixture": "tests/buttons-empty-alt-attribute-on-image-button.html",
+      "mappedRules": [
+        "images/input-alt-missing",
+        "buttons/name-missing"
+      ],
+      "matchedRules": [
+        "images/input-alt-missing",
+        "buttons/name-missing"
+      ],
+      "name": "Empty alt attribute on image button",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Buttons",
+      "fixture": "tests/buttons-empty-button.html",
+      "mappedRules": [
+        "buttons/name-missing"
+      ],
+      "matchedRules": [
+        "buttons/name-missing"
+      ],
+      "name": "Empty button",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Buttons",
+      "fixture": "tests/buttons-image-button-has-no-alt-attribute.html",
+      "mappedRules": [
+        "images/input-alt-missing",
+        "buttons/name-missing"
+      ],
+      "matchedRules": [
+        "images/input-alt-missing"
+      ],
+      "name": "Image button has no alt attribute",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Buttons",
+      "fixture": "tests/buttons-uninformative-alt-attribute-value-on-image-button.html",
+      "mappedRules": [
+        "images/alt-suspicious"
+      ],
+      "matchedRules": [],
+      "name": "Uninformative alt attribute value on image button",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "CSS",
+      "fixture": "tests/css-content-is-not-readable-and-functional-when-text-is-increased.html",
+      "mappedRules": [
+        "text-spacing/clipped"
+      ],
+      "matchedRules": [],
+      "name": "Content is not readable and functional when text is increased",
+      "notRunRules": [
+        "text-spacing/clipped"
+      ],
+      "status": "not_run"
+    },
+    {
+      "category": "CSS",
+      "fixture": "tests/css-non-decorative-content-inserted-using-css.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Non-decorative content inserted using CSS",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "CSS",
+      "fixture": "tests/css-page-zoom-boxes-that-dont-expand-with-the-text.html",
+      "mappedRules": [
+        "text-spacing/clipped"
+      ],
+      "matchedRules": [],
+      "name": "Page zoom - boxes that don't expand with the text",
+      "notRunRules": [
+        "text-spacing/clipped"
+      ],
+      "status": "not_run"
+    },
+    {
+      "category": "CSS",
+      "fixture": "tests/css-displaynone-used-to-visually-hide-content-when-it-should-be-available-to-screenreader.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "display:none used to visually hide content when it should be available to screenreader",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "CSS",
+      "fixture": "tests/css-visibilityhidden-used-to-visually-hide-content-when-it-should-be-available-to-screenreader.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "visibility:hidden used to visually hide content when it should be available to screenreader",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Colour and Contrast",
+      "fixture": "tests/colour-and-contrast-colour-alone-is-used-to-convey-content.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Colour alone is used to convey content",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Colour and Contrast",
+      "fixture": "tests/colour-and-contrast-focus-not-visible.html",
+      "mappedRules": [
+        "focus/indicator-missing",
+        "focus/outline-removed"
+      ],
+      "matchedRules": [],
+      "name": "Focus not visible",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Colour and Contrast",
+      "fixture": "tests/colour-and-contrast-large-text-does-not-have-a-contrast-ratio-of-at-least-31-so-does-not-meet-aa.html",
+      "mappedRules": [
+        "contrast/text-insufficient"
+      ],
+      "matchedRules": [
+        "contrast/text-insufficient"
+      ],
+      "name": "Large text does not have a contrast ratio of at least 3:1 so does not meet AA",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Colour and Contrast",
+      "fixture": "tests/colour-and-contrast-large-text-does-not-have-a-contrast-ratio-of-at-least-45-1-so-does-not-meet-aaa.html",
+      "mappedRules": [
+        "contrast/text-enhanced",
+        "contrast/text-insufficient"
+      ],
+      "matchedRules": [
+        "contrast/text-insufficient"
+      ],
+      "name": "Large text does not have a contrast ratio of at least 4.5:1 so does not meet AAA",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Colour and Contrast",
+      "fixture": "tests/colour-and-contrast-small-text-does-not-have-a-contrast-ratio-of-at-least-45-1-so-does-not-meet-aa.html",
+      "mappedRules": [
+        "contrast/text-insufficient"
+      ],
+      "matchedRules": [
+        "contrast/text-insufficient"
+      ],
+      "name": "Small text does not have a contrast ratio of at least 4.5:1 so does not meet AA",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Colour and Contrast",
+      "fixture": "tests/colour-and-contrast-small-text-does-not-have-a-contrast-ratio-of-at-least-71-so-does-not-meet-aaa.html",
+      "mappedRules": [
+        "contrast/text-enhanced",
+        "contrast/text-insufficient"
+      ],
+      "matchedRules": [
+        "contrast/text-insufficient"
+      ],
+      "name": "Small text does not have a contrast ratio of at least 7:1 so does not meet AAA",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Content",
+      "fixture": "tests/content-content-identified-by-location.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Content identified by location",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Content",
+      "fixture": "tests/content-content-is-not-in-correct-reading-order-in-source-code.html",
+      "mappedRules": [
+        "order/visual-mismatch"
+      ],
+      "matchedRules": [],
+      "name": "Content is not in correct reading order in source code",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Content",
+      "fixture": "example-pages/unorganised_content.html",
+      "mappedRules": [
+        "headings/none"
+      ],
+      "matchedRules": [],
+      "name": "Content is not organised into well-defined groups or chunks, using headings, lists, and other visual mechanisms",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Content",
+      "fixture": "tests/content-first-instance-of-abbreviation-not-expanded.html",
+      "mappedRules": [
+        "language/abbreviation-unexpanded"
+      ],
+      "matchedRules": [
+        "language/abbreviation-unexpanded"
+      ],
+      "name": "First instance of abbreviation not expanded",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Content",
+      "fixture": "tests/content-plain-language-is-not-used.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Plain language is not used",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Forms",
+      "fixture": "tests/forms-empty-label-found.html",
+      "mappedRules": [
+        "names/required-missing",
+        "forms/label-missing"
+      ],
+      "matchedRules": [
+        "names/required-missing"
+      ],
+      "name": "Empty label found",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Forms",
+      "fixture": "tests/forms-empty-legend.html",
+      "mappedRules": [
+        "forms/group-name-missing"
+      ],
+      "matchedRules": [
+        "forms/group-name-missing"
+      ],
+      "name": "Empty legend",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Forms",
+      "fixture": "tests/forms-error-messages-no-suggestion-for-corrections-given-e.g.-required-format.html",
+      "mappedRules": [
+        "forms/instructions-missing"
+      ],
+      "matchedRules": [
+        "forms/instructions-missing"
+      ],
+      "name": "Error messages - no suggestion for corrections given, e.g. required format",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Forms",
+      "fixture": "tests/forms-errors-are-not-identified.html",
+      "mappedRules": [
+        "forms/error-unidentified"
+      ],
+      "matchedRules": [],
+      "name": "Errors are not identified",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Forms",
+      "fixture": "tests/forms-errors-identified-by-colour-only.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Errors identified by colour only",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Forms",
+      "fixture": "tests/forms-errors-identified-with-a-poor-colour-contrast.html",
+      "mappedRules": [
+        "contrast/text-insufficient"
+      ],
+      "matchedRules": [
+        "contrast/text-insufficient"
+      ],
+      "name": "Errors identified with a poor colour contrast",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Forms",
+      "fixture": "tests/forms-field-hint-not-associated-with-input.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Field hint not associated with input",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Forms",
+      "fixture": "tests/forms-fieldset-without-a-legend.html",
+      "mappedRules": [
+        "forms/group-name-missing"
+      ],
+      "matchedRules": [
+        "forms/group-name-missing"
+      ],
+      "name": "Fieldset without a legend",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Forms",
+      "fixture": "tests/forms-form-control-that-changes-context-without-warning.html",
+      "mappedRules": [
+        "context/on-input"
+      ],
+      "matchedRules": [],
+      "name": "Form control that changes context without warning",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Forms",
+      "fixture": "tests/forms-form-element-has-no-label.html",
+      "mappedRules": [
+        "forms/label-missing",
+        "names/required-missing"
+      ],
+      "matchedRules": [
+        "forms/label-missing"
+      ],
+      "name": "Form element has no label",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Forms",
+      "fixture": "tests/forms-group-of-check-boxes-not-enclosed-in-a-fieldset.html",
+      "mappedRules": [
+        "forms/group-missing"
+      ],
+      "matchedRules": [
+        "forms/group-missing"
+      ],
+      "name": "Group of check boxes not enclosed in a fieldset",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Forms",
+      "fixture": "tests/forms-group-of-radio-buttons-not-enclosed-in-a-fieldset.html",
+      "mappedRules": [
+        "forms/group-missing"
+      ],
+      "matchedRules": [
+        "forms/group-missing"
+      ],
+      "name": "Group of radio buttons not enclosed in a fieldset",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Forms",
+      "fixture": "tests/forms-label-element-with-for-attribute-but-not-matching-id=-attribute-of-form-control.html",
+      "mappedRules": [
+        "forms/label-missing",
+        "names/required-missing"
+      ],
+      "matchedRules": [
+        "forms/label-missing"
+      ],
+      "name": "Label element with for= attribute but not matching id= attribute of form control",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Forms",
+      "fixture": "tests/forms-labels-missing-when-they-would-look-clumsy-for-some-form-controls.html",
+      "mappedRules": [
+        "forms/label-missing",
+        "names/required-missing"
+      ],
+      "matchedRules": [
+        "forms/label-missing"
+      ],
+      "name": "Labels missing when they would look clumsy for some form controls",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Forms",
+      "fixture": "tests/forms-left-aligned-form-labels-with-too-much-white-space.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Left aligned form labels with too much white space",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Forms",
+      "fixture": "tests/forms-missing-labels-in-checkboxes.html",
+      "mappedRules": [
+        "forms/label-missing",
+        "names/required-missing"
+      ],
+      "matchedRules": [
+        "forms/label-missing"
+      ],
+      "name": "Missing labels in checkboxes",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Forms",
+      "fixture": "tests/forms-non-unique-field-label-found.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Non-unique field label found",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Forms",
+      "fixture": "tests/forms-placeholder-no-label.html",
+      "mappedRules": [
+        "forms/placeholder-as-label",
+        "forms/label-missing"
+      ],
+      "matchedRules": [
+        "forms/placeholder-as-label"
+      ],
+      "name": "Placeholder no label",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Forms",
+      "fixture": "tests/forms-two-unique-labels-but-identical-for=-attributes.html",
+      "mappedRules": [
+        "forms/label-multiple"
+      ],
+      "matchedRules": [
+        "forms/label-multiple"
+      ],
+      "name": "Two unique labels, but identical for= attributes",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Frames",
+      "fixture": "tests/frames-iframe-is-missing-a-title-attribute.html",
+      "mappedRules": [
+        "frames/name-missing"
+      ],
+      "matchedRules": [
+        "frames/name-missing"
+      ],
+      "name": "iframe is missing a title attribute",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Frames",
+      "fixture": "tests/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "iframe title attribute does not describe the content or purpose of the iframe",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "HTML",
+      "fixture": "tests/html-article-element-used-to-mark-up-an-element-thats-not-an-article-blog-post-etc..html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Article element used to mark-up an element that's not an article/blog post etc.",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "HTML",
+      "fixture": "tests/html-deprecated-center-element.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Deprecated center element",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "HTML",
+      "fixture": "tests/html-deprecated-font-element.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Deprecated font element",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "HTML",
+      "fixture": "tests/html-duplicate-id.html",
+      "mappedRules": [
+        "ids/duplicate"
+      ],
+      "matchedRules": [],
+      "name": "Duplicate id",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "HTML",
+      "fixture": "tests/html-empty-paragraph.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Empty paragraph",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "HTML",
+      "fixture": "tests/html-inline-style-adds-colour.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Inline style adds colour",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "HTML",
+      "fixture": "tests/html-invalid-aria-role-names.html",
+      "mappedRules": [
+        "aria/role-invalid"
+      ],
+      "matchedRules": [
+        "aria/role-invalid"
+      ],
+      "name": "Invalid ARIA role names",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "HTML",
+      "fixture": "tests/html-object-not-embedded-accessibly-wmode-parameter-not-set-to-window.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Object not embedded accessibly - wmode parameter not set to window",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "HTML",
+      "fixture": "tests/html-pre-element-without-code-element-inside-it.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "PRE element without CODE element inside it",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "HTML",
+      "fixture": "tests/html-spacer-image-found.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Spacer image found",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "HTML",
+      "fixture": "tests/html-start-and-close-tags-dont-match.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Start and close tags don't match",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Headings",
+      "fixture": "tests/headings-empty-heading.html",
+      "mappedRules": [
+        "headings/empty"
+      ],
+      "matchedRules": [
+        "headings/empty"
+      ],
+      "name": "Empty heading",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Headings",
+      "fixture": "tests/headings-headings-not-structured-in-a-hierarchical-manner.html",
+      "mappedRules": [
+        "headings/skip-level"
+      ],
+      "matchedRules": [
+        "headings/skip-level"
+      ],
+      "name": "Headings not structured in a hierarchical manner",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Headings",
+      "fixture": "example-pages/missing.html",
+      "mappedRules": [
+        "headings/h1-missing"
+      ],
+      "matchedRules": [
+        "headings/h1-missing"
+      ],
+      "name": "Missing H1",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Headings",
+      "fixture": "tests/headings-text-formatting-used-instead-of-an-actual-heading.html",
+      "mappedRules": [
+        "headings/visual-only"
+      ],
+      "matchedRules": [
+        "headings/visual-only"
+      ],
+      "name": "Text formatting used instead of an actual heading",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Images",
+      "fixture": "tests/images-a-distraction-is-present-an-animated-gif.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "A distraction is present, an animated gif",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Images",
+      "fixture": "tests/images-background-image-that-conveys-information-does-not-have-a-text-alternative.html",
+      "mappedRules": [
+        "images/css-image-text-alternative"
+      ],
+      "matchedRules": [],
+      "name": "Background image that conveys information does not have a text alternative",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Images",
+      "fixture": "tests/images-image-alt-attribute-contains-image-file-name.html",
+      "mappedRules": [
+        "images/alt-suspicious"
+      ],
+      "matchedRules": [
+        "images/alt-suspicious"
+      ],
+      "name": "Image alt attribute contains image file name",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Images",
+      "fixture": "tests/images-image-has-alt-and-title-that-are-different.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Image has alt and title that are different",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Images",
+      "fixture": "tests/images-image-has-empty-alt-and-non-empty-title.html",
+      "mappedRules": [
+        "images/alt-empty-with-title"
+      ],
+      "matchedRules": [
+        "images/alt-empty-with-title"
+      ],
+      "name": "Image has empty alt and non-empty title",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Images",
+      "fixture": "tests/images-image-that-conveys-information-has-an-empty-alt-attribute.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Image that conveys information has an empty alt attribute",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Images",
+      "fixture": "tests/images-image-that-conveys-information-has-inappropriate-alt-text.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Image that conveys information has inappropriate alt text",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Images",
+      "fixture": "tests/images-image-with-no-alt-attribute.html",
+      "mappedRules": [
+        "images/alt-missing"
+      ],
+      "matchedRules": [
+        "images/alt-missing"
+      ],
+      "name": "Image with no alt attribute",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Images",
+      "fixture": "tests/images-image-with-partial-text-alternative.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Image with partial text alternative",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Images",
+      "fixture": "tests/images-image-with-presentation-role-has-non-empty-alt.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Image with presentation role has non-empty alt",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Keyboard Access",
+      "fixture": "tests/keyboard-access-accesskey-attribute-used.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Accesskey attribute used",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Keyboard Access",
+      "fixture": "tests/keyboard-access-alert-shows-for-a-short-time.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Alert shows for a short time",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Keyboard Access",
+      "fixture": "tests/keyboard-access-concertina-items-dont-get-keyboard-focus.html",
+      "mappedRules": [
+        "keyboard/pointer-only",
+        "keyboard/click-handler-not-focusable"
+      ],
+      "matchedRules": [],
+      "name": "Concertina items don't get keyboard focus",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Keyboard Access",
+      "fixture": "tests/keyboard-access-dropdown-navigation-only-the-top-level-items-receive-focus.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Dropdown navigation - only the top level items receive focus",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Keyboard Access",
+      "fixture": "tests/keyboard-access-fake-button-is-not-keyboard-accessible.html",
+      "mappedRules": [
+        "keyboard/pointer-only",
+        "keyboard/click-handler-not-focusable"
+      ],
+      "matchedRules": [
+        "keyboard/pointer-only"
+      ],
+      "name": "Fake button is not keyboard accessible",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Keyboard Access",
+      "fixture": "tests/keyboard-access-focus-order-in-wrong-order.html",
+      "mappedRules": [
+        "order/visual-mismatch"
+      ],
+      "matchedRules": [],
+      "name": "Focus order in wrong order",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Keyboard Access",
+      "fixture": "tests/keyboard-access-keyboard-focus-assigned-to-a-non-focusable-element-using-tabindex0.html",
+      "mappedRules": [
+        "keyboard/focusable-no-role"
+      ],
+      "matchedRules": [
+        "keyboard/focusable-no-role"
+      ],
+      "name": "Keyboard focus assigned to a non focusable element using tabindex=0",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Keyboard Access",
+      "fixture": "tests/keyboard-access-keyboard-focus-is-not-indicated-visually.html",
+      "mappedRules": [
+        "focus/indicator-missing",
+        "focus/outline-removed"
+      ],
+      "matchedRules": [
+        "focus/indicator-missing"
+      ],
+      "name": "Keyboard focus is not indicated visually",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Keyboard Access",
+      "fixture": "example-pages/keyboardtrap.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Keyboard trap",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Keyboard Access",
+      "fixture": "tests/keyboard-access-lightbox-esc-key-doesnt-close-the-lightbox.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Lightbox - ESC key doesn't close the lightbox",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Keyboard Access",
+      "fixture": "tests/keyboard-access-lightbox-close-button-doesnt-receive-focus.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Lightbox - close button doesn't receive focus",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Keyboard Access",
+      "fixture": "tests/keyboard-access-lightbox-focus-is-not-moved-immediately-to-lightbox.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Lightbox - focus is not moved immediately to lightbox",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Keyboard Access",
+      "fixture": "tests/keyboard-access-lightbox-focus-is-not-retained-within-the-lightbox.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Lightbox - focus is not retained within the lightbox",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Keyboard Access",
+      "fixture": "tests/keyboard-access-link-with-a-rolebutton-does-not-work-with-space-bar.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Link with a role=button does not work with space bar",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Keyboard Access",
+      "fixture": "tests/keyboard-access-tabindex-greater-than-0.html",
+      "mappedRules": [
+        "keyboard/positive-tabindex"
+      ],
+      "matchedRules": [
+        "keyboard/positive-tabindex"
+      ],
+      "name": "Tabindex greater than 0",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Keyboard Access",
+      "fixture": "tests/keyboard-access-tooltips-dont-receive-keyboard-focus.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Tooltips don't receive keyboard focus",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Language of content",
+      "fixture": "tests/language-of-content-text-language-changed-without-required-change-in-direction.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Text language changed without required change in direction",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Language of content",
+      "fixture": "tests/language-of-content-text-language-is-in-the-wrong-direction.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Text language is in the wrong direction",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Language of content",
+      "fixture": "example-pages/empty.html",
+      "mappedRules": [
+        "document/lang-missing",
+        "document/lang-invalid"
+      ],
+      "matchedRules": [
+        "document/lang-missing"
+      ],
+      "name": "html element has an empty lang attribute",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Language of content",
+      "fixture": "example-pages/invalid.html",
+      "mappedRules": [
+        "document/lang-invalid"
+      ],
+      "matchedRules": [
+        "document/lang-invalid"
+      ],
+      "name": "html element has an invalid value in the lang attribute",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Language of content",
+      "fixture": "example-pages/inappropriate.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "html element has lang attribute set to wrong language",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Language of content",
+      "fixture": "example-pages/missing.html",
+      "mappedRules": [
+        "document/lang-missing"
+      ],
+      "matchedRules": [
+        "document/lang-missing"
+      ],
+      "name": "html element is missing a lang attribute",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Language of content",
+      "fixture": "tests/language-of-content-lang-attribute-not-used-to-identify-change-of-language.html",
+      "mappedRules": [
+        "language/part-unmarked"
+      ],
+      "matchedRules": [],
+      "name": "lang attribute not used to identify change of language",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Language of content",
+      "fixture": "tests/language-of-content-lang-attribute-used-to-identify-change-of-language-but-with-invalid-value.html",
+      "mappedRules": [
+        "language/part-invalid"
+      ],
+      "matchedRules": [
+        "language/part-invalid"
+      ],
+      "name": "lang attribute used to identify change of language, but with invalid value",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Language of content",
+      "fixture": "tests/language-of-content-lang-attribute-used-to-identify-change-of-language-but-with-wrong-language.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "lang attribute used to identify change of language, but with wrong language",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Links",
+      "fixture": "tests/links-adjacent-links-going-to-the-same-destination.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Adjacent links going to the same destination",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Links",
+      "fixture": "tests/links-blank-link-text.html",
+      "mappedRules": [
+        "links/name-missing"
+      ],
+      "matchedRules": [
+        "links/name-missing"
+      ],
+      "name": "Blank link text",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Links",
+      "fixture": "tests/links-identifying-links-by-colour-alone.html",
+      "mappedRules": [
+        "color/link-indistinct"
+      ],
+      "matchedRules": [],
+      "name": "Identifying links by colour alone",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Links",
+      "fixture": "tests/links-image-link-alt-text-repeats-text-in-the-link.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Image link alt text repeats text in the link",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Links",
+      "fixture": "tests/links-image-link-with-no-alternative-text.html",
+      "mappedRules": [
+        "links/name-missing",
+        "images/alt-missing"
+      ],
+      "matchedRules": [
+        "links/name-missing"
+      ],
+      "name": "Image link with no alternative text",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Links",
+      "fixture": "tests/links-link-contains-only-a-full-stop.html",
+      "mappedRules": [
+        "links/single-character-name"
+      ],
+      "matchedRules": [
+        "links/single-character-name"
+      ],
+      "name": "Link contains only a full stop",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Links",
+      "fixture": "tests/links-link-launches-new-window-with-no-warning.html",
+      "mappedRules": [
+        "links/new-window-unannounced"
+      ],
+      "matchedRules": [
+        "links/new-window-unannounced"
+      ],
+      "name": "Link launches new window with no warning",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Links",
+      "fixture": "tests/links-link-not-clearly-identifiable-and-distinguishable-from-surrounding-text.html",
+      "mappedRules": [
+        "color/link-indistinct"
+      ],
+      "matchedRules": [
+        "color/link-indistinct"
+      ],
+      "name": "Link not clearly identifiable and distinguishable from surrounding text",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Links",
+      "fixture": "tests/links-link-text-does-not-make-sense-out-of-context.html",
+      "mappedRules": [
+        "links/purpose-link-only",
+        "links/generic-name"
+      ],
+      "matchedRules": [
+        "links/purpose-link-only"
+      ],
+      "name": "Link text does not make sense out of context",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Links",
+      "fixture": "tests/links-link-text-with-identical-title.html",
+      "mappedRules": [
+        "names/description-duplicates-name"
+      ],
+      "matchedRules": [
+        "names/description-duplicates-name"
+      ],
+      "name": "Link text with identical title",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Links",
+      "fixture": "tests/links-link-to-,-invalid-hypertext-reference.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Link to #, invalid hypertext reference",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Links",
+      "fixture": "tests/links-link-to-pdf-does-not-include-information-on-file-format-and-file-size.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Link to PDF does not include information on file format and file size",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Links",
+      "fixture": "tests/links-link-to-a-multimedia-file-no-transcript.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Link to a multimedia file, no transcript",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Links",
+      "fixture": "tests/links-link-to-an-image-no-text-alternative.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Link to an image, no text alternative",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Links",
+      "fixture": "tests/links-link-to-javascript-invalid-hypertext-reference.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Link to javascript, invalid hypertext reference",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Links",
+      "fixture": "tests/links-links-not-separated-by-printable-characters.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Links not separated by printable characters",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Links",
+      "fixture": "tests/links-links-to-a-sound-file-no-transcript.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Links to a sound file, no transcript",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Links",
+      "fixture": "tests/links-links-with-the-same-text-go-to-different-pages.html",
+      "mappedRules": [
+        "links/ambiguous-name"
+      ],
+      "matchedRules": [
+        "links/ambiguous-name"
+      ],
+      "name": "Links with the same text go to different pages",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Links",
+      "fixture": "tests/links-non-specific-link-text.html",
+      "mappedRules": [
+        "links/generic-name",
+        "links/purpose-link-only"
+      ],
+      "matchedRules": [
+        "links/generic-name",
+        "links/purpose-link-only"
+      ],
+      "name": "Non-specific link text",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Links",
+      "fixture": "tests/links-uninformative-link-text.html",
+      "mappedRules": [
+        "links/generic-name",
+        "links/purpose-link-only"
+      ],
+      "matchedRules": [
+        "links/generic-name",
+        "links/purpose-link-only"
+      ],
+      "name": "Uninformative link text",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Lists",
+      "fixture": "tests/lists-dt-or-dd-elements-that-are-not-contained-within-a-dl-element.html",
+      "mappedRules": [
+        "lists/invalid-structure",
+        "lists/item-outside-list"
+      ],
+      "matchedRules": [],
+      "name": "DT or DD elements that are not contained within a DL element",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Lists",
+      "fixture": "tests/lists-improperly-nested-lists.html",
+      "mappedRules": [
+        "lists/invalid-structure"
+      ],
+      "matchedRules": [
+        "lists/invalid-structure"
+      ],
+      "name": "Improperly nested lists",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Lists",
+      "fixture": "tests/lists-li-element-with-no-parent.html",
+      "mappedRules": [
+        "lists/item-outside-list"
+      ],
+      "matchedRules": [
+        "lists/item-outside-list"
+      ],
+      "name": "LI element with no parent",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Lists",
+      "fixture": "tests/lists-list-not-marked-up-as-a-list.html",
+      "mappedRules": [
+        "lists/visual-only"
+      ],
+      "matchedRules": [
+        "lists/visual-only"
+      ],
+      "name": "List not marked up as a list",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Multimedia",
+      "fixture": "tests/multimedia-embedded-audio-file-is-missing-text-alternative.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Embedded audio file is missing text alternative",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Multimedia",
+      "fixture": "tests/multimedia-embedded-video-file-is-missing-text-alternative.html",
+      "mappedRules": [
+        "media/video-captions-missing"
+      ],
+      "matchedRules": [
+        "media/video-captions-missing"
+      ],
+      "name": "Embedded video file is missing text alternative",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Multimedia",
+      "fixture": "tests/multimedia-flashing-content-doesnt-have-warning.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Flashing content doesn't have warning",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Navigation",
+      "fixture": "tests/navigation-inadequately-sized-clickable-targets-found.html",
+      "mappedRules": [
+        "targets/size",
+        "targets/size-enhanced"
+      ],
+      "matchedRules": [],
+      "name": "Inadequately-sized clickable targets found",
+      "notRunRules": [
+        "targets/size",
+        "targets/size-enhanced"
+      ],
+      "status": "not_run"
+    },
+    {
+      "category": "Page Layout",
+      "fixture": "tests/page-layout-wide-page-forces-users-to-scroll-horizontally.html",
+      "mappedRules": [
+        "reflow/min-width",
+        "keyboard/scrollable-region-not-focusable"
+      ],
+      "matchedRules": [],
+      "name": "Wide page forces users to scroll horizontally",
+      "notRunRules": [
+        "reflow/min-width",
+        "keyboard/scrollable-region-not-focusable"
+      ],
+      "status": "not_run"
+    },
+    {
+      "category": "Page Title",
+      "fixture": "example-pages/empty.html",
+      "mappedRules": [
+        "document/title-empty"
+      ],
+      "matchedRules": [
+        "document/title-empty"
+      ],
+      "name": "Empty page title",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Page Title",
+      "fixture": "example-pages/inappropriate.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Inappropriate page title",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Page Title",
+      "fixture": "example-pages/missing.html",
+      "mappedRules": [
+        "document/title-missing"
+      ],
+      "matchedRules": [
+        "document/title-missing"
+      ],
+      "name": "Missing page title",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Tables",
+      "fixture": "tests/tables-table-has-an-empty-table-header.html",
+      "mappedRules": [
+        "tables/header-empty"
+      ],
+      "matchedRules": [
+        "tables/header-empty"
+      ],
+      "name": "Table has an empty table header",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Tables",
+      "fixture": "tests/tables-table-has-no-scope-attributes.html",
+      "mappedRules": [
+        "tables/header-without-data"
+      ],
+      "matchedRules": [
+        "tables/header-without-data"
+      ],
+      "name": "Table has no scope attributes",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Tables",
+      "fixture": "tests/tables-table-has-no-table-headings.html",
+      "mappedRules": [
+        "tables/header-missing"
+      ],
+      "matchedRules": [
+        "tables/header-missing"
+      ],
+      "name": "Table has no table headings",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Tables",
+      "fixture": "tests/tables-table-is-missing-a-caption.html",
+      "mappedRules": [
+        "tables/name-missing"
+      ],
+      "matchedRules": [
+        "tables/name-missing"
+      ],
+      "name": "Table is missing a caption",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Tables",
+      "fixture": "tests/tables-table-nested-within-table.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Table nested within table",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Tables",
+      "fixture": "tests/tables-table-nested-within-table-header.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Table nested within table header",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Tables",
+      "fixture": "tests/tables-table-that-only-has-th-elements-in-it.html",
+      "mappedRules": [
+        "tables/header-without-data"
+      ],
+      "matchedRules": [
+        "tables/header-without-data"
+      ],
+      "name": "Table that only has TH elements in it",
+      "notRunRules": [],
+      "status": "fail"
+    },
+    {
+      "category": "Tables",
+      "fixture": "tests/tables-table-used-for-layout.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Table used for layout",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Tables",
+      "fixture": "tests/tables-table-with-column-headers-and-double-row-headers.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Table with column headers and double row headers",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Tables",
+      "fixture": "tests/tables-table-with-inconsistent-numbers-of-columns-in-rows.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Table with inconsistent numbers of columns in rows",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Tables",
+      "fixture": "tests/tables-table-with-some-empty-cells.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Table with some empty cells",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Typography",
+      "fixture": "tests/typography-all-caps-text-found.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "All caps text found",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Typography",
+      "fixture": "tests/typography-blink-element-found.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Blink element found",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Typography",
+      "fixture": "tests/typography-inadequate-line-height-used.html",
+      "mappedRules": [
+        "text/line-height-tight"
+      ],
+      "matchedRules": [
+        "text/line-height-tight"
+      ],
+      "name": "Inadequate line height used",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Typography",
+      "fixture": "tests/typography-italics-used-on-long-sections-of-text.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Italics used on long sections of text",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Typography",
+      "fixture": "tests/typography-justified-text-found.html",
+      "mappedRules": [
+        "text/justified"
+      ],
+      "matchedRules": [
+        "text/justified"
+      ],
+      "name": "Justified text found",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Typography",
+      "fixture": "tests/typography-long-lines-of-text.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Long lines of text",
+      "notRunRules": [],
+      "status": "none"
+    },
+    {
+      "category": "Typography",
+      "fixture": "tests/typography-marquee-element-found.html",
+      "mappedRules": [
+        "motion/infinite-animation"
+      ],
+      "matchedRules": [
+        "motion/infinite-animation"
+      ],
+      "name": "Marquee element found",
+      "notRunRules": [],
+      "status": "review"
+    },
+    {
+      "category": "Typography",
+      "fixture": "tests/typography-very-small-text-found.html",
+      "mappedRules": null,
+      "matchedRules": [],
+      "name": "Very small text found",
+      "notRunRules": [],
+      "status": "none"
+    }
+  ],
+  "counts": {
+    "fail": 31,
+    "flagged": 62,
+    "none": 76,
+    "not_run": 4,
+    "review": 31
+  },
+  "host": "BarrierLab a11y-static",
+  "source": "https://github.com/alphagov/accessibility-tool-audit",
+  "total": 142,
+  "upstreamCommit": "e9e46115caf55f07a9302a5ee187687870510a09",
+  "upstreamDate": "2019-05-22T10:14:01Z"
+}

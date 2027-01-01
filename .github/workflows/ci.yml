@@ -89,7 +89,7 @@ jobs:
       # Gebaut werden sie trotzdem, sonst verrotten sie unbemerkt.
       - name: Ausgeschlossene Workspaces
         run: |
-          for pfad in crates/html-conform/fuzz crates/html-conform/xtask/check-file examples/a11y xtask/act; do
+          for pfad in crates/html-conform/fuzz crates/html-conform/xtask/check-file examples/a11y xtask/act xtask/gds; do
             echo "::group::$pfad"
             cargo check --manifest-path "$pfad/Cargo.toml" --all-targets
             echo "::endgroup::"
