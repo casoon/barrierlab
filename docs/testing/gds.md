@@ -11,6 +11,18 @@ accessibility testing automated checkers can cover and where human review remain
 The test cases are maintained outside BarrierLab and released under the MIT License
 (Crown Copyright, Government Digital Service).
 
+**BarrierLab detected 34% more definite accessibility failures than axe-core 4.14.1 (51 vs. 38
+of 142) on the public UK GDS test suite, using static HTML and CSS analysis without a
+browser.** BarrierLab: `a11y-static` 0.8.0 / `a11y-rules` 0.33.0 on the page source; axe-core:
+4.14.1 in headless Chrome 159 with the WCAG 2.2 AA and `best-practice` tags. Measured on
+1 January 2027 in a self-run, reproducible benchmark
+([`xtask/gds-compare`](https://github.com/casoon/barrierlab/tree/main/xtask/gds-compare),
+see [Limitations](#limitations)).
+
+- **Automatic failure rate:** 51 of 142 barriers (35.9%) reported as definite failures.
+- **Total coverage, including review hints:** 93 of 142 (65.5%) — the 51 failures plus 42
+  targeted review findings that hand a barrier to a person.
+
 ## Result
 
 Run of **1 January 2027** against all 142 test cases of
@@ -119,19 +131,49 @@ open-source browser checkers in headless Google Chrome (`159.0.8154.113`) on the
 142 GDS fixtures on **1 January 2027**, using the same anti-noise methodology (running each tool
 on a clean GDS baseline wrapper first and crediting only findings that directly target the
 barrier under test, excluding wrapper-template noise such as missing landmarks, viewport, or
-`<h1>` on single-component snippets):
+`<h1>` on single-component snippets). The runner, with pinned tool versions, the per-barrier
+rule mapping for every tool and the per-case results, is
+[`xtask/gds-compare`](https://github.com/casoon/barrierlab/tree/main/xtask/gds-compare)
+([`results.json`](https://github.com/casoon/barrierlab/blob/main/xtask/gds-compare/results.json)).
+The table is sorted by definite failures:
 
 | Tool | Version | Mode / Ruleset | Fail | Review | Total | Fail % | Total % |
 |---|---|---|---:|---:|---:|---:|---:|
-| **BarrierLab (`a11y-static`)** | `main` (1 Jan 2027) | Static HTML + CSS, no browser | **51** | **42** | **93** | **35.9%** | **65.5%** |
+| **BarrierLab (`a11y-static`)** | `0.8.0` (`a11y-rules 0.33.0`) | Static HTML + CSS, no browser | **51** | **42** | **93** | **35.9%** | **65.5%** |
 | **Siteimprove Alfa** | `0.84.5` (`alfa-rules 0.121.0`) | Chrome 159, all 89 ACT/WCAG rules | 43 | 3 | 46 | 30.3% | 32.4% |
-| **IBM Equal Access** | `4.0.36` (`IBM_Accessibility 7.3`) | Chrome 159, default policy | 37 | 8 | 45 | 26.1% | 31.7% |
 | **axe-core** | `4.14.1` | Chrome 159, WCAG 2.2 AA + `best-practice` | 38 | 3 | 41 | 26.8% | 28.9% |
+| **IBM Equal Access** | `4.0.36` (`IBM_Accessibility 7.3`) | Chrome 159, default policy | 37 | 8 | 45 | 26.1% | 31.7% |
 | **Pa11y / HTML_CodeSniffer** | `10.0.0` / `2.6.0` | Chrome 159, WCAG 2 AA + warnings | 31 | 7 | 38 | 21.8% | 26.8% |
 
-Without a browser, `a11y-static` leads all four current open-source browser checkers in both
-definite failures (**51** vs. Alfa 43, axe-core 38, IBM 37, Pa11y/HTMLCS 31) and total flagged
-barriers (**93** vs. Alfa 46, IBM 45, axe-core 41, Pa11y/HTMLCS 38).
+In this run, `a11y-static` without a browser reports more definite failures than each of the
+four browser checkers (**51** vs. Alfa 43, axe-core 38, IBM 37, Pa11y/HTMLCS 31). Including
+review hints it flags **93** barriers (vs. Alfa 46, IBM 45, axe-core 41, Pa11y/HTMLCS 38);
+review hints are weaker evidence than failures, and tools differ in how readily they emit them,
+so the failure column is the fairer comparison.
+
+Two notes from the runner: axe-core's untouched default `axe.run()` scores 37 + 3 (the
+`target-size` rule is off by default), and with `wcag2aaa` added 38 + 4. Alfa's 43 includes
+*Inadequate line height used* via `sia-r73`, a rule that also fires on the clean baseline
+wrapper; the runner keeps that credit as a documented override (the flagged paragraph is the
+example with `line-height: 90%`) and reports 42 + 3 without it. For reference, the published
+`auditmysite` 2.5.1 binary (BarrierLab rules inside Chrome, an older rule set than
+`a11y-static` 0.8.0) scores 36 + 19 at WCAG 2.2 AA and 36 + 24 at AAA.
+
+## Limitations
+
+- **Recall only.** The GDS suite contains only pages *with* barriers and no corrected
+  counterpart pages, so it measures how many barriers a tool finds, not how often it raises
+  false alarms. False-positive rates are not yet measured here; for paired passing/failing
+  cases see the [W3C ACT Rules results](act.md).
+- **Self-run by the BarrierLab authors.** The GDS fixtures are independent, but the comparison
+  runs, the rule mappings and the scoring are ours. They are published so anyone can rerun and
+  challenge them.
+- **Comparison tools configured as documented.** Each tool runs with the configuration listed
+  in the table and in the runner (e.g. axe-core with WCAG 2.2 AA + `best-practice` tags,
+  HTML_CodeSniffer WCAG2AA with warnings, IBM default policy with a pinned rule archive,
+  all Alfa rules). Other configurations give other numbers.
+- **One barrier, one credit.** A barrier counts if at least one mapped rule fires on its
+  fixture; the number of findings per page is not compared.
 
 ## Historical context from the GDS study
 
@@ -157,3 +199,19 @@ The first command fetches the upstream GDS repository archive into `target/gds-a
 third-party test files are not committed to this repository). The second runs `a11y-static` over
 all 142 test cases, prints the per-category summary, and writes the machine-readable per-case
 results to [`xtask/gds/results.json`](https://github.com/casoon/barrierlab/blob/main/xtask/gds/results.json).
+
+To rerun the head-to-head comparison (needs Node.js 20+, Chrome and network access; not part
+of CI):
+
+```bash
+python3 xtask/gds/fetch.py target/gds-audit
+cd xtask/gds-compare
+npm ci
+export CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+npm run all          # SKIP_AUDITMYSITE=1 npm run all without the auditmysite binary
+```
+
+This runs axe-core, Pa11y, IBM Equal Access, Siteimprove Alfa and (optionally) auditmysite
+over every fixture, writes the raw output to `target/gds-compare/` and the scored summary to
+[`xtask/gds-compare/results.json`](https://github.com/casoon/barrierlab/blob/main/xtask/gds-compare/results.json).
+The per-barrier rule mapping for each tool is in `xtask/gds-compare/src/score.mjs`.
