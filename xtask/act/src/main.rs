@@ -83,6 +83,27 @@ use serde_json::{Value, json};
 /// The test cases as the W3C publishes them (see `fetch.py`).
 const INDEX_URL: &str = "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases.json";
 
+/// Where the browser host loads the test cases from: the W3C's own build of
+/// `w3c/wcag-act-rules` on Netlify, with the same files under the same content
+/// hashes (see `fetch.py`). www.w3.org answers a burst of page loads with HTTP
+/// 429. The EARL report names the www.w3.org addresses.
+const W3C: &str = "https://www.w3.org/WAI/";
+const MIRROR: &str = "https://wai-wcag-act-rules.netlify.app/";
+
+fn to_mirror(url: &str) -> String {
+    match url.strip_prefix(W3C) {
+        Some(rest) => format!("{MIRROR}{rest}"),
+        None => url.to_string(),
+    }
+}
+
+fn from_mirror(url: &str) -> String {
+    match url.strip_prefix(MIRROR) {
+        Some(rest) => format!("{W3C}{rest}"),
+        None => url.to_string(),
+    }
+}
+
 /// WCAG 2 success criterion → the fragment ID the W3C uses for it
 /// (`WCAG2:non-text-content`, i.e. `https://www.w3.org/TR/WCAG22/#non-text-content`).
 /// Taken unchanged from `src/data/sc-urls.json` of `act-rules/act-tools`
@@ -92,7 +113,10 @@ const SC_IDS: &[(&str, &str)] = &[
     ("1.1.1", "non-text-content"),
     ("1.2.1", "audio-only-and-video-only-prerecorded"),
     ("1.2.2", "captions-prerecorded"),
-    ("1.2.3", "audio-description-or-media-alternative-prerecorded"),
+    (
+        "1.2.3",
+        "audio-description-or-media-alternative-prerecorded",
+    ),
     ("1.2.4", "captions-live"),
     ("1.2.5", "audio-description-prerecorded"),
     ("1.2.6", "sign-language-prerecorded"),
@@ -531,7 +555,7 @@ fn auditmysite_pages(dir: &Path) -> BTreeMap<String, Value> {
             if let Some(url) = page["url"].as_str()
                 && page.get("rule_outcomes").is_some()
             {
-                pages.insert(url.to_string(), page.clone());
+                pages.insert(from_mirror(url), page.clone());
             }
         }
     }
@@ -655,9 +679,9 @@ fn main() {
         let false_positive = cases
             .iter()
             .any(|(e, a, ..)| e != "failed" && *a == "failed");
-        let false_negative = cases
-            .iter()
-            .any(|(e, a, ..)| e == "failed" && matches!(*a, "passed" | "inapplicable" | "untested"));
+        let false_negative = cases.iter().any(|(e, a, ..)| {
+            e == "failed" && matches!(*a, "passed" | "inapplicable" | "untested")
+        });
         let true_positive = cases
             .iter()
             .any(|(e, a, ..)| e == "failed" && *a == "failed");
@@ -695,11 +719,14 @@ fn main() {
                 "not consistent" => "inconsistent",
                 c => c,
             };
-            *w3c
-                .entry(if approved { "approvedRules" } else { "proposedRules" })
-                .or_default()
-                .entry(w3c_name)
-                .or_default() += 1;
+            *w3c.entry(if approved {
+                "approvedRules"
+            } else {
+                "proposedRules"
+            })
+            .or_default()
+            .entry(w3c_name)
+            .or_default() += 1;
             for (e, a, ..) in cases.iter().filter(|c| c.1 != "untested") {
                 let verdict = match (e.as_str(), *a) {
                     (_, "cantTell") => "cantTell",
@@ -721,7 +748,9 @@ fn main() {
         let mapped = mapping.get(id.as_str());
         println!("{id} {consistency:<14} {name}");
         if mapped.is_some() && !wcag_correct {
-            println!("    WCAG: rule requires {required:?}, allows {allowed:?}, reported {reported:?}");
+            println!(
+                "    WCAG: rule requires {required:?}, allows {allowed:?}, reported {reported:?}"
+            );
         }
         for w in &wrong {
             println!("    {} → {}  {}", w["expected"], w["actual"], w["url"]);
@@ -742,7 +771,8 @@ fn main() {
     println!("test cases of implemented rules: {tallies:?}");
 
     if let Some(out) = urls_out {
-        fs::write(out, urls.join("\n") + "\n").expect("write URL list");
+        let list: Vec<String> = urls.iter().map(|u| to_mirror(u)).collect();
+        fs::write(out, list.join("\n") + "\n").expect("write URL list");
     }
     let (static_version, rules_version) = static_versions();
     // What produced the results and its installable version: auditmysite's
@@ -854,7 +884,11 @@ fn main() {
                     .flatten()
                     .map(|v| {
                         let s = v.as_str().unwrap();
-                        if quote { format!("`{s}`") } else { s.to_string() }
+                        if quote {
+                            format!("`{s}`")
+                        } else {
+                            s.to_string()
+                        }
                     })
                     .collect::<Vec<_>>()
                     .join(", ")
@@ -868,7 +902,11 @@ fn main() {
                 "| [{}]({}){} | {} | {} | {} | {} of {} |\n",
                 r["name"].as_str().unwrap(),
                 rule_pages[id],
-                if r["approved"] == true { "" } else { " (proposed)" },
+                if r["approved"] == true {
+                    ""
+                } else {
+                    " (proposed)"
+                },
                 r["consistency"].as_str().unwrap(),
                 list(&r["barrierlab"], true),
                 wcag,

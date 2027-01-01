@@ -4,13 +4,21 @@
 Usage: python3 xtask/act/fetch.py [cache-dir]   (default: target/act)
 
 Writes <cache>/testcases.json and every test case page plus the stylesheets it
-links to under <cache>/files/<host>/<path>. The test cases are written by the
+links to under <cache>/files/<host>/<path>, filed under their www.w3.org
+address.
+
+The index comes from w3c/wcag-act-rules (see INDEX). The pages themselves come from MIRROR, the
+W3C's own build of w3c/wcag-act-rules on Netlify (the copy the axe-core
+implementation report is run against), because www.w3.org answers a burst of
+a thousand requests with HTTP 429. The file names are content hashes, so a
+page is the same on both; one the mirror lacks is fetched from www.w3.org. The test cases are written by the
 ACT Rules Community Group (https://act-rules.github.io/pages/license/) and
 published by the W3C; they are fetched for a run, never vendored into this
 repository.
 """
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 import re
 import sys
 import time
@@ -22,8 +30,16 @@ from pathlib import Path
 # The W3C copy, not https://act-rules.github.io/testcases.json: the W3C
 # implementation reports match assertions against this file by test case ID
 # (the hash in the URL), and the two sites hash their copies differently. It
-# also marks which test cases belong to approved rules (`approved`).
-INDEX = "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases.json"
+# also marks which test cases belong to approved rules (`approved`). Read from
+# the `main` branch of w3c/wcag-act-rules, the file the W3C's implementation
+# update (.github/scripts/implementation-update.mjs there) reads; it is
+# published at https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases.json.
+INDEX = (
+    "https://raw.githubusercontent.com/w3c/wcag-act-rules/main/"
+    "content-assets/wcag-act-rules/testcases.json"
+)
+W3C = "https://www.w3.org/WAI/"
+MIRROR = "https://wai-wcag-act-rules.netlify.app/"
 LINK = re.compile(r"<link\b[^>]*>", re.I)
 ATTR = re.compile(r"""(\w[\w-]*)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)""")
 
@@ -52,7 +68,12 @@ def save(cache: Path, url: str) -> bytes | None:
     if path.exists():
         return path.read_bytes()
     try:
-        body = get(url)
+        try:
+            if not url.startswith(W3C):
+                raise ValueError("not under the mirror")
+            body = get(MIRROR + url[len(W3C) :])
+        except (ValueError, urllib.error.HTTPError):
+            body = get(url)
     except Exception as e:  # noqa: BLE001 — a missing asset is noted, not fatal
         print(f"  missing {url}: {e}", file=sys.stderr)
         return None
@@ -75,15 +96,19 @@ def main() -> None:
     index = get(INDEX)
     (cache / "testcases.json").write_bytes(index)
     cases = json.loads(index)["testcases"]
-    for i, case in enumerate(cases, 1):
+
+    def one(case) -> None:
         url = case["url"]
         body = save(cache, url)
         if body is None or not url.endswith(".html"):
-            continue
+            return
         for sheet in stylesheets(body.decode("utf-8", "replace"), url):
             save(cache, sheet)
-        if i % 100 == 0:
-            print(f"{i}/{len(cases)}", file=sys.stderr)
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        for i, _ in enumerate(pool.map(one, cases), 1):
+            if i % 100 == 0:
+                print(f"{i}/{len(cases)}", file=sys.stderr)
     print(f"{len(cases)} test cases in {cache}", file=sys.stderr)
 
 
