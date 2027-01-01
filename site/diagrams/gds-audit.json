@@ -4,48 +4,41 @@
   "orientation": "horizontal",
   "stack": "normal",
   "patterns": true,
-  "title": "UK GDS Audit: 142 barriers (a11y-static)",
-  "description": "BarrierLab a11y-static 0.8.0 / a11y-rules 0.33.0 (page source + CSS, no browser, 31 December 2026) on the 142 barriers of alphagov/accessibility-tool-audit: 31 reported as failure, 31 handed to a person for review (62 flagged), 4 explicitly not_run requiring browser layout, and 76 not detected. The five smallest categories (Page Title, Multimedia, Frames, Navigation, Page Layout; 10 barriers total) are grouped as Other.",
+  "title": "BarrierLab on the UK GDS Audit (142 barriers)",
+  "description": "Independent UK Government Digital Service Accessibility Tool Audit (142 barriers, alphagov/accessibility-tool-audit). Reported as failure/error plus handed to a person (manual/review): BarrierLab (a11y-static 0.8.0, no browser, Dec 2026) 31 plus 31 (62), FAE 40 plus 31 (71), Asqatasun 35 plus 32 (67), SortSite 57 plus 0 (57), WAVE 43 plus 12 (55), Siteimprove 41 plus 10 (51), Tenon 48 plus 0 (48), HTML_CodeSniffer 29 plus 19 (48), axe-core 41 plus 2 (43), Google Accessibility DevTools 24 plus 0 (24). Comparison figures come from GDS's published analysis.json (2017–2019, mostly browser-based) and are shown for benchmark context, not as same-day head-to-head runs.",
   "source": "github.com/alphagov/accessibility-tool-audit",
   "width": 720,
-  "height": 520,
-  "showValues": false,
+  "height": 440,
+  "showValues": true,
   "valueAxis": {
     "title": "Barriers"
   },
   "categories": [
-    "Links",
-    "Forms",
-    "Keyboard Access",
-    "Tables",
-    "HTML",
-    "Images",
-    "Language of content",
-    "Typography",
-    "Colour and Contrast",
-    "CSS",
-    "Content",
-    "Headings",
-    "Buttons",
-    "Lists",
-    "Other (5 categories)"
+    "FAE (GDS)",
+    "Asqatasun (GDS)",
+    "BarrierLab, no browser",
+    "SortSite (GDS)",
+    "WAVE (GDS)",
+    "Siteimprove (GDS)",
+    "Tenon (GDS)",
+    "HTML_CodeSniffer (GDS)",
+    "axe-core (GDS)",
+    "Google DevTools (GDS)"
   ],
   "series": [
     {
       "name": "Reported as a failure",
-      "values": [3, 6, 1, 2, 1, 1, 4, 0, 4, 0, 0, 1, 3, 2, 3]
+      "values": [40, 35, 31, 57, 43, 41, 48, 29, 41, 24]
     },
     {
       "name": "Handed to a person to check",
-      "values": [7, 7, 3, 3, 0, 2, 0, 3, 0, 0, 1, 3, 0, 1, 1]
-    },
+      "values": [31, 32, 31, 0, 12, 10, 0, 19, 2, 0]
+    }
+  ],
+  "references": [
     {
-      "name": "Not run (requires browser)",
-      "values": [0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2]
-    },
-    {
-      "name": "Not detected",
-      "values": [10, 6, 12, 6, 10, 7, 5, 5, 2, 3, 4, 0, 1, 1, 4]
+      "value": 142,
+      "label": "142"
     }
   ]
 }

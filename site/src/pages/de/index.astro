@@ -333,9 +333,9 @@ assert!(res.diff_ratio <= 0.001, "Geänderte Bereiche: {:?}", res.clusters);`}
     <p class="note">
       Quelloffene Prüfwerkzeuge aus der W3C-ACT-Liste im Vergleich zu eigenen Läufen von BarrierLab (statischer Lauf am 31. Dez. 2026 mit `a11y-static` 0.8.0 / `a11y-rules` 0.33.0 verifiziert; kommerzielle Werkzeuge der W3C-Liste erreichen bis zu 48 Regeln, Stand 29. Dez. 2026).
     </p>
-    <Diagram name="gds-audit" format="svg" lang="de" narrow={{ width: 380, height: 560 }} />
+    <Diagram name="gds-audit" format="svg" lang="de" narrow={{ width: 380, height: 480 }} />
     <p class="note">
-      Unabhängiges UK GDS Accessibility Tool Audit (`alphagov/accessibility-tool-audit`, 142 Barrieren in 19 Kategorien), am 31. Dez. 2026 rein statisch mit `a11y-static` 0.8.0 ohne Browser ausgeführt. Jede Barriere zählt nur bei direkt passender Regel; browserabhängige Layoutprüfungen erscheinen als `not_run`.
+      Unabhängiges UK GDS Accessibility Tool Audit (`alphagov/accessibility-tool-audit`, 142 Barrieren in 19 Kategorien): BarrierLab (`a11y-static` 0.8.0, ohne Browser, 31. Dez. 2026) meldet 62 Barrieren (31 Fehler, 31 zur Prüfung) und 4 weitere als `not_run`. Die historischen Vergleichswerte (2017–2019, überwiegend im Browser) stammen aus der GDS-`analysis.json` zur Einordnung des Korpus, nicht aus tagesgleichen Vergleichsläufen.
     </p>
   </Section>
 
