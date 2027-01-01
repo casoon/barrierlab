@@ -38,7 +38,7 @@
   "Barriers": "Barrieren",
   "Reported as a failure": "Als Fehler gemeldet",
   "Handed to a person to check": "Zur Prüfung gegeben",
-  "BarrierLab, no browser (2026)": "BarrierLab, ohne Browser (2026)",
+  "BarrierLab, no browser": "BarrierLab, ohne Browser",
 
   "W3C ACT rules implemented consistently": "Konsistent umgesetzte ACT-Regeln",
   "BarrierLab in Chrome (auditmysite 2.0.2, Nov 2026) 41, BarrierLab from page source (a11y-static 0.8.0 / a11y-rules 0.33.0, 31 Dec 2026) 36, axe-core 4.14.1 35, QualWeb 3.0.0 32, Alfa 0.118.0 30, IBM Equal Access 3.1.42 23. The BarrierLab figures are its own runs, the others are the W3C's, read on 29 December 2026; WCAG rules and proposed rules added up.": "BarrierLab in Chrome (auditmysite 2.0.2, Nov. 2026) 41, BarrierLab aus dem Quelltext (a11y-static 0.8.0 / a11y-rules 0.33.0, 31. Dez. 2026) 36, axe-core 4.14.1 35, QualWeb 3.0.0 32, Alfa 0.118.0 30, IBM Equal Access 3.1.42 23. Die Werte von BarrierLab sind eigene Läufe, die übrigen stammen vom W3C, abgerufen am 29. Dezember 2026; WCAG-Regeln und vorgeschlagene Regeln zusammengezählt.",
