@@ -4,19 +4,26 @@
 Usage: python3 xtask/act/fetch.py [cache-dir]   (default: target/act)
 
 Writes <cache>/testcases.json and every test case page plus the stylesheets it
-links to under <cache>/files/<host>/<path>. The test cases are published by the
-ACT Rules Community Group (https://act-rules.github.io/pages/license/); they are
-fetched for a run, never vendored into this repository.
+links to under <cache>/files/<host>/<path>. The test cases are written by the
+ACT Rules Community Group (https://act-rules.github.io/pages/license/) and
+published by the W3C; they are fetched for a run, never vendored into this
+repository.
 """
 
 import json
 import re
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
-INDEX = "https://act-rules.github.io/testcases.json"
+# The W3C copy, not https://act-rules.github.io/testcases.json: the W3C
+# implementation reports match assertions against this file by test case ID
+# (the hash in the URL), and the two sites hash their copies differently. It
+# also marks which test cases belong to approved rules (`approved`).
+INDEX = "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases.json"
 LINK = re.compile(r"<link\b[^>]*>", re.I)
 ATTR = re.compile(r"""(\w[\w-]*)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)""")
 
@@ -28,8 +35,16 @@ def local(cache: Path, url: str) -> Path:
 
 def get(url: str) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": "barrierlab-act-runner"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return r.read()
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            # w3.org rate-limits bursts; wait and try again.
+            if e.code != 429 or attempt == 4:
+                raise
+            time.sleep(int(e.headers.get("Retry-After") or 0) or 10 * (attempt + 1))
+    raise AssertionError("unreachable")
 
 
 def save(cache: Path, url: str) -> bytes | None:

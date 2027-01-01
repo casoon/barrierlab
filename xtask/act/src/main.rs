@@ -43,19 +43,34 @@
 //!
 //! An ACT rule without a mapping is `untested`. The categories per rule follow
 //! `getConsistency` in `act-rules/act-tools`, the code behind the W3C ACT
-//! implementation reports:
+//! implementation reports (`w3c/wcag-act-rules`,
+//! `.github/scripts/implementation-update.mjs`). If a rule has test cases of
+//! the approved rule version, only those count:
 //!
 //! - **consistent** (`complete` there): no passed or inapplicable example comes
 //!   out `failed`, no failed example comes out `passed`, `inapplicable` or
-//!   `untested`, no case is `untested`, and at least one failed example comes
-//!   out `failed`. `cantTell` on some examples is allowed;
+//!   `untested`, no case is `untested`, at least one failed example comes out
+//!   `failed`, and the success criteria match (below). `cantTell` on some
+//!   examples is allowed;
 //! - **partial**: no such false positive, and at least one failed example comes
 //!   out `failed` — or some case is `cantTell` and every inapplicable example
 //!   comes out `passed` or `inapplicable`;
 //! - otherwise **not consistent**.
 //!
-//! The W3C report also checks that the reported success criteria match the
-//! rule's; that check is not repeated here.
+//! Success criteria (`mapsAllRequirements` there): the criteria named on the
+//! `failed` and `cantTell` assertions of a rule must include every WCAG
+//! criterion the ACT rule lists as a requirement (not `secondary`), and name
+//! none the rule does not list at all. Each assertion names, in
+//! `test.isPartOf`, the criteria the BarrierLab rules themselves declare: those
+//! of the findings that decided the outcome, otherwise those of the mapped
+//! rules (`Meta::wcag`). Nothing is added by hand here; a mismatch shows up in
+//! the summary as `wcagCorrect: false`.
+//!
+//! The EARL report is read the way `act-tools` reads it: assertions are
+//! matched to test cases by the rule and test case ID in `subject.source`
+//! (hence the W3C copy of the test cases, see `fetch.py`), the procedure name
+//! is `test.title` (here the BarrierLab rule IDs), and the assertor's `name`
+//! and `release.revision` give the implementation's name and version.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -64,6 +79,104 @@ use std::path::{Path, PathBuf};
 use a11y_report::{Outcome, Report};
 use a11y_static::{Environment, Locale, Page, Sheet, StylesheetRef};
 use serde_json::{Value, json};
+
+/// The test cases as the W3C publishes them (see `fetch.py`).
+const INDEX_URL: &str = "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases.json";
+
+/// WCAG 2 success criterion → the fragment ID the W3C uses for it
+/// (`WCAG2:non-text-content`, i.e. `https://www.w3.org/TR/WCAG22/#non-text-content`).
+/// Taken unchanged from `src/data/sc-urls.json` of `act-rules/act-tools`
+/// (commit 7d2c200), the table the W3C implementation reports resolve
+/// criteria with.
+const SC_IDS: &[(&str, &str)] = &[
+    ("1.1.1", "non-text-content"),
+    ("1.2.1", "audio-only-and-video-only-prerecorded"),
+    ("1.2.2", "captions-prerecorded"),
+    ("1.2.3", "audio-description-or-media-alternative-prerecorded"),
+    ("1.2.4", "captions-live"),
+    ("1.2.5", "audio-description-prerecorded"),
+    ("1.2.6", "sign-language-prerecorded"),
+    ("1.2.7", "extended-audio-description-prerecorded"),
+    ("1.2.8", "media-alternative-prerecorded"),
+    ("1.2.9", "audio-only-live"),
+    ("1.3.1", "info-and-relationships"),
+    ("1.3.2", "meaningful-sequence"),
+    ("1.3.3", "sensory-characteristics"),
+    ("1.3.4", "orientation"),
+    ("1.3.5", "identify-input-purpose"),
+    ("1.3.6", "identify-purpose"),
+    ("1.4.1", "use-of-color"),
+    ("1.4.2", "audio-control"),
+    ("1.4.3", "contrast-minimum"),
+    ("1.4.4", "resize-text"),
+    ("1.4.5", "images-of-text"),
+    ("1.4.6", "contrast-enhanced"),
+    ("1.4.7", "low-or-no-background-audio"),
+    ("1.4.8", "visual-presentation"),
+    ("1.4.9", "images-of-text-no-exception"),
+    ("1.4.10", "reflow"),
+    ("1.4.11", "non-text-contrast"),
+    ("1.4.12", "text-spacing"),
+    ("1.4.13", "content-on-hover-or-focus"),
+    ("2.1.1", "keyboard"),
+    ("2.1.2", "no-keyboard-trap"),
+    ("2.1.3", "keyboard-no-exception"),
+    ("2.1.4", "character-key-shortcuts"),
+    ("2.2.1", "timing-adjustable"),
+    ("2.2.2", "pause-stop-hide"),
+    ("2.2.3", "no-timing"),
+    ("2.2.4", "interruptions"),
+    ("2.2.5", "re-authenticating"),
+    ("2.2.6", "timeouts"),
+    ("2.3.1", "three-flashes-or-below-threshold"),
+    ("2.3.2", "three-flashes"),
+    ("2.3.3", "animation-from-interactions"),
+    ("2.4.1", "bypass-blocks"),
+    ("2.4.2", "page-titled"),
+    ("2.4.3", "focus-order"),
+    ("2.4.4", "link-purpose-in-context"),
+    ("2.4.5", "multiple-ways"),
+    ("2.4.6", "headings-and-labels"),
+    ("2.4.7", "focus-visible"),
+    ("2.4.8", "location"),
+    ("2.4.9", "link-purpose-link-only"),
+    ("2.4.10", "section-headings"),
+    ("2.4.11", "focus-not-obscured-minimum"),
+    ("2.4.12", "focus-not-obscured-enhanced"),
+    ("2.4.13", "focus-appearance"),
+    ("2.5.1", "pointer-gestures"),
+    ("2.5.2", "pointer-cancellation"),
+    ("2.5.3", "label-in-name"),
+    ("2.5.4", "motion-actuation"),
+    ("2.5.5", "target-size-enhanced"),
+    ("2.5.6", "concurrent-input-mechanisms"),
+    ("2.5.7", "dragging-movements"),
+    ("2.5.8", "target-size-minimum"),
+    ("3.1.1", "language-of-page"),
+    ("3.1.2", "language-of-parts"),
+    ("3.1.3", "unusual-words"),
+    ("3.1.4", "abbreviations"),
+    ("3.1.5", "reading-level"),
+    ("3.1.6", "pronunciation"),
+    ("3.2.1", "on-focus"),
+    ("3.2.2", "on-input"),
+    ("3.2.3", "consistent-navigation"),
+    ("3.2.4", "consistent-identification"),
+    ("3.2.5", "change-on-request"),
+    ("3.2.6", "consistent-help"),
+    ("3.3.1", "error-identification"),
+    ("3.3.2", "labels-or-instructions"),
+    ("3.3.3", "error-suggestion"),
+    ("3.3.4", "error-prevention-legal-financial-data"),
+    ("3.3.5", "help"),
+    ("3.3.6", "error-prevention-all"),
+    ("3.3.7", "redundant-entry"),
+    ("3.3.8", "accessible-authentication-minimum"),
+    ("3.3.9", "accessible-authentication-enhanced"),
+    ("4.1.1", "parsing"),
+    ("4.1.2", "name-role-value"),
+    ("4.1.3", "status-messages"),
+];
 
 /// ACT rules whose applicability is the `html` element of an HTML page (a
 /// document served as `text/html`). A test case in another format has no such
@@ -222,71 +335,183 @@ fn must_run(id: &&&str) -> bool {
     !MEASUREMENT_SUPPLEMENTS.contains(id)
 }
 
-fn outcome(report: &Report, ids: &[&str]) -> &'static str {
+/// The WCAG criteria the rules `ids` declare (`Meta::wcag`), from the rule
+/// registry of the `a11y-rules` this runner is built against.
+fn declared_wcag(ids: &[&str]) -> Vec<String> {
+    let metas = a11y_rules::structure_metas()
+        .iter()
+        .chain(a11y_rules::semantics_metas())
+        .chain(a11y_rules::rendering_metas())
+        .chain(a11y_rules::stylesheet_metas());
+    let mut out = Vec::new();
+    for m in metas.filter(|m| m.ids.iter().any(|id| ids.contains(id))) {
+        out.extend(m.wcag.iter().map(|s| s.to_string()));
+    }
+    out
+}
+
+/// Sorted, without duplicates; the declared criteria when `found` is empty.
+fn criteria(found: Vec<String>, ids: &[&str]) -> Vec<String> {
+    let mut sc = if found.is_empty() {
+        declared_wcag(ids)
+    } else {
+        found
+    };
+    sc.sort();
+    sc.dedup();
+    sc
+}
+
+/// The outcome of one test case and the WCAG criteria it names.
+type Verdict = (&'static str, Vec<String>);
+
+fn outcome(report: &Report, ids: &[&str]) -> Verdict {
     let mine = |id: &str| ids.contains(&id);
     let findings: Vec<_> = report
         .findings
         .iter()
         .filter(|f| mine(&f.rule_id))
         .collect();
+    let wcag = |keep: &dyn Fn(&Outcome) -> bool| -> Vec<String> {
+        findings
+            .iter()
+            .filter(|f| keep(&f.outcome))
+            .flat_map(|f| f.wcag.iter().cloned())
+            .collect()
+    };
     if findings.iter().any(|f| f.outcome == Outcome::Fail) {
-        return "failed";
+        return ("failed", criteria(wcag(&|o| *o == Outcome::Fail), ids));
     }
     if !findings.is_empty() {
-        return "cantTell";
+        return ("cantTell", criteria(wcag(&|_| true), ids));
     }
-    let ran = ids.iter().filter(must_run).all(|id| {
-        report
-            .rule_runs
-            .iter()
-            .any(|r| r.rule_id == *id && r.not_run.is_none())
-    });
-    if ran { "passed" } else { "cantTell" }
+    let runs: Vec<_> = report
+        .rule_runs
+        .iter()
+        .filter(|r| mine(&r.rule_id))
+        .collect();
+    let declared = runs.iter().flat_map(|r| r.wcag.iter().cloned()).collect();
+    let ran = ids
+        .iter()
+        .filter(must_run)
+        .all(|id| runs.iter().any(|r| r.rule_id == *id && r.not_run.is_none()));
+    (
+        if ran { "passed" } else { "cantTell" },
+        criteria(declared, ids),
+    )
+}
+
+/// The WCAG criteria in `wcag` arrays of the JSON objects `items`.
+fn wcag_of<'a>(items: impl Iterator<Item = &'a Value>) -> Vec<String> {
+    items
+        .flat_map(|v| v["wcag"].as_array().into_iter().flatten())
+        .filter_map(|s| s.as_str().map(str::to_owned))
+        .collect()
 }
 
 /// The outcome of one test case from an auditmysite page report: the same
 /// decision as [`outcome`], over `findings[].contract.outcome` and
-/// `rule_outcomes[]` (a rule counts as run when one viewport ran it).
-fn outcome_auditmysite(page: &Value, ids: &[&str]) -> &'static str {
+/// `rule_outcomes[]` (a rule counts as run when one viewport ran it). The
+/// criteria come from auditmysite's report, i.e. from the `a11y-rules` release
+/// built into it.
+fn outcome_auditmysite(page: &Value, ids: &[&str]) -> Verdict {
     let mine = |v: &Value| v.as_str().is_some_and(|id| ids.contains(&id));
-    let verdicts: Vec<&str> = page["findings"]
+    let findings: Vec<&Value> = page["findings"]
         .as_array()
         .into_iter()
         .flatten()
         .filter(|f| mine(&f["rule_id"]))
-        .map(|f| f["contract"]["outcome"].as_str().unwrap_or(""))
         .collect();
-    if verdicts.contains(&"fail") {
-        return "failed";
+    fn verdict<'a>(f: &&'a Value) -> &'a str {
+        f["contract"]["outcome"].as_str().unwrap_or("")
     }
-    if !verdicts.is_empty() {
-        return "cantTell";
+    let runs: Vec<&Value> = page["rule_outcomes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|r| mine(&r["rule_id"]))
+        .collect();
+    if findings.iter().any(|f| verdict(f) == "fail") {
+        let sc = wcag_of(findings.iter().copied().filter(|f| verdict(f) == "fail"));
+        return ("failed", criteria(sc, ids));
     }
-    let runs = page["rule_outcomes"].as_array();
+    if !findings.is_empty() {
+        return ("cantTell", criteria(wcag_of(findings.into_iter()), ids));
+    }
     // Findings with outcome review land in `accessibility_assessments`, not in
     // `findings[]`; `rule_outcomes` still counts them. A rule that reported
     // something did not pass.
-    let reported = runs
-        .into_iter()
-        .flatten()
-        .any(|r| mine(&r["rule_id"]) && r["findings"].as_u64().is_some_and(|n| n > 0));
-    if reported {
-        return "cantTell";
+    let reporting: Vec<&Value> = runs
+        .iter()
+        .copied()
+        .filter(|r| r["findings"].as_u64().is_some_and(|n| n > 0))
+        .collect();
+    if !reporting.is_empty() {
+        return ("cantTell", criteria(wcag_of(reporting.into_iter()), ids));
     }
     let ran = ids.iter().filter(must_run).all(|id| {
-        runs.into_iter()
-            .flatten()
+        runs.iter()
             .any(|r| r["rule_id"] == *id && r.get("not_run").is_none())
     });
-    if ran { "passed" } else { "cantTell" }
+    (
+        if ran { "passed" } else { "cantTell" },
+        criteria(wcag_of(runs.into_iter()), ids),
+    )
 }
 
-/// The release of `a11y-rules` this runner is built against, from its manifest.
-fn rules_version() -> &'static str {
-    include_str!("../../../crates/a11y-rules/Cargo.toml")
+/// The `version` line of a crate manifest in this repository.
+fn manifest_version(manifest: &'static str) -> &'static str {
+    manifest
         .lines()
         .find_map(|l| l.strip_prefix("version = \"")?.strip_suffix('"'))
-        .expect("a11y-rules manifest has a version")
+        .expect("manifest has a version")
+}
+
+/// The releases of `a11y-static` and `a11y-rules` this runner is built
+/// against, from their manifests.
+fn static_versions() -> (&'static str, &'static str) {
+    (
+        manifest_version(include_str!("../../../crates/a11y-static/Cargo.toml")),
+        manifest_version(include_str!("../../../crates/a11y-rules/Cargo.toml")),
+    )
+}
+
+/// `WCAG2:<id>` for a criterion number such as `1.1.1`.
+fn sc_iri(num: &str) -> String {
+    let id = SC_IDS
+        .iter()
+        .find(|(n, _)| *n == num)
+        .unwrap_or_else(|| panic!("unknown WCAG criterion {num}"))
+        .1;
+    format!("WCAG2:{id}")
+}
+
+/// The WCAG criteria an ACT rule lists: (required, allowed), by number.
+/// `secondary` criteria are allowed but not required; techniques and WAI-ARIA
+/// references are not WCAG criteria (`accessibility-requirements.ts` of
+/// act-tools).
+fn rule_requirements(case: &Value) -> (Vec<String>, Vec<String>) {
+    let (mut required, mut allowed) = (Vec::new(), Vec::new());
+    for (key, req) in case["ruleAccessibilityRequirements"]
+        .as_object()
+        .into_iter()
+        .flatten()
+    {
+        let Some((prefix, num)) = key.split_once(':') else {
+            continue;
+        };
+        let is_wcag = prefix.len() == 6
+            && prefix[..5].eq_ignore_ascii_case("wcag2")
+            && prefix.as_bytes()[5].is_ascii_digit();
+        if !is_wcag || !SC_IDS.iter().any(|(n, _)| *n == num) {
+            continue;
+        }
+        allowed.push(num.to_string());
+        if req.get("secondary").is_none() {
+            required.push(num.to_string());
+        }
+    }
+    (required, allowed)
 }
 
 /// The page reports auditmysite wrote with `--per-page-reports`, by URL.
@@ -313,8 +538,12 @@ fn auditmysite_pages(dir: &Path) -> BTreeMap<String, Value> {
     pages
 }
 
-/// One test case: expected outcome, actual outcome, URL.
-type Case = (String, &'static str, String);
+/// One test case: expected outcome, actual outcome, URL, approved rule
+/// version, the WCAG criteria the assertion names.
+type Case = (String, &'static str, String, bool, Vec<String>);
+
+/// One ACT rule: name, (required, allowed) WCAG criteria, test cases.
+type Rule = (String, (Vec<String>, Vec<String>), Vec<Case>);
 
 fn main() {
     let mut args = std::env::args().skip(1);
@@ -339,27 +568,38 @@ fn main() {
     )
     .expect("testcases.json");
     let mapping: BTreeMap<&str, &[&str]> = MAPPING.iter().copied().collect();
+    let registered = a11y_rules::structure_metas()
+        .iter()
+        .chain(a11y_rules::semantics_metas())
+        .chain(a11y_rules::rendering_metas())
+        .chain(a11y_rules::stylesheet_metas())
+        .flat_map(|m| m.ids.iter().copied())
+        .collect::<Vec<_>>();
+    for id in MAPPING.iter().flat_map(|(_, ids)| ids.iter()) {
+        assert!(registered.contains(id), "{id} is not a rule of a11y-rules");
+    }
 
-    // rule → (name, cases: (expected, actual, url))
-    let mut rules: BTreeMap<String, (String, Vec<Case>)> = BTreeMap::new();
+    let mut rules: BTreeMap<String, Rule> = BTreeMap::new();
+    let mut rule_pages: BTreeMap<String, String> = BTreeMap::new();
     let mut earl = Vec::new();
     for case in index["testcases"].as_array().expect("testcases") {
         let rule = case["ruleId"].as_str().unwrap().to_string();
         let name = case["ruleName"].as_str().unwrap().to_string();
         let expected = case["expected"].as_str().unwrap().to_string();
         let url = case["url"].as_str().unwrap().to_string();
-        let actual = match mapping.get(rule.as_str()) {
-            None => "untested",
+        let approved = case["approved"].as_bool().unwrap_or(false);
+        let (actual, wcag): Verdict = match mapping.get(rule.as_str()) {
+            None => ("untested", Vec::new()),
             // SVG, XHTML and XML files: not an HTML page.
-            Some(_) if !url.ends_with(".html") && HTML_PAGE_ONLY.contains(&rule.as_str()) => {
-                "inapplicable"
+            Some(ids) if !url.ends_with(".html") && HTML_PAGE_ONLY.contains(&rule.as_str()) => {
+                ("inapplicable", criteria(Vec::new(), ids))
             }
             Some(ids) if browser_pages.is_some() => {
                 urls.push(url.clone());
                 match browser_pages.as_ref().and_then(|p| p.get(&url)) {
                     Some(page) => outcome_auditmysite(page, ids),
                     // No report: the page did not load in the browser.
-                    None => "cantTell",
+                    None => ("cantTell", criteria(Vec::new(), ids)),
                 }
             }
             Some(ids) => match fs::read_to_string(local(&cache, &url)) {
@@ -373,48 +613,75 @@ fn main() {
                     );
                     outcome(&report, ids)
                 }
-                Err(_) => "cantTell",
+                Err(_) => ("cantTell", criteria(Vec::new(), ids)),
             },
         };
-        if actual != "untested" {
+        if let Some(ids) = mapping.get(rule.as_str()) {
+            // The procedure: the BarrierLab rules that decide this ACT rule.
             earl.push(json!({
                 "@type": "Assertion",
-                "test": { "@type": "TestCase", "title": name, "isPartOf": [rule] },
+                "mode": "earl:automatic",
+                "test": {
+                    "@type": "TestCase",
+                    "title": ids.join(" + "),
+                    "isPartOf": wcag.iter().map(|n| sc_iri(n)).collect::<Vec<_>>(),
+                },
                 "subject": { "@type": ["TestSubject", "WebPage"], "source": url },
                 "result": { "@type": "TestResult", "outcome": format!("earl:{actual}") },
             }));
         }
+        if let Some(page) = case["rulePage"].as_str() {
+            rule_pages.insert(rule.clone(), page.to_string());
+        }
+        let requirements = rule_requirements(case);
         rules
             .entry(rule)
-            .or_insert_with(|| (name, Vec::new()))
-            .1
-            .push((expected, actual, url));
+            .or_insert_with(|| (name, requirements, Vec::new()))
+            .2
+            .push((expected, actual, url, approved, wcag));
     }
 
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    // The W3C's split: rules with an approved version, and proposed rules.
+    let mut w3c: BTreeMap<&str, BTreeMap<&str, usize>> = BTreeMap::new();
     let mut per_rule = Vec::new();
-    for (id, (name, cases)) in &rules {
+    let mut tallies: BTreeMap<&str, usize> = BTreeMap::new();
+    for (id, (name, (required, allowed), all_cases)) in &rules {
         let deprecated = name.starts_with("DEPRECATED");
+        let approved = all_cases.iter().any(|c| c.3);
+        // If the rule has test cases of its approved version, only those count.
+        let cases: Vec<&Case> = all_cases.iter().filter(|c| c.3 || !approved).collect();
         // `getConsistency` of act-rules/act-tools (see the module comment).
         let false_positive = cases
             .iter()
-            .any(|(e, a, _)| e != "failed" && *a == "failed");
+            .any(|(e, a, ..)| e != "failed" && *a == "failed");
         let false_negative = cases
             .iter()
-            .any(|(e, a, _)| e == "failed" && matches!(*a, "passed" | "inapplicable" | "untested"));
+            .any(|(e, a, ..)| e == "failed" && matches!(*a, "passed" | "inapplicable" | "untested"));
         let true_positive = cases
             .iter()
-            .any(|(e, a, _)| e == "failed" && *a == "failed");
+            .any(|(e, a, ..)| e == "failed" && *a == "failed");
         let untested = cases.iter().any(|c| c.1 == "untested");
         let cant_tell = cases.iter().any(|c| c.1 == "cantTell");
         let inapplicable_right = cases
             .iter()
-            .all(|(e, a, _)| e != "inapplicable" || matches!(*a, "passed" | "inapplicable"));
-        let consistency = if cases.iter().all(|c| c.1 == "untested") {
+            .all(|(e, a, ..)| e != "inapplicable" || matches!(*a, "passed" | "inapplicable"));
+        // `mapsAllRequirements`: over every assertion of the rule that is
+        // `failed` or `cantTell`, approved or not.
+        let mut reported: Vec<String> = all_cases
+            .iter()
+            .filter(|c| matches!(c.1, "failed" | "cantTell"))
+            .flat_map(|c| c.4.iter().cloned())
+            .collect();
+        reported.sort();
+        reported.dedup();
+        let wcag_correct = required.iter().all(|n| reported.contains(n))
+            && reported.iter().all(|n| allowed.contains(n));
+        let consistency = if all_cases.iter().all(|c| c.1 == "untested") {
             "untested"
         } else if false_positive {
             "not consistent"
-        } else if !untested && !false_negative && true_positive {
+        } else if wcag_correct && !untested && !false_negative && true_positive {
             "consistent"
         } else if true_positive || (cant_tell && inapplicable_right) {
             "partial"
@@ -423,90 +690,150 @@ fn main() {
         };
         if !deprecated {
             *counts.entry(consistency).or_default() += 1;
+            let w3c_name = match consistency {
+                "consistent" => "complete",
+                "not consistent" => "inconsistent",
+                c => c,
+            };
+            *w3c
+                .entry(if approved { "approvedRules" } else { "proposedRules" })
+                .or_default()
+                .entry(w3c_name)
+                .or_default() += 1;
+            for (e, a, ..) in cases.iter().filter(|c| c.1 != "untested") {
+                let verdict = match (e.as_str(), *a) {
+                    (_, "cantTell") => "cantTell",
+                    ("failed", "failed") => "correct",
+                    ("failed", _) | (_, "failed") => "wrong",
+                    _ => "correct",
+                };
+                *tallies.entry(verdict).or_default() += 1;
+            }
         }
         let wrong: Vec<_> = cases
             .iter()
-            .filter(|(e, a, _)| {
+            .filter(|(e, a, ..)| {
                 (e == "failed" && matches!(*a, "passed" | "inapplicable"))
                     || (e != "failed" && *a == "failed")
             })
-            .map(|(e, a, u)| json!({ "expected": e, "actual": a, "url": u }))
+            .map(|(e, a, u, ..)| json!({ "expected": e, "actual": a, "url": u }))
             .collect();
-        println!("{id} {consistency:<12} {name}");
+        let mapped = mapping.get(id.as_str());
+        println!("{id} {consistency:<14} {name}");
+        if mapped.is_some() && !wcag_correct {
+            println!("    WCAG: rule requires {required:?}, allows {allowed:?}, reported {reported:?}");
+        }
         for w in &wrong {
             println!("    {} → {}  {}", w["expected"], w["actual"], w["url"]);
         }
         per_rule.push(json!({
-            "act": id, "name": name, "deprecated": deprecated,
+            "act": id, "name": name, "deprecated": deprecated, "approved": approved,
             "consistency": consistency, "cases": cases.len(), "wrong": wrong,
-            "barrierlab": mapping.get(id.as_str()).map(|ids| ids.to_vec()),
+            "barrierlab": mapped.map(|ids| ids.to_vec()),
+            "wcag": mapped.map(|_| json!({
+                "required": required, "allowed": allowed, "reported": reported,
+                "correct": wcag_correct,
+            })),
         }));
     }
     let total: usize = counts.values().sum();
     println!("\n{total} ACT rules (deprecated ones not counted): {counts:?}");
-
-    // Per test case, over the rules that are implemented.
-    let mut cases: BTreeMap<&str, usize> = BTreeMap::new();
-    for (name, list) in rules.values() {
-        if name.starts_with("DEPRECATED") {
-            continue;
-        }
-        for (e, a, _) in list.iter().filter(|c| c.1 != "untested") {
-            let verdict = match (e.as_str(), *a) {
-                (_, "cantTell") => "cantTell",
-                ("failed", "failed") => "correct",
-                ("failed", _) | (_, "failed") => "wrong",
-                _ => "correct",
-            };
-            *cases.entry(verdict).or_default() += 1;
-        }
-    }
-    println!("test cases of implemented rules: {cases:?}");
+    println!("as the W3C reports them: {w3c:?}");
+    println!("test cases of implemented rules: {tallies:?}");
 
     if let Some(out) = urls_out {
         fs::write(out, urls.join("\n") + "\n").expect("write URL list");
     }
-    let (assertor, earl_file) = match auditmysite {
-        Some(_) => (
-            "auditmysite (BarrierLab rules in Chrome)",
-            "earl-auditmysite.json",
+    let (static_version, rules_version) = static_versions();
+    // What produced the results and its installable version: auditmysite's
+    // own, from the index it wrote; for the static host the `a11y-static`
+    // release (with the `a11y-rules` release it runs).
+    let (assertor, earl_file) = match &auditmysite {
+        Some(dir) => {
+            let version = serde_json::from_str::<Value>(
+                &fs::read_to_string(dir.join("index.json")).expect("auditmysite index.json"),
+            )
+            .expect("auditmysite index.json is JSON")["tool_version"]
+                .as_str()
+                .expect("auditmysite index.json has tool_version")
+                .to_owned();
+            (
+                json!({
+                    "@id": "https://github.com/casoon/auditmysite",
+                    "@type": ["Assertor", "Project"],
+                    "name": "auditmysite",
+                    "shortdesc": format!(
+                        "auditmysite {version}: the BarrierLab accessibility rules on the page \
+                         rendered in Chrome"
+                    ),
+                    "homepage": "https://github.com/casoon/auditmysite",
+                    "release": { "@type": "Version", "revision": version },
+                }),
+                "earl-auditmysite.json",
+            )
+        }
+        None => (
+            json!({
+                "@id": "https://casoon.github.io/barrierlab/#a11y-static",
+                "@type": ["Assertor", "Project"],
+                "name": "BarrierLab (a11y-static)",
+                "shortdesc": format!(
+                    "a11y-static {static_version} with a11y-rules {rules_version}: the BarrierLab \
+                     accessibility rules on the page source (HTML and CSS), without a browser"
+                ),
+                "homepage": "https://casoon.github.io/barrierlab/",
+                "release": { "@type": "Version", "revision": static_version },
+            }),
+            "earl.json",
         ),
-        None => ("BarrierLab a11y-static", "earl.json"),
     };
-    // The version of what produced the results: auditmysite's own, from the
-    // index it wrote; for the static host the `a11y-rules` release.
-    let revision = match &auditmysite {
-        Some(dir) => serde_json::from_str::<Value>(
-            &fs::read_to_string(dir.join("index.json")).expect("auditmysite index.json"),
-        )
-        .expect("auditmysite index.json is JSON")["tool_version"]
-            .as_str()
-            .expect("auditmysite index.json has tool_version")
-            .to_owned(),
-        None => rules_version().to_owned(),
-    };
+    for a in &mut earl {
+        a["assertedBy"] = assertor["@id"].clone();
+    }
+    let host = assertor["name"].clone();
+    let mut graph = vec![assertor];
+    graph.extend(earl);
     let report = json!({
-        "@context": "https://act-rules.github.io/earl-context.json",
-        "@graph": [{
-            "@type": "Assertor",
-            "name": assertor,
-            "release": { "@type": "Version", "revision": revision },
-            "assertions": earl,
-        }],
+        // The terms of https://www.w3.org/WAI/content-assets/wcag-act-rules/earl-context.json
+        // that this report uses, inline so that reading it needs no download.
+        "@context": {
+            "@vocab": "http://www.w3.org/ns/earl#",
+            "earl": "http://www.w3.org/ns/earl#",
+            "WCAG2": "http://www.w3.org/TR/WCAG2/#",
+            "dct": "http://purl.org/dc/terms/",
+            "sch": "https://schema.org/",
+            "doap": "http://usefulinc.com/ns/doap#",
+            "WebPage": "sch:WebPage",
+            "source": "dct:source",
+            "title": "dct:title",
+            "Project": "doap:Project",
+            "Version": "doap:Version",
+            "name": "doap:name",
+            "shortdesc": "doap:shortdesc",
+            "release": "doap:release",
+            "revision": "doap:revision",
+            "homepage": { "@id": "doap:homepage", "@type": "@id" },
+            "assertedBy": { "@type": "@id" },
+            "outcome": { "@type": "@id" },
+            "mode": { "@type": "@id" },
+            "isPartOf": { "@id": "dct:isPartOf", "@type": "@id" },
+        },
+        "@graph": graph,
     });
     fs::write(
         cache.join(earl_file),
-        serde_json::to_string_pretty(&report).unwrap(),
+        serde_json::to_string_pretty(&report).unwrap() + "\n",
     )
     .expect("write EARL report");
     if let Some(out) = summary_out {
         let summary = json!({
-            "source": "https://act-rules.github.io/testcases.json",
-            "host": assertor,
+            "source": INDEX_URL,
+            "host": host,
             "testcases": index["count"],
             "rules": total,
             "consistency": counts,
-            "cases": cases,
+            "w3c": w3c,
+            "cases": tallies,
             "perRule": per_rule,
         });
         fs::write(out, serde_json::to_string_pretty(&summary).unwrap() + "\n")
@@ -514,24 +841,37 @@ fn main() {
     }
     if let Some(out) = markdown_out {
         let mut md = String::from(
-            "| ACT rule | Result | BarrierLab rules | Wrong cases |\n|---|---|---|---|\n",
+            "| ACT rule | Result | BarrierLab rules | WCAG named | Wrong cases |\n\
+             |---|---|---|---|---|\n",
         );
         for r in per_rule
             .iter()
             .filter(|r| r["consistency"] != "untested" && r["deprecated"] == false)
         {
-            let ids: Vec<String> = r["barrierlab"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .map(|v| format!("`{}`", v.as_str().unwrap()))
-                .collect();
+            let list = |v: &Value, quote: bool| -> String {
+                v.as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|v| {
+                        let s = v.as_str().unwrap();
+                        if quote { format!("`{s}`") } else { s.to_string() }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            };
+            let id = r["act"].as_str().unwrap();
+            let mut wcag = list(&r["wcag"]["reported"], false);
+            if r["wcag"]["correct"] == false {
+                wcag = format!("{wcag} (rule: {})", list(&r["wcag"]["required"], false));
+            }
             md.push_str(&format!(
-                "| [{}](https://act-rules.github.io/rules/{}) | {} | {} | {} of {} |\n",
+                "| [{}]({}){} | {} | {} | {} | {} of {} |\n",
                 r["name"].as_str().unwrap(),
-                r["act"].as_str().unwrap(),
+                rule_pages[id],
+                if r["approved"] == true { "" } else { " (proposed)" },
                 r["consistency"].as_str().unwrap(),
-                ids.join(", "),
+                list(&r["barrierlab"], true),
+                wcag,
                 r["wrong"].as_array().map_or(0, Vec::len),
                 r["cases"],
             ));

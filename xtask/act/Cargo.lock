@@ -51,6 +51,7 @@ name = "act-runner"
 version = "0.1.0"
 dependencies = [
  "a11y-report",
+ "a11y-rules",
  "a11y-static",
  "serde_json",
 ]
