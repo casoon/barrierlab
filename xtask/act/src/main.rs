@@ -278,7 +278,13 @@ const MAPPING: &[(&str, &[&str])] = &[
     ),
     (
         "09o5cg",
-        &["contrast/text-enhanced", "contrast/text-undetermined"],
+        // `contrast/text-enhanced` leaves out what already fails 1.4.3; below
+        // 4.5:1 is below 7:1 too.
+        &[
+            "contrast/text-enhanced",
+            "contrast/text-insufficient",
+            "contrast/text-undetermined",
+        ],
     ),
     (
         "oj04fd",

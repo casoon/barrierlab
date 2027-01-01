@@ -1,8 +1,8 @@
 {
   "cases": {
     "cantTell": 86,
-    "correct": 642,
-    "wrong": 25
+    "correct": 643,
+    "wrong": 24
   },
   "consistency": {
     "consistent": 23,
@@ -28,6 +28,7 @@
       "approved": true,
       "barrierlab": [
         "contrast/text-enhanced",
+        "contrast/text-insufficient",
         "contrast/text-undetermined"
       ],
       "cases": 34,
@@ -49,11 +50,6 @@
         ]
       },
       "wrong": [
-        {
-          "actual": "passed",
-          "expected": "failed",
-          "url": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases/09o5cg/eaf0a926896f045a498073da42ea6263a4d6d36c.html"
-        },
         {
           "actual": "passed",
           "expected": "failed",

@@ -10226,7 +10226,7 @@
           "WCAG2:contrast-minimum",
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10250,7 +10250,7 @@
           "WCAG2:contrast-minimum",
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10273,7 +10273,7 @@
         "isPartOf": [
           "WCAG2:contrast-minimum"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10297,7 +10297,7 @@
           "WCAG2:contrast-minimum",
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10321,7 +10321,7 @@
           "WCAG2:contrast-minimum",
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10344,7 +10344,7 @@
         "isPartOf": [
           "WCAG2:contrast-minimum"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10368,7 +10368,7 @@
           "WCAG2:contrast-minimum",
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10392,7 +10392,7 @@
           "WCAG2:contrast-minimum",
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10416,7 +10416,7 @@
           "WCAG2:contrast-minimum",
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10440,7 +10440,7 @@
           "WCAG2:contrast-minimum",
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10463,7 +10463,7 @@
         "isPartOf": [
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10486,7 +10486,7 @@
         "isPartOf": [
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10509,7 +10509,7 @@
         "isPartOf": [
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10518,7 +10518,7 @@
       "mode": "earl:automatic",
       "result": {
         "@type": "TestResult",
-        "outcome": "earl:passed"
+        "outcome": "earl:failed"
       },
       "subject": {
         "@type": [
@@ -10530,10 +10530,9 @@
       "test": {
         "@type": "TestCase",
         "isPartOf": [
-          "WCAG2:contrast-minimum",
-          "WCAG2:contrast-enhanced"
+          "WCAG2:contrast-minimum"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10556,7 +10555,7 @@
         "isPartOf": [
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10579,7 +10578,7 @@
         "isPartOf": [
           "WCAG2:contrast-minimum"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10602,7 +10601,7 @@
         "isPartOf": [
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10625,7 +10624,7 @@
         "isPartOf": [
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10649,7 +10648,7 @@
           "WCAG2:contrast-minimum",
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10672,7 +10671,7 @@
         "isPartOf": [
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10695,7 +10694,7 @@
         "isPartOf": [
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10718,7 +10717,7 @@
         "isPartOf": [
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10741,7 +10740,7 @@
         "isPartOf": [
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10765,7 +10764,7 @@
           "WCAG2:contrast-minimum",
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10788,7 +10787,7 @@
         "isPartOf": [
           "WCAG2:contrast-minimum"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10812,7 +10811,7 @@
           "WCAG2:contrast-minimum",
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10836,7 +10835,7 @@
           "WCAG2:contrast-minimum",
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10860,7 +10859,7 @@
           "WCAG2:contrast-minimum",
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10884,7 +10883,7 @@
           "WCAG2:contrast-minimum",
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10908,7 +10907,7 @@
           "WCAG2:contrast-minimum",
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10932,7 +10931,7 @@
           "WCAG2:contrast-minimum",
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10956,7 +10955,7 @@
           "WCAG2:contrast-minimum",
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -10980,7 +10979,7 @@
           "WCAG2:contrast-minimum",
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -11004,7 +11003,7 @@
           "WCAG2:contrast-minimum",
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
@@ -17349,7 +17348,7 @@
         "isPartOf": [
           "WCAG2:contrast-enhanced"
         ],
-        "title": "contrast/text-enhanced + contrast/text-undetermined"
+        "title": "contrast/text-enhanced + contrast/text-insufficient + contrast/text-undetermined"
       }
     },
     {
