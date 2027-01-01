@@ -20,8 +20,8 @@
 use std::collections::HashMap;
 
 use a11y_dom::{
-    Document, NameSource, Node, NodeId, ScopedId, Semantics, ancestors, closest, descendants,
-    elements, scoped_id, subtree_text,
+    Document, NameSource, Node, NodeId, ScopedId, Semantics, TreeScope, ancestors, closest,
+    descendants, elements, scoped_id, subtree_text,
 };
 use a11y_report::{Finding, Location, Severity};
 
@@ -258,18 +258,18 @@ pub(crate) fn autocomplete_invalid<D: Document>(doc: &D, locale: Locale, out: &m
             continue;
         }
         let value = value.trim();
-        out.push(
-            Finding::fail(
-                "forms/autocomplete-invalid",
-                tr!(
-                    locale,
-                    "autocomplete=\"{value}\" is not a valid autofill token.",
-                    "autocomplete=\"{value}\" ist keine gültige Autofill-Angabe.",
-                ),
-            )
-            .with_severity(Severity::Low)
-            .with_wcag(["1.3.5"])
-            .at(at(n.id())),
+        crate::emit(
+            out,
+            true,
+            "forms/autocomplete-invalid",
+            &tr!(
+                locale,
+                "autocomplete=\"{value}\" is not a valid autofill token.",
+                "autocomplete=\"{value}\" ist keine gültige Autofill-Angabe.",
+            ),
+            Severity::Low,
+            &["1.3.5"],
+            n.id(),
         );
     }
 }
@@ -299,18 +299,18 @@ pub(crate) fn error_unidentified<D: Document>(doc: &D, locale: Locale, out: &mut
         {
             continue;
         }
-        out.push(
-            Finding::review(
-                "forms/error-unidentified",
-                pick!(
-                    locale,
-                    "The field is marked aria-invalid but has no error description (aria-describedby or aria-errormessage).",
-                    "Das Feld ist als aria-invalid ausgezeichnet, hat aber keine Fehlerbeschreibung (aria-describedby oder aria-errormessage).",
-                ),
-            )
-            .with_severity(Severity::Medium)
-            .with_wcag(["3.3.1"])
-            .at(at(n.id())),
+        crate::emit(
+            out,
+            false,
+            "forms/error-unidentified",
+            pick!(
+                locale,
+                "The field is marked aria-invalid but has no error description (aria-describedby or aria-errormessage).",
+                "Das Feld ist als aria-invalid ausgezeichnet, hat aber keine Fehlerbeschreibung (aria-describedby oder aria-errormessage).",
+            ),
+            Severity::Medium,
+            &["3.3.1"],
+            n.id(),
         );
     }
 }
@@ -351,8 +351,15 @@ fn checkbox_name<'a, N: Node<'a>>(n: N) -> Option<&'a str> {
 /// Beschriftungen schon alles, ist 1.3.1 erfüllt (auditmysite#779).
 pub(crate) fn group_missing<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
     let ids = id_index(doc);
-    let key = |n| checkbox_name(n).map(|name| (form(n, &ids).map(|f| f.id()), name));
-    let mut sets: HashMap<(Option<NodeId>, &str), usize> = HashMap::new();
+    // Reuses `HashMap<ScopedId, usize>` already instantiated elsewhere to avoid
+    // an extra `HashMap<(Option<NodeId>, &str), usize>` monomorphization in WASM.
+    let key = |n| {
+        checkbox_name(n).map(|name| ScopedId {
+            scope: TreeScope(form(n, &ids).map_or(0, |f| f.id().0 + 1)),
+            id: name,
+        })
+    };
+    let mut sets: HashMap<ScopedId<'_>, usize> = HashMap::new();
     for n in elements(doc) {
         if let Some(k) = key(n) {
             *sets.entry(k).or_default() += 1;
@@ -363,18 +370,18 @@ pub(crate) fn group_missing<D: Document>(doc: &D, locale: Locale, out: &mut Vec<
         if !grouped || in_group(n) {
             continue;
         }
-        out.push(
-            Finding::review(
-                "forms/group-missing",
-                pick!(
-                    locale,
-                    "Related options are not grouped (fieldset with legend, or role=\"group\" with a name).",
-                    "Zusammengehörige Optionen sind nicht gruppiert (fieldset mit legend oder role=\"group\" mit Namen).",
-                ),
-            )
-            .with_severity(Severity::Medium)
-            .with_wcag(["1.3.1"])
-            .at(at(n.id())),
+        crate::emit(
+            out,
+            false,
+            "forms/group-missing",
+            pick!(
+                locale,
+                "Related options are not grouped (fieldset with legend, or role=\"group\" with a name).",
+                "Zusammengehörige Optionen sind nicht gruppiert (fieldset mit legend oder role=\"group\" mit Namen).",
+            ),
+            Severity::Medium,
+            &["1.3.1"],
+            n.id(),
         );
     }
 }
@@ -453,7 +460,9 @@ struct Inventory {
 /// außerhalb des Formulars stehen (HTML, „form owner").
 pub(crate) fn no_submit<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
     let ids = id_index(doc);
-    let mut inventory: HashMap<NodeId, Inventory> = HashMap::new();
+    // `Vec` statt `HashMap`: Seiten haben wenige `<form>`-Elemente, und jede
+    // weitere HashMap-Monomorphisierung kostet Platz im WASM-Artefakt.
+    let mut inventory: Vec<(NodeId, Inventory)> = Vec::new();
     for n in elements(doc) {
         let field = is_control(n);
         let submit = is_submit(n);
@@ -461,13 +470,19 @@ pub(crate) fn no_submit<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Find
             continue;
         }
         let Some(f) = form(n, &ids) else { continue };
-        let b = inventory.entry(f.id()).or_default();
+        let fid = f.id();
+        let b = if let Some((_, b)) = inventory.iter_mut().find(|(id, _)| *id == fid) {
+            b
+        } else {
+            inventory.push((fid, Inventory::default()));
+            &mut inventory.last_mut().unwrap().1
+        };
         b.fields += usize::from(field);
         b.submit |= submit;
         b.text_input |= is_text_input(n);
     }
     for f in elements(doc).filter(|n| n.is_element("form")) {
-        let Some(b) = inventory.get(&f.id()) else {
+        let Some((_, b)) = inventory.iter().find(|(id, _)| *id == f.id()) else {
             continue;
         };
         if b.fields == 0 || b.submit {
@@ -653,18 +668,18 @@ pub(crate) fn redundant_entry<D: Document>(doc: &D, locale: Locale, out: &mut Ve
                 continue;
             }
             let was = pick!(locale, a.en, a.de);
-            out.push(
-                Finding::review(
-                    "forms/redundant-entry",
-                    tr!(
-                        locale,
-                        "The form asks for the {was} {count} times without autocomplete, prefill or a \"same as\" option.",
-                        "Das Formular fragt {count}-mal nach {was}, ohne autocomplete, Vorbelegung oder „wie oben\".",
-                    ),
-                )
-                .with_severity(Severity::Medium)
-                .with_wcag(["3.3.7"])
-                .at(at(form.id())),
+            crate::emit(
+                out,
+                false,
+                "forms/redundant-entry",
+                &tr!(
+                    locale,
+                    "The form asks for the {was} {count} times without autocomplete, prefill or a \"same as\" option.",
+                    "Das Formular fragt {count}-mal nach {was}, ohne autocomplete, Vorbelegung oder „wie oben\".",
+                ),
+                Severity::Medium,
+                &["3.3.7"],
+                form.id(),
             );
         }
     }
@@ -787,36 +802,36 @@ pub(crate) fn on_focus<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Findi
             )
             && !role.is_some_and(|r| INTERACTIVE_ROLES.contains(&r))
         {
-            out.push(
-                Finding::review(
-                    "context/on-focus",
-                    pick!(
-                        locale,
-                        "A non-interactive element has an onfocus handler; check that focus does not change the context.",
-                        "Ein nicht interaktives Element hat einen onfocus-Handler; prüfen, dass der Fokus den Kontext nicht wechselt.",
-                    ),
-                )
-                .with_severity(Severity::High)
-                .with_wcag(["3.2.1"])
-                .at(at(n.id())),
+            crate::emit(
+                out,
+                false,
+                "context/on-focus",
+                pick!(
+                    locale,
+                    "A non-interactive element has an onfocus handler; check that focus does not change the context.",
+                    "Ein nicht interaktives Element hat einen onfocus-Handler; prüfen, dass der Fokus den Kontext nicht wechselt.",
+                ),
+                Severity::High,
+                &["3.2.1"],
+                n.id(),
             );
         }
         if n.has_attr("autofocus")
             && !matches!(n.local_name(), "input" | "select" | "textarea")
             && !role.is_some_and(|r| matches!(r, "textbox" | "searchbox" | "combobox"))
         {
-            out.push(
-                Finding::review(
-                    "context/autofocus",
-                    pick!(
-                        locale,
-                        "autofocus on an element that is not an input field can disorient users.",
-                        "autofocus an einem Element, das kein Eingabefeld ist, kann desorientieren.",
-                    ),
-                )
-                .with_severity(Severity::Medium)
-                .with_wcag(["3.2.1"])
-                .at(at(n.id())),
+            crate::emit(
+                out,
+                false,
+                "context/autofocus",
+                pick!(
+                    locale,
+                    "autofocus on an element that is not an input field can disorient users.",
+                    "autofocus an einem Element, das kein Eingabefeld ist, kann desorientieren.",
+                ),
+                Severity::Medium,
+                &["3.2.1"],
+                n.id(),
             );
         }
     }
@@ -870,18 +885,18 @@ pub(crate) fn captcha<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Findin
         if !descendants(form).any(is_login_field) || !descendants(form).any(is_captcha) {
             continue;
         }
-        out.push(
-            Finding::review(
-                "auth/captcha",
-                pick!(
-                    locale,
-                    "The sign-in form contains a CAPTCHA; check that it is an object-recognition test or that an alternative without a cognitive function test exists.",
-                    "Das Anmeldeformular enthält ein Captcha; prüfen, dass es ein Objekterkennungstest ist oder eine Alternative ohne kognitiven Test besteht.",
-                ),
-            )
-            .with_severity(Severity::Medium)
-            .with_wcag(["3.3.8"])
-            .at(at(form.id())),
+        crate::emit(
+            out,
+            false,
+            "auth/captcha",
+            pick!(
+                locale,
+                "The sign-in form contains a CAPTCHA; check that it is an object-recognition test or that an alternative without a cognitive function test exists.",
+                "Das Anmeldeformular enthält ein Captcha; prüfen, dass es ein Objekterkennungstest ist oder eine Alternative ohne kognitiven Test besteht.",
+            ),
+            Severity::Medium,
+            &["3.3.8"],
+            form.id(),
         );
     }
 }
@@ -1142,18 +1157,18 @@ pub(crate) fn purpose_missing<D: Semantics>(doc: &D, locale: Locale, out: &mut V
             continue;
         }
         let field = label.trim();
-        out.push(
-            Finding::review(
-                "forms/purpose-missing",
-                tr!(
-                    locale,
-                    "The field \"{field}\" seems to ask for information about the user but has no autocomplete token.",
-                    "Das Feld \"{field}\" fragt offenbar nach Angaben zur Person, hat aber keine autocomplete-Angabe.",
-                ),
-            )
-            .with_severity(Severity::Medium)
-            .with_wcag(["1.3.5"])
-            .at(at(n.id())),
+        crate::emit(
+            out,
+            false,
+            "forms/purpose-missing",
+            &tr!(
+                locale,
+                "The field \"{field}\" seems to ask for information about the user but has no autocomplete token.",
+                "Das Feld \"{field}\" fragt offenbar nach Angaben zur Person, hat aber keine autocomplete-Angabe.",
+            ),
+            Severity::Medium,
+            &["1.3.5"],
+            n.id(),
         );
     }
 }
@@ -1312,18 +1327,18 @@ pub(crate) fn instructions<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<
                 .iter()
                 .any(|p| name.contains(p) || description.contains(p))
         {
-            out.push(
-                Finding::review(
-                    "forms/required-unmarked",
-                    pick!(
-                        locale,
-                        "The required field does not say in its label or description that it is required.",
-                        "Das Pflichtfeld sagt weder in der Beschriftung noch in der Beschreibung, dass es Pflicht ist.",
-                    ),
-                )
-                .with_severity(Severity::Medium)
-                .with_wcag(["3.3.2"])
-                .at(at(n.id())),
+            crate::emit(
+                out,
+                false,
+                "forms/required-unmarked",
+                pick!(
+                    locale,
+                    "The required field does not say in its label or description that it is required.",
+                    "Das Pflichtfeld sagt weder in der Beschriftung noch in der Beschreibung, dass es Pflicht ist.",
+                ),
+                Severity::Medium,
+                &["3.3.2"],
+                n.id(),
             );
         }
 
@@ -1337,18 +1352,18 @@ pub(crate) fn instructions<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<
             && !guided
             && FORMAT_NEED.iter().any(|b| format_term(&name, b))
         {
-            out.push(
-                Finding::review(
-                    "forms/instructions-missing",
-                    pick!(
-                        locale,
-                        "The field probably expects a particular format but gives no instructions.",
-                        "Das Feld erwartet vermutlich ein bestimmtes Format, gibt aber keine Anleitung.",
-                    ),
-                )
-                .with_severity(Severity::Low)
-                .with_wcag(["3.3.2"])
-                .at(at(n.id())),
+            crate::emit(
+                out,
+                false,
+                "forms/instructions-missing",
+                pick!(
+                    locale,
+                    "The field probably expects a particular format but gives no instructions.",
+                    "Das Feld erwartet vermutlich ein bestimmtes Format, gibt aber keine Anleitung.",
+                ),
+                Severity::Low,
+                &["3.3.2"],
+                n.id(),
             );
         }
     }
@@ -1403,18 +1418,18 @@ pub(crate) fn title_only<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Fi
             }
         };
         if has_only_title {
-            out.push(
-                Finding::review(
-                    "forms/title-only-label",
-                    pick!(
-                        locale,
-                        "The field is labelled only by its title attribute.",
-                        "Das Feld ist nur über sein title-Attribut beschriftet.",
-                    ),
-                )
-                .with_severity(Severity::Medium)
-                .with_wcag(["1.3.1"])
-                .at(at(n.id())),
+            crate::emit(
+                out,
+                false,
+                "forms/title-only-label",
+                pick!(
+                    locale,
+                    "The field is labelled only by its title attribute.",
+                    "Das Feld ist nur über sein title-Attribut beschriftet.",
+                ),
+                Severity::Medium,
+                &["1.3.1"],
+                n.id(),
             );
         }
     }

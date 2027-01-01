@@ -7,8 +7,6 @@ use a11y_report::{Finding, Severity};
 
 use crate::locale::{Locale, pick, tr};
 
-use super::at;
-
 /// Ob ein `<label>` eigenen Text trägt. Die Einträge eines umschlossenen
 /// `<select>` gehören zum Feld, nicht zur Beschriftung.
 fn labels_with_text<'a, N: Node<'a>>(label: N) -> bool {
@@ -64,18 +62,18 @@ pub(super) fn form_labels<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Fi
         let placeholder = n.attr("placeholder").is_some_and(|v| !v.trim().is_empty());
 
         if !(aria_named || for_labelled || wrapped || titled || placeholder) {
-            out.push(
-                Finding::fail(
-                    "forms/label-missing",
-                    pick!(
-                        locale,
-                        "The input has no label.",
-                        "Das Eingabefeld hat kein Label."
-                    ),
-                )
-                .with_severity(Severity::Critical)
-                .with_wcag(["1.3.1", "3.3.2", "4.1.2"])
-                .at(at(n.id())),
+            crate::emit(
+                out,
+                true,
+                "forms/label-missing",
+                pick!(
+                    locale,
+                    "The input has no label.",
+                    "Das Eingabefeld hat kein Label."
+                ),
+                Severity::Critical,
+                &["1.3.1", "3.3.2", "4.1.2"],
+                n.id(),
             );
         } else if placeholder && !n.has_attr("aria-labelledby") && !for_labelled && !wrapped {
             // Ohne `<label>`, `aria-label`, `aria-labelledby` und `title` ist
@@ -115,19 +113,19 @@ pub(super) fn form_labels<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Fi
         let around =
             closest(n, "label").is_some_and(|l| !l.has_attr("for") && labels_with_text(l)) as usize;
         if !aria_named && by_id + around > 1 {
-            out.push(
-                Finding::fail(
-                    "forms/label-multiple",
-                    tr!(
-                        locale,
-                        "{} labels name this field; use a single label or aria-labelledby instead.",
-                        "{} Labels benennen dieses Feld; ein einzelnes Label oder aria-labelledby verwenden.",
-                        by_id + around
-                    ),
-                )
-                .with_severity(Severity::Medium)
-                .with_wcag(["3.3.2"])
-                .at(at(n.id())),
+            crate::emit(
+                out,
+                true,
+                "forms/label-multiple",
+                &tr!(
+                    locale,
+                    "{} labels name this field; use a single label or aria-labelledby instead.",
+                    "{} Labels benennen dieses Feld; ein einzelnes Label oder aria-labelledby verwenden.",
+                    by_id + around
+                ),
+                Severity::Medium,
+                &["3.3.2"],
+                n.id(),
             );
         }
     }

@@ -5,8 +5,6 @@ use a11y_report::{Finding, Severity};
 
 use crate::locale::{Locale, pick};
 
-use super::at;
-
 /// Die Nachfahren, die zu dieser Tabelle gehören: Eine verschachtelte Tabelle
 /// selbst ja, ihr Inhalt nicht.
 fn own_descendants<'a, N: Node<'a>>(table: N) -> impl Iterator<Item = N> {
@@ -93,14 +91,18 @@ pub(super) fn table_headers<D: Document>(doc: &D, locale: Locale, out: &mut Vec<
         // Assistenztechnik bekommt widersprüchliche Angaben.
         if super::presentational(n) {
             if has_header_cell(n) {
-                out.push(
-                    Finding::fail(
-                        "tables/presentational-with-headers",
-                        pick!(locale, "The table is marked presentational but contains header cells.", "Die Tabelle ist als präsentational ausgezeichnet, enthält aber Kopfzellen."),
-                    )
-                    .with_severity(Severity::Medium)
-                    .with_wcag(["1.3.1"])
-                    .at(at(n.id())),
+                crate::emit(
+                    out,
+                    true,
+                    "tables/presentational-with-headers",
+                    pick!(
+                        locale,
+                        "The table is marked presentational but contains header cells.",
+                        "Die Tabelle ist als präsentational ausgezeichnet, enthält aber Kopfzellen."
+                    ),
+                    Severity::Medium,
+                    &["1.3.1"],
+                    n.id(),
                 );
             }
             continue;
@@ -145,18 +147,18 @@ pub(super) fn table_headers<D: Document>(doc: &D, locale: Locale, out: &mut Vec<
                 .iter()
                 .any(|a| n.attr(a).is_some_and(|v| !v.trim().is_empty()));
         if !is_named {
-            out.push(
-                Finding::review(
-                    "tables/name-missing",
-                    pick!(
-                        locale,
-                        "The table has neither a <caption> nor an aria-label.",
-                        "Die Tabelle hat weder <caption> noch aria-label.",
-                    ),
-                )
-                .with_severity(Severity::Low)
-                .with_wcag(["1.3.1"])
-                .at(at(n.id())),
+            crate::emit(
+                out,
+                false,
+                "tables/name-missing",
+                pick!(
+                    locale,
+                    "The table has neither a <caption> nor an aria-label.",
+                    "Die Tabelle hat weder <caption> noch aria-label.",
+                ),
+                Severity::Low,
+                &["1.3.1"],
+                n.id(),
             );
         }
         // Ohne `<th>` fehlt die Kopfzeile nur einer Datentabelle mit
@@ -164,48 +166,48 @@ pub(super) fn table_headers<D: Document>(doc: &D, locale: Locale, out: &mut Vec<
         // Köpfe ist zulässig. Was davon vorliegt, zeigt das Markup nicht —
         // `REVIEW` (auditmysite#779).
         if !has_header_cell(n) && bold_header_row(n) {
-            out.push(
-                Finding::fail(
-                    "tables/header-missing",
-                    pick!(
-                        locale,
-                        "The first row only looks like a header: its cells are <td> elements with \
+            crate::emit(
+                out,
+                true,
+                "tables/header-missing",
+                pick!(
+                    locale,
+                    "The first row only looks like a header: its cells are <td> elements with \
                          bold text, and the table has no <th> header cells.",
-                        "Die erste Zeile sieht nur wie eine Kopfzeile aus: ihre Zellen sind \
+                    "Die erste Zeile sieht nur wie eine Kopfzeile aus: ihre Zellen sind \
                          <td> mit fettem Text, und die Tabelle hat keine <th>-Kopfzellen.",
-                    ),
-                )
-                .with_severity(Severity::High)
-                .with_wcag(["1.3.1"])
-                .at(at(n.id())),
+                ),
+                Severity::High,
+                &["1.3.1"],
+                n.id(),
             );
         } else if !has_header_cell(n) && thead_td_header_row(n) {
-            out.push(
-                Finding::fail(
-                    "tables/header-missing",
-                    pick!(
-                        locale,
-                        "The table has a <thead> section with <td> cells instead of <th> header cells.",
-                        "Die Tabelle hat einen <thead>-Abschnitt mit <td>- statt <th>-Kopfzellen.",
-                    ),
-                )
-                .with_severity(Severity::High)
-                .with_wcag(["1.3.1"])
-                .at(at(n.id())),
+            crate::emit(
+                out,
+                true,
+                "tables/header-missing",
+                pick!(
+                    locale,
+                    "The table has a <thead> section with <td> cells instead of <th> header cells.",
+                    "Die Tabelle hat einen <thead>-Abschnitt mit <td>- statt <th>-Kopfzellen.",
+                ),
+                Severity::High,
+                &["1.3.1"],
+                n.id(),
             );
         } else if !has_header_cell(n) {
-            out.push(
-                Finding::review(
-                    "tables/header-missing",
-                    pick!(
-                        locale,
-                        "The table has no <th> header cells.",
-                        "Die Tabelle hat keine <th>-Kopfzellen.",
-                    ),
-                )
-                .with_severity(Severity::High)
-                .with_wcag(["1.3.1"])
-                .at(at(n.id())),
+            crate::emit(
+                out,
+                false,
+                "tables/header-missing",
+                pick!(
+                    locale,
+                    "The table has no <th> header cells.",
+                    "Die Tabelle hat keine <th>-Kopfzellen.",
+                ),
+                Severity::High,
+                &["1.3.1"],
+                n.id(),
             );
         }
     }

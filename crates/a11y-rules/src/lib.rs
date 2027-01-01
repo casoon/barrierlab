@@ -91,16 +91,16 @@ pub(crate) fn node_loc(id: NodeId) -> Location {
     Location::node(id.to_string())
 }
 
-/// Gemeinsamer, nicht geinlinter Befund-Helfer für neue Regeln — vermeidet
-/// wiederholte Builder-Ketten im WASM-Artefakt.
+/// Gemeinsamer, nicht geinlinter Befund-Helfer — vermeidet wiederholte
+/// Builder-Ketten im WASM-Artefakt.
 #[inline(never)]
 pub(crate) fn emit(
     out: &mut Vec<Finding>,
     fail: bool,
-    id: &'static str,
+    id: &str,
     msg: &str,
     sev: Severity,
-    wcag: &'static [&'static str],
+    wcag: &[&str],
     node: NodeId,
 ) {
     let f = if fail {
@@ -162,6 +162,7 @@ pub fn stylesheet_rules<D: Document>() -> Vec<StylesheetRule<D>> {
 /// Der Vermerk läuft über die **Befund**-Kennungen, nicht über eine
 /// übergeordnete Regelkennung. Nur so benutzen `rule_runs` und `findings`
 /// dieselbe Namensmenge und lassen sich verbinden.
+#[inline(never)]
 fn record_runs(meta: &RunMeta, found: Vec<Finding>, report: &mut Report) {
     // Eine Regel, der die Messung des Hosts fehlt, meldet das als Vermerk
     // (`not_run::note`): kein Befund, sondern `NotRun::CapabilityMissing`.
@@ -188,6 +189,7 @@ fn record_runs(meta: &RunMeta, found: Vec<Finding>, report: &mut Report) {
 /// Das ist die Umsetzung von „nicht geprüft ist nicht bestanden": Eine Regel,
 /// deren Tier dieser Host nicht bedient, verschwindet nicht aus dem Bericht,
 /// sondern steht mit `NotRun::CapabilityMissing` darin.
+#[inline(never)]
 fn record_not_run(metas: &[RunMeta], reason: &str, report: &mut Report) {
     for meta in metas {
         for id in meta.ids {
@@ -224,6 +226,7 @@ fn without_stylesheets_reason(locale: Locale) -> &'static str {
     )
 }
 
+#[inline(never)]
 fn run_structure<D: Document>(doc: &D, v: &Hidden, locale: Locale, report: &mut Report) {
     for (meta, run) in structure::RUN_METAS
         .iter()
@@ -294,6 +297,7 @@ pub fn run_with_semantics_in<D: Semantics>(doc: &D, locale: Locale) -> Report {
     report.finish()
 }
 
+#[inline(never)]
 fn run_semantics<D: Semantics>(doc: &D, v: &Hidden, locale: Locale, report: &mut Report) {
     for (meta, run) in semantics::RUN_METAS
         .iter()
@@ -309,6 +313,7 @@ fn run_semantics<D: Semantics>(doc: &D, v: &Hidden, locale: Locale, report: &mut
     }
 }
 
+#[inline(never)]
 fn run_rendering<D: Rendering>(doc: &D, v: &Hidden, locale: Locale, report: &mut Report) {
     for (meta, run) in rendering::RUN_METAS
         .iter()

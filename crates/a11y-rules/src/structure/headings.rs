@@ -272,19 +272,19 @@ pub(super) fn headings<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Findi
     // Meist sind sie es nicht — das ist eine Erwartung, kein Verstoß, also
     // REVIEW. Der Befund zeigt auf die zweite, die überzählige.
     if h1s.len() > 1 {
-        out.push(
-            Finding::review(
-                "headings/h1-multiple",
-                tr!(
-                    locale,
-                    "The document has {} h1 headings.",
-                    "Das Dokument hat {} h1-Überschriften.",
-                    h1s.len()
-                ),
-            )
-            .with_severity(Severity::Low)
-            .with_wcag(["1.3.1"])
-            .at(at(h1s[1])),
+        crate::emit(
+            out,
+            false,
+            "headings/h1-multiple",
+            &tr!(
+                locale,
+                "The document has {} h1 headings.",
+                "Das Dokument hat {} h1-Überschriften.",
+                h1s.len()
+            ),
+            Severity::Low,
+            &["1.3.1"],
+            h1s[1],
         );
     }
 }

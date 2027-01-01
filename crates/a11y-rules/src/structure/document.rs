@@ -16,31 +16,31 @@ pub(super) fn lang<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>)
     // ACT b5c3f8 verlangt einen nicht leeren Wert, ACT bf051a (gültiger Wert)
     // gilt erst für nicht leere. Deshalb `lang-missing`, nicht `lang-invalid`.
     match root.attr("lang").filter(|l| !l.trim().is_empty()) {
-        None => out.push(
-            Finding::fail(
-                "document/lang-missing",
-                pick!(
-                    locale,
-                    "The <html> element has no lang attribute.",
-                    "Das <html>-Element hat kein lang-Attribut.",
-                ),
-            )
-            .with_severity(Severity::High)
-            .with_wcag(["3.1.1"])
-            .at(at(root.id())),
+        None => crate::emit(
+            out,
+            true,
+            "document/lang-missing",
+            pick!(
+                locale,
+                "The <html> element has no lang attribute.",
+                "Das <html>-Element hat kein lang-Attribut.",
+            ),
+            Severity::High,
+            &["3.1.1"],
+            root.id(),
         ),
-        Some(l) if !is_plausible_lang(l) => out.push(
-            Finding::fail(
-                "document/lang-invalid",
-                tr!(
-                    locale,
-                    "The language code \"{l}\" is not a valid BCP-47 tag.",
-                    "Der Sprachcode \"{l}\" ist kein gültiges BCP-47-Kürzel."
-                ),
-            )
-            .with_severity(Severity::Medium)
-            .with_wcag(["3.1.1"])
-            .at(at(root.id())),
+        Some(l) if !is_plausible_lang(l) => crate::emit(
+            out,
+            true,
+            "document/lang-invalid",
+            &tr!(
+                locale,
+                "The language code \"{l}\" is not a valid BCP-47 tag.",
+                "Der Sprachcode \"{l}\" ist kein gültiges BCP-47-Kürzel."
+            ),
+            Severity::Medium,
+            &["3.1.1"],
+            root.id(),
         ),
         _ => {}
     }

@@ -44,18 +44,18 @@ pub(crate) fn lang_mismatch<D: Document>(doc: &D, locale: Locale, out: &mut Vec<
     if lang.trim().is_empty() || xml.trim().is_empty() || primary(lang) == primary(xml) {
         return;
     }
-    out.push(
-        Finding::fail(
-            "document/lang-mismatch",
-            tr!(
-                locale,
-                "lang=\"{lang}\" and xml:lang=\"{xml}\" name different languages.",
-                "lang=\"{lang}\" und xml:lang=\"{xml}\" nennen verschiedene Sprachen."
-            ),
-        )
-        .with_severity(Severity::Medium)
-        .with_wcag(["3.1.1"])
-        .at(at(root.id())),
+    crate::emit(
+        out,
+        true,
+        "document/lang-mismatch",
+        &tr!(
+            locale,
+            "lang=\"{lang}\" and xml:lang=\"{xml}\" name different languages.",
+            "lang=\"{lang}\" und xml:lang=\"{xml}\" nennen verschiedene Sprachen."
+        ),
+        Severity::Medium,
+        &["3.1.1"],
+        root.id(),
     );
 }
 
@@ -147,20 +147,20 @@ pub(crate) fn part_invalid<D: Document>(doc: &D, locale: Locale, out: &mut Vec<F
         if !carries {
             continue;
         }
-        out.push(
-            Finding::fail(
-                "language/part-invalid",
-                tr!(
-                    locale,
-                    "The language code \"{l}\" is not a valid BCP-47 tag; the text in this \
+        crate::emit(
+            out,
+            true,
+            "language/part-invalid",
+            &tr!(
+                locale,
+                "The language code \"{l}\" is not a valid BCP-47 tag; the text in this \
                      element gets no language.",
-                    "Der Sprachcode \"{l}\" ist kein gültiges BCP-47-Kürzel; der Text in diesem \
+                "Der Sprachcode \"{l}\" ist kein gültiges BCP-47-Kürzel; der Text in diesem \
                      Element bekommt keine Sprache."
-                ),
-            )
-            .with_severity(Severity::Medium)
-            .with_wcag(["3.1.2"])
-            .at(at(n.id())),
+            ),
+            Severity::Medium,
+            &["3.1.2"],
+            n.id(),
         );
     }
 }
@@ -252,20 +252,20 @@ pub(crate) fn part_unmarked<D: Document>(doc: &D, locale: Locale, out: &mut Vec<
         let Some(language) = detected(&words).filter(|s| *s != page) else {
             continue;
         };
-        out.push(
-            Finding::review(
-                "language/part-unmarked",
-                tr!(
-                    locale,
-                    "This passage reads like \"{language}\" but inherits the page language \
+        crate::emit(
+            out,
+            false,
+            "language/part-unmarked",
+            &tr!(
+                locale,
+                "This passage reads like \"{language}\" but inherits the page language \
                      \"{page}\". If it is in another language, mark it with lang=\"{language}\".",
-                    "Die Passage liest sich wie \"{language}\", erbt aber die Seitensprache \
+                "Die Passage liest sich wie \"{language}\", erbt aber die Seitensprache \
                      \"{page}\". Ist sie anderssprachig, mit lang=\"{language}\" auszeichnen."
-                ),
-            )
-            .with_severity(Severity::Medium)
-            .with_wcag(["3.1.2"])
-            .at(at(n.id())),
+            ),
+            Severity::Medium,
+            &["3.1.2"],
+            n.id(),
         );
     }
 }
@@ -286,20 +286,20 @@ pub(crate) fn abbreviations<D: Document>(doc: &D, locale: Locale, out: &mut Vec<
         {
             continue;
         }
-        out.push(
-            Finding::review(
-                "language/abbreviation-unexpanded",
-                pick!(
-                    locale,
-                    "The abbreviation has no title. Check that its expansion is available, in \
+        crate::emit(
+            out,
+            false,
+            "language/abbreviation-unexpanded",
+            pick!(
+                locale,
+                "The abbreviation has no title. Check that its expansion is available, in \
                      the title, the text or a glossary.",
-                    "Die Abkürzung hat kein title. Prüfen, ob die Langform verfügbar ist — im \
+                "Die Abkürzung hat kein title. Prüfen, ob die Langform verfügbar ist — im \
                      title, im Text oder in einem Glossar.",
-                ),
-            )
-            .with_severity(Severity::Low)
-            .with_wcag(["3.1.4"])
-            .at(at(n.id())),
+            ),
+            Severity::Low,
+            &["3.1.4"],
+            n.id(),
         );
     }
 }
@@ -365,20 +365,20 @@ pub(crate) fn meta_refresh<D: Document>(doc: &D, locale: Locale, out: &mut Vec<F
         if s == 0 || s > TWENTY_HOURS {
             return;
         }
-        out.push(
-            Finding::fail(
-                "timing/meta-refresh",
-                tr!(
-                    locale,
-                    "The page reloads or redirects itself after {s} s via <meta \
+        crate::emit(
+            out,
+            true,
+            "timing/meta-refresh",
+            &tr!(
+                locale,
+                "The page reloads or redirects itself after {s} s via <meta \
                      http-equiv=\"refresh\">; users cannot stop or extend that.",
-                    "Die Seite lädt sich per <meta http-equiv=\"refresh\"> nach {s} s neu oder \
+                "Die Seite lädt sich per <meta http-equiv=\"refresh\"> nach {s} s neu oder \
                      leitet weiter; anhalten oder verlängern lässt sich das nicht."
-                ),
-            )
-            .with_severity(Severity::High)
-            .with_wcag(["2.2.1"])
-            .at(at(n.id())),
+            ),
+            Severity::High,
+            &["2.2.1"],
+            n.id(),
         );
     }
 }
@@ -394,20 +394,20 @@ pub(crate) fn meta_refresh_enhanced<D: Document>(doc: &D, locale: Locale, out: &
     if s == 0 {
         return;
     }
-    out.push(
-        Finding::fail(
-            "timing/meta-refresh-enhanced",
-            tr!(
-                locale,
-                "The page reloads or redirects itself after {s} s via <meta \
+    crate::emit(
+        out,
+        true,
+        "timing/meta-refresh-enhanced",
+        &tr!(
+            locale,
+            "The page reloads or redirects itself after {s} s via <meta \
                  http-equiv=\"refresh\">, without a request from the user.",
-                "Die Seite lädt sich per <meta http-equiv=\"refresh\"> nach {s} s neu oder \
+            "Die Seite lädt sich per <meta http-equiv=\"refresh\"> nach {s} s neu oder \
                  leitet weiter, ohne dass jemand es angefordert hat."
-            ),
-        )
-        .with_severity(Severity::Medium)
-        .with_wcag(["2.2.4", "3.2.5"])
-        .at(at(n.id())),
+        ),
+        Severity::Medium,
+        &["2.2.4", "3.2.5"],
+        n.id(),
     );
 }
 
@@ -448,20 +448,20 @@ pub(crate) fn section_without_heading<D: Document>(
     if without == 0 {
         return;
     }
-    out.push(
-        Finding::review(
-            "headings/section-without-heading",
-            tr!(
-                locale,
-                "Articles or named sections without a heading: {without}. Check whether headings \
+    crate::emit(
+        out,
+        false,
+        "headings/section-without-heading",
+        &tr!(
+            locale,
+            "Articles or named sections without a heading: {without}. Check whether headings \
                  would help users find their content.",
-                "Artikel oder benannte Abschnitte ohne Überschrift: {without}. Prüfen, ob \
+            "Artikel oder benannte Abschnitte ohne Überschrift: {without}. Prüfen, ob \
                  Überschriften beim Auffinden des Inhalts helfen würden."
-            ),
-        )
-        .with_severity(Severity::Low)
-        .with_wcag(["2.4.10"])
-        .at(at(doc.root().id())),
+        ),
+        Severity::Low,
+        &["2.4.10"],
+        doc.root().id(),
     );
 }
 

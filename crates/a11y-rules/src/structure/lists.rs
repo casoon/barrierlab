@@ -65,18 +65,18 @@ pub(super) fn list_structure<D: Document>(doc: &D, locale: Locale, out: &mut Vec
             !entry && !matches!(c.local_name(), "script" | "template")
         });
         if foreign {
-            out.push(
-                Finding::fail(
-                    "lists/invalid-structure",
-                    tr!(
-                        locale,
-                        "<{tag}> has direct children that are not list items.",
-                        "<{tag}> enthält direkte Kinder, die keine Listeneinträge sind."
-                    ),
-                )
-                .with_severity(Severity::Medium)
-                .with_wcag(["1.3.1"])
-                .at(at(n.id())),
+            crate::emit(
+                out,
+                true,
+                "lists/invalid-structure",
+                &tr!(
+                    locale,
+                    "<{tag}> has direct children that are not list items.",
+                    "<{tag}> enthält direkte Kinder, die keine Listeneinträge sind."
+                ),
+                Severity::Medium,
+                &["1.3.1"],
+                n.id(),
             );
         }
 
@@ -135,18 +135,18 @@ pub(super) fn orphaned_entries<D: Document>(doc: &D, locale: Locale, out: &mut V
                 },
             };
             if !in_list {
-                out.push(
-                    Finding::fail(
-                        "lists/item-outside-list",
-                        pick!(
-                            locale,
-                            "The list item is outside a list.",
-                            "Der Listeneintrag steht außerhalb einer Liste.",
-                        ),
-                    )
-                    .with_severity(Severity::Medium)
-                    .with_wcag(["1.3.1"])
-                    .at(at(n.id())),
+                crate::emit(
+                    out,
+                    true,
+                    "lists/item-outside-list",
+                    pick!(
+                        locale,
+                        "The list item is outside a list.",
+                        "Der Listeneintrag steht außerhalb einer Liste.",
+                    ),
+                    Severity::Medium,
+                    &["1.3.1"],
+                    n.id(),
                 );
             }
         } else if matches!(n.local_name(), "dt" | "dd") {
@@ -168,18 +168,18 @@ pub(super) fn orphaned_entries<D: Document>(doc: &D, locale: Locale, out: &mut V
                 },
             };
             if !in_dl {
-                out.push(
-                    Finding::fail(
-                        "lists/item-outside-list",
-                        pick!(
-                            locale,
-                            "The definition term or description is outside a <dl> list.",
-                            "Begriff oder Beschreibung steht außerhalb einer <dl>-Liste.",
-                        ),
-                    )
-                    .with_severity(Severity::Medium)
-                    .with_wcag(["1.3.1"])
-                    .at(at(n.id())),
+                crate::emit(
+                    out,
+                    true,
+                    "lists/item-outside-list",
+                    pick!(
+                        locale,
+                        "The definition term or description is outside a <dl> list.",
+                        "Begriff oder Beschreibung steht außerhalb einer <dl>-Liste.",
+                    ),
+                    Severity::Medium,
+                    &["1.3.1"],
+                    n.id(),
                 );
             }
         }
@@ -223,18 +223,18 @@ pub(super) fn description_lists<D: Document>(doc: &D, locale: Locale, out: &mut 
             .is_some_and(is_definition);
 
         if !has_definition {
-            out.push(
-                Finding::fail(
-                    "lists/term-without-definition",
-                    pick!(
-                        locale,
-                        "This term has no definition.",
-                        "Zu diesem Begriff gibt es keine Definition.",
-                    ),
-                )
-                .with_severity(Severity::Medium)
-                .with_wcag(["1.3.1"])
-                .at(at(n.id())),
+            crate::emit(
+                out,
+                true,
+                "lists/term-without-definition",
+                pick!(
+                    locale,
+                    "This term has no definition.",
+                    "Zu diesem Begriff gibt es keine Definition.",
+                ),
+                Severity::Medium,
+                &["1.3.1"],
+                n.id(),
             );
         }
     }
@@ -293,20 +293,20 @@ pub(super) fn visual_lists<D: Document>(doc: &D, locale: Locale, out: &mut Vec<F
             };
             marker = found;
             if lines == LINES {
-                out.push(
-                    Finding::review(
-                        "lists/visual-only",
-                        pick!(
-                            locale,
-                            "Lines that start with a bullet character and end with <br> look like \
+                crate::emit(
+                    out,
+                    false,
+                    "lists/visual-only",
+                    pick!(
+                        locale,
+                        "Lines that start with a bullet character and end with <br> look like \
                              a list but are not marked up as one.",
-                            "Zeilen mit Aufzählungszeichen und <br> sehen wie eine Liste aus, \
+                        "Zeilen mit Aufzählungszeichen und <br> sehen wie eine Liste aus, \
                              sind aber nicht als Liste ausgezeichnet.",
-                        ),
-                    )
-                    .with_severity(Severity::Medium)
-                    .with_wcag(["1.3.1"])
-                    .at(at(n.id())),
+                    ),
+                    Severity::Medium,
+                    &["1.3.1"],
+                    n.id(),
                 );
                 break;
             }

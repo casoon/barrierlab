@@ -14,7 +14,7 @@
 use std::collections::HashMap;
 
 use a11y_dom::{
-    Document, Node, NodeId, NodeKind, ScopedId, ancestors, elements, scoped_id,
+    Document, Node, NodeId, NodeKind, ScopedId, TreeScope, ancestors, elements, scoped_id,
     self_and_descendants,
 };
 use a11y_report::{Finding, Location, Severity};
@@ -241,9 +241,12 @@ fn is_empty_cell<'a, N: Node<'a>>(n: N) -> bool {
 /// nicht aufgebaut wurde — „lief nicht" ist nicht „bestanden".
 fn unassigned<'a, N: Node<'a>>(table: N) -> Option<Vec<N>> {
     let rows = rows(table);
-    let mut group_end: HashMap<usize, usize> = HashMap::new();
+    let mut group_end: Vec<usize> = Vec::new();
     for (y, (_, g)) in rows.iter().enumerate() {
-        group_end.insert(*g, y + 1);
+        if group_end.len() <= *g {
+            group_end.resize(*g + 1, 0);
+        }
+        group_end[*g] = y + 1;
     }
     const MAX_GRID_CELLS: usize = 100_000;
     let mut allocated_cells = 0usize;
@@ -265,7 +268,7 @@ fn unassigned<'a, N: Node<'a>>(table: N) -> Option<Vec<N>> {
             // („algorithm for ending a row group") beginnt die nächste erst unter
             // dem Überstand, und in ihm liegt keine andere Zelle. Er fällt weg
             // und kostet damit auch keinen Speicher.
-            let rest = group_end[g] - y;
+            let rest = group_end[*g] - y;
             let h = match span(c, "rowspan", 65534) {
                 0 => rest,
                 h => h.min(rest),
@@ -380,18 +383,26 @@ fn unassigned<'a, N: Node<'a>>(table: N) -> Option<Vec<N>> {
             }
         }
     };
-    let mut ids: HashMap<&str, usize> = HashMap::new();
+    // Reuses `HashMap<ScopedId, usize>` already instantiated elsewhere to avoid
+    // an extra `HashMap<&str, usize>` monomorphization in WASM.
+    let mut ids: HashMap<ScopedId<'_>, usize> = HashMap::new();
     for (i, s) in slots.iter().enumerate() {
         if let Some(id) = s.node.attr("id") {
-            ids.entry(id).or_insert(i);
+            ids.entry(ScopedId {
+                scope: TreeScope(0),
+                id,
+            })
+            .or_insert(i);
         }
     }
     for p in 0..slots.len() {
         let s = &slots[p];
         if let Some(headers) = s.node.attr("headers") {
             for id in headers.split_whitespace() {
-                if let Some(&c) = ids.get(id)
-                    && c != p
+                if let Some(&c) = ids.get(&ScopedId {
+                    scope: TreeScope(0),
+                    id,
+                }) && c != p
                 {
                     assigned[c] = true;
                 }
@@ -501,11 +512,14 @@ pub(crate) fn header_without_data<D: Document>(doc: &D, locale: Locale, out: &mu
             )
         };
         for k in lonely {
-            out.push(
-                Finding::fail("tables/header-without-data", text)
-                    .with_severity(Severity::High)
-                    .with_wcag(["1.3.1"])
-                    .at(at(k.id())),
+            crate::emit(
+                out,
+                true,
+                "tables/header-without-data",
+                text,
+                Severity::High,
+                &["1.3.1"],
+                k.id(),
             );
         }
     }
@@ -547,18 +561,18 @@ pub(crate) fn header_empty<D: Document>(doc: &D, locale: Locale, out: &mut Vec<F
             if says_something {
                 continue;
             }
-            out.push(
-                Finding::fail(
-                    "tables/header-empty",
-                    pick!(
-                        locale,
-                        "The header cell is empty.",
-                        "Die Kopfzelle ist leer.",
-                    ),
-                )
-                .with_severity(Severity::Medium)
-                .with_wcag(["1.3.1"])
-                .at(at(cell.id())),
+            crate::emit(
+                out,
+                true,
+                "tables/header-empty",
+                pick!(
+                    locale,
+                    "The header cell is empty.",
+                    "Die Kopfzelle ist leer.",
+                ),
+                Severity::Medium,
+                &["1.3.1"],
+                cell.id(),
             );
         }
     }
@@ -626,11 +640,14 @@ pub(crate) fn headers_attr<D: Document>(doc: &D, locale: Locale, out: &mut Vec<F
             ),
             (false, None) => continue,
         };
-        out.push(
-            Finding::fail("tables/headers-attr-invalid", text)
-                .with_severity(Severity::High)
-                .with_wcag(["1.3.1"])
-                .at(at(cell.id())),
+        crate::emit(
+            out,
+            true,
+            "tables/headers-attr-invalid",
+            &text,
+            Severity::High,
+            &["1.3.1"],
+            cell.id(),
         );
     }
 }

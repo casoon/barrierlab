@@ -192,11 +192,14 @@ pub(super) fn landmarks<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Find
             is_landmark(n, tag, role) && (n.attr("role").is_some() || is_document_wide(n))
         });
         if !present {
-            out.push(
-                Finding::review(id, text)
-                    .with_severity(Severity::Low)
-                    .with_wcag(["1.3.1", "2.4.1"])
-                    .at(at(root)),
+            crate::emit(
+                out,
+                false,
+                id,
+                text,
+                Severity::Low,
+                &["1.3.1", "2.4.1"],
+                root,
             );
         }
     }
@@ -307,18 +310,18 @@ pub(super) fn skip_link<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Find
                 && (n.attr("role").is_some() || is_document_wide(n)))
     });
     if to_skip && !skip_link_present(doc) {
-        out.push(
-            Finding::review(
-                "keyboard/skip-link-missing",
-                pick!(
-                    locale,
-                    "No skip link found that bypasses repeated blocks.",
-                    "Kein Sprunglink gefunden, der wiederkehrende Bereiche überspringt.",
-                ),
-            )
-            .with_severity(Severity::Medium)
-            .with_wcag(["2.4.1"])
-            .at(at(doc.root().id())),
+        crate::emit(
+            out,
+            false,
+            "keyboard/skip-link-missing",
+            pick!(
+                locale,
+                "No skip link found that bypasses repeated blocks.",
+                "Kein Sprunglink gefunden, der wiederkehrende Bereiche überspringt.",
+            ),
+            Severity::Medium,
+            &["2.4.1"],
+            doc.root().id(),
         );
     }
 }

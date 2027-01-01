@@ -216,18 +216,18 @@ pub(crate) fn attribute_names<D: Document>(doc: &D, locale: Locale, out: &mut Ve
             {
                 continue;
             }
-            out.push(
-                Finding::fail(
-                    "aria/attribute-unknown",
-                    tr!(
-                        locale,
-                        "\"{name}\" is not an ARIA attribute.",
-                        "\"{name}\" ist kein ARIA-Attribut."
-                    ),
-                )
-                .with_severity(Severity::High)
-                .with_wcag(["4.1.2"])
-                .at(at(n.id())),
+            crate::emit(
+                out,
+                true,
+                "aria/attribute-unknown",
+                &tr!(
+                    locale,
+                    "\"{name}\" is not an ARIA attribute.",
+                    "\"{name}\" ist kein ARIA-Attribut."
+                ),
+                Severity::High,
+                &["4.1.2"],
+                n.id(),
             );
         }
     }
@@ -340,33 +340,33 @@ pub(crate) fn attribute_values<D: Document>(doc: &D, locale: Locale, out: &mut V
                 ValueType::Number => pick!(locale, "a number", "eine Zahl").to_string(),
                 ValueType::IdRef => pick!(locale, "a single ID", "eine einzige ID").to_string(),
             };
-            out.push(
-                Finding::fail(
-                    "aria/attribute-value-invalid",
-                    tr!(
-                        locale,
-                        "{name}=\"{v}\" is not a valid value; expected: {expects}.",
-                        "{name}=\"{v}\" ist kein gültiger Wert; erwartet: {expects}."
-                    ),
-                )
-                .with_severity(Severity::High)
-                .with_wcag(["4.1.2"])
-                .at(at(n.id())),
+            crate::emit(
+                out,
+                true,
+                "aria/attribute-value-invalid",
+                &tr!(
+                    locale,
+                    "{name}=\"{v}\" is not a valid value; expected: {expects}.",
+                    "{name}=\"{v}\" ist kein gültiger Wert; erwartet: {expects}."
+                ),
+                Severity::High,
+                &["4.1.2"],
+                n.id(),
             );
         }
         if required_reference_missing(doc, n) {
-            out.push(
-                Finding::fail(
-                    "aria/attribute-value-invalid",
-                    pick!(
-                        locale,
-                        "aria-controls is required on this role, but references no existing element.",
-                        "aria-controls ist an dieser Rolle erforderlich, verweist aber auf kein vorhandenes Element.",
-                    ),
-                )
-                .with_severity(Severity::High)
-                .with_wcag(["4.1.2"])
-                .at(at(n.id())),
+            crate::emit(
+                out,
+                true,
+                "aria/attribute-value-invalid",
+                pick!(
+                    locale,
+                    "aria-controls is required on this role, but references no existing element.",
+                    "aria-controls ist an dieser Rolle erforderlich, verweist aber auf kein vorhandenes Element.",
+                ),
+                Severity::High,
+                &["4.1.2"],
+                n.id(),
             );
         }
     }
@@ -416,18 +416,18 @@ pub(crate) fn owns_conflict<D: Document>(doc: &D, locale: Locale, out: &mut Vec<
                 None => first.push((key, n.id())),
                 Some((_, e)) if *e != n.id() && !reported.contains(&key) => {
                     reported.push(key);
-                    out.push(
-                    Finding::fail(
+                    crate::emit(
+                        out,
+                        true,
                         "aria/owns-conflict",
-                        tr!(
+                        &tr!(
                             locale,
                             "The element \"{id}\" is already owned by another element's aria-owns.",
                             "Das Element \"{id}\" gehört bereits über aria-owns zu einem anderen Element."
                         ),
-                    )
-                    .with_severity(Severity::High)
-                    .with_wcag(["4.1.2"])
-                    .at(at(n.id())),
+                        Severity::High,
+                        &["4.1.2"],
+                        n.id(),
                     );
                 }
                 Some(_) => {}
@@ -475,18 +475,18 @@ pub(crate) fn widgets<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Findin
     }
     for list in tab_lists {
         if !panel {
-            out.push(
-                Finding::review(
-                    "aria/tabpanel-missing",
-                    pick!(
-                        locale,
-                        "The tab list has no tab panel in the document.",
-                        "Zur Tabliste gibt es im Dokument kein Tab-Panel.",
-                    ),
-                )
-                .with_severity(Severity::Low)
-                .with_wcag(["1.3.1", "4.1.2"])
-                .at(at(list.id())),
+            crate::emit(
+                out,
+                false,
+                "aria/tabpanel-missing",
+                pick!(
+                    locale,
+                    "The tab list has no tab panel in the document.",
+                    "Zur Tabliste gibt es im Dokument kein Tab-Panel.",
+                ),
+                Severity::Low,
+                &["1.3.1", "4.1.2"],
+                list.id(),
             );
         }
         if is_true(list.attr("aria-multiselectable")) {
@@ -503,18 +503,18 @@ pub(crate) fn widgets<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Findin
             .chain(tabs)
             .any(|t| is_true(t.attr("aria-selected")))
         {
-            out.push(
-                Finding::review(
-                    "aria/tab-selected-missing",
-                    pick!(
-                        locale,
-                        "No tab in the tab list is marked aria-selected=\"true\".",
-                        "Kein Tab der Tabliste ist mit aria-selected=\"true\" ausgezeichnet.",
-                    ),
-                )
-                .with_severity(Severity::Low)
-                .with_wcag(["4.1.2"])
-                .at(at(list.id())),
+            crate::emit(
+                out,
+                false,
+                "aria/tab-selected-missing",
+                pick!(
+                    locale,
+                    "No tab in the tab list is marked aria-selected=\"true\".",
+                    "Kein Tab der Tabliste ist mit aria-selected=\"true\" ausgezeichnet.",
+                ),
+                Severity::Low,
+                &["4.1.2"],
+                list.id(),
             );
         }
     }
@@ -534,18 +534,18 @@ fn combobox<'a, N: Node<'a>>(n: N, locale: Locale, out: &mut Vec<Finding>) {
         )
     });
     if !popup {
-        out.push(
-            Finding::fail(
-                "aria/combobox-popup-missing",
-                pick!(
-                    locale,
-                    "The expanded combobox does not reference its popup with aria-controls.",
-                    "Die aufgeklappte Combobox verweist nicht per aria-controls auf ihr Popup.",
-                ),
-            )
-            .with_severity(Severity::Medium)
-            .with_wcag(["4.1.2"])
-            .at(at(n.id())),
+        crate::emit(
+            out,
+            true,
+            "aria/combobox-popup-missing",
+            pick!(
+                locale,
+                "The expanded combobox does not reference its popup with aria-controls.",
+                "Die aufgeklappte Combobox verweist nicht per aria-controls auf ihr Popup.",
+            ),
+            Severity::Medium,
+            &["4.1.2"],
+            n.id(),
         );
     }
 }
@@ -585,12 +585,7 @@ pub(crate) fn popover<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Findin
             ),
             Some(_) => continue,
         };
-        out.push(
-            Finding::fail(id, text)
-                .with_severity(Severity::Medium)
-                .with_wcag(["4.1.2"])
-                .at(at(n.id())),
-        );
+        crate::emit(out, true, id, &text, Severity::Medium, &["4.1.2"], n.id());
     }
 }
 
@@ -621,11 +616,14 @@ pub(crate) fn inert_dialog<D: Document>(doc: &D, locale: Locale, out: &mut Vec<F
             "The dialog is inert: it cannot be focused or operated.",
             "Der Dialog ist inert: Er lässt sich weder fokussieren noch bedienen.",
         );
-        out.push(
-            Finding::fail("inert/dialog-inert", text)
-                .with_severity(Severity::High)
-                .with_wcag(["2.1.1", "4.1.2"])
-                .at(at(n.id())),
+        crate::emit(
+            out,
+            true,
+            "inert/dialog-inert",
+            text,
+            Severity::High,
+            &["2.1.1", "4.1.2"],
+            n.id(),
         );
     }
 }
@@ -695,19 +693,19 @@ pub(crate) fn attributes_allowed<D: Semantics>(doc: &D, locale: Locale, out: &mu
             };
             let attr = ATTRIBUTE[ai];
             if roleless && GLOBAL & (1 << ai) == 0 {
-                out.push(
-                    Finding::fail(
-                        "aria/attribute-not-allowed",
-                        tr!(
-                            locale,
-                            "{attr} is not supported on <{}>, which has no role.",
-                            "{attr} wird an <{}> nicht unterstützt: Das Element hat keine Rolle.",
-                            n.local_name()
-                        ),
-                    )
-                    .with_severity(Severity::High)
-                    .with_wcag(["4.1.2"])
-                    .at(at(n.id())),
+                crate::emit(
+                    out,
+                    true,
+                    "aria/attribute-not-allowed",
+                    &tr!(
+                        locale,
+                        "{attr} is not supported on <{}>, which has no role.",
+                        "{attr} wird an <{}> nicht unterstützt: Das Element hat keine Rolle.",
+                        n.local_name()
+                    ),
+                    Severity::High,
+                    &["4.1.2"],
+                    n.id(),
                 );
                 continue;
             }
@@ -716,19 +714,19 @@ pub(crate) fn attributes_allowed<D: Semantics>(doc: &D, locale: Locale, out: &mu
             // Element und Namensverbote betreffen nur einen wirksamen Wert.
             let empty = v.is_empty();
             if !empty && native_forbidden(n, attr, v) {
-                out.push(
-                    Finding::fail(
-                        "aria/attribute-not-allowed",
-                        tr!(
-                            locale,
-                            "{attr} must not be used on <{}>: the native attribute or state already carries it (ARIA in HTML).",
-                            "{attr} darf an <{}> nicht stehen: Das native Attribut oder der native Zustand trägt es bereits (ARIA in HTML).",
-                            n.local_name()
-                        ),
-                    )
-                    .with_severity(Severity::High)
-                    .with_wcag(["4.1.2"])
-                    .at(at(n.id())),
+                crate::emit(
+                    out,
+                    true,
+                    "aria/attribute-not-allowed",
+                    &tr!(
+                        locale,
+                        "{attr} must not be used on <{}>: the native attribute or state already carries it (ARIA in HTML).",
+                        "{attr} darf an <{}> nicht stehen: Das native Attribut oder der native Zustand trägt es bereits (ARIA in HTML).",
+                        n.local_name()
+                    ),
+                    Severity::High,
+                    &["4.1.2"],
+                    n.id(),
                 );
                 continue;
             }
@@ -740,32 +738,32 @@ pub(crate) fn attributes_allowed<D: Semantics>(doc: &D, locale: Locale, out: &mu
                 if empty {
                     continue;
                 }
-                out.push(
-                    Finding::fail(
-                        "aria/attribute-prohibited",
-                        tr!(
-                            locale,
-                            "{attr} is prohibited on role \"{r}\".",
-                            "{attr} ist an der Rolle \"{r}\" verboten."
-                        ),
-                    )
-                    .with_severity(Severity::High)
-                    .with_wcag(["4.1.2"])
-                    .at(at(n.id())),
+                crate::emit(
+                    out,
+                    true,
+                    "aria/attribute-prohibited",
+                    &tr!(
+                        locale,
+                        "{attr} is prohibited on role \"{r}\".",
+                        "{attr} ist an der Rolle \"{r}\" verboten."
+                    ),
+                    Severity::High,
+                    &["4.1.2"],
+                    n.id(),
                 );
             } else if (GLOBAL | PER_ROLE[ri]) & (1 << ai) == 0 {
-                out.push(
-                    Finding::fail(
-                        "aria/attribute-not-allowed",
-                        tr!(
-                            locale,
-                            "{attr} is not supported on role \"{r}\".",
-                            "{attr} wird von der Rolle \"{r}\" nicht unterstützt."
-                        ),
-                    )
-                    .with_severity(Severity::High)
-                    .with_wcag(["4.1.2"])
-                    .at(at(n.id())),
+                crate::emit(
+                    out,
+                    true,
+                    "aria/attribute-not-allowed",
+                    &tr!(
+                        locale,
+                        "{attr} is not supported on role \"{r}\".",
+                        "{attr} wird von der Rolle \"{r}\" nicht unterstützt."
+                    ),
+                    Severity::High,
+                    &["4.1.2"],
+                    n.id(),
                 );
             }
         }
@@ -936,20 +934,20 @@ pub(crate) fn presentation_conflict<D: Document>(doc: &D, locale: Locale, out: &
             None => n.is_element("img") && n.attr("alt") == Some(""),
         };
         if decorative && (carries_global(n) || focusable(n)) {
-            out.push(
-                Finding::fail(
-                    "aria/presentation-conflict",
-                    pick!(
-                        locale,
-                        "The element is marked as decorative, but a global ARIA attribute or its \
+            crate::emit(
+                out,
+                true,
+                "aria/presentation-conflict",
+                pick!(
+                    locale,
+                    "The element is marked as decorative, but a global ARIA attribute or its \
                          focusability keeps it in the accessibility tree.",
-                        "Das Element ist als schmückend ausgezeichnet, aber ein globales \
+                    "Das Element ist als schmückend ausgezeichnet, aber ein globales \
                          ARIA-Attribut oder seine Fokussierbarkeit hält es im Accessibility-Tree.",
-                    ),
-                )
-                .with_severity(Severity::Medium)
-                .with_wcag(["1.3.1", "4.1.2"])
-                .at(at(n.id())),
+                ),
+                Severity::Medium,
+                &["1.3.1", "4.1.2"],
+                n.id(),
             );
         }
     }
@@ -996,20 +994,20 @@ pub(crate) fn presentational_children<D: Document>(
             continue;
         }
         if descendants(n).any(|d| d.kind() == NodeKind::Element && focusable(d)) {
-            out.push(
-                Finding::fail(
-                    "aria/presentational-children-focusable",
-                    pick!(
-                        locale,
-                        "A focusable element sits inside an element whose children are \
+            crate::emit(
+                out,
+                true,
+                "aria/presentational-children-focusable",
+                pick!(
+                    locale,
+                    "A focusable element sits inside an element whose children are \
                          presentational; screen readers get no role or name for it.",
-                        "In einem Element mit präsentationalen Kindern steckt ein fokussierbares \
+                    "In einem Element mit präsentationalen Kindern steckt ein fokussierbares \
                          Element; Screenreader bekommen dafür weder Rolle noch Namen.",
-                    ),
-                )
-                .with_severity(Severity::High)
-                .with_wcag(["1.3.1", "4.1.2"])
-                .at(at(n.id())),
+                ),
+                Severity::High,
+                &["1.3.1", "4.1.2"],
+                n.id(),
             );
         }
     }
@@ -1302,18 +1300,18 @@ pub(crate) fn required_context<D: Semantics>(doc: &D, locale: Locale, out: &mut 
             let also = look_up(ALSO_ALLOWED, role).unwrap_or_default();
             if owns(doc, n, needed, also, &owner) == Owned::Wrong {
                 let parts = needed.join(", ");
-                out.push(
-                    Finding::fail(
-                        "aria/required-children-missing",
-                        tr!(
-                            locale,
-                            "role=\"{role}\" must contain or own an element with role {parts}.",
-                            "role=\"{role}\" muss ein Element mit der Rolle {parts} enthalten oder besitzen."
-                        ),
-                    )
-                    .with_severity(Severity::High)
-                    .with_wcag(["1.3.1", "4.1.2"])
-                    .at(at(n.id())),
+                crate::emit(
+                    out,
+                    true,
+                    "aria/required-children-missing",
+                    &tr!(
+                        locale,
+                        "role=\"{role}\" must contain or own an element with role {parts}.",
+                        "role=\"{role}\" muss ein Element mit der Rolle {parts} enthalten oder besitzen."
+                    ),
+                    Severity::High,
+                    &["1.3.1", "4.1.2"],
+                    n.id(),
                 );
             }
         }

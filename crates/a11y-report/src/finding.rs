@@ -263,13 +263,18 @@ impl Finding {
     }
 
     fn new(outcome: Outcome, rule_id: impl Into<String>, message: impl Into<String>) -> Self {
+        Self::new_owned(outcome, rule_id.into(), message.into())
+    }
+
+    #[inline(never)]
+    fn new_owned(outcome: Outcome, rule_id: String, message: String) -> Self {
         Finding {
-            rule_id: rule_id.into(),
+            rule_id,
             rule_name: None,
             outcome,
             severity: Severity::default(),
             basis: Basis::default(),
-            message: message.into(),
+            message,
             location: Location::default(),
             role: None,
             name: None,

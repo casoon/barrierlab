@@ -86,18 +86,18 @@ pub(crate) fn area_alt<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Findi
             && !filled(n, "alt")
             && aria_naming(n, &ids) == Naming::Empty
         {
-            out.push(
-                Finding::fail(
-                    "images/area-alt-missing",
-                    pick!(
-                        locale,
-                        "This image map area is a link but has no alt text.",
-                        "Der Bereich der Imagemap ist ein Link, hat aber keinen Alt-Text.",
-                    ),
-                )
-                .with_severity(Severity::High)
-                .with_wcag(["1.1.1"])
-                .at(at(n.id())),
+            crate::emit(
+                out,
+                true,
+                "images/area-alt-missing",
+                pick!(
+                    locale,
+                    "This image map area is a link but has no alt text.",
+                    "Der Bereich der Imagemap ist ein Link, hat aber keinen Alt-Text.",
+                ),
+                Severity::High,
+                &["1.1.1"],
+                n.id(),
             );
         }
     }
@@ -156,22 +156,22 @@ pub(crate) fn server_side_map<D: Document>(doc: &D, locale: Locale, out: &mut Ve
         // „The img element"); sonst gibt es keine serverseitige Imagemap.
         let in_link = ancestors(n).any(|a| a.is_element("a") && a.has_attr("href"));
         if n.is_element("img") && n.has_attr("ismap") && in_link {
-            out.push(
-                Finding::review(
-                    "images/server-side-map",
-                    pick!(
-                        locale,
-                        "This image is a server-side image map (ismap); its targets cannot be \
+            crate::emit(
+                out,
+                false,
+                "images/server-side-map",
+                pick!(
+                    locale,
+                    "This image is a server-side image map (ismap); its targets cannot be \
                          reached by keyboard or screen reader. Use a client-side map or text \
                          links.",
-                        "Das Bild ist eine serverseitige Imagemap (ismap); ihre Ziele sind per \
+                    "Das Bild ist eine serverseitige Imagemap (ismap); ihre Ziele sind per \
                          Tastatur und Screenreader nicht erreichbar. Eine clientseitige Imagemap \
                          oder Textlinks gehören hierher.",
-                    ),
-                )
-                .with_severity(Severity::Medium)
-                .with_wcag(["2.1.1"])
-                .at(at(n.id())),
+                ),
+                Severity::Medium,
+                &["2.1.1"],
+                n.id(),
             );
         }
     }
@@ -310,21 +310,21 @@ pub(crate) fn audio_autoplay<D: Document>(doc: &D, locale: Locale, out: &mut Vec
             && !usable_controls(n)
             && !plays_at_most_three_seconds(n)
         {
-            out.push(
-                Finding::review(
-                    "media/audio-autoplay",
-                    pick!(
-                        locale,
-                        "This audio or video starts playing on its own. Check that any sound \
+            crate::emit(
+                out,
+                false,
+                "media/audio-autoplay",
+                pick!(
+                    locale,
+                    "This audio or video starts playing on its own. Check that any sound \
                          stops within three seconds or that it can be paused or turned down \
                          right away.",
-                        "Ton oder Video startet von selbst. Prüfen, ob der Ton nach spätestens \
+                    "Ton oder Video startet von selbst. Prüfen, ob der Ton nach spätestens \
                          drei Sekunden endet oder sich sofort anhalten oder leiser stellen lässt.",
-                    ),
-                )
-                .with_severity(Severity::Medium)
-                .with_wcag(["1.4.2"])
-                .at(at(n.id())),
+                ),
+                Severity::Medium,
+                &["1.4.2"],
+                n.id(),
             );
         }
     }
@@ -366,22 +366,22 @@ pub(crate) fn video_captions<D: Document>(doc: &D, locale: Locale, out: &mut Vec
                 })
         });
         if !captioned {
-            out.push(
-                Finding::review(
-                    "media/video-captions-missing",
-                    pick!(
-                        locale,
-                        "This video has no <track kind=\"captions\">. Check that it has \
+            crate::emit(
+                out,
+                false,
+                "media/video-captions-missing",
+                pick!(
+                    locale,
+                    "This video has no <track kind=\"captions\">. Check that it has \
                          captions (burned in or offered by the player) or no speech or \
                          sound that carries information.",
-                        "Dieses Video hat kein <track kind=\"captions\">. Prüfen, ob es \
+                    "Dieses Video hat kein <track kind=\"captions\">. Prüfen, ob es \
                          Untertitel hat (eingebrannt oder vom Player angeboten) oder keine \
                          Sprache oder Töne, die Information tragen.",
-                    ),
-                )
-                .with_severity(Severity::Medium)
-                .with_wcag(["1.2.2"])
-                .at(at(n.id())),
+                ),
+                Severity::Medium,
+                &["1.2.2"],
+                n.id(),
             );
         }
     }
