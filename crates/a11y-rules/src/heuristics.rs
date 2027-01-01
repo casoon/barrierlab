@@ -34,7 +34,7 @@ use crate::structure::{is_phrasing, per_tab_reachable};
 use crate::visibility::Scope;
 
 fn at(id: NodeId) -> Location {
-    Location::node(id.to_string())
+    crate::node_loc(id)
 }
 
 /// Ab dieser Breite erzwingt `min-width` waagerechtes Scrollen bei 320 CSS-px

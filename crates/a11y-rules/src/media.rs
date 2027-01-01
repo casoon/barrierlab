@@ -25,7 +25,7 @@ use crate::semantics::named;
 use crate::structure::{Naming, labelledby, presentational};
 
 fn at(id: NodeId) -> Location {
-    Location::node(id.to_string())
+    crate::node_loc(id)
 }
 
 fn filled<'a, N: Node<'a>>(n: N, attr: &str) -> bool {
@@ -405,7 +405,9 @@ fn strip_important_inline(v: &str) -> &str {
     v
 }
 
-fn invisible_frame<'a, N: Node<'a>>(n: N) -> bool {
+/// Ob ein `<iframe>` nichts anzeigt: `width` und `height` höchstens 1 px oder
+/// `display: none` im `style`-Attribut.
+pub(crate) fn invisible_frame<'a, N: Node<'a>>(n: N) -> bool {
     let tiny = |a: &str| n.attr(a).is_some_and(|v| matches!(v.trim(), "0" | "1"));
     let hidden = n.attr("style").is_some_and(|s| {
         s.split(';').any(|d| {
@@ -458,5 +460,33 @@ pub(crate) fn frame_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<F
             .with_wcag(["4.1.2"])
             .at(at(n.id())),
         );
+    }
+}
+
+/// 1.2.1 (ACT 2eb176, e7aa44): Ein dargestelltes `<audio>`-Element mit
+/// `controls` oder `autoplay` ohne `<track>`-Spur. `REVIEW`, weil das
+/// Transkript auch daneben im Text oder als Link stehen kann.
+pub(crate) fn audio_transcript<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
+    for n in elements(doc).filter(|n| n.is_element("audio")) {
+        if !(n.has_attr("controls") || n.has_attr("autoplay"))
+            || (n.has_attr("muted") && !n.has_attr("controls"))
+        {
+            continue;
+        }
+        if !n.children().any(|c| c.is_element("track")) {
+            crate::emit(
+                out,
+                false,
+                "media/audio-transcript-missing",
+                pick!(
+                    locale,
+                    "<audio> has no text track; check that a text transcript is provided.",
+                    "<audio> hat keine Textspur; prüfen, ob ein Transkript bereitsteht.",
+                ),
+                Severity::Medium,
+                &["1.2.1"],
+                n.id(),
+            );
+        }
     }
 }

@@ -47,8 +47,8 @@ const groups: Group[] = [
         name: 'a11y-rules',
         crate: true,
         purpose: {
-          en: '188 WCAG 2.2 rule IDs implemented generically over `a11y-dom`, with English and optional German finding texts.',
-          de: '188 WCAG-2.2-Regel-IDs, generisch über `a11y-dom` implementiert, mit englischen und optional deutschen Befundtexten.',
+          en: '212 WCAG 2.2 rule IDs implemented generically over `a11y-dom`, with English and optional German finding texts.',
+          de: '212 WCAG-2.2-Regel-IDs, generisch über `a11y-dom` implementiert, mit englischen und optional deutschen Befundtexten.',
         },
         use: { en: 'embedding the rule engine into custom DOM or AX hosts', de: 'Einbettung der Regel-Engine in eigene DOM- oder AX-Hosts' },
       },

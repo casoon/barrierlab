@@ -33,7 +33,7 @@ use a11y_report::{Finding, Location, Severity};
 use crate::locale::{Locale, pick};
 
 fn at(id: NodeId) -> Location {
-    Location::node(id.to_string())
+    crate::node_loc(id)
 }
 
 /// Die Konventionsregeln haben keine rechtliche Tragweite (auditmysite#704,

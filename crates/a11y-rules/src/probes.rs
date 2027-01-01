@@ -19,7 +19,7 @@ use crate::structure::per_tab_reachable;
 use crate::visibility::Scope;
 
 fn at(id: NodeId) -> Location {
-    Location::node(id.to_string())
+    crate::node_loc(id)
 }
 
 // --- frames/cross-origin ------------------------------------------------------
@@ -98,6 +98,89 @@ fn frames<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
                 "Host meldet den Zugriff auf Rahmen nicht",
             ),
         ));
+    }
+}
+
+// --- frames/negative-tabindex-interactive -----------------------------------
+
+/// 2.1.1 (ACT akn7bn): Ein sichtbares `<iframe>` mit negativem `tabindex`
+/// darf keine interaktiven, per Tab erreichbaren Elemente enthalten — Nutzer
+/// können sonst nicht per Tastatur in den Rahmen gelangen.
+fn negative_tabindex_iframe<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
+    let mut candidates = false;
+    let mut measured = false;
+    for n in elements(doc).filter(|n| n.is_element("iframe")) {
+        if !crate::landmarks::tabindex(n).is_some_and(|t| t < 0)
+            || crate::media::invisible_frame(n)
+            || !frame_in_scope(doc, n)
+        {
+            continue;
+        }
+        candidates = true;
+        match doc.frame_has_focusable(n) {
+            None => {}
+            Some(false) => measured = true,
+            Some(true) => {
+                measured = true;
+                crate::emit(
+                    out,
+                    true,
+                    "frames/negative-tabindex-interactive",
+                    pick!(
+                        locale,
+                        "<iframe> with negative tabindex contains focusable elements.",
+                        "<iframe> mit negativem tabindex enthält fokussierbare Elemente.",
+                    ),
+                    Severity::High,
+                    &["2.1.1"],
+                    n.id(),
+                );
+            }
+        }
+    }
+    if candidates && !measured {
+        out.push(not_run::note(
+            "frames/negative-tabindex-interactive",
+            pick!(
+                locale,
+                "host does not inspect iframe contents",
+                "Host untersucht den Inhalt von Rahmen nicht",
+            ),
+        ));
+    }
+}
+
+// --- markup/duplicate-attribute ---------------------------------------------
+
+/// HTML / ACT e6952f: Doppelte Attribute am selben Start-Tag verwirft der
+/// Parser stillschweigend; das zweite Attribut (etwa `alt`) geht verloren.
+fn duplicate_attributes<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
+    let Some(positions) = doc.duplicate_attributes() else {
+        out.push(not_run::note(
+            "markup/duplicate-attribute",
+            pick!(
+                locale,
+                "host provides no raw HTML parse errors",
+                "Host liefert keine HTML-Parserfehler",
+            ),
+        ));
+        return;
+    };
+    for (line, column, byte_offset) in positions {
+        let mut loc = at(doc.root().id());
+        loc.position = Some(a11y_report::SourcePosition::new(line, column, byte_offset));
+        out.push(
+            Finding::fail(
+                "markup/duplicate-attribute",
+                pick!(
+                    locale,
+                    "Duplicate attribute on element; browsers ignore the repeated attribute.",
+                    "Doppeltes Attribut am Element; Browser verwerfen das wiederholte Attribut.",
+                ),
+            )
+            .with_severity(Severity::Medium)
+            .at(loc),
+        );
     }
 }
 
@@ -714,10 +797,34 @@ pub(crate) const METAS: &[Meta] = &[
                   Bedienelemente des Elements."
         ),
     },
+    Meta {
+        ids: &["frames/negative-tabindex-interactive"],
+        tier: Tier::Rendering,
+        scope: Scope::Rendered,
+        wcag: &["2.1.1"],
+        primary_wcag: Some("2.1.1"),
+        severity: Severity::High,
+        help: "An <iframe> with a negative tabindex must not contain focusable elements (ACT akn7bn).",
+        help_de: de_text!(
+            "Ein <iframe> mit negativem tabindex darf keine fokussierbaren Elemente enthalten (ACT akn7bn)."
+        ),
+    },
+    Meta {
+        ids: &["markup/duplicate-attribute"],
+        tier: Tier::Rendering,
+        scope: Scope::Markup,
+        wcag: &[],
+        primary_wcag: None,
+        severity: Severity::Medium,
+        help: "Do not repeat the same attribute on one HTML element (ACT e6952f).",
+        help_de: de_text!(
+            "Dasselbe Attribut nicht doppelt an einem HTML-Element setzen (ACT e6952f)."
+        ),
+    },
 ];
 
 /// Die Auswertungsfunktionen, in derselben Reihenfolge wie [`METAS`].
-pub(crate) fn functions<D: Rendering>() -> [fn(&D, Locale, &mut Vec<Finding>); 6] {
+pub(crate) fn functions<D: Rendering>() -> [fn(&D, Locale, &mut Vec<Finding>); 8] {
     [
         text_spacing_clipped,
         focus_obscured_enhanced,
@@ -725,10 +832,12 @@ pub(crate) fn functions<D: Rendering>() -> [fn(&D, Locale, &mut Vec<Finding>); 6
         root_rotated,
         frames,
         audio_autoplay_measured,
+        negative_tabindex_iframe,
+        duplicate_attributes,
     ]
 }
 
-const _: () = assert!(METAS.len() == 6);
+const _: () = assert!(METAS.len() == 8);
 
 #[cfg(test)]
 mod tests {

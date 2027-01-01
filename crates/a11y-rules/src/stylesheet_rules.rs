@@ -1492,6 +1492,410 @@ pub(crate) fn visual_presentation<D: Document>(
             .at(page(doc)),
         );
     }
+
+    let transforms = rules_for(sheets, "text-transform");
+    let styles = rules_for(sheets, "font-style");
+    let sizes = rules_for(sheets, "font-size");
+    for p in &paragraphs {
+        let len = a11y_dom::subtree_text(*p).trim().chars().count();
+        if len >= 100
+            && let Some((v, place)) = effective(*p, "text-transform", &transforms)
+            && v.trim().eq_ignore_ascii_case("uppercase")
+        {
+            out.push(
+                Finding::review(
+                    "text/all-caps",
+                    pick!(
+                        locale,
+                        "A long passage is styled with text-transform: uppercase, which reduces \
+                         readability.",
+                        "Ein längerer Absatz ist mit text-transform: uppercase gesetzt, was die \
+                         Lesbarkeit erschwert.",
+                    ),
+                )
+                .with_severity(Severity::Low)
+                .with_wcag(["1.4.8"])
+                .with_evidence(declared_at(place))
+                .at(Location::node(p.id().to_string())),
+            );
+        }
+        if len >= 150
+            && let Some((v, place)) = effective(*p, "font-style", &styles)
+            && matches!(v.trim().to_ascii_lowercase().as_str(), "italic" | "oblique")
+        {
+            out.push(
+                Finding::review(
+                    "text/italic-long",
+                    pick!(
+                        locale,
+                        "A long passage is styled in italics, which is harder to read for users \
+                         with dyslexia or low vision.",
+                        "Ein längerer Absatz ist kursiv gesetzt, was das Lesen bei Legasthenie \
+                         oder Sehbehinderung erschwert.",
+                    ),
+                )
+                .with_severity(Severity::Low)
+                .with_wcag(["1.4.8"])
+                .with_evidence(declared_at(place))
+                .at(Location::node(p.id().to_string())),
+            );
+        }
+        if len >= 10
+            && let Some((v, place)) = effective(*p, "font-size", &sizes)
+            && css_px(&v).is_some_and(|px| px > 0.0 && px < 10.0)
+        {
+            out.push(
+                Finding::review(
+                    "text/small-font",
+                    tr!(
+                        locale,
+                        "This text uses a very small font size ({v}); check that it stays \
+                         readable.",
+                        "Dieser Text nutzt eine sehr kleine Schriftgröße ({v}); prüfen, ob er \
+                         lesbar bleibt."
+                    ),
+                )
+                .with_severity(Severity::Low)
+                .with_wcag(["1.4.4"])
+                .with_evidence(declared_at(place))
+                .at(Location::node(p.id().to_string())),
+            );
+        }
+    }
+}
+
+fn css_px(v: &str) -> Option<f64> {
+    let v = v.trim().to_ascii_lowercase();
+    if let Some(n) = v.strip_suffix("px") {
+        n.trim().parse::<f64>().ok().filter(|x| x.is_finite())
+    } else if let Some(n) = v.strip_suffix("pt") {
+        n.trim()
+            .parse::<f64>()
+            .ok()
+            .filter(|x| x.is_finite())
+            .map(|pt| pt * 4.0 / 3.0)
+    } else {
+        None
+    }
+}
+
+// --- css/generated-content ---------------------------------------------------
+
+/// Extrahiert den Text einer in Anführungszeichen gesetzten CSS-`content`-Angabe
+/// und löst einfache Escapes auf (Icon-Font-Escapes wie `\f002` werden nicht
+/// als Buchstaben gezählt).
+fn quoted_word_content(v: &str) -> Option<String> {
+    let t = v.trim();
+    // Alternative nach `/` (CSS Content 3: `content: "x" / ""`) abschneiden.
+    let main = t.split('/').next().unwrap_or(t).trim();
+    let quote = main.as_bytes().first().copied()?;
+    if quote != b'"' && quote != b'\'' {
+        return None;
+    }
+    let inner = main
+        .strip_prefix(quote as char)?
+        .strip_suffix(quote as char)?;
+    let mut out = String::new();
+    let mut chars = inner.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\\' {
+            // CSS-Hex-Escape überspringen (z. B. Icon-Fonts `\f002` oder `\2022`).
+            let mut hex = 0;
+            while hex < 6 && chars.peek().is_some_and(char::is_ascii_hexdigit) {
+                chars.next();
+                hex += 1;
+            }
+            if hex > 0 && chars.peek().is_some_and(|x| x.is_whitespace()) {
+                chars.next();
+            } else if hex == 0
+                && let Some(esc) = chars.next()
+            {
+                out.push(esc);
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    // Nur Wörter (mindestens 2 Buchstaben) melden — keine einzelnen Pfeile,
+    // Sternchen, Trennzeichen oder Symbole.
+    let alpha = out.chars().filter(|c| c.is_alphabetic()).count();
+    (alpha >= 2).then_some(out)
+}
+
+fn strip_pseudo_element(sel: &str) -> Option<&str> {
+    let t = sel.trim();
+    let low = t.to_ascii_lowercase();
+    for suffix in ["::before", ":before", "::after", ":after"] {
+        if low.ends_with(suffix) {
+            return Some(t[..t.len() - suffix.len()].trim_end());
+        }
+    }
+    None
+}
+
+/// 1.3.1 (F87): Nicht-dekorativer Text, der über `::before`/`::after` und
+/// `content: "…"` eingefügt wird, fehlt im DOM und kann für Assistenztechnik
+/// oder bei eigenen Stylesheets verloren gehen.
+pub(crate) fn css_generated_content<D: Document>(
+    doc: &D,
+    sheets: &[Stylesheet],
+    locale: Locale,
+    out: &mut Vec<Finding>,
+) {
+    let displays = rules_for(sheets, "display");
+    let mut rules: Vec<(Selector, String, Option<String>)> = Vec::new();
+    for r in styled(sheets).filter(|r| r.rule.context.media.is_empty()) {
+        let Some(decl) = declaration(r.rule.declarations, "content") else {
+            continue;
+        };
+        let Some(text) = quoted_word_content(&decl.value) else {
+            continue;
+        };
+        let bases: Vec<&str> = r
+            .rule
+            .selectors
+            .iter()
+            .filter_map(|s| strip_pseudo_element(s))
+            .filter(|s| !s.is_empty())
+            .collect();
+        if bases.is_empty() {
+            continue;
+        }
+        rules.push((Selector::parse(&bases.join(", ")), text, r.place(decl)));
+    }
+    if rules.is_empty() {
+        return;
+    }
+    for n in elements(doc) {
+        if !shown(n, &displays)
+            || std::iter::once(n)
+                .chain(a11y_dom::ancestors(n))
+                .any(|a| a.attr("aria-hidden") == Some("true"))
+        {
+            continue;
+        }
+        for (sel, text, place) in &rules {
+            if sel.matches(n, Mode::Possible) == Match::Yes {
+                out.push(
+                    Finding::review(
+                        "css/generated-content",
+                        tr!(
+                            locale,
+                            "CSS inserts text (\"{text}\") via ::before/::after; check that \
+                             meaningful content is placed in HTML instead (F87).",
+                            "CSS fügt Text (\"{text}\") per ::before/::after ein; prüfen, dass \
+                             inhaltlicher Text im HTML steht statt im Stylesheet (F87)."
+                        ),
+                    )
+                    .with_severity(Severity::Medium)
+                    .with_wcag(["1.3.1"])
+                    .with_evidence(declared_at(place.clone()))
+                    .at(Location::node(n.id().to_string())),
+                );
+                break;
+            }
+        }
+    }
+}
+
+// --- text/overflow-clipped ---------------------------------------------------
+
+fn rules_for_any_media(sheets: &[Stylesheet], property: &str) -> Vec<Applied> {
+    styled(sheets)
+        .flat_map(|r| {
+            r.rule
+                .declarations
+                .iter()
+                .filter(|d| d.name == property)
+                .map(|d| Applied {
+                    selector: Selector::parse(&r.rule.selectors.join(", ")),
+                    value: d.value.clone(),
+                    important: d.important,
+                    place: r.place(d),
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+fn is_fixed_size(v: &str) -> bool {
+    let v = v.trim().to_ascii_lowercase();
+    !v.is_empty()
+        && !matches!(
+            v.as_str(),
+            "auto"
+                | "none"
+                | "initial"
+                | "unset"
+                | "revert"
+                | "inherit"
+                | "min-content"
+                | "max-content"
+                | "fit-content"
+        )
+}
+
+fn is_tiny_px(v: &str) -> bool {
+    css_px(v).is_some_and(|px| px <= 1.0)
+}
+
+/// 1.4.4 (ACT 59br37): Text in einem Container mit `overflow: hidden` und
+/// fester Höhe/Maximalhöhe (oder `white-space: nowrap` mit fester Breite ohne
+/// `text-overflow: ellipsis`) wird beim Vergrößern abgeschnitten.
+///
+/// `FAIL`, wenn eine feste Pixelhöhe (> 1 px, also kein `.sr-only`) kleiner als
+/// die eigene Schriftgröße ist; sonst `REVIEW` (ohne Layout ist nicht sicher,
+/// ob der Text überläuft).
+pub(crate) fn overflow_clipped<D: Document>(
+    doc: &D,
+    sheets: &[Stylesheet],
+    locale: Locale,
+    out: &mut Vec<Finding>,
+) {
+    let displays = rules_for(sheets, "display");
+    let overflows = rules_for_any_media(sheets, "overflow");
+    let overflows_y = rules_for_any_media(sheets, "overflow-y");
+    let overflows_x = rules_for_any_media(sheets, "overflow-x");
+    let heights = rules_for_any_media(sheets, "height");
+    let max_heights = rules_for_any_media(sheets, "max-height");
+    let widths = rules_for_any_media(sheets, "width");
+    let max_widths = rules_for_any_media(sheets, "max-width");
+    let white_spaces = rules_for_any_media(sheets, "white-space");
+    let text_overflows = rules_for_any_media(sheets, "text-overflow");
+    let font_sizes = rules_for_any_media(sheets, "font-size");
+
+    for n in elements(doc) {
+        if a11y_dom::in_svg(n) || !a11y_dom::has_text(n) || !shown(n, &displays) {
+            continue;
+        }
+        if std::iter::once(n)
+            .chain(a11y_dom::ancestors(n))
+            .any(|a| a.attr("aria-hidden") == Some("true"))
+        {
+            continue;
+        }
+        let ov = own(n, "overflow", &overflows);
+        let ovy = own(n, "overflow-y", &overflows_y);
+        let ovx = own(n, "overflow-x", &overflows_x);
+        fn split_ov(v: &str, idx: usize) -> &str {
+            let mut it = v.split_whitespace();
+            let first = it.next().unwrap_or("");
+            if idx == 0 {
+                first
+            } else {
+                it.next().unwrap_or(first)
+            }
+        }
+        let y_hidden = ovy
+            .as_deref()
+            .map(|v| v.trim().eq_ignore_ascii_case("hidden"))
+            .unwrap_or_else(|| {
+                ov.as_deref()
+                    .is_some_and(|v| split_ov(v, 1).eq_ignore_ascii_case("hidden"))
+            });
+        let x_hidden = ovx
+            .as_deref()
+            .map(|v| v.trim().eq_ignore_ascii_case("hidden"))
+            .unwrap_or_else(|| {
+                ov.as_deref()
+                    .is_some_and(|v| split_ov(v, 0).eq_ignore_ascii_case("hidden"))
+            });
+        if !y_hidden && !x_hidden {
+            continue;
+        }
+        let h = own(n, "height", &heights);
+        let mh = own(n, "max-height", &max_heights);
+        let w = own(n, "width", &widths);
+        let mw = own(n, "max-width", &max_widths);
+        // `.sr-only` / `.visually-hidden` (1px × 1px + overflow: hidden) ausnehmen.
+        if h.as_deref().is_some_and(is_tiny_px) && w.as_deref().is_some_and(is_tiny_px) {
+            continue;
+        }
+        // Ein inneres Element mit `overflow: auto`/`scroll` macht den Text
+        // scrollbar statt ihn abzuschneiden (ACT 59br37, Passed Example 4).
+        let scrollable_inner = a11y_dom::descendants(n).any(|d| {
+            d.kind() == a11y_dom::NodeKind::Element
+                && a11y_dom::has_text(d)
+                && [
+                    own(d, "overflow", &overflows),
+                    own(d, "overflow-y", &overflows_y),
+                    own(d, "overflow-x", &overflows_x),
+                ]
+                .into_iter()
+                .flatten()
+                .any(|v| {
+                    v.split_whitespace()
+                        .any(|t| t.eq_ignore_ascii_case("auto") || t.eq_ignore_ascii_case("scroll"))
+                })
+        });
+        if scrollable_inner {
+            continue;
+        }
+
+        let height_fixed =
+            h.as_deref().is_some_and(is_fixed_size) || mh.as_deref().is_some_and(is_fixed_size);
+        let nowrap = effective(n, "white-space", &white_spaces)
+            .is_some_and(|(v, _)| v.trim().eq_ignore_ascii_case("nowrap"));
+        let width_fixed =
+            w.as_deref().is_some_and(is_fixed_size) || mw.as_deref().is_some_and(is_fixed_size);
+        let ellipsis = own(n, "text-overflow", &text_overflows)
+            .is_some_and(|v| v.trim().eq_ignore_ascii_case("ellipsis"));
+
+        if y_hidden && height_fixed {
+            let font_px = effective(n, "font-size", &font_sizes)
+                .and_then(|(v, _)| css_px(&v))
+                .unwrap_or(16.0);
+            let h_px = h
+                .as_deref()
+                .and_then(css_px)
+                .or_else(|| mh.as_deref().and_then(css_px));
+            let f = if h_px.is_some_and(|px| px > 1.0 && px < font_px) {
+                Finding::fail(
+                    "text/overflow-clipped",
+                    pick!(
+                        locale,
+                        "This container sets overflow: hidden with a fixed height smaller than \
+                         its font size, clipping text.",
+                        "Dieser Container setzt overflow: hidden mit einer festen Höhe kleiner \
+                         als die Schriftgröße und schneidet Text ab.",
+                    ),
+                )
+                .with_severity(Severity::High)
+            } else {
+                Finding::review(
+                    "text/overflow-clipped",
+                    pick!(
+                        locale,
+                        "This container sets overflow: hidden with a fixed height or max-height; \
+                         check that text is not clipped when zoomed to 200%.",
+                        "Dieser Container setzt overflow: hidden mit fester Höhe oder Maximalhöhe; \
+                         prüfen, ob Text bei 200 % Vergrößerung abgeschnitten wird.",
+                    ),
+                )
+                .with_severity(Severity::Medium)
+            };
+            out.push(
+                f.with_wcag(["1.4.4"])
+                    .at(Location::node(n.id().to_string())),
+            );
+        } else if x_hidden && nowrap && width_fixed && !ellipsis {
+            out.push(
+                Finding::review(
+                    "text/overflow-clipped",
+                    pick!(
+                        locale,
+                        "This container sets overflow-x: hidden with white-space: nowrap and a \
+                         fixed width; check that text is not clipped when zoomed.",
+                        "Dieser Container setzt overflow-x: hidden mit white-space: nowrap und \
+                         fester Breite; prüfen, ob Text beim Zoomen abgeschnitten wird.",
+                    ),
+                )
+                .with_severity(Severity::Medium)
+                .with_wcag(["1.4.4"])
+                .at(Location::node(n.id().to_string())),
+            );
+        }
+    }
 }
 
 // --- text-spacing/*-important -------------------------------------------------
@@ -1799,30 +2203,72 @@ pub(crate) const METAS: &[Meta] = &[
         ),
     },
     Meta {
-        ids: &["text/justified", "text/line-height-tight"],
+        ids: &[
+            "text/justified",
+            "text/line-height-tight",
+            "text/all-caps",
+            "text/italic-long",
+            "text/small-font",
+        ],
         tier: Tier::Stylesheets,
         scope: Scope::AccessibilityTree,
-        wcag: &["1.4.8"],
+        wcag: &["1.4.8", "1.4.4"],
         primary_wcag: Some("1.4.8"),
         severity: Severity::Low,
-        help: "Running text: no justified alignment, line height at least 1.5.",
-        help_de: de_text!("Fließtext: kein Blocksatz, Zeilenhöhe mindestens 1,5."),
+        help: "Running text: no justified alignment, line height at least 1.5, avoid long \
+               all-caps or italic blocks and tiny font sizes.",
+        help_de: de_text!(
+            "Fließtext: kein Blocksatz, Zeilenhöhe mindestens 1,5, lange Versalien- oder \
+                  Kursivblöcke und winzige Schriftgrößen vermeiden."
+        ),
+    },
+    Meta {
+        ids: &["css/generated-content"],
+        tier: Tier::Stylesheets,
+        scope: Scope::AccessibilityTree,
+        wcag: &["1.3.1"],
+        primary_wcag: Some("1.3.1"),
+        severity: Severity::Medium,
+        help: "Do not insert meaningful text with CSS ::before/::after content (F87).",
+        help_de: de_text!(
+            "Inhaltlichen Text nicht über CSS ::before/::after content einfügen (F87)."
+        ),
+    },
+    Meta {
+        ids: &["text/overflow-clipped"],
+        tier: Tier::Stylesheets,
+        scope: Scope::Rendered,
+        wcag: &["1.4.4"],
+        primary_wcag: Some("1.4.4"),
+        severity: Severity::Medium,
+        help: "Do not clip zoomed text with overflow: hidden on fixed-size containers (ACT 59br37).",
+        help_de: de_text!(
+            "Vergrößerten Text nicht mit overflow: hidden an Containern fester Größe abschneiden (ACT 59br37)."
+        ),
     },
 ];
 
-pub(crate) fn rules<D: Document>() -> Vec<StylesheetRule<D>> {
-    type Run<D> = fn(&D, &[Stylesheet], Locale, &mut Vec<Finding>);
-    let functions: [Run<D>; 6] = [
+pub(crate) const RUN_METAS: [crate::registry::RunMeta; 8] = crate::registry::run_metas(METAS);
+
+pub(crate) type StylesheetFn<D> = fn(&D, &[Stylesheet], Locale, &mut Vec<Finding>);
+
+pub(crate) fn functions<D: Document>() -> [StylesheetFn<D>; 8] {
+    [
         outline_removed,
         reduced_motion_ignored,
         orientation_content_hidden,
         orientation_locked,
         spacing_important,
         visual_presentation,
-    ];
+        css_generated_content,
+        overflow_clipped,
+    ]
+}
+
+pub(crate) fn rules<D: Document>() -> Vec<StylesheetRule<D>> {
     METAS
         .iter()
-        .zip(functions)
+        .zip(functions::<D>())
         .map(|(meta, run)| StylesheetRule { meta: *meta, run })
         .collect()
 }

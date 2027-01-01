@@ -5,6 +5,10 @@ Alle nennenswerten Änderungen an `style-cascade` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Fixed
+
+- **Fokusindikator:** `focus_indicator` erkennt als fehlende Fokusänderung, wenn `:focus` einen bestehenden Rahmen lediglich geometrie- und farbgleich in Rahmen plus `outline` ohne Versatz aufteilt (`border_outline_identical`).
+
 ## [0.6.0] - 2026-12-31
 
 ### Breaking

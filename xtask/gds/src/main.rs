@@ -59,7 +59,7 @@ const MAPPING: &[((&str, &str), &[&str])] = &[
             "Buttons",
             "Uninformative alt attribute value on image button",
         ),
-        &["images/alt-suspicious"],
+        &["images/alt-suspicious", "buttons/generic-name"],
     ),
     // --- CSS ---
     (
@@ -67,11 +67,15 @@ const MAPPING: &[((&str, &str), &[&str])] = &[
             "CSS",
             "Content is not readable and functional when text is increased",
         ),
-        &["text-spacing/clipped"],
+        &["text-spacing/clipped", "text/overflow-clipped"],
+    ),
+    (
+        ("CSS", "Non-decorative content inserted using CSS"),
+        &["css/generated-content"],
     ),
     (
         ("CSS", "Page zoom - boxes that don't expand with the text"),
-        &["text-spacing/clipped"],
+        &["text-spacing/clipped", "text/overflow-clipped"],
     ),
     // --- Colour and Contrast ---
     (
@@ -152,7 +156,7 @@ const MAPPING: &[((&str, &str), &[&str])] = &[
     ),
     (
         ("Forms", "Form control that changes context without warning"),
-        &["context/on-input"],
+        &["context/on-input", "forms/no-submit"],
     ),
     (
         ("Forms", "Form element has no label"),
@@ -183,6 +187,10 @@ const MAPPING: &[((&str, &str), &[&str])] = &[
     (
         ("Forms", "Missing labels in checkboxes"),
         &["forms/label-missing", "names/required-missing"],
+    ),
+    (
+        ("Forms", "Non-unique field label found"),
+        &["forms/duplicate-label"],
     ),
     (
         ("Forms", "Placeholder no label"),
@@ -230,6 +238,10 @@ const MAPPING: &[((&str, &str), &[&str])] = &[
         &["images/alt-suspicious"],
     ),
     (
+        ("Images", "Image has alt and title that are different"),
+        &["images/alt-title-mismatch"],
+    ),
+    (
         ("Images", "Image has empty alt and non-empty title"),
         &["images/alt-empty-with-title"],
     ),
@@ -237,7 +249,15 @@ const MAPPING: &[((&str, &str), &[&str])] = &[
         ("Images", "Image with no alt attribute"),
         &["images/alt-missing"],
     ),
+    (
+        ("Images", "Image with presentation role has non-empty alt"),
+        &["images/presentation-with-alt"],
+    ),
     // --- Keyboard Access ---
+    (
+        ("Keyboard Access", "Accesskey attribute used"),
+        &["keyboard/accesskey-used"],
+    ),
     (
         (
             "Keyboard Access",
@@ -274,10 +294,38 @@ const MAPPING: &[((&str, &str), &[&str])] = &[
         &["focus/indicator-missing", "focus/outline-removed"],
     ),
     (
+        (
+            "Keyboard Access",
+            "Link with a role=button does not work with space bar",
+        ),
+        &["links/role-button"],
+    ),
+    (
         ("Keyboard Access", "Tabindex greater than 0"),
         &["keyboard/positive-tabindex"],
     ),
     // --- Language of content ---
+    (
+        (
+            "Language of content",
+            "Text language changed without required change in direction",
+        ),
+        &["language/direction-mismatch"],
+    ),
+    (
+        (
+            "Language of content",
+            "Text language is in the wrong direction",
+        ),
+        &["language/direction-mismatch"],
+    ),
+    (
+        (
+            "Language of content",
+            "html element has lang attribute set to wrong language",
+        ),
+        &["document/lang-content-mismatch"],
+    ),
     (
         (
             "Language of content",
@@ -314,10 +362,18 @@ const MAPPING: &[((&str, &str), &[&str])] = &[
         &["language/part-invalid"],
     ),
     // --- Links ---
+    (
+        ("Links", "Adjacent links going to the same destination"),
+        &["links/adjacent-same-href"],
+    ),
     (("Links", "Blank link text"), &["links/name-missing"]),
     (
         ("Links", "Identifying links by colour alone"),
         &["color/link-indistinct"],
+    ),
+    (
+        ("Links", "Image link alt text repeats text in the link"),
+        &["links/image-alt-duplicates-text"],
     ),
     (
         ("Links", "Image link with no alternative text"),
@@ -345,6 +401,33 @@ const MAPPING: &[((&str, &str), &[&str])] = &[
     (
         ("Links", "Link text with identical title"),
         &["names/description-duplicates-name"],
+    ),
+    (
+        ("Links", "Link to #, invalid hypertext reference"),
+        &["links/invalid-href"],
+    ),
+    (
+        (
+            "Links",
+            "Link to PDF does not include information on file format and file size",
+        ),
+        &["links/file-format-unannounced"],
+    ),
+    (
+        ("Links", "Link to a multimedia file, no transcript"),
+        &["links/file-format-unannounced"],
+    ),
+    (
+        ("Links", "Link to an image, no text alternative"),
+        &["links/file-format-unannounced"],
+    ),
+    (
+        ("Links", "Link to javascript, invalid hypertext reference"),
+        &["links/invalid-href"],
+    ),
+    (
+        ("Links", "Links to a sound file, no transcript"),
+        &["links/file-format-unannounced"],
     ),
     (
         ("Links", "Links with the same text go to different pages"),
@@ -379,6 +462,13 @@ const MAPPING: &[((&str, &str), &[&str])] = &[
         &["lists/visual-only"],
     ),
     // --- Multimedia ---
+    (
+        (
+            "Multimedia",
+            "Embedded audio file is missing text alternative",
+        ),
+        &["media/audio-transcript-missing"],
+    ),
     (
         (
             "Multimedia",
@@ -428,19 +518,41 @@ const MAPPING: &[((&str, &str), &[&str])] = &[
         ("Tables", "Table is missing a caption"),
         &["tables/name-missing"],
     ),
+    (("Tables", "Table nested within table"), &["tables/nested"]),
+    (
+        ("Tables", "Table nested within table header"),
+        &["tables/nested"],
+    ),
     (
         ("Tables", "Table that only has TH elements in it"),
         &["tables/header-without-data"],
     ),
+    (
+        ("Tables", "Table with column headers and double row headers"),
+        &["tables/complex-headers-unassociated"],
+    ),
     // --- Typography ---
+    (("Typography", "All caps text found"), &["text/all-caps"]),
+    (
+        ("Typography", "Blink element found"),
+        &["motion/blink-element"],
+    ),
     (
         ("Typography", "Inadequate line height used"),
         &["text/line-height-tight"],
+    ),
+    (
+        ("Typography", "Italics used on long sections of text"),
+        &["text/italic-long"],
     ),
     (("Typography", "Justified text found"), &["text/justified"]),
     (
         ("Typography", "Marquee element found"),
         &["motion/infinite-animation"],
+    ),
+    (
+        ("Typography", "Very small text found"),
+        &["text/small-font"],
     ),
 ];
 

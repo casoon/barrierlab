@@ -104,21 +104,22 @@ BarrierLab is measured against two independent, publicly maintained accessibilit
 written outside this project:
 
 1. **[W3C ACT Rules test cases](act.md)** (W3C ACT Rules Community Group) — 1,134 test cases
-   across 88 non-deprecated rules; BarrierLab maps 43 rules (611 test cases). On **31 December
-   2026** from the page source alone (`a11y-static` 0.8.0, `a11y-rules` 0.33.0), BarrierLab
-   implements **36 rules consistently** and **5 partially**: 563 cases right, 45 undecided, 3
+   across 88 non-deprecated rules; BarrierLab maps 52 rules (715 test cases). On **1 January
+   2027** from the page source alone (`a11y-static` 0.8.0, `a11y-rules` 0.33.0), BarrierLab
+   implements **42 rules consistently** and **8 partially**: 626 cases right, 86 undecided, 3
    wrong (all three require script execution for a shadow root). Inside Chrome (`auditmysite`
-   2.0.2 on `a11y-rules` 0.30.10, 17 November 2026) it reaches **41 consistent** and **2
-   partial**: 580 right, 31 undecided, 0 wrong. For comparison, the W3C lists axe-core 4.14.1 at
-   35 consistent and 9 partial (report of 5 December 2026); [other tools](act.md#other-tools) are
-   listed next to it. Those are the W3C's figures and the BarrierLab ones are this repository's
-   own runs, which do not repeat the W3C's check of the success criteria a tool names.
+   2.0.2 on `a11y-rules` 0.30.10, 17 November 2026, across the 611 cases mapped then) it reached
+   **41 consistent** and **2 partial**: 580 right, 31 undecided, 0 wrong. For comparison, the
+   W3C lists axe-core 4.14.1 at 35 consistent and 9 partial (report of 5 December 2026);
+   [other tools](act.md#other-tools) are listed next to it. Those are the W3C's figures and the
+   BarrierLab ones are this repository's own runs, which do not repeat the W3C's check of the
+   success criteria a tool names.
 2. **[UK GDS Accessibility Tool Audit](gds.md)** (UK Government Digital Service,
    `alphagov/accessibility-tool-audit`) — 142 documented accessibility barriers across 19
-   categories. On **31 December 2026** from page source and linked CSS without a browser
-   (`a11y-static` 0.8.0, `a11y-rules` 0.33.0), BarrierLab flags **62 of 142 barriers** (31
-   failures and 31 review items), marks **4** layout/geometry barriers explicitly as `not_run`,
-   and does not detect 76 (mostly visual, interactive, or human-judgment issues). Every match is
+   categories. On **1 January 2027** from page source and linked CSS without a browser
+   (`a11y-static` 0.8.0, `a11y-rules` 0.33.0), BarrierLab flags **93 of 142 barriers** (37
+   failures and 56 review items), marks **2** layout/geometry barriers explicitly as `not_run`,
+   and does not detect 47 (mostly visual, interactive, or human-judgment issues). Every match is
    strictly scoped to the rule(s) testing that specific barrier.
 
 *Note on internal practice pages:* The authors of BarrierLab also maintain a small set of 22

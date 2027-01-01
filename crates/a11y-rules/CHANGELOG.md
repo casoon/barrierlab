@@ -10,6 +10,25 @@ abweichen, steht je Schritt in
 
 ## [Unreleased]
 
+### Added
+
+- **Bilder:** `images/presentation-with-alt` (Prüfhinweis für `<img>` mit `role="presentation|none"` und nicht-leerem `alt`, WCAG 1.1.1) und `images/alt-title-mismatch` (Prüfhinweis für voneinander abweichende `alt`- und `title`-Attribute, WCAG 1.1.1).
+- **Bewegung & Medien:** `motion/blink-element` (Verstoß für `<blink>`, WCAG 2.2.2, F47) und `media/audio-transcript-missing` (Prüfhinweis für `<audio>` ohne `<track>`-Textalternative, WCAG 1.2.1; ACT `2eb176` und `e7aa44`).
+- **Sprache & Richtung:** `language/direction-mismatch` (Verstoß für RTL-Sprachtags ohne wirksames `dir="rtl"` bzw. mit ausdrücklichem `dir="ltr"`, WCAG 1.3.2, H56) und `document/lang-content-mismatch` (Prüfhinweis bei erkennbarer Abweichung zwischen `html[lang]` und der Dokumentsprache, WCAG 3.1.1).
+- **Links:** `links/image-alt-duplicates-text` (Verstoß bei `<img>`-`alt`, das den sichtbaren Linktext wiederholt, WCAG 1.1.1 / 2.4.4, H2), `links/adjacent-same-href` (Prüfhinweis für direkt benachbarte Links zum selben Ziel, WCAG 2.4.4, H2), `links/invalid-href` (Prüfhinweis für `<a href="#">` oder `javascript:`-Ziele, WCAG 2.1.1 / 4.1.2), `links/role-button` (Prüfhinweis für `<a role="button">`, WCAG 2.1.1 / 4.1.2) und `links/file-format-unannounced` (Prüfhinweis für Links auf PDF-/Medien-/Bilddateien ohne Formatangabe im Linknamen, WCAG 2.4.4).
+- **Schaltflächen & Formulare:** `buttons/generic-name` (Prüfhinweis für nichtssagende Namen wie „click“ oder „image“ an Bild-Buttons, WCAG 2.4.6 / 1.1.1) und `forms/duplicate-label` (Prüfhinweis für doppelte sichtbare Feldlabels im selben Formular- und Fieldset-Kontext, WCAG 2.4.6 / 3.3.2).
+- **Tastatur & Frames:** `keyboard/accesskey-used` (Prüfhinweis für das `accesskey`-Attribut, WCAG 2.1.4), `keyboard/blur-trap` (Verstoß/Prüfhinweis für Fokusfallen über Inline-Handler wie `onfocus="this.blur()"` oder blockierte Tab-Tasten, WCAG 2.1.2; ACT `a1b64e` und `80af7b`) und `frames/negative-tabindex-interactive` (Verstoß für `<iframe>` mit negativem `tabindex` und fokussierbarem Inhalt, WCAG 2.1.1; ACT `akn7bn`).
+- **Tabellen:** `tables/nested` (Prüfhinweis für ineinander verschachtelte Tabellen, WCAG 1.3.1) und `tables/complex-headers-unassociated` (Prüfhinweis für komplexe Datentabellen mit mehrstufigen Köpfen ohne `headers`-Zuordnung, WCAG 1.3.1, H43).
+- **Markup:** `markup/duplicate-attribute` (Verstoß für doppelte Attribute am selben Start-Tag, wenn der Host Parse-Positionen liefert; ACT `e6952f`).
+- **Stylesheets & Typografie:** `text/all-caps` (Prüfhinweis für `text-transform: uppercase`, WCAG 1.4.8), `text/italic-long` (Prüfhinweis für `font-style: italic` auf Fließtext-Selektoren, WCAG 1.4.8), `text/small-font` (Prüfhinweis für sehr kleine feste Schriftgrößen, WCAG 1.4.4), `css/generated-content` (Prüfhinweis für nicht-dekorativen Text über CSS-`content` in `::before`/`::after`, WCAG 1.3.1, F87) und `text/overflow-clipped` (Verstoß/Prüfhinweis für abgeschnittenen Text bei fester Größe mit `overflow: hidden|clip`, WCAG 1.4.4; ACT `59br37`).
+
+### Fixed
+
+- **Listen:** `lists/item-outside-list` prüft neben `<li>` auch verwaiste `<dt>`- und `<dd>`-Elemente außerhalb eines `<dl>`.
+- **Links:** `links/ambiguous-name` erfasst auch Elemente mit `role="link"` und SVG-`<a>` (ACT `b20e66`).
+- **Überschriften & Umgehen von Blöcken:** `headings/none` erkennt wiederholte Seitenbereiche in `<aside>`/`complementary` vor dem eigentlichen Seiteninhalt, wenn weder Überschrift noch `<main>` noch Sprunglink vorhanden ist (ACT `cf77f2`).
+- **Sichtbarkeit:** `<track>`-Elemente gelten in `Scope::Rendered` nicht mehr als ausgeblendet, sodass Kind-`<track>`-Elemente von `<audio>` und `<video>` im gerenderten Zustand gefunden werden.
+
 ## [0.33.0] - 2026-12-31
 
 ### Breaking

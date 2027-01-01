@@ -30,7 +30,7 @@ assert!(report.findings.iter().any(|f| f.rule_id == "document/lang-missing"));
 // Not assessed: the tier 2 and tier 3 rules and the stylesheet rules, because this
 // host supplies neither semantics nor rendering nor stylesheets. They are not missing
 // from the report, they appear in it with `NotRun::CapabilityMissing`.
-assert_eq!(report.summary.rules_not_run, 72);
+assert_eq!(report.summary.rules_not_run, 82);
 ```
 
 The example is the doctest from `a11y-rules` and runs with `cargo test`.

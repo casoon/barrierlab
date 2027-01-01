@@ -45,6 +45,14 @@ pub fn primary_wcag_of(id: &str) -> Option<&'static str> {
         "headings/empty" => return Some("2.4.6"),
         "headings/none" => return Some("2.4.1"),
         "landmarks/main-missing" => return Some("2.4.1"),
+        "text/small-font" => return Some("1.4.4"),
+        "keyboard/accesskey-used" => return Some("2.1.4"),
+        "keyboard/blur-trap" => return Some("2.1.2"),
+        "links/image-alt-duplicates-text" => return Some("1.1.1"),
+        "links/invalid-href" => return Some("4.1.2"),
+        "links/role-button" => return Some("2.1.1"),
+        "buttons/generic-name" => return Some("2.4.6"),
+        "links/file-format-unannounced" => return Some("2.4.4"),
         _ => {}
     }
     if let Some(c) = crate::checklist::primary_wcag_of(id) {

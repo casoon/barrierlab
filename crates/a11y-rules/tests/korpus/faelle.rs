@@ -7,6 +7,7 @@ mod gruppen {
     pub mod checkliste;
     pub mod darstellung;
     pub mod dokument;
+    pub mod erweitert;
     pub mod formulare;
     pub mod landmarken;
     pub mod namen;
@@ -140,6 +141,7 @@ pub fn all() -> Vec<Fall> {
         gruppen::checkliste::cases(),
         gruppen::darstellung::cases(),
         gruppen::dokument::cases(),
+        gruppen::erweitert::cases(),
         gruppen::formulare::cases(),
         gruppen::landmarken::cases(),
         gruppen::namen::cases(),

@@ -114,39 +114,74 @@ pub(super) fn list_structure<D: Document>(doc: &D, locale: Locale, out: &mut Vec
 /// es nicht gibt.
 pub(super) fn orphaned_entries<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
     for n in elements(doc) {
-        // Ein `<li>` mit eigener Rolle (`none` im Menü-Muster, `tab`) ist kein
-        // Listeneintrag; über seinen Kontext urteilen die ARIA-Regeln. Ebenso
-        // über ein anderes Element mit `role="listitem"`
-        // (`aria/required-parent-missing`, ACT ff89c9).
-        if !n.is_element("li") || explicit_role(n).is_some_and(|r| r != "listitem") {
-            continue;
-        }
-        // Die nächste Liste darüber. Ist sie per `role` etwas anderes
-        // geworden (`ul[role=tablist]`), steht der Eintrag trotzdem außerhalb
-        // einer Liste; ist sie `none`/`presentation`, erbt er das und ist
-        // keiner (auditmysite#715, magyarorszag.hu).
-        let in_list = match a11y_dom::ancestors(n).find(|a| is_list(*a)) {
-            None => false,
-            Some(l) => match explicit_role(l) {
-                None | Some("list" | "directory") => true,
-                Some("none" | "presentation") => continue,
-                Some(_) => false,
-            },
-        };
-        if !in_list {
-            out.push(
-                Finding::fail(
-                    "lists/item-outside-list",
-                    pick!(
-                        locale,
-                        "The list item is outside a list.",
-                        "Der Listeneintrag steht außerhalb einer Liste.",
-                    ),
-                )
-                .with_severity(Severity::Medium)
-                .with_wcag(["1.3.1"])
-                .at(at(n.id())),
-            );
+        if n.is_element("li") {
+            // Ein `<li>` mit eigener Rolle (`none` im Menü-Muster, `tab`) ist kein
+            // Listeneintrag; über seinen Kontext urteilen die ARIA-Regeln. Ebenso
+            // über ein anderes Element mit `role="listitem"`
+            // (`aria/required-parent-missing`, ACT ff89c9).
+            if explicit_role(n).is_some_and(|r| r != "listitem") {
+                continue;
+            }
+            // Die nächste Liste darüber. Ist sie per `role` etwas anderes
+            // geworden (`ul[role=tablist]`), steht der Eintrag trotzdem außerhalb
+            // einer Liste; ist sie `none`/`presentation`, erbt er das und ist
+            // keiner (auditmysite#715, magyarorszag.hu).
+            let in_list = match a11y_dom::ancestors(n).find(|a| is_list(*a)) {
+                None => false,
+                Some(l) => match explicit_role(l) {
+                    None | Some("list" | "directory") => true,
+                    Some("none" | "presentation") => continue,
+                    Some(_) => false,
+                },
+            };
+            if !in_list {
+                out.push(
+                    Finding::fail(
+                        "lists/item-outside-list",
+                        pick!(
+                            locale,
+                            "The list item is outside a list.",
+                            "Der Listeneintrag steht außerhalb einer Liste.",
+                        ),
+                    )
+                    .with_severity(Severity::Medium)
+                    .with_wcag(["1.3.1"])
+                    .at(at(n.id())),
+                );
+            }
+        } else if matches!(n.local_name(), "dt" | "dd") {
+            let own_role = explicit_role(n);
+            let allowed = if n.is_element("dt") {
+                "term"
+            } else {
+                "definition"
+            };
+            if own_role.is_some_and(|r| r != allowed) {
+                continue;
+            }
+            let in_dl = match a11y_dom::ancestors(n).find(|a| a.is_element("dl")) {
+                None => false,
+                Some(dl) => match explicit_role(dl) {
+                    None => true,
+                    Some("none" | "presentation") => continue,
+                    Some(_) => false,
+                },
+            };
+            if !in_dl {
+                out.push(
+                    Finding::fail(
+                        "lists/item-outside-list",
+                        pick!(
+                            locale,
+                            "The definition term or description is outside a <dl> list.",
+                            "Begriff oder Beschreibung steht außerhalb einer <dl>-Liste.",
+                        ),
+                    )
+                    .with_severity(Severity::Medium)
+                    .with_wcag(["1.3.1"])
+                    .at(at(n.id())),
+                );
+            }
         }
     }
 }

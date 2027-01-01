@@ -195,7 +195,20 @@ pub(super) fn headings<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Findi
             is_landmark(n, "nav", "navigation")
                 || (is_landmark(n, "header", "banner")
                     && (n.attr("role").is_some() || is_document_wide(n)))
-        });
+        }) || {
+            let mut saw_aside = false;
+            elements(doc).any(|n| {
+                if is_landmark(n, "aside", "complementary") {
+                    saw_aside = true;
+                    false
+                } else {
+                    saw_aside
+                        && n.is_element("p")
+                        && has_text(n)
+                        && !ancestors(n).any(|a| is_landmark(a, "aside", "complementary"))
+                }
+            })
+        };
         // Ein Bedienelement, dessen Wirkung erst ein Skript festlegt, kann den
         // Block ausblenden oder überspringen (ACT cf77f2, Passed Examples mit
         // `onclick`); ob es das tut, zeigt das Markup nicht.

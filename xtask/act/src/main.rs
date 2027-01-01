@@ -68,7 +68,9 @@ use serde_json::{Value, json};
 /// ACT rules whose applicability is the `html` element of an HTML page (a
 /// document served as `text/html`). A test case in another format has no such
 /// element, so the rule is inapplicable there whatever the page contains.
-const HTML_PAGE_ONLY: &[&str] = &["2779a5", "5b7ae0", "b5c3f8", "bf051a", "cf77f2"];
+const HTML_PAGE_ONLY: &[&str] = &[
+    "2779a5", "5b7ae0", "b5c3f8", "bf051a", "cf77f2", "b40fd1", "e6952f",
+];
 
 /// ACT rule → the BarrierLab rule IDs that decide the same question. Only
 /// rules whose check is the same as the ACT rule's are listed; an ACT rule
@@ -145,6 +147,15 @@ const MAPPING: &[(&str, &[&str])] = &[
         "oj04fd",
         &["focus/outline-removed", "focus/indicator-missing"],
     ),
+    ("akn7bn", &["frames/negative-tabindex-interactive"]),
+    ("e6952f", &["markup/duplicate-attribute"]),
+    ("a1b64e", &["keyboard/blur-trap"]),
+    ("80af7b", &["keyboard/blur-trap"]),
+    ("59br37", &["text/overflow-clipped"]),
+    ("b40fd1", &["landmarks/main-missing"]),
+    ("2eb176", &["media/audio-transcript-missing"]),
+    ("e7aa44", &["media/audio-transcript-missing"]),
+    ("b20e66", &["links/ambiguous-name"]),
 ];
 
 fn local(cache: &Path, url: &str) -> PathBuf {

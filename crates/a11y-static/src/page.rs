@@ -12,6 +12,7 @@ use crate::host::Host;
 #[derive(Debug)]
 pub struct Page {
     doc: html5_parser::Document,
+    duplicate_attrs: Vec<(u32, u32, usize)>,
 }
 
 /// A stylesheet the page references, in document order.
@@ -129,8 +130,16 @@ enum Ref {
 impl Page {
     /// Parses `html`. Never fails: the HTML parser recovers from any input.
     pub fn parse(html: &str) -> Page {
+        let parsed = html5_parser::parse(html);
+        let duplicate_attrs = parsed
+            .errors
+            .into_iter()
+            .filter(|e| e.kind == html5_parser::ParseErrorKind::DuplicateAttribute)
+            .map(|e| (e.position.line, e.position.column, e.position.byte_offset))
+            .collect();
         Page {
-            doc: html5_parser::parse(html).document,
+            doc: parsed.document,
+            duplicate_attrs,
         }
     }
 
@@ -244,7 +253,13 @@ impl Page {
                 }
             }
         }
-        let host = Host::new(&self.doc, &parsed, env, !missing.is_empty());
+        let host = Host::new(
+            &self.doc,
+            &parsed,
+            env,
+            !missing.is_empty(),
+            &self.duplicate_attrs,
+        );
         let report = a11y_rules::run_full_in(&host, locale);
         let mut report = a11y_rules::run_stylesheets_in(report, &host, &parsed, locale);
         for (href, detail) in missing {

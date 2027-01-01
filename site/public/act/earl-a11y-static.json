@@ -1989,6 +1989,216 @@
               "TestSubject",
               "WebPage"
             ],
+            "source": "https://act-rules.github.io/testcases/e6952f/5a1d77ecc1e455c4d997da4af6adf4b49b02a8f8.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "e6952f"
+            ],
+            "title": "Attribute is not duplicated"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/e6952f/848772e4f065b964348b4569388140585c44bcec.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "e6952f"
+            ],
+            "title": "Attribute is not duplicated"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/e6952f/3e3e440d5577ef1efb569c70323e92e0fba82c88.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "e6952f"
+            ],
+            "title": "Attribute is not duplicated"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/e6952f/2c773fce416b03436654a78dbce70192cb81b345.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "e6952f"
+            ],
+            "title": "Attribute is not duplicated"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/e6952f/6ae495095ae7754116654dad336edf04b6367699.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "e6952f"
+            ],
+            "title": "Attribute is not duplicated"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:failed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/e6952f/f0ac8be6ea2b1a081f9ce3fe1c324657c7a6e028.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "e6952f"
+            ],
+            "title": "Attribute is not duplicated"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:failed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/e6952f/9ff048cc0df58172e0ce3da550c08ac7a1c5445b.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "e6952f"
+            ],
+            "title": "Attribute is not duplicated"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:failed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/e6952f/277070e47a2b9c7d665b84d8952a040d699cde67.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "e6952f"
+            ],
+            "title": "Attribute is not duplicated"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:inapplicable"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/e6952f/bf1af088ce6938b5cf96fd481b2c15d7e040bb8b.xml"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "e6952f"
+            ],
+            "title": "Attribute is not duplicated"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:inapplicable"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/e6952f/e19ca3a9f4b01bf78719fcd8a00e42ee2752f7b5.js"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "e6952f"
+            ],
+            "title": "Attribute is not duplicated"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
             "source": "https://act-rules.github.io/testcases/80f0bf/baf99ce14eac43fcd9240adea389200100287691.html"
           },
           "test": {
@@ -2144,6 +2354,405 @@
               "80f0bf"
             ],
             "title": "Audio or video element avoids automatically playing audio"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/e7aa44/b50bb4758857f30b71688dedba190ae2dc2a358e.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "e7aa44"
+            ],
+            "title": "Audio element content has text alternative"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/e7aa44/ca6443fb0a0e25da299d63a7aee795409784abc3.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "e7aa44"
+            ],
+            "title": "Audio element content has text alternative"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/e7aa44/e6b333585de57aae36893c2d3920036ba4ef4c96.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "e7aa44"
+            ],
+            "title": "Audio element content has text alternative"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/e7aa44/0020da34308d3233331b46b50f45b3fb667b578e.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "e7aa44"
+            ],
+            "title": "Audio element content has text alternative"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/e7aa44/6b34494821e5c4135879b83d322e759961b4b665.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "e7aa44"
+            ],
+            "title": "Audio element content has text alternative"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/e7aa44/a60d2b26e04c3e364e27f1113e49292b9db8f733.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "e7aa44"
+            ],
+            "title": "Audio element content has text alternative"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/e7aa44/2dfa209363c9d1edab2e7bcd5448a0f21db78300.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "e7aa44"
+            ],
+            "title": "Audio element content has text alternative"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/e7aa44/922845ddb4b9611c1c98c03cb104ba4599acb0b5.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "e7aa44"
+            ],
+            "title": "Audio element content has text alternative"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/2eb176/5265ee862ec0a9b343ff6546bb7cab68b48e147d.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "2eb176"
+            ],
+            "title": "Audio element content has transcript"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/2eb176/c791c107034d6c92a7e5bfcc4c548f88688ce5db.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "2eb176"
+            ],
+            "title": "Audio element content has transcript"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/2eb176/6957932d603a81b680f78aa15116ddcce0150242.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "2eb176"
+            ],
+            "title": "Audio element content has transcript"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/2eb176/b3fc76d9e3bac4cff68fc65e0661c7c606109f5f.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "2eb176"
+            ],
+            "title": "Audio element content has transcript"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/2eb176/715fa0860433575c16363237376182030bd2eb50.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "2eb176"
+            ],
+            "title": "Audio element content has transcript"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/2eb176/5a619cb9816f69a23324b80553497712097504ee.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "2eb176"
+            ],
+            "title": "Audio element content has transcript"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/2eb176/a52f206a4a2392743af67acb04d0ae06011ae32b.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "2eb176"
+            ],
+            "title": "Audio element content has transcript"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/2eb176/cc663d637ca81033f0b59e6613c8bd376324ee2c.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "2eb176"
+            ],
+            "title": "Audio element content has transcript"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/2eb176/1e324500a9e3a26281ff371fc64b59f35a25e6b4.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "2eb176"
+            ],
+            "title": "Audio element content has transcript"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/2eb176/80b586e5ee092e41159fba875572f945b88426ca.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "2eb176"
+            ],
+            "title": "Audio element content has transcript"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/2eb176/fb66537a8b4f876e10fbd155d06b24581098de05.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "2eb176"
+            ],
+            "title": "Audio element content has transcript"
           }
         },
         {
@@ -3179,7 +3788,7 @@
           "@type": "Assertion",
           "result": {
             "@type": "TestResult",
-            "outcome": "earl:cantTell"
+            "outcome": "earl:failed"
           },
           "subject": {
             "@type": [
@@ -3425,6 +4034,174 @@
               "b33eff"
             ],
             "title": "Orientation of the page is not restricted using CSS transform property"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b40fd1/923ded1559deb2016c3419b218dba00539c605b8.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b40fd1"
+            ],
+            "title": "Document has a landmark with non-repeated content"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b40fd1/4138f613540c7e271afb72330cdaacc525c8a72b.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b40fd1"
+            ],
+            "title": "Document has a landmark with non-repeated content"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b40fd1/ab7815bf66997d62f0ae2e2d291efc92697325c9.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b40fd1"
+            ],
+            "title": "Document has a landmark with non-repeated content"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b40fd1/520c87adbcf264e58c8ff61b3a69dc6d3c207773.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b40fd1"
+            ],
+            "title": "Document has a landmark with non-repeated content"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b40fd1/264074a97f3844f1c90b88997a5cacf38f5ba6c2.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b40fd1"
+            ],
+            "title": "Document has a landmark with non-repeated content"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b40fd1/3d998f21a9619333a475d5a7449873a76e547292.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b40fd1"
+            ],
+            "title": "Document has a landmark with non-repeated content"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b40fd1/b889767b4d1f2fe358acea887c9ad39c6974cd2f.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b40fd1"
+            ],
+            "title": "Document has a landmark with non-repeated content"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:inapplicable"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b40fd1/576946fac86c33615d473f3cbaa89b1be409a277.svg"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b40fd1"
+            ],
+            "title": "Document has a landmark with non-repeated content"
           }
         },
         {
@@ -4244,6 +5021,552 @@
               "7d6734"
             ],
             "title": "SVG element with explicit role has non-empty accessible name"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/80af7b/43425934d54eb6f0bbb1ea40ebb318eebed86abe.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "80af7b"
+            ],
+            "title": "Focusable element has no keyboard trap"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/80af7b/9015eb555c2ccf678793d336d7c87ba6e34b5578.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "80af7b"
+            ],
+            "title": "Focusable element has no keyboard trap"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/80af7b/c2432e3f5989e5765df2647c28307e740b4d3b2a.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "80af7b"
+            ],
+            "title": "Focusable element has no keyboard trap"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/80af7b/9cbd326c6e3bd9cce222aeb4bdcff198148f4637.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "80af7b"
+            ],
+            "title": "Focusable element has no keyboard trap"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/80af7b/41acf83c704b6b58127fd683ab18ce5c96d9a57d.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "80af7b"
+            ],
+            "title": "Focusable element has no keyboard trap"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/80af7b/214b3486675c7154b6332b22a927ec40a1faa7f7.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "80af7b"
+            ],
+            "title": "Focusable element has no keyboard trap"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:failed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/80af7b/de433a9bc062d2d05ee37ee005afca18c8e13cae.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "80af7b"
+            ],
+            "title": "Focusable element has no keyboard trap"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:failed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/80af7b/ce578151c85ddd26c0f3cacef3b54135eab4afa3.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "80af7b"
+            ],
+            "title": "Focusable element has no keyboard trap"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:failed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/80af7b/f2d2d2d100e72308e0d01f2c99d78b1060924298.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "80af7b"
+            ],
+            "title": "Focusable element has no keyboard trap"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/80af7b/38289d778a2e59871bb78201aa32a1b9e0fdf78a.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "80af7b"
+            ],
+            "title": "Focusable element has no keyboard trap"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/80af7b/1c8bf3082c6d56fc05eaa7eb05cc5ddd207996f9.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "80af7b"
+            ],
+            "title": "Focusable element has no keyboard trap"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/80af7b/df8d3a55385c5a077dbf3a4c46854e0a95eab163.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "80af7b"
+            ],
+            "title": "Focusable element has no keyboard trap"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/80af7b/d360cffe4523e96a7e783cc4b3ba54deb4b57173.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "80af7b"
+            ],
+            "title": "Focusable element has no keyboard trap"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/80af7b/ea58acdb645a4dc64a4a67dd9344dc60931368f3.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "80af7b"
+            ],
+            "title": "Focusable element has no keyboard trap"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/80af7b/f4c9fd61be712b081a0f4324ca20c6338005bc0b.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "80af7b"
+            ],
+            "title": "Focusable element has no keyboard trap"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/80af7b/8c9c6e2841101aceeef9687edbffbf6e937fd81d.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "80af7b"
+            ],
+            "title": "Focusable element has no keyboard trap"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/a1b64e/9c3e1515725b8e88b57d9bb4bced61562371b885.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "a1b64e"
+            ],
+            "title": "Focusable element has no keyboard trap via standard navigation"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/a1b64e/ba90626132a018fc6a67d46d180671b677dddafc.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "a1b64e"
+            ],
+            "title": "Focusable element has no keyboard trap via standard navigation"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/a1b64e/75e4f70135811d2e1f18cf87a7ad4af38dbfa2c9.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "a1b64e"
+            ],
+            "title": "Focusable element has no keyboard trap via standard navigation"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:failed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/a1b64e/35d0e910a507828352372bf288c698f91848a9de.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "a1b64e"
+            ],
+            "title": "Focusable element has no keyboard trap via standard navigation"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:failed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/a1b64e/7875e6fcdb270f7bb8deb00820a3a4a02f2769cf.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "a1b64e"
+            ],
+            "title": "Focusable element has no keyboard trap via standard navigation"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:failed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/a1b64e/e9b44a92dbc034a87e0710dd295bb2e2514e605b.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "a1b64e"
+            ],
+            "title": "Focusable element has no keyboard trap via standard navigation"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/a1b64e/68de445c7e8a63dc3cb3dd2d2181522996ddaf14.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "a1b64e"
+            ],
+            "title": "Focusable element has no keyboard trap via standard navigation"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/a1b64e/2a5368f61097ded57acd4add67c98dab732f3139.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "a1b64e"
+            ],
+            "title": "Focusable element has no keyboard trap via standard navigation"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/a1b64e/99e07aaa4fe6603bfd27ad628bccbac52d06996f.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "a1b64e"
+            ],
+            "title": "Focusable element has no keyboard trap via standard navigation"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/a1b64e/cb5ecc73bf3ab47e9d540e30c4adcddcc8d27884.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "a1b64e"
+            ],
+            "title": "Focusable element has no keyboard trap via standard navigation"
           }
         },
         {
@@ -6113,6 +7436,132 @@
               "cae760"
             ],
             "title": "Iframe element has non-empty accessible name"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/akn7bn/9f51cc873f37c786f03e13d96f00a44b77d965ae.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "akn7bn"
+            ],
+            "title": "Iframe with negative tabindex has no interactive elements"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/akn7bn/4cee29f54888120f0b99fb7a1a4646556a0d10a0.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "akn7bn"
+            ],
+            "title": "Iframe with negative tabindex has no interactive elements"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/akn7bn/1dca03a88ba0738f5a15e7636f534b826af870dc.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "akn7bn"
+            ],
+            "title": "Iframe with negative tabindex has no interactive elements"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/akn7bn/524d02eed5b71e279febb083f70c463f99318806.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "akn7bn"
+            ],
+            "title": "Iframe with negative tabindex has no interactive elements"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:failed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/akn7bn/346253fff2e5fa725402c99e97dba9f3a2cbbf65.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "akn7bn"
+            ],
+            "title": "Iframe with negative tabindex has no interactive elements"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/akn7bn/04a4eca0f7fe8fb25d070e83cee67a44eca7ae19.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "akn7bn"
+            ],
+            "title": "Iframe with negative tabindex has no interactive elements"
           }
         },
         {
@@ -8108,6 +9557,447 @@
               "c487ae"
             ],
             "title": "Link has non-empty accessible name"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b20e66/663238f37f8866234f911ccadb22dd18dbf00c24.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b20e66"
+            ],
+            "title": "Links with identical accessible names have equivalent purpose"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b20e66/75fdbf448cf08e3306d992c2c42029e145d1f07b.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b20e66"
+            ],
+            "title": "Links with identical accessible names have equivalent purpose"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b20e66/5113ecf0151563f327b73fda4c082c56c70c46c9.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b20e66"
+            ],
+            "title": "Links with identical accessible names have equivalent purpose"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b20e66/b1629c6f04c11a608cfe8be2a162182e13b0abc0.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b20e66"
+            ],
+            "title": "Links with identical accessible names have equivalent purpose"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b20e66/0a0d8b7d5283f423d3195f935e10367f8ebfb59c.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b20e66"
+            ],
+            "title": "Links with identical accessible names have equivalent purpose"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b20e66/29694d813953dcbb9df895c597732126e707b52b.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b20e66"
+            ],
+            "title": "Links with identical accessible names have equivalent purpose"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b20e66/ffd847275f8d2d4537d7f7346be39a226e33fbea.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b20e66"
+            ],
+            "title": "Links with identical accessible names have equivalent purpose"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b20e66/eb6d250999b0349a300b8a63afe9864924e4b3db.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b20e66"
+            ],
+            "title": "Links with identical accessible names have equivalent purpose"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b20e66/be94c4ceecbad080994ae0b571194b3056f4ad65.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b20e66"
+            ],
+            "title": "Links with identical accessible names have equivalent purpose"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b20e66/8893f0d001580d36288b8375f2753ddbe3cb9e2d.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b20e66"
+            ],
+            "title": "Links with identical accessible names have equivalent purpose"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b20e66/b07430cf93197d7758985a59f8051756cf635f24.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b20e66"
+            ],
+            "title": "Links with identical accessible names have equivalent purpose"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b20e66/fda0d12ccb0e057cac61f4dd02b6d496feb9ccb2.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b20e66"
+            ],
+            "title": "Links with identical accessible names have equivalent purpose"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b20e66/4d9f02fb32df89acaaed8ea9573d618a33628f16.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b20e66"
+            ],
+            "title": "Links with identical accessible names have equivalent purpose"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b20e66/183c884ced146b6759cbc0a1af05df49b6ac7e63.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b20e66"
+            ],
+            "title": "Links with identical accessible names have equivalent purpose"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b20e66/7e49b921e94770de269b1b266802e99155759dac.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b20e66"
+            ],
+            "title": "Links with identical accessible names have equivalent purpose"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b20e66/1b4cfd6e0e0bbfc8805895faae6120f02a5a4bab.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b20e66"
+            ],
+            "title": "Links with identical accessible names have equivalent purpose"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b20e66/bfc02ad743d169fc9599f9ca299023a980f4a999.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b20e66"
+            ],
+            "title": "Links with identical accessible names have equivalent purpose"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b20e66/07d81f103bffe780e5b7bb20b6d24a09a08e5a87.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b20e66"
+            ],
+            "title": "Links with identical accessible names have equivalent purpose"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b20e66/c69b83e4f7fee81d4629a08909068b7843034fb9.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b20e66"
+            ],
+            "title": "Links with identical accessible names have equivalent purpose"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b20e66/5655ac84e2cb08eb9509a298d5d01db3e43c3114.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b20e66"
+            ],
+            "title": "Links with identical accessible names have equivalent purpose"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/b20e66/e7d5a781c70386d5efaf1e4d9d547bd8e3300ac2.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "b20e66"
+            ],
+            "title": "Links with identical accessible names have equivalent purpose"
           }
         },
         {
@@ -12833,6 +14723,300 @@
               "9e45ec"
             ],
             "title": "Word spacing in style attributes is not !important"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/59br37/0b144da5835b8f44b8733ab34b5da6b77ec4235b.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "59br37"
+            ],
+            "title": "Zoomed text node is not clipped with CSS overflow"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/59br37/e83b0416156f7d31d564f1c3a4a5e1eab683280a.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "59br37"
+            ],
+            "title": "Zoomed text node is not clipped with CSS overflow"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/59br37/a8473bbdd1332f9265e6f14bf9311406b530120c.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "59br37"
+            ],
+            "title": "Zoomed text node is not clipped with CSS overflow"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/59br37/574400ce6b2d062780b7044a728727203bc9574e.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "59br37"
+            ],
+            "title": "Zoomed text node is not clipped with CSS overflow"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/59br37/a31c043aa6948beb73ef2453cb103d177be03a48.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "59br37"
+            ],
+            "title": "Zoomed text node is not clipped with CSS overflow"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/59br37/d8cabd702d361c095199b81eb015318b9aa0c906.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "59br37"
+            ],
+            "title": "Zoomed text node is not clipped with CSS overflow"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/59br37/0413dfd271c1fba476c3e73d82f8d79a75c7300f.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "59br37"
+            ],
+            "title": "Zoomed text node is not clipped with CSS overflow"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:failed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/59br37/eb8ec44eca314d04b8b14bd014ddd2462ededcc1.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "59br37"
+            ],
+            "title": "Zoomed text node is not clipped with CSS overflow"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:cantTell"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/59br37/162a0171223f6d0120a57f9d82459853db0f1a1b.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "59br37"
+            ],
+            "title": "Zoomed text node is not clipped with CSS overflow"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/59br37/236b6dc5e9bbe6eed6dc325039ce3a91223d936f.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "59br37"
+            ],
+            "title": "Zoomed text node is not clipped with CSS overflow"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/59br37/a54d3baafc0b2dd4883df666cf465f6df0301b11.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "59br37"
+            ],
+            "title": "Zoomed text node is not clipped with CSS overflow"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/59br37/37993258eb563b1de7cead3947bc6dffc7b705ad.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "59br37"
+            ],
+            "title": "Zoomed text node is not clipped with CSS overflow"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/59br37/b3b935471c12de40e204a5dcca18ad52142cd0f9.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "59br37"
+            ],
+            "title": "Zoomed text node is not clipped with CSS overflow"
+          }
+        },
+        {
+          "@type": "Assertion",
+          "result": {
+            "@type": "TestResult",
+            "outcome": "earl:passed"
+          },
+          "subject": {
+            "@type": [
+              "TestSubject",
+              "WebPage"
+            ],
+            "source": "https://act-rules.github.io/testcases/59br37/ba6172a2b0e5709cfae4c2b71d29bb5d6ba63548.html"
+          },
+          "test": {
+            "@type": "TestCase",
+            "isPartOf": [
+              "59br37"
+            ],
+            "title": "Zoomed text node is not clipped with CSS overflow"
           }
         }
       ],

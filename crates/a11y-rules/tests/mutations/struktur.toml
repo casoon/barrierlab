@@ -85,8 +85,14 @@ expect = "killed"
 id = "keyboard/positive-tabindex"
 file = "src/structure/focus.rs"
 kind = "threshold"
-find = '''        if value > 0 {'''
-replace = '''        if value > 1 {'''
+find = '''        if let Some(value) = n
+            .attr("tabindex")
+            .and_then(|r| r.trim().parse::<i32>().ok())
+            && value > 0'''
+replace = '''        if let Some(value) = n
+            .attr("tabindex")
+            .and_then(|r| r.trim().parse::<i32>().ok())
+            && value > 1'''
 test = "korpus"
 expect = "killed"
 
@@ -94,8 +100,14 @@ expect = "killed"
 id = "keyboard/positive-tabindex"
 file = "src/structure/focus.rs"
 kind = "threshold"
-find = '''        if value > 0 {'''
-replace = '''        if value >= 0 {'''
+find = '''        if let Some(value) = n
+            .attr("tabindex")
+            .and_then(|r| r.trim().parse::<i32>().ok())
+            && value > 0'''
+replace = '''        if let Some(value) = n
+            .attr("tabindex")
+            .and_then(|r| r.trim().parse::<i32>().ok())
+            && value >= 0'''
 test = "korpus"
 expect = "killed"
 

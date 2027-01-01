@@ -9,16 +9,14 @@ use super::at;
 
 pub(super) fn tabindex<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
     for n in elements(doc) {
-        let Some(raw) = n.attr("tabindex") else {
-            continue;
-        };
-        let Ok(value) = raw.trim().parse::<i32>() else {
-            continue;
-        };
-        // Ein positiver tabindex verletzt 2.4.3 erst, wenn die entstehende
-        // Reihenfolge Sinn oder Bedienung bricht (F44) — das zeigt das Markup
-        // nicht. Deshalb `REVIEW` (auditmysite#779).
-        if value > 0 {
+        if let Some(value) = n
+            .attr("tabindex")
+            .and_then(|r| r.trim().parse::<i32>().ok())
+            && value > 0
+        {
+            // Ein positiver tabindex verletzt 2.4.3 erst, wenn die entstehende
+            // Reihenfolge Sinn oder Bedienung bricht (F44) — das zeigt das Markup
+            // nicht. Deshalb `REVIEW` (auditmysite#779).
             out.push(
                 Finding::review(
                     "keyboard/positive-tabindex",
@@ -28,12 +26,61 @@ pub(super) fn tabindex<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Findi
                         "tabindex=\"{value}\" bricht die natürliche Tabreihenfolge."
                     ),
                 )
-                // Hoch, nicht mittel: Ein positiver tabindex verschiebt die
-                // Tabreihenfolge reproduzierbar und für jeden, der mit der
-                // Tastatur navigiert — das ist kein Schönheitsfehler.
                 .with_severity(Severity::High)
                 .with_wcag(["2.4.3"])
                 .at(at(n.id())),
+            );
+        }
+        if n.attr("accesskey").is_some_and(|v| !v.trim().is_empty()) {
+            crate::emit(
+                out,
+                false,
+                "keyboard/accesskey-used",
+                pick!(
+                    locale,
+                    "The accesskey attribute can conflict with browser or assistive technology shortcuts.",
+                    "Das accesskey-Attribut kann mit Kürzeln von Browser oder Assistenztechnik kollidieren.",
+                ),
+                Severity::Low,
+                &["2.1.4"],
+                n.id(),
+            );
+        }
+        if let Some(handler) = n.attr("onblur")
+            && per_tab_reachable(n)
+            && !std::iter::once(n)
+                .chain(ancestors(n))
+                .any(|a| a.has_attr("inert"))
+        {
+            let compact: String = handler.chars().filter(|c| !c.is_whitespace()).collect();
+            let has_escape = std::iter::once(n).chain(ancestors(n)).any(|a| {
+                a.has_attr("onkeydown") || a.has_attr("onkeyup") || a.has_attr("onkeypress")
+            });
+            let trap = compact.contains(".focus(") && !has_escape;
+            crate::emit(
+                out,
+                trap,
+                "keyboard/blur-trap",
+                if trap {
+                    pick!(
+                        locale,
+                        "The onblur handler calls focus() without a keyboard exit, trapping focus.",
+                        "Der onblur-Handler ruft focus() ohne Tastatur-Ausstieg auf und fängt den Fokus ein.",
+                    )
+                } else {
+                    pick!(
+                        locale,
+                        "This focusable element has an onblur handler; check that focus can leave by keyboard.",
+                        "Dieses fokussierbare Element hat einen onblur-Handler; prüfen, dass der Fokus per Tastatur verlassen werden kann.",
+                    )
+                },
+                if trap {
+                    Severity::Critical
+                } else {
+                    Severity::High
+                },
+                &["2.1.2"],
+                n.id(),
             );
         }
     }

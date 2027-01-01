@@ -135,6 +135,13 @@ pub trait Document {
     fn node_count(&self) -> Option<usize> {
         None
     }
+
+    /// Quellstellen `(line, column, byte_offset)` doppelter Attribute an
+    /// demselben Start-Tag, die der Parser verworfen hat (ACT e6952f).
+    /// `None`, wenn der Host keinen Quelltext geparst hat.
+    fn duplicate_attributes(&self) -> Option<Vec<(u32, u32, usize)>> {
+        None
+    }
 }
 
 /// Alle Nachfahren in Dokumentreihenfolge, ohne den Knoten selbst.

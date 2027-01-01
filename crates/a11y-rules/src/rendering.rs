@@ -37,7 +37,7 @@ use crate::registry::{Meta, RenderingRule};
 use crate::visibility::Scope;
 
 fn at(id: NodeId) -> Location {
-    Location::node(id.to_string())
+    crate::node_loc(id)
 }
 
 /// Großer Text im Sinne von WCAG 1.4.3: ab 18 pt, oder ab 14 pt bei fett.
@@ -1123,6 +1123,8 @@ pub(crate) const METAS: &[Meta] = &[
     probes::METAS[3],
     probes::METAS[4],
     probes::METAS[5],
+    probes::METAS[6],
+    probes::METAS[7],
 ];
 
 /// Drei eigene Regeln, dazu die Heuristiken, die Darstellungsregeln und die
@@ -1131,8 +1133,10 @@ const _: () = assert!(
     METAS.len() == 3 + heuristics::METAS.len() + presentation::METAS.len() + probes::METAS.len()
 );
 
-pub(crate) fn rules<D: Rendering>() -> Vec<RenderingRule<D>> {
-    let functions = [
+pub(crate) const RUN_METAS: [crate::registry::RunMeta; 24] = crate::registry::run_metas(METAS);
+
+pub(crate) fn functions<D: Rendering>() -> impl Iterator<Item = fn(&D, Locale, &mut Vec<Finding>)> {
+    [
         text_contrast as fn(&D, Locale, &mut Vec<Finding>),
         text_contrast_enhanced,
         control_contrast,
@@ -1140,10 +1144,13 @@ pub(crate) fn rules<D: Rendering>() -> Vec<RenderingRule<D>> {
     .into_iter()
     .chain(heuristics::functions::<D>())
     .chain(presentation::functions::<D>())
-    .chain(probes::functions::<D>());
+    .chain(probes::functions::<D>())
+}
+
+pub(crate) fn rules<D: Rendering>() -> Vec<RenderingRule<D>> {
     METAS
         .iter()
-        .zip(functions)
+        .zip(functions::<D>())
         .map(|(meta, run)| RenderingRule { meta: *meta, run })
         .collect()
 }

@@ -145,6 +145,24 @@
     ]
   },
   {
+    "help": "Informative images need descriptive alt text.",
+    "id": "images/presentation-with-alt",
+    "severity": "high",
+    "tier": "structure",
+    "wcag": [
+      "1.1.1"
+    ]
+  },
+  {
+    "help": "Informative images need descriptive alt text.",
+    "id": "images/alt-title-mismatch",
+    "severity": "high",
+    "tier": "structure",
+    "wcag": [
+      "1.1.1"
+    ]
+  },
+  {
     "help": "Every input needs an associated label.",
     "id": "forms/label-missing",
     "severity": "critical",
@@ -224,12 +242,36 @@
     ]
   },
   {
-    "help": "Positive tabindex values break the tab order.",
+    "help": "Positive tabindex values break tab order, accesskey can conflict with shortcuts, and onblur must not trap focus.",
     "id": "keyboard/positive-tabindex",
     "severity": "high",
     "tier": "structure",
     "wcag": [
-      "2.4.3"
+      "2.4.3",
+      "2.1.4",
+      "2.1.2"
+    ]
+  },
+  {
+    "help": "Positive tabindex values break tab order, accesskey can conflict with shortcuts, and onblur must not trap focus.",
+    "id": "keyboard/accesskey-used",
+    "severity": "high",
+    "tier": "structure",
+    "wcag": [
+      "2.4.3",
+      "2.1.4",
+      "2.1.2"
+    ]
+  },
+  {
+    "help": "Positive tabindex values break tab order, accesskey can conflict with shortcuts, and onblur must not trap focus.",
+    "id": "keyboard/blur-trap",
+    "severity": "high",
+    "tier": "structure",
+    "wcag": [
+      "2.4.3",
+      "2.1.4",
+      "2.1.2"
     ]
   },
   {
@@ -299,6 +341,15 @@
   {
     "help": "Data tables need <th> header cells.",
     "id": "tables/presentational-with-headers",
+    "severity": "high",
+    "tier": "structure",
+    "wcag": [
+      "1.3.1"
+    ]
+  },
+  {
+    "help": "Data tables need <th> header cells.",
+    "id": "tables/nested",
     "severity": "high",
     "tier": "structure",
     "wcag": [
@@ -1768,6 +1819,99 @@
     "wcag": []
   },
   {
+    "help": "Do not use <blink>; blinking text cannot be paused or stopped.",
+    "id": "motion/blink-element",
+    "severity": "high",
+    "tier": "structure",
+    "wcag": [
+      "2.2.2"
+    ]
+  },
+  {
+    "help": "Set dir=\"rtl\" for right-to-left languages and do not set dir=\"rtl\" on left-to-right text.",
+    "id": "language/direction-mismatch",
+    "severity": "medium",
+    "tier": "structure",
+    "wcag": [
+      "1.3.2"
+    ]
+  },
+  {
+    "help": "The lang attribute on <html> should match the actual language of the page.",
+    "id": "document/lang-content-mismatch",
+    "severity": "medium",
+    "tier": "structure",
+    "wcag": [
+      "3.1.1"
+    ]
+  },
+  {
+    "help": "Avoid duplicate image alt text in links, adjacent duplicate links, href=\"#\"/javascript: links, and unscripted role=\"button\" links.",
+    "id": "links/image-alt-duplicates-text",
+    "severity": "medium",
+    "tier": "structure",
+    "wcag": [
+      "1.1.1",
+      "2.1.1",
+      "2.4.4",
+      "4.1.2"
+    ]
+  },
+  {
+    "help": "Avoid duplicate image alt text in links, adjacent duplicate links, href=\"#\"/javascript: links, and unscripted role=\"button\" links.",
+    "id": "links/adjacent-same-href",
+    "severity": "medium",
+    "tier": "structure",
+    "wcag": [
+      "1.1.1",
+      "2.1.1",
+      "2.4.4",
+      "4.1.2"
+    ]
+  },
+  {
+    "help": "Avoid duplicate image alt text in links, adjacent duplicate links, href=\"#\"/javascript: links, and unscripted role=\"button\" links.",
+    "id": "links/invalid-href",
+    "severity": "medium",
+    "tier": "structure",
+    "wcag": [
+      "1.1.1",
+      "2.1.1",
+      "2.4.4",
+      "4.1.2"
+    ]
+  },
+  {
+    "help": "Avoid duplicate image alt text in links, adjacent duplicate links, href=\"#\"/javascript: links, and unscripted role=\"button\" links.",
+    "id": "links/role-button",
+    "severity": "medium",
+    "tier": "structure",
+    "wcag": [
+      "1.1.1",
+      "2.1.1",
+      "2.4.4",
+      "4.1.2"
+    ]
+  },
+  {
+    "help": "Provide a text transcript for prerecorded audio content.",
+    "id": "media/audio-transcript-missing",
+    "severity": "medium",
+    "tier": "structure",
+    "wcag": [
+      "1.2.1"
+    ]
+  },
+  {
+    "help": "Associate complex multi-level table headers explicitly using scope or headers/id.",
+    "id": "tables/complex-headers-unassociated",
+    "severity": "medium",
+    "tier": "structure",
+    "wcag": [
+      "1.3.1"
+    ]
+  },
+  {
     "help": "Every link needs a name that describes its target.",
     "id": "links/name-missing",
     "severity": "critical",
@@ -1778,12 +1922,25 @@
     ]
   },
   {
-    "help": "Every button needs a name that describes what it does.",
+    "help": "Every button needs a descriptive name that states what it does.",
     "id": "buttons/name-missing",
     "severity": "critical",
     "tier": "semantics",
     "wcag": [
-      "4.1.2"
+      "4.1.2",
+      "2.4.6",
+      "1.1.1"
+    ]
+  },
+  {
+    "help": "Every button needs a descriptive name that states what it does.",
+    "id": "buttons/generic-name",
+    "severity": "critical",
+    "tier": "semantics",
+    "wcag": [
+      "4.1.2",
+      "2.4.6",
+      "1.1.1"
     ]
   },
   {
@@ -1832,12 +1989,23 @@
     ]
   },
   {
-    "help": "Say in the link text when a link opens a new window or tab.",
+    "help": "Announce in the link text when a link opens a new window or points to a non-HTML file.",
     "id": "links/new-window-unannounced",
     "severity": "low",
     "tier": "semantics",
     "wcag": [
-      "3.2.5"
+      "3.2.5",
+      "2.4.4"
+    ]
+  },
+  {
+    "help": "Announce in the link text when a link opens a new window or points to a non-HTML file.",
+    "id": "links/file-format-unannounced",
+    "severity": "low",
+    "tier": "semantics",
+    "wcag": [
+      "3.2.5",
+      "2.4.4"
     ]
   },
   {
@@ -2106,6 +2274,16 @@
     ]
   },
   {
+    "help": "Give distinct labels to form controls within the same form group.",
+    "id": "forms/duplicate-label",
+    "severity": "medium",
+    "tier": "semantics",
+    "wcag": [
+      "2.4.6",
+      "3.3.2"
+    ]
+  },
+  {
     "help": "Text needs a contrast ratio against its background of at least 4.5:1, or 3:1 for large text. Large text starts at 18 pt, or 14 pt when bold.",
     "id": "contrast/text-insufficient",
     "severity": "high",
@@ -2329,6 +2507,22 @@
     ]
   },
   {
+    "help": "An <iframe> with a negative tabindex must not contain focusable elements (ACT akn7bn).",
+    "id": "frames/negative-tabindex-interactive",
+    "severity": "high",
+    "tier": "rendering",
+    "wcag": [
+      "2.1.1"
+    ]
+  },
+  {
+    "help": "Do not repeat the same attribute on one HTML element (ACT e6952f).",
+    "id": "markup/duplicate-attribute",
+    "severity": "medium",
+    "tier": "rendering",
+    "wcag": []
+  },
+  {
     "help": "Keep a visible focus indicator: do not remove the outline on :focus without a replacement, or limit the removal to :focus:not(:focus-visible).",
     "id": "focus/outline-removed",
     "severity": "high",
@@ -2392,21 +2586,71 @@
     ]
   },
   {
-    "help": "Running text: no justified alignment, line height at least 1.5.",
+    "help": "Running text: no justified alignment, line height at least 1.5, avoid long all-caps or italic blocks and tiny font sizes.",
     "id": "text/justified",
     "severity": "low",
     "tier": "stylesheets",
     "wcag": [
-      "1.4.8"
+      "1.4.8",
+      "1.4.4"
     ]
   },
   {
-    "help": "Running text: no justified alignment, line height at least 1.5.",
+    "help": "Running text: no justified alignment, line height at least 1.5, avoid long all-caps or italic blocks and tiny font sizes.",
     "id": "text/line-height-tight",
     "severity": "low",
     "tier": "stylesheets",
     "wcag": [
-      "1.4.8"
+      "1.4.8",
+      "1.4.4"
+    ]
+  },
+  {
+    "help": "Running text: no justified alignment, line height at least 1.5, avoid long all-caps or italic blocks and tiny font sizes.",
+    "id": "text/all-caps",
+    "severity": "low",
+    "tier": "stylesheets",
+    "wcag": [
+      "1.4.8",
+      "1.4.4"
+    ]
+  },
+  {
+    "help": "Running text: no justified alignment, line height at least 1.5, avoid long all-caps or italic blocks and tiny font sizes.",
+    "id": "text/italic-long",
+    "severity": "low",
+    "tier": "stylesheets",
+    "wcag": [
+      "1.4.8",
+      "1.4.4"
+    ]
+  },
+  {
+    "help": "Running text: no justified alignment, line height at least 1.5, avoid long all-caps or italic blocks and tiny font sizes.",
+    "id": "text/small-font",
+    "severity": "low",
+    "tier": "stylesheets",
+    "wcag": [
+      "1.4.8",
+      "1.4.4"
+    ]
+  },
+  {
+    "help": "Do not insert meaningful text with CSS ::before/::after content (F87).",
+    "id": "css/generated-content",
+    "severity": "medium",
+    "tier": "stylesheets",
+    "wcag": [
+      "1.3.1"
+    ]
+  },
+  {
+    "help": "Do not clip zoomed text with overflow: hidden on fixed-size containers (ACT 59br37).",
+    "id": "text/overflow-clipped",
+    "severity": "medium",
+    "tier": "stylesheets",
+    "wcag": [
+      "1.4.4"
     ]
   }
 ]

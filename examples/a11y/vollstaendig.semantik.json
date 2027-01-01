@@ -251,6 +251,20 @@
       "findings": 0
     },
     {
+      "rule_id": "images/presentation-with-alt",
+      "wcag": [
+        "1.1.1"
+      ],
+      "findings": 0
+    },
+    {
+      "rule_id": "images/alt-title-mismatch",
+      "wcag": [
+        "1.1.1"
+      ],
+      "findings": 0
+    },
+    {
       "rule_id": "forms/label-missing",
       "wcag": [
         "1.3.1",
@@ -316,7 +330,27 @@
     {
       "rule_id": "keyboard/positive-tabindex",
       "wcag": [
-        "2.4.3"
+        "2.4.3",
+        "2.1.4",
+        "2.1.2"
+      ],
+      "findings": 0
+    },
+    {
+      "rule_id": "keyboard/accesskey-used",
+      "wcag": [
+        "2.4.3",
+        "2.1.4",
+        "2.1.2"
+      ],
+      "findings": 0
+    },
+    {
+      "rule_id": "keyboard/blur-trap",
+      "wcag": [
+        "2.4.3",
+        "2.1.4",
+        "2.1.2"
       ],
       "findings": 0
     },
@@ -372,6 +406,13 @@
     },
     {
       "rule_id": "tables/presentational-with-headers",
+      "wcag": [
+        "1.3.1"
+      ],
+      "findings": 0
+    },
+    {
+      "rule_id": "tables/nested",
       "wcag": [
         "1.3.1"
       ],
@@ -1669,6 +1710,81 @@
       "findings": 0
     },
     {
+      "rule_id": "motion/blink-element",
+      "wcag": [
+        "2.2.2"
+      ],
+      "findings": 0
+    },
+    {
+      "rule_id": "language/direction-mismatch",
+      "wcag": [
+        "1.3.2"
+      ],
+      "findings": 0
+    },
+    {
+      "rule_id": "document/lang-content-mismatch",
+      "wcag": [
+        "3.1.1"
+      ],
+      "findings": 0
+    },
+    {
+      "rule_id": "links/image-alt-duplicates-text",
+      "wcag": [
+        "1.1.1",
+        "2.1.1",
+        "2.4.4",
+        "4.1.2"
+      ],
+      "findings": 0
+    },
+    {
+      "rule_id": "links/adjacent-same-href",
+      "wcag": [
+        "1.1.1",
+        "2.1.1",
+        "2.4.4",
+        "4.1.2"
+      ],
+      "findings": 0
+    },
+    {
+      "rule_id": "links/invalid-href",
+      "wcag": [
+        "1.1.1",
+        "2.1.1",
+        "2.4.4",
+        "4.1.2"
+      ],
+      "findings": 0
+    },
+    {
+      "rule_id": "links/role-button",
+      "wcag": [
+        "1.1.1",
+        "2.1.1",
+        "2.4.4",
+        "4.1.2"
+      ],
+      "findings": 0
+    },
+    {
+      "rule_id": "media/audio-transcript-missing",
+      "wcag": [
+        "1.2.1"
+      ],
+      "findings": 0
+    },
+    {
+      "rule_id": "tables/complex-headers-unassociated",
+      "wcag": [
+        "1.3.1"
+      ],
+      "findings": 0
+    },
+    {
       "rule_id": "links/name-missing",
       "wcag": [
         "2.4.4",
@@ -1679,7 +1795,18 @@
     {
       "rule_id": "buttons/name-missing",
       "wcag": [
-        "4.1.2"
+        "4.1.2",
+        "2.4.6",
+        "1.1.1"
+      ],
+      "findings": 0
+    },
+    {
+      "rule_id": "buttons/generic-name",
+      "wcag": [
+        "4.1.2",
+        "2.4.6",
+        "1.1.1"
       ],
       "findings": 0
     },
@@ -1721,7 +1848,16 @@
     {
       "rule_id": "links/new-window-unannounced",
       "wcag": [
-        "3.2.5"
+        "3.2.5",
+        "2.4.4"
+      ],
+      "findings": 0
+    },
+    {
+      "rule_id": "links/file-format-unannounced",
+      "wcag": [
+        "3.2.5",
+        "2.4.4"
       ],
       "findings": 0
     },
@@ -1923,6 +2059,14 @@
       "rule_id": "frames/name-missing",
       "wcag": [
         "4.1.2"
+      ],
+      "findings": 0
+    },
+    {
+      "rule_id": "forms/duplicate-label",
+      "wcag": [
+        "2.4.6",
+        "3.3.2"
       ],
       "findings": 0
     },
@@ -2148,6 +2292,21 @@
       "reason": "host provides no computed styles and no geometry"
     },
     {
+      "rule_id": "frames/negative-tabindex-interactive",
+      "wcag": [
+        "2.1.1"
+      ],
+      "not_run": "capability_missing",
+      "findings": 0,
+      "reason": "host provides no computed styles and no geometry"
+    },
+    {
+      "rule_id": "markup/duplicate-attribute",
+      "not_run": "capability_missing",
+      "findings": 0,
+      "reason": "host provides no computed styles and no geometry"
+    },
+    {
       "rule_id": "focus/outline-removed",
       "wcag": [
         "2.4.7"
@@ -2213,7 +2372,8 @@
     {
       "rule_id": "text/justified",
       "wcag": [
-        "1.4.8"
+        "1.4.8",
+        "1.4.4"
       ],
       "not_run": "capability_missing",
       "findings": 0,
@@ -2222,7 +2382,56 @@
     {
       "rule_id": "text/line-height-tight",
       "wcag": [
-        "1.4.8"
+        "1.4.8",
+        "1.4.4"
+      ],
+      "not_run": "capability_missing",
+      "findings": 0,
+      "reason": "host provides no stylesheets"
+    },
+    {
+      "rule_id": "text/all-caps",
+      "wcag": [
+        "1.4.8",
+        "1.4.4"
+      ],
+      "not_run": "capability_missing",
+      "findings": 0,
+      "reason": "host provides no stylesheets"
+    },
+    {
+      "rule_id": "text/italic-long",
+      "wcag": [
+        "1.4.8",
+        "1.4.4"
+      ],
+      "not_run": "capability_missing",
+      "findings": 0,
+      "reason": "host provides no stylesheets"
+    },
+    {
+      "rule_id": "text/small-font",
+      "wcag": [
+        "1.4.8",
+        "1.4.4"
+      ],
+      "not_run": "capability_missing",
+      "findings": 0,
+      "reason": "host provides no stylesheets"
+    },
+    {
+      "rule_id": "css/generated-content",
+      "wcag": [
+        "1.3.1"
+      ],
+      "not_run": "capability_missing",
+      "findings": 0,
+      "reason": "host provides no stylesheets"
+    },
+    {
+      "rule_id": "text/overflow-clipped",
+      "wcag": [
+        "1.4.4"
       ],
       "not_run": "capability_missing",
       "findings": 0,
@@ -2238,6 +2447,6 @@
     "high": 0,
     "medium": 0,
     "low": 1,
-    "rules_not_run": 34
+    "rules_not_run": 41
   }
 }

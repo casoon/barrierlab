@@ -14,11 +14,11 @@ may deviate from it. Each row has an anchor: the ID with `/` replaced by `-`
     from the rule set. Do not edit by hand. */}
 
 {/* generiert:anfang */}
-a11y-rules 0.33.0 declares 188 IDs.
+a11y-rules 0.33.0 declares 212 IDs.
 
 ## Tier 1: Structure
 
-116 IDs, `Document`, runs on every host.
+130 IDs, `Document`, runs on every host.
 
 | ID | WCAG | Severity | Rule hint |
 |---|---|---|---|
@@ -37,6 +37,8 @@ a11y-rules 0.33.0 declares 188 IDs.
 | `images/alt-missing`<a id="images-alt-missing"></a> | 1.1.1 | high | Informative images need descriptive alt text. |
 | `images/alt-suspicious`<a id="images-alt-suspicious"></a> | 1.1.1 | high | Informative images need descriptive alt text. |
 | `images/alt-empty-with-title`<a id="images-alt-empty-with-title"></a> | 1.1.1 | high | Informative images need descriptive alt text. |
+| `images/presentation-with-alt`<a id="images-presentation-with-alt"></a> | 1.1.1 | high | Informative images need descriptive alt text. |
+| `images/alt-title-mismatch`<a id="images-alt-title-mismatch"></a> | 1.1.1 | high | Informative images need descriptive alt text. |
 | `forms/label-missing`<a id="forms-label-missing"></a> | 1.3.1, 3.3.2, 4.1.2 | critical | Every input needs an associated label. |
 | `forms/placeholder-as-label`<a id="forms-placeholder-as-label"></a> | 1.3.1, 3.3.2, 4.1.2 | critical | Every input needs an associated label. |
 | `forms/label-multiple`<a id="forms-label-multiple"></a> | 1.3.1, 3.3.2, 4.1.2 | critical | Every input needs an associated label. |
@@ -45,7 +47,9 @@ a11y-rules 0.33.0 declares 188 IDs.
 | `aria/reference-missing`<a id="aria-reference-missing"></a> | 1.3.1, 4.1.2 | high | ARIA references must point to IDs that exist. |
 | `aria/required-attribute-missing`<a id="aria-required-attribute-missing"></a> | 4.1.2 | high | A role that announces a state needs the attribute carrying it. |
 | `ids/duplicate`<a id="ids-duplicate"></a> | 4.1.2 | medium | An ID that another element references must be unique. |
-| `keyboard/positive-tabindex`<a id="keyboard-positive-tabindex"></a> | 2.4.3 | high | Positive tabindex values break the tab order. |
+| `keyboard/positive-tabindex`<a id="keyboard-positive-tabindex"></a> | 2.4.3, 2.1.4, 2.1.2 | high | Positive tabindex values break tab order, accesskey can conflict with shortcuts, and onblur must not trap focus. |
+| `keyboard/accesskey-used`<a id="keyboard-accesskey-used"></a> | 2.4.3, 2.1.4, 2.1.2 | high | Positive tabindex values break tab order, accesskey can conflict with shortcuts, and onblur must not trap focus. |
+| `keyboard/blur-trap`<a id="keyboard-blur-trap"></a> | 2.4.3, 2.1.4, 2.1.2 | high | Positive tabindex values break tab order, accesskey can conflict with shortcuts, and onblur must not trap focus. |
 | `keyboard/hidden-focusable`<a id="keyboard-hidden-focusable"></a> | 1.3.1, 4.1.2 | high | Focusable elements must not be aria-hidden. |
 | `lists/invalid-structure`<a id="lists-invalid-structure"></a> | 1.3.1 | medium | `<ul>` and `<ol>` may only have `<li>` as direct children and must not be empty; a list item must stand inside a list. |
 | `lists/empty`<a id="lists-empty"></a> | 1.3.1 | medium | `<ul>` and `<ol>` may only have `<li>` as direct children and must not be empty; a list item must stand inside a list. |
@@ -54,6 +58,7 @@ a11y-rules 0.33.0 declares 188 IDs.
 | `tables/header-missing`<a id="tables-header-missing"></a> | 1.3.1 | high | Data tables need `<th>` header cells. |
 | `tables/name-missing`<a id="tables-name-missing"></a> | 1.3.1 | high | Data tables need `<th>` header cells. |
 | `tables/presentational-with-headers`<a id="tables-presentational-with-headers"></a> | 1.3.1 | high | Data tables need `<th>` header cells. |
+| `tables/nested`<a id="tables-nested"></a> | 1.3.1 | high | Data tables need `<th>` header cells. |
 | `landmarks/main-missing`<a id="landmarks-main-missing"></a> | 1.3.1, 2.4.1 | high | Landmarks structure the page for everyone who cannot see it. |
 | `landmarks/main-duplicate`<a id="landmarks-main-duplicate"></a> | 1.3.1, 2.4.1 | high | Landmarks structure the page for everyone who cannot see it. |
 | `landmarks/navigation-missing`<a id="landmarks-navigation-missing"></a> | 1.3.1, 2.4.1 | high | Landmarks structure the page for everyone who cannot see it. |
@@ -138,21 +143,32 @@ a11y-rules 0.33.0 declares 188 IDs.
 | `patterns/tooltip-unreferenced`<a id="patterns-tooltip-unreferenced"></a> | – | low | Reference a role="tooltip" from its trigger with aria-describedby. |
 | `lists/visual-only`<a id="lists-visual-only"></a> | 1.3.1 | medium | Mark up a list as `<ul>` or `<ol>`, not with characters and line breaks. |
 | `tables/header-empty`<a id="tables-header-empty"></a> | – | low | A `<th>` needs text; an empty corner cell is a `<td>`. |
+| `motion/blink-element`<a id="motion-blink-element"></a> | 2.2.2 | high | Do not use `<blink>`; blinking text cannot be paused or stopped. |
+| `language/direction-mismatch`<a id="language-direction-mismatch"></a> | 1.3.2 | medium | Set dir="rtl" for right-to-left languages and do not set dir="rtl" on left-to-right text. |
+| `document/lang-content-mismatch`<a id="document-lang-content-mismatch"></a> | 3.1.1 | medium | The lang attribute on `<html>` should match the actual language of the page. |
+| `links/image-alt-duplicates-text`<a id="links-image-alt-duplicates-text"></a> | 1.1.1, 2.1.1, 2.4.4, 4.1.2 | medium | Avoid duplicate image alt text in links, adjacent duplicate links, href="#"/javascript: links, and unscripted role="button" links. |
+| `links/adjacent-same-href`<a id="links-adjacent-same-href"></a> | 1.1.1, 2.1.1, 2.4.4, 4.1.2 | medium | Avoid duplicate image alt text in links, adjacent duplicate links, href="#"/javascript: links, and unscripted role="button" links. |
+| `links/invalid-href`<a id="links-invalid-href"></a> | 1.1.1, 2.1.1, 2.4.4, 4.1.2 | medium | Avoid duplicate image alt text in links, adjacent duplicate links, href="#"/javascript: links, and unscripted role="button" links. |
+| `links/role-button`<a id="links-role-button"></a> | 1.1.1, 2.1.1, 2.4.4, 4.1.2 | medium | Avoid duplicate image alt text in links, adjacent duplicate links, href="#"/javascript: links, and unscripted role="button" links. |
+| `media/audio-transcript-missing`<a id="media-audio-transcript-missing"></a> | 1.2.1 | medium | Provide a text transcript for prerecorded audio content. |
+| `tables/complex-headers-unassociated`<a id="tables-complex-headers-unassociated"></a> | 1.3.1 | medium | Associate complex multi-level table headers explicitly using scope or headers/id. |
 
 ## Tier 2: Semantics
 
-38 IDs, needs `Semantics`, i.e. role and accessible name.
+41 IDs, needs `Semantics`, i.e. role and accessible name.
 
 | ID | WCAG | Severity | Rule hint |
 |---|---|---|---|
 | `links/name-missing`<a id="links-name-missing"></a> | 2.4.4, 4.1.2 | critical | Every link needs a name that describes its target. |
-| `buttons/name-missing`<a id="buttons-name-missing"></a> | 4.1.2 | critical | Every button needs a name that describes what it does. |
+| `buttons/name-missing`<a id="buttons-name-missing"></a> | 4.1.2, 2.4.6, 1.1.1 | critical | Every button needs a descriptive name that states what it does. |
+| `buttons/generic-name`<a id="buttons-generic-name"></a> | 4.1.2, 2.4.6, 1.1.1 | critical | Every button needs a descriptive name that states what it does. |
 | `svg/name-missing`<a id="svg-name-missing"></a> | 1.1.1 | high | Informative SVGs need a name, decorative ones role="presentation". |
 | `links/ambiguous-name`<a id="links-ambiguous-name"></a> | 2.4.4 | medium | Links with the same name should point to the same target. |
 | `links/generic-name`<a id="links-generic-name"></a> | 2.4.4 | medium | Link text should say where it leads without the surrounding sentence. |
 | `links/url-name`<a id="links-url-name"></a> | 2.4.4 | low | A bare address as link text does not say what the target contains. |
 | `links/single-character-name`<a id="links-single-character-name"></a> | 2.4.4 | medium | A single character does not name a link's target. |
-| `links/new-window-unannounced`<a id="links-new-window-unannounced"></a> | 3.2.5 | low | Say in the link text when a link opens a new window or tab. |
+| `links/new-window-unannounced`<a id="links-new-window-unannounced"></a> | 3.2.5, 2.4.4 | low | Announce in the link text when a link opens a new window or points to a non-HTML file. |
+| `links/file-format-unannounced`<a id="links-file-format-unannounced"></a> | 3.2.5, 2.4.4 | low | Announce in the link text when a link opens a new window or points to a non-HTML file. |
 | `links/purpose-link-only`<a id="links-purpose-link-only"></a> | 2.4.9 | low | The link text alone should name the link's purpose. |
 | `aria/attribute-not-allowed`<a id="aria-attribute-not-allowed"></a> | 4.1.2 | high | Use only ARIA attributes the element's role supports. |
 | `aria/attribute-prohibited`<a id="aria-attribute-prohibited"></a> | 4.1.2 | high | Use only ARIA attributes the element's role supports. |
@@ -183,10 +199,11 @@ a11y-rules 0.33.0 declares 188 IDs.
 | `dialog/focusable-missing`<a id="dialog-focusable-missing"></a> | 2.4.3 | medium | A dialog needs at least one focusable element. |
 | `patterns/accordion-controls-missing`<a id="patterns-accordion-controls-missing"></a> | 4.1.2 | low | An expanded button should reference the region it controls with aria-controls. |
 | `frames/name-missing`<a id="frames-name-missing"></a> | 4.1.2 | high | Every iframe needs a name, usually a title saying what it contains. |
+| `forms/duplicate-label`<a id="forms-duplicate-label"></a> | 2.4.6, 3.3.2 | medium | Give distinct labels to form controls within the same form group. |
 
 ## Tier 3: Rendering
 
-25 IDs, needs `Rendering`, i.e. computed styles and geometry.
+27 IDs, needs `Rendering`, i.e. computed styles and geometry.
 
 | ID | WCAG | Severity | Rule hint |
 |---|---|---|---|
@@ -215,10 +232,12 @@ a11y-rules 0.33.0 declares 188 IDs.
 | `orientation/root-rotated`<a id="orientation-root-rotated"></a> | 1.3.4 | high | A page that rotates its root (html or body) by a quarter turn may force one display orientation (1.3.4); a person checks, orientation/locked compares both orientations from the style rules. Seen: the computed transform matrix and the rotate property of html and body, in the one viewport the host measured; a lock that applies only in the other orientation needs a second snapshot there (RuleRun::in\_viewport). That an orientation is essential is a human judgement. |
 | `frames/cross-origin`<a id="frames-cross-origin"></a> | – | low | A frame whose document the tool cannot read (cross-origin, or still navigating) was not tested. Not a conformance check and tied to no success criterion: a coverage note. Frames that are presentational, hidden or 1 px or smaller are skipped. |
 | `media/audio-autoplay-measured`<a id="media-audio-autoplay-measured"></a> | 1.4.2 | medium | Audio that plays automatically for more than three seconds needs a way to pause or turn it down (ACT 80f0bf). Seen: the host's measurement after load (playing, muted, duration, audio track) and the element's own controls. |
+| `frames/negative-tabindex-interactive`<a id="frames-negative-tabindex-interactive"></a> | 2.1.1 | high | An `<iframe>` with a negative tabindex must not contain focusable elements (ACT akn7bn). |
+| `markup/duplicate-attribute`<a id="markup-duplicate-attribute"></a> | – | medium | Do not repeat the same attribute on one HTML element (ACT e6952f). |
 
 ## Stylesheets
 
-9 IDs, needs the page's parsed stylesheets and runs via `run_stylesheets`.
+14 IDs, needs the page's parsed stylesheets and runs via `run_stylesheets`.
 
 | ID | WCAG | Severity | Rule hint |
 |---|---|---|---|
@@ -229,8 +248,13 @@ a11y-rules 0.33.0 declares 188 IDs.
 | `text-spacing/letter-important`<a id="text-spacing-letter-important"></a> | 1.4.12 | medium | Do not fix letter spacing, word spacing or line height below the 1.4.12 values with !important in a style attribute. |
 | `text-spacing/word-important`<a id="text-spacing-word-important"></a> | 1.4.12 | medium | Do not fix letter spacing, word spacing or line height below the 1.4.12 values with !important in a style attribute. |
 | `text-spacing/line-height-important`<a id="text-spacing-line-height-important"></a> | 1.4.12 | medium | Do not fix letter spacing, word spacing or line height below the 1.4.12 values with !important in a style attribute. |
-| `text/justified`<a id="text-justified"></a> | 1.4.8 | low | Running text: no justified alignment, line height at least 1.5. |
-| `text/line-height-tight`<a id="text-line-height-tight"></a> | 1.4.8 | low | Running text: no justified alignment, line height at least 1.5. |
+| `text/justified`<a id="text-justified"></a> | 1.4.8, 1.4.4 | low | Running text: no justified alignment, line height at least 1.5, avoid long all-caps or italic blocks and tiny font sizes. |
+| `text/line-height-tight`<a id="text-line-height-tight"></a> | 1.4.8, 1.4.4 | low | Running text: no justified alignment, line height at least 1.5, avoid long all-caps or italic blocks and tiny font sizes. |
+| `text/all-caps`<a id="text-all-caps"></a> | 1.4.8, 1.4.4 | low | Running text: no justified alignment, line height at least 1.5, avoid long all-caps or italic blocks and tiny font sizes. |
+| `text/italic-long`<a id="text-italic-long"></a> | 1.4.8, 1.4.4 | low | Running text: no justified alignment, line height at least 1.5, avoid long all-caps or italic blocks and tiny font sizes. |
+| `text/small-font`<a id="text-small-font"></a> | 1.4.8, 1.4.4 | low | Running text: no justified alignment, line height at least 1.5, avoid long all-caps or italic blocks and tiny font sizes. |
+| `css/generated-content`<a id="css-generated-content"></a> | 1.3.1 | medium | Do not insert meaningful text with CSS ::before/::after content (F87). |
+| `text/overflow-clipped`<a id="text-overflow-clipped"></a> | 1.4.4 | medium | Do not clip zoomed text with overflow: hidden on fixed-size containers (ACT 59br37). |
 
 {/* generiert:ende */}
 

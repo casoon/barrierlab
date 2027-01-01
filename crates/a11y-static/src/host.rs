@@ -22,6 +22,7 @@ pub(crate) struct Host<'a> {
     cascade: Cascade,
     /// Styles are known to be incomplete: no colour is claimed.
     incomplete: bool,
+    duplicate_attrs: &'a [(u32, u32, usize)],
     display_none_chain: RefCell<HashMap<NodeId, bool>>,
     rendered_cache: RefCell<HashMap<NodeId, bool>>,
     style_cache: RefCell<HashMap<NodeId, ComputedStyle>>,
@@ -34,6 +35,7 @@ impl<'a> Host<'a> {
         sheets: &[Stylesheet],
         env: Environment,
         missing_sheets: bool,
+        duplicate_attrs: &'a [(u32, u32, usize)],
     ) -> Self {
         let root = <Html5Document as Document>::root(doc);
         let cascade = Cascade::new(sheets, env);
@@ -41,6 +43,7 @@ impl<'a> Host<'a> {
             doc,
             ids: IdIndex::build(root),
             incomplete: missing_sheets || !cascade.unresolved_imports().is_empty(),
+            duplicate_attrs,
             cascade,
             display_none_chain: RefCell::default(),
             rendered_cache: RefCell::default(),
@@ -165,6 +168,10 @@ impl Document for Host<'_> {
     fn root(&self) -> Self::N<'_> {
         <Html5Document as Document>::root(self.doc)
     }
+
+    fn duplicate_attributes(&self) -> Option<Vec<(u32, u32, usize)>> {
+        Some(self.duplicate_attrs.to_vec())
+    }
 }
 
 impl Semantics for Host<'_> {
@@ -256,6 +263,21 @@ impl Rendering for Host<'_> {
             return None;
         }
         self.cascade.generated_images(node)
+    }
+
+    fn frame_has_focusable<'n>(&'n self, node: Self::N<'n>) -> Option<bool> {
+        if !node.is_element("iframe") {
+            return None;
+        }
+        let srcdoc = node.attr("srcdoc")?;
+        let parsed = html5_parser::parse(srcdoc).document;
+        let has = a11y_dom::elements(&parsed).any(|n| {
+            !std::iter::once(n)
+                .chain(ancestors(n))
+                .any(|a| a.has_attr("hidden") || a.has_attr("inert"))
+                && per_tab_reachable(n)
+        });
+        Some(has)
     }
 
     /// Neither the node nor an ancestor has `display: none` (which includes
