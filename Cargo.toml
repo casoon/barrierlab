@@ -42,6 +42,7 @@ exclude = [
     "crates/html-conform/xtask/check-file",
     "examples/a11y",
     "xtask/act",
+    "xtask/gds",
 ]
 resolver = "3"
 

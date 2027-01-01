@@ -262,9 +262,10 @@ assert!(res.diff_ratio <= 0.001, "Geänderte Bereiche: {:?}", res.clusters);`}
 
   <Section
     title="An öffentlichen Konformitätssuiten gemessen"
-    lead="Externe Testkorpora von W3C, WHATWG, OASIS und europäischen E-Invoicing-Gremien, direkt aus diesem Repository ausgeführt."
+    lead="Unabhängige externe Testkorpora von W3C, UK Government Digital Service, WHATWG, OASIS und europäischen E-Invoicing-Gremien, direkt aus diesem Repository ausgeführt."
     links={[
-      { label: 'ACT-Zuordnung & Abweichungen (englisch)', href: url('docs/testing/act/') },
+      { label: 'W3C-ACT-Zuordnung & Abweichungen (englisch)', href: url('docs/testing/act/') },
+      { label: 'UK-GDS-Audit über 142 Barrieren (englisch)', href: url('docs/testing/gds/') },
       { label: 'W3C-Liste der ACT-Implementierungen', href: 'https://www.w3.org/WAI/standards-guidelines/act/implementations/' },
     ]}
   >
@@ -286,14 +287,19 @@ assert!(res.diff_ratio <= 0.001, "Geänderte Bereiche: {:?}", res.clusters);`}
         </thead>
         <tbody>
           <tr>
-            <th scope="row">RELAX NG (XML- &amp; Kompaktsyntax)</th>
-            <td>OASIS / James Clark / jing-trang</td>
-            <td>385 / 385 Schemas, 580 / 580 Instanzen (XML); 87 / 87 (Kompaktsyntax)</td>
+            <th scope="row">ACT Rules Testfälle (43 zugeordnete Regeln)</th>
+            <td>W3C ACT Rules CG</td>
+            <td>Chrome (`auditmysite` 2.0.2, Nov. 2026): 41 konsistent, 2 teilweise (580 / 611 richtig, 31 unentschieden, 0 falsch). Statisch (`a11y-static` 0.8.0 / `a11y-rules` 0.33.0, 31. Dez. 2026): 36 konsistent, 5 teilweise (563 / 611, 45 unentschieden, 3 falsch).</td>
           </tr>
           <tr>
-            <th scope="row">ISO Schematron &amp; EN 16931 E-Rechnung</th>
-            <td>SchXslt / ConnectingEurope / KoSIT / OpenPEPPOL</td>
-            <td>SchXslt-Konformitätskorpus + EN 16931 (981 Prüfungen), Peppol BIS 3.0 &amp; XRechnung 3.0 (UBL &amp; CII)</td>
+            <th scope="row">Accessibility Tool Audit (142 Barrieren)</th>
+            <td>UK Government Digital Service (GDS)</td>
+            <td>Statisch (`a11y-static` 0.8.0 / `a11y-rules` 0.33.0, ohne Browser, 31. Dez. 2026): 62 / 142 erkannt (31 Fehler, 31 Prüfhinweise), 4 explizit `not_run` (Browser-Layout nötig), 76 nicht erkannt.</td>
+          </tr>
+          <tr>
+            <th scope="row">WPT Accessible Name (`accname`)</th>
+            <td>W3C</td>
+            <td>418 / 489 mit Stilattributen; 377 / 489 ohne CSS-Layout</td>
           </tr>
           <tr>
             <th scope="row">html5lib-tests (Baumaufbau &amp; Parse-Fehler)</th>
@@ -311,32 +317,25 @@ assert!(res.diff_ratio <= 0.001, "Geänderte Bereiche: {:?}", res.clusters);`}
             <td>100 % der eingebundenen Fälle aus `test_media_queries` und `match-media-parsing`</td>
           </tr>
           <tr>
-            <th scope="row">WPT Accessible Name (`accname`)</th>
-            <td>W3C</td>
-            <td>418 / 489 mit Stilattributen; 377 / 489 ohne CSS-Layout</td>
+            <th scope="row">RELAX NG (XML- &amp; Kompaktsyntax)</th>
+            <td>OASIS / James Clark / jing-trang</td>
+            <td>385 / 385 Schemas, 580 / 580 Instanzen (XML); 87 / 87 (Kompaktsyntax)</td>
           </tr>
           <tr>
-            <th scope="row">ACT Rules Testfälle (43 zugeordnete Regeln)</th>
-            <td>W3C ACT Rules CG</td>
-            <td>Chrome (`auditmysite`): 580 / 611 richtig, 31 unentschieden, 0 falsch. Statisch (`a11y-static`): 563 / 611, 45 unentschieden, 3 falsch (eigene Läufe, Nov. 2026).</td>
+            <th scope="row">ISO Schematron &amp; EN 16931 E-Rechnung</th>
+            <td>SchXslt / ConnectingEurope / KoSIT / OpenPEPPOL</td>
+            <td>SchXslt-Konformitätskorpus + EN 16931 (981 Prüfungen), Peppol BIS 3.0 &amp; XRechnung 3.0 (UBL &amp; CII)</td>
           </tr>
         </tbody>
       </table>
     </div>
     <Diagram name="act-rules" format="svg" lang="de" narrow={{ width: 380, height: 420 }} />
     <p class="note">
-      Quelloffene Prüfwerkzeuge aus der W3C-ACT-Liste im Vergleich zu eigenen Läufen von BarrierLab (kommerzielle Werkzeuge der Liste erreichen bis zu 48 Regeln, Stand 29. Dez. 2026).
+      Quelloffene Prüfwerkzeuge aus der W3C-ACT-Liste im Vergleich zu eigenen Läufen von BarrierLab (statischer Lauf am 31. Dez. 2026 mit `a11y-static` 0.8.0 / `a11y-rules` 0.33.0 verifiziert; kommerzielle Werkzeuge der W3C-Liste erreichen bis zu 48 Regeln, Stand 29. Dez. 2026).
     </p>
-  </Section>
-
-  <Section
-    title="Prüfstand auf Übungsseiten"
-    lead="22 WCAG-A/AA-Barrieren auf barrierlab.eu, jeweils mit korrigierter Gegenprobe zum Ausschluss von Fehlalarmen."
-    links={[{ label: 'Rohergebnisse je Werkzeug und Barriere', href: 'https://barrierlab.eu/tools/coverage/' }]}
-  >
-    <Diagram name="testbench" format="svg" lang="de" narrow={{ width: 380, height: 480 }} />
+    <Diagram name="gds-audit" format="svg" lang="de" narrow={{ width: 380, height: 560 }} />
     <p class="note">
-      Gemessen mit Standardregeln für WCAG A/AA (`barrierlab-cli` am 28. Dez. 2026: 0 Fehlalarme, 6 von 22 Barrieren nicht erkannt; Vergleichswerkzeuge am 12. Nov. 2026). Hinweis: Die 22 Testseiten stammen von den BarrierLab-Autoren und sind keine Zufallsstichprobe des Webs.
+      Unabhängiges UK GDS Accessibility Tool Audit (`alphagov/accessibility-tool-audit`, 142 Barrieren in 19 Kategorien), am 31. Dez. 2026 rein statisch mit `a11y-static` 0.8.0 ohne Browser ausgeführt. Jede Barriere zählt nur bei direkt passender Regel; browserabhängige Layoutprüfungen erscheinen als `not_run`.
     </p>
   </Section>
 

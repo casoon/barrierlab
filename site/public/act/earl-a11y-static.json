@@ -12839,7 +12839,7 @@
       "name": "BarrierLab a11y-static",
       "release": {
         "@type": "Version",
-        "revision": "0.31.2"
+        "revision": "0.33.0"
       }
     }
   ]

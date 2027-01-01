@@ -98,35 +98,34 @@ JSON or a PDF report (`-f json -o report.json`); astro-post-audit fails the buil
 Because the rule IDs are stable, a pipeline can compare today's report with yesterday's and
 show only what changed.
 
-## Next to other engines
+## External benchmarks
 
-The most widely used engine for this work is axe-core, inside Lighthouse, browser extensions
-and many test setups. BarrierLab does the same job, so the two are compared whether anyone
-intends it or not.
+BarrierLab is measured against two independent, publicly maintained accessibility benchmarks
+written outside this project:
 
-The [test bench](https://barrierlab.eu/tools/coverage/) of barrierlab.eu has practice pages
-with 22 known barriers in the web pages (a PDF file with 5 more is not counted here). Its
-authors built the pages and maintain BarrierLab; the barriers are a selection, not a sample of
-the web. On 12 and 13 November 2026, axe-core 4.13.0 reported 8 of the 22 as failures and handed
-1 more to a person; barrierlab-cli 0.1.0 reported 8 and handed 3 more to a person. Neither
-flagged anything on the corrected versions of the pages, and no tool in that run reported more
-than 10. The bench has published later runs since: barrierlab-cli 0.1.0 on 23 November with 10
-failures and 6 for a person, auditmysite 2.3.0 on 17 December with 11 and 6, the latter with
-failures on corrected pages that are not there. As of 19 December, 4 barriers of the bench are
-reported by none of its tools, neither as a failure nor for review.
+1. **[W3C ACT Rules test cases](act.md)** (W3C ACT Rules Community Group) — 1,134 test cases
+   across 88 non-deprecated rules; BarrierLab maps 43 rules (611 test cases). On **31 December
+   2026** from the page source alone (`a11y-static` 0.8.0, `a11y-rules` 0.33.0), BarrierLab
+   implements **36 rules consistently** and **5 partially**: 563 cases right, 45 undecided, 3
+   wrong (all three require script execution for a shadow root). Inside Chrome (`auditmysite`
+   2.0.2 on `a11y-rules` 0.30.10, 17 November 2026) it reaches **41 consistent** and **2
+   partial**: 580 right, 31 undecided, 0 wrong. For comparison, the W3C lists axe-core 4.14.1 at
+   35 consistent and 9 partial (report of 5 December 2026); [other tools](act.md#other-tools) are
+   listed next to it. Those are the W3C's figures and the BarrierLab ones are this repository's
+   own runs, which do not repeat the W3C's check of the success criteria a tool names.
+2. **[UK GDS Accessibility Tool Audit](gds.md)** (UK Government Digital Service,
+   `alphagov/accessibility-tool-audit`) — 142 documented accessibility barriers across 19
+   categories. On **31 December 2026** from page source and linked CSS without a browser
+   (`a11y-static` 0.8.0, `a11y-rules` 0.33.0), BarrierLab flags **62 of 142 barriers** (31
+   failures and 31 review items), marks **4** layout/geometry barriers explicitly as `not_run`,
+   and does not detect 76 (mostly visual, interactive, or human-judgment issues). Every match is
+   strictly scoped to the rule(s) testing that specific barrier.
 
-These counts hold for these pages. They do not say which share of the barriers on another
-website an automated check finds.
-
-The second yardstick is the set of [W3C ACT test cases](act.md), written by neither side. The
-runs here cover the 611 test cases of the 43 ACT rules BarrierLab maps, out of 1,134 in all.
-From the page source (a11y-static 0.6.1, a11y-rules 0.31.2, 26 November 2026) BarrierLab
-implements 36 rules consistently and 5 partially: 563 cases right, 45 undecided, 3 wrong.
-Inside Chrome (auditmysite 2.0.2 on a11y-rules 0.30.10, 17 November 2026) it is 41 and 2: 580
-right, 31 undecided, none wrong. For axe-core 4.14.1 the W3C lists 35 and 9 (report of 5
-December 2026); [other tools](act.md#other-tools) are listed next to it. Those are the W3C's figures and the BarrierLab ones are its own runs, which do
-not repeat the W3C's check of the success criteria a tool names. The page has every rule and
-every remaining wrong case.
+*Note on internal practice pages:* The authors of BarrierLab also maintain a small set of 22
+practice pages with paired control pages on [barrierlab.eu](https://barrierlab.eu/tools/coverage/)
+for regression checks. Because those fixtures are self-authored rather than an independent
+standard, the W3C ACT Rules suite and the UK GDS Accessibility Tool Audit above are the primary
+yardsticks.
 
 ## Where it falls short
 

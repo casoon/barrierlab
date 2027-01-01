@@ -8,7 +8,7 @@ repository.workspace = true
 homepage.workspace = true
 authors.workspace = true
 description = "Browser-free WCAG 2.2 accessibility audit of static HTML and CSS in safe Rust: parses markup, resolves the CSS cascade and returns an a11y-report."
-keywords = ["accessibility", "a11y", "html", "css", "audit"]
+keywords = ["accessibility", "a11y", "wcag", "html", "audit"]
 categories = ["accessibility", "web-programming"]
 readme = "README.md"
 

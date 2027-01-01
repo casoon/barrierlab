@@ -13,12 +13,13 @@ the ACT Rules Community Group, not by the tool's maker.
 
 ## Result
 
-Run of 26 November 2026 against all 1,134 test cases, with `a11y-static` 0.6.1 and
-`a11y-rules` 0.31.2 (the BarrierLab rules on the page source, no browser), counted the way the
-W3C counts. A run on 27 December 2026 with `a11y-static` 0.7.0 and `a11y-rules` 0.32.1 gave the same
-result, case by case:
+Run of **31 December 2026** against all 1,134 test cases (88 non-deprecated ACT rules), with
+`a11y-static` 0.8.0 and `a11y-rules` 0.33.0 (the BarrierLab rules on the page source, no
+browser), counted the way the W3C counts. Earlier runs on 26 November 2026 (`a11y-static` 0.6.1 /
+`a11y-rules` 0.31.2) and 27 December 2026 (`a11y-static` 0.7.0 / `a11y-rules` 0.32.1) produced the
+same verdict, case by case:
 
-| | BarrierLab (own run) | axe-core 4.14.1 (W3C report of 5 December 2026) |
+| | BarrierLab (own run, 31 Dec 2026) | axe-core 4.14.1 (W3C report of 5 December 2026) |
 |---|---|---|
 | ACT rules implemented consistently | 36 | 35 (30 WCAG rules, 5 proposed) |
 | implemented partially consistently | 5 | 9 |
