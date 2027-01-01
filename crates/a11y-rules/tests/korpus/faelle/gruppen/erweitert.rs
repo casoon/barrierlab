@@ -17,10 +17,10 @@ pub fn cases() -> Vec<Fall> {
 
 fn images() -> Vec<Fall> {
     vec![
-        review(
+        fail(
             "images/presentation-with-alt",
             r#"<img src="x.png" role="presentation" alt="Decorative line">"#,
-            "WCAG 1.1.1 / WAI-ARIA: role=presentation mit nicht leerem alt",
+            "WCAG 1.1.1 / ARIA in HTML: role=presentation mit nicht leerem alt ist verboten",
         ),
         negative(
             "images/presentation-with-alt",
@@ -169,10 +169,10 @@ fn links() -> Vec<Fall> {
             r##"<a href="#">Do something</a>"##,
             "WCAG 2.1.1 / 4.1.2: Link mit href=#",
         ),
-        review(
+        fail(
             "links/invalid-href",
             r#"<a href="javascript:alert(1)">Press</a>"#,
-            "WCAG 2.1.1 / 4.1.2: Link mit javascript:-URL",
+            "WCAG 2.1.1 / 4.1.2, F42: Link mit javascript:-URL",
         )
         .variant("javascript:"),
         negative(
@@ -295,11 +295,23 @@ fn media_and_frames() -> Vec<Fall> {
 
 fn tables_and_markup() -> Vec<Fall> {
     vec![
-        review(
+        fail(
             "tables/nested",
             r#"<table><tr><th>A</th></tr><tr><td><table><tr><th>B</th></tr><tr><td>1</td></tr></table></td></tr></table>"#,
             "WCAG 1.3.1: Datentabelle in Datentabelle verschachtelt",
         ),
+        fail(
+            "tables/nested",
+            r#"<table><tr><th>A<table><tr><td>1</td></tr></table></th></tr></table>"#,
+            "WCAG 1.3.1 / HTML: Tabelle in Tabellenkopf <th> verschachtelt",
+        )
+        .variant("in th"),
+        review(
+            "tables/nested",
+            r#"<table><tr><td><table><tr><td>1</td></tr></table></td></tr></table>"#,
+            "WCAG 1.3.1: Tabelle in kopfloser Tabelle (evtl. Layout)",
+        )
+        .variant("kopflose Außentabelle"),
         negative(
             "tables/nested",
             r#"<table><tr><th>A</th></tr><tr><td>1</td></tr></table>"#,

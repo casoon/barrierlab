@@ -127,11 +127,14 @@ pub(crate) fn not_unique<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Fi
                 "Mehrere \"{role}\"-Landmarks heißen \"{name}\" und sind nicht zu unterscheiden.",
             )
         };
-        out.push(
-            Finding::review("landmarks/not-unique", text)
-                .with_severity(Severity::Medium)
-                .with_wcag(["1.3.1"])
-                .at(at(n.id())),
+        crate::emit(
+            out,
+            false,
+            "landmarks/not-unique",
+            &text,
+            Severity::Medium,
+            &["1.3.1"],
+            n.id(),
         );
     }
 }
@@ -462,18 +465,18 @@ pub(crate) fn keyboard<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Find
             && !native_focusable(n)
             && role.is_none_or(|r| NOT_INTERACTIVE.contains(&r))
         {
-            out.push(
-                Finding::review(
-                    "keyboard/focusable-no-role",
-                    pick!(
-                        locale,
-                        "The element is in the tab order but has no interactive role; check that it is operable by keyboard.",
-                        "Das Element liegt in der Tabfolge, hat aber keine interaktive Rolle; prüfen, ob es per Tastatur bedienbar ist.",
-                    ),
-                )
-                .with_severity(Severity::Low)
-                .with_wcag(["2.1.1"])
-                .at(at(n.id())),
+            crate::emit(
+                out,
+                false,
+                "keyboard/focusable-no-role",
+                pick!(
+                    locale,
+                    "The element is in the tab order but has no interactive role; check that it is operable by keyboard.",
+                    "Das Element liegt in der Tabfolge, hat aber keine interaktive Rolle; prüfen, ob es per Tastatur bedienbar ist.",
+                ),
+                Severity::Low,
+                &["2.1.1"],
+                n.id(),
             );
         }
         let Some(r) = role.filter(|r| INTERACTIVE.contains(r)) else {
@@ -482,18 +485,18 @@ pub(crate) fn keyboard<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Find
         if focusable(n) || disabled(n) || n.is_element("option") || focus_managed(n) {
             continue;
         }
-        out.push(
-            Finding::review(
-                "keyboard/interactive-not-focusable",
-                tr!(
-                    locale,
-                    "The element has role \"{r}\" but cannot receive keyboard focus; check for tabindex or script handling.",
-                    "Das Element hat die Rolle \"{r}\", ist aber nicht per Tastatur fokussierbar; tabindex oder Skriptbehandlung prüfen.",
-                ),
-            )
-            .with_severity(Severity::High)
-            .with_wcag(["2.1.1"])
-            .at(at(n.id())),
+        crate::emit(
+            out,
+            false,
+            "keyboard/interactive-not-focusable",
+            &tr!(
+                locale,
+                "The element has role \"{r}\" but cannot receive keyboard focus; check for tabindex or script handling.",
+                "Das Element hat die Rolle \"{r}\", ist aber nicht per Tastatur fokussierbar; tabindex oder Skriptbehandlung prüfen.",
+            ),
+            Severity::High,
+            &["2.1.1"],
+            n.id(),
         );
     }
 }
@@ -517,18 +520,18 @@ pub(crate) fn dialog_focusable<D: Semantics>(doc: &D, locale: Locale, out: &mut 
         if descendants(n).any(|d| d.kind() == NodeKind::Element && focusable(d) && !disabled(d)) {
             continue;
         }
-        out.push(
-            Finding::review(
-                "dialog/focusable-missing",
-                pick!(
-                    locale,
-                    "The dialog contains no focusable element.",
-                    "Der Dialog enthält kein fokussierbares Element.",
-                ),
-            )
-            .with_severity(Severity::Medium)
-            .with_wcag(["2.4.3"])
-            .at(at(n.id())),
+        crate::emit(
+            out,
+            false,
+            "dialog/focusable-missing",
+            pick!(
+                locale,
+                "The dialog contains no focusable element.",
+                "Der Dialog enthält kein fokussierbares Element.",
+            ),
+            Severity::Medium,
+            &["2.4.3"],
+            n.id(),
         );
     }
 }
@@ -562,18 +565,18 @@ pub(crate) fn accordion_controls<D: Semantics>(doc: &D, locale: Locale, out: &mu
         if ancestors(n).any(|a| matches!(landmark(doc, a), Some("navigation" | "banner"))) {
             continue;
         }
-        out.push(
-            Finding::review(
-                "patterns/accordion-controls-missing",
-                pick!(
-                    locale,
-                    "The expanded button does not reference the region it controls with aria-controls.",
-                    "Der aufgeklappte Button verweist nicht per aria-controls auf den Bereich, den er steuert.",
-                ),
-            )
-            .with_severity(Severity::Low)
-            .with_wcag(["4.1.2"])
-            .at(at(n.id())),
+        crate::emit(
+            out,
+            false,
+            "patterns/accordion-controls-missing",
+            pick!(
+                locale,
+                "The expanded button does not reference the region it controls with aria-controls.",
+                "Der aufgeklappte Button verweist nicht per aria-controls auf den Bereich, den er steuert.",
+            ),
+            Severity::Low,
+            &["4.1.2"],
+            n.id(),
         );
     }
 }

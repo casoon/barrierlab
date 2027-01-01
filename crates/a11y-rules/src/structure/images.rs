@@ -5,7 +5,7 @@ use a11y_report::{Finding, Severity};
 
 use crate::locale::{Locale, pick, tr};
 
-use super::{at, presentational};
+use super::presentational;
 
 /// Ob dieses Element ausdrücklich aus dem Accessibility-Tree genommen wurde.
 ///
@@ -35,14 +35,14 @@ pub(super) fn images<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding
             if presentational(n) && n.attr("alt").is_some_and(|a| !a.trim().is_empty()) {
                 crate::emit(
                     out,
-                    false,
+                    true,
                     "images/presentation-with-alt",
                     pick!(
                         locale,
                         "Image has role=\"presentation\"/\"none\" with non-empty alt; remove the role or set alt=\"\".",
                         "Bild hat role=\"presentation\"/\"none\" mit nicht leerem alt; Rolle entfernen oder alt=\"\" setzen.",
                     ),
-                    Severity::Low,
+                    Severity::Medium,
                     &["1.1.1"],
                     n.id(),
                 );
@@ -53,18 +53,18 @@ pub(super) fn images<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding
             continue;
         }
         match n.attr("alt") {
-            None => out.push(
-                Finding::fail(
-                    "images/alt-missing",
-                    pick!(
-                        locale,
-                        "The image has no alt attribute.",
-                        "Das Bild hat kein alt-Attribut.",
-                    ),
-                )
-                .with_severity(Severity::High)
-                .with_wcag(["1.1.1"])
-                .at(at(n.id())),
+            None => crate::emit(
+                out,
+                true,
+                "images/alt-missing",
+                pick!(
+                    locale,
+                    "The image has no alt attribute.",
+                    "Das Bild hat kein alt-Attribut.",
+                ),
+                Severity::High,
+                &["1.1.1"],
+                n.id(),
             ),
             // Nur das leere `alt=""` macht ein Bild dekorativ (HTML-AAM: Rolle
             // `presentation`). `alt=" "` lässt die Rolle `img` stehen, und der
@@ -72,27 +72,26 @@ pub(super) fn images<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding
             Some(alt)
                 if !alt.is_empty() && alt.trim().is_empty() && !alternative_without_alt(n) =>
             {
-                out.push(
-                    Finding::fail(
-                        "images/alt-missing",
-                        pick!(
-                            locale,
-                            "The image's alt attribute contains only whitespace, so the image \
+                crate::emit(
+                    out,
+                    true,
+                    "images/alt-missing",
+                    pick!(
+                        locale,
+                        "The image's alt attribute contains only whitespace, so the image \
                              has no accessible name; decorative images take alt=\"\".",
-                            "Das alt-Attribut des Bildes enthält nur Leerraum, das Bild hat also \
+                        "Das alt-Attribut des Bildes enthält nur Leerraum, das Bild hat also \
                              keinen zugänglichen Namen; dekorative Bilder bekommen alt=\"\".",
-                        ),
-                    )
-                    .with_severity(Severity::High)
-                    .with_wcag(["1.1.1"])
-                    .at(at(n.id())),
+                    ),
+                    Severity::High,
+                    &["1.1.1"],
+                    n.id(),
                 )
             }
             // `alt=""` nimmt das Bild aus dem Baum, der `title` zählt dabei nicht
             // (HTML-AAM 1.0, „img Element Accessible Name Computation"). Wer
-            // zeigt, bekommt den Text, die Assistenztechnik nicht. Nur ohne
-            // `title` sagt das leere `alt`, dass das Bild übergangen werden darf
-            // (H67). Ob es Schmuck ist, zeigt das Markup nicht: `REVIEW`.
+            // zeigt, bekommt den Text, die Assistenztechnik nicht. H67 verlangt
+            // ausdrücklich ein leeres oder fehlendes `title`-Attribut.
             Some(alt)
                 if alt.trim().is_empty()
                     && n.attr("title").is_some_and(|v| !v.trim().is_empty())
@@ -100,38 +99,42 @@ pub(super) fn images<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding
                         .iter()
                         .any(|a| n.attr(a).is_some_and(|v| !v.trim().is_empty())) =>
             {
-                out.push(
-                    Finding::review(
-                        "images/alt-empty-with-title",
-                        pick!(
-                            locale,
-                            "The image is marked decorative with an empty alt but carries a title: \
+                crate::emit(
+                    out,
+                    true,
+                    "images/alt-empty-with-title",
+                    pick!(
+                        locale,
+                        "The image is marked decorative with an empty alt but carries a title: \
                              assistive technology skips it, a mouse user gets the text.",
-                            "Das Bild ist mit leerem alt als dekorativ ausgezeichnet, trägt aber \
+                        "Das Bild ist mit leerem alt als dekorativ ausgezeichnet, trägt aber \
                              einen title: Assistenztechnik übergeht es, mit der Maus erscheint \
                              der Text.",
-                        ),
-                    )
-                    .with_severity(Severity::Low)
-                    .with_wcag(["1.1.1"])
-                    .at(at(n.id())),
+                    ),
+                    Severity::Medium,
+                    &["1.1.1"],
+                    n.id(),
                 )
             }
-            Some(alt) if suspicious_alt(alt) => out.push(
-                // Heuristisch: der Text ist da, aber vermutlich nichtssagend.
-                // Deshalb Review, nicht Fail.
-                Finding::review(
+            Some(alt) if suspicious_alt(alt) => {
+                // Reiner Bilddateiname (z. B. `photo.jpg`) ist nach WCAG 1.1.1
+                // F30 sicher keine Textalternative (`Fail`); allgemeine
+                // Füllwörter bleiben heuristisch (`Review`).
+                let is_file = is_image_filename(alt);
+                crate::emit(
+                    out,
+                    is_file,
                     "images/alt-suspicious",
-                    tr!(
+                    &tr!(
                         locale,
                         "The alt text \"{alt}\" probably does not describe the image.",
                         "Der Alt-Text \"{alt}\" beschreibt das Bild vermutlich nicht."
                     ),
-                )
-                .with_severity(Severity::Medium)
-                .with_wcag(["1.1.1"])
-                .at(at(n.id())),
-            ),
+                    Severity::Medium,
+                    &["1.1.1"],
+                    n.id(),
+                );
+            }
             Some(alt)
                 if !alt.trim().is_empty()
                     && n.attr("title").is_some_and(|t| {
@@ -158,6 +161,18 @@ pub(super) fn images<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding
     }
 }
 
+const IMAGE_EXTS: &[&str] = &[
+    ".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".avif", ".bmp",
+];
+
+fn is_image_filename(alt: &str) -> bool {
+    let a = alt.trim().to_ascii_lowercase();
+    !a.chars().any(char::is_whitespace)
+        && IMAGE_EXTS
+            .iter()
+            .any(|e| a.ends_with(e) && a.len() > e.len())
+}
+
 pub(super) fn suspicious_alt(alt: &str) -> bool {
     let a = alt.trim().to_ascii_lowercase();
     if a.is_empty() {
@@ -170,7 +185,6 @@ pub(super) fn suspicious_alt(alt: &str) -> bool {
     if a.chars().count() < 3 {
         return true;
     }
-    const ENDINGS: &[&str] = &[".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".avif"];
     const FILLERS: &[&str] = &[
         "bild",
         "image",
@@ -186,5 +200,5 @@ pub(super) fn suspicious_alt(alt: &str) -> bool {
         "platzhalter",
         "placeholder",
     ];
-    ENDINGS.iter().any(|e| a.ends_with(e)) || FILLERS.contains(&a.as_str())
+    IMAGE_EXTS.iter().any(|e| a.ends_with(e)) || FILLERS.contains(&a.as_str())
 }

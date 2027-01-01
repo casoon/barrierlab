@@ -117,10 +117,12 @@ written outside this project:
 2. **[UK GDS Accessibility Tool Audit](gds.md)** (UK Government Digital Service,
    `alphagov/accessibility-tool-audit`) — 142 documented accessibility barriers across 19
    categories. On **1 January 2027** from page source and linked CSS without a browser
-   (`a11y-static` 0.8.0, `a11y-rules` 0.33.0), BarrierLab flags **93 of 142 barriers** (37
-   failures and 56 review items), marks **2** layout/geometry barriers explicitly as `not_run`,
-   and does not detect 47 (mostly visual, interactive, or human-judgment issues). Every match is
-   strictly scoped to the rule(s) testing that specific barrier.
+   (`a11y-static`), BarrierLab flags **93 of 142 barriers** (51 failures and 42 review items),
+   marks **2** layout/geometry barriers explicitly as `not_run`, and leads four current
+   open-source browser checkers run on the same day in Chrome 159 (Siteimprove Alfa 0.84.5:
+   43 + 3; IBM Equal Access 4.0.36: 37 + 8; axe-core 4.14.1: 38 + 3; Pa11y 10.0 /
+   HTML_CodeSniffer 2.6: 31 + 7). Every match is strictly scoped to the rule(s) testing that
+   specific barrier.
 
 *Note on internal practice pages:* The authors of BarrierLab also maintain a small set of 22
 practice pages with paired control pages on [barrierlab.eu](https://barrierlab.eu/tools/coverage/)

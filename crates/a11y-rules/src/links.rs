@@ -120,22 +120,22 @@ pub(crate) fn used_as_button<D: Document>(doc: &D, locale: Locale, out: &mut Vec
             && leads_nowhere(href)
             && explicit_role(n) != Some("button")
         {
-            out.push(
-                Finding::review(
-                    "links/used-as-button",
-                    pick!(
-                        locale,
-                        "This link has no real target and triggers an action via onclick. It is \
+            crate::emit(
+                out,
+                false,
+                "links/used-as-button",
+                pick!(
+                    locale,
+                    "This link has no real target and triggers an action via onclick. It is \
                          announced as a link and does not respond to the Space key; use a \
                          <button>.",
-                        "Der Link hat kein echtes Ziel und löst per onclick eine Aktion aus. \
+                    "Der Link hat kein echtes Ziel und löst per onclick eine Aktion aus. \
                          Angesagt wird er als Link, auf die Leertaste reagiert er nicht; ein \
                          <button> gehört hierher.",
-                    ),
-                )
-                .with_severity(Severity::Low)
-                .with_wcag(["4.1.2"])
-                .at(at(n.id())),
+                ),
+                Severity::Low,
+                &["4.1.2"],
+                n.id(),
             );
         }
     }
@@ -179,21 +179,21 @@ pub(crate) fn location<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Findi
             })
     });
     if with_navigation && !place_shown {
-        out.push(
-            Finding::review(
-                "navigation/location-missing",
-                pick!(
-                    locale,
-                    "The page has navigation but neither a breadcrumb trail nor a link marked \
+        crate::emit(
+            out,
+            false,
+            "navigation/location-missing",
+            pick!(
+                locale,
+                "The page has navigation but neither a breadcrumb trail nor a link marked \
                      aria-current=\"page\". Check that users can tell where they are in the site.",
-                    "Die Seite hat eine Navigation, aber weder einen Brotkrumenpfad noch einen \
+                "Die Seite hat eine Navigation, aber weder einen Brotkrumenpfad noch einen \
                      mit aria-current=\"page\" ausgezeichneten Link. Prüfen, ob erkennbar ist, \
                      wo man sich auf der Website befindet.",
-                ),
-            )
-            .with_severity(Severity::Low)
-            .with_wcag(["2.4.8"])
-            .at(at(doc.root().id())),
+            ),
+            Severity::Low,
+            &["2.4.8"],
+            doc.root().id(),
         );
     }
 }
@@ -263,16 +263,21 @@ pub(crate) fn link_checks<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Fi
                         .get(..11)
                         .is_some_and(|s| s.eq_ignore_ascii_case("javascript:")))
             {
+                let is_js = href != "#";
                 crate::emit(
                     out,
-                    false,
+                    is_js,
                     "links/invalid-href",
                     pick!(
                         locale,
                         "Link uses href=\"#\" or javascript:; use a real URL or <button>.",
                         "Link nutzt href=\"#\" oder javascript:; echte URL oder <button> verwenden.",
                     ),
-                    Severity::Low,
+                    if is_js {
+                        Severity::Medium
+                    } else {
+                        Severity::Low
+                    },
                     &["2.1.1", "4.1.2"],
                     n.id(),
                 );

@@ -782,7 +782,7 @@ fn corpus_marquee_without_layout() {
     host.layout = false;
     let r = run_full(&host);
     assert_eq!(
-        findings_at_with(&arena, &r, "motion/infinite-animation", Outcome::Review),
+        findings_at_with(&arena, &r, "motion/infinite-animation", Outcome::Fail),
         ["laufschrift"]
     );
 }

@@ -135,18 +135,18 @@ pub(crate) fn required_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Ve
         } else {
             Severity::High
         };
-        out.push(
-            Finding::fail(
-                "names/required-missing",
-                tr!(
-                    locale,
-                    "The element with role \"{role}\" has no accessible name.",
-                    "Das Element mit der Rolle \"{role}\" hat keinen zugänglichen Namen.",
-                ),
-            )
-            .with_severity(severity)
-            .with_wcag(["4.1.2"])
-            .at(at(n.id())),
+        crate::emit(
+            out,
+            true,
+            "names/required-missing",
+            &tr!(
+                locale,
+                "The element with role \"{role}\" has no accessible name.",
+                "Das Element mit der Rolle \"{role}\" hat keinen zugänglichen Namen.",
+            ),
+            severity,
+            &["4.1.2"],
+            n.id(),
         );
     }
 }
@@ -298,18 +298,18 @@ pub(crate) fn symbol_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<
         if z.is_alphanumeric() || !name_from_attribute(doc, n, &name) {
             continue;
         }
-        out.push(
-            Finding::review(
-                "names/symbol-only",
-                tr!(
-                    locale,
-                    "The accessible name \"{z}\" is only a symbol.",
-                    "Der zugängliche Name \"{z}\" ist nur ein Symbol.",
-                ),
-            )
-            .with_severity(Severity::Medium)
-            .with_wcag(["4.1.2"])
-            .at(at(n.id())),
+        crate::emit(
+            out,
+            false,
+            "names/symbol-only",
+            &tr!(
+                locale,
+                "The accessible name \"{z}\" is only a symbol.",
+                "Der zugängliche Name \"{z}\" ist nur ein Symbol.",
+            ),
+            Severity::Medium,
+            &["4.1.2"],
+            n.id(),
         );
     }
 }
@@ -342,18 +342,18 @@ pub(crate) fn description_duplicates_name<D: Semantics>(
         if key.is_empty() || key != normalised(&description) {
             continue;
         }
-        out.push(
-            Finding::review(
-                "names/description-duplicates-name",
-                tr!(
-                    locale,
-                    "The accessible description repeats the name \"{name}\".",
-                    "Die zugängliche Beschreibung wiederholt den Namen \"{name}\".",
-                ),
-            )
-            .with_severity(Severity::Low)
-            .with_wcag(["4.1.2"])
-            .at(at(n.id())),
+        crate::emit(
+            out,
+            false,
+            "names/description-duplicates-name",
+            &tr!(
+                locale,
+                "The accessible description repeats the name \"{name}\".",
+                "Die zugängliche Beschreibung wiederholt den Namen \"{name}\".",
+            ),
+            Severity::Low,
+            &["4.1.2"],
+            n.id(),
         );
     }
 }
@@ -378,18 +378,18 @@ pub(crate) fn dialog_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<
             continue;
         }
         if !named(doc, n) {
-            out.push(
-                Finding::fail(
-                    "dialog/name-missing",
-                    pick!(
-                        locale,
-                        "The dialog has no accessible name.",
-                        "Der Dialog hat keinen zugänglichen Namen.",
-                    ),
-                )
-                .with_severity(Severity::High)
-                .with_wcag(["4.1.2"])
-                .at(at(n.id())),
+            crate::emit(
+                out,
+                true,
+                "dialog/name-missing",
+                pick!(
+                    locale,
+                    "The dialog has no accessible name.",
+                    "Der Dialog hat keinen zugänglichen Namen.",
+                ),
+                Severity::High,
+                &["4.1.2"],
+                n.id(),
             );
         }
     }
@@ -412,18 +412,18 @@ pub(crate) fn dialog_modal<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<
         if n.attr("aria-modal").is_some_and(|v| v.trim() == "true") {
             continue;
         }
-        out.push(
-            Finding::review(
-                "dialog/modal-unmarked",
-                pick!(
-                    locale,
-                    "The dialog is not marked as modal (aria-modal=\"true\").",
-                    "Der Dialog ist nicht als modal ausgezeichnet (aria-modal=\"true\").",
-                ),
-            )
-            .with_severity(Severity::Medium)
-            .with_wcag(["4.1.2"])
-            .at(at(n.id())),
+        crate::emit(
+            out,
+            false,
+            "dialog/modal-unmarked",
+            pick!(
+                locale,
+                "The dialog is not marked as modal (aria-modal=\"true\").",
+                "Der Dialog ist nicht als modal ausgezeichnet (aria-modal=\"true\").",
+            ),
+            Severity::Medium,
+            &["4.1.2"],
+            n.id(),
         );
     }
 }
@@ -453,18 +453,18 @@ pub(crate) fn summary_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec
             continue;
         }
         if !named(doc, n) {
-            out.push(
-                Finding::fail(
-                    "summary/name-missing",
-                    pick!(
-                        locale,
-                        "The summary of the disclosure widget has no accessible name.",
-                        "Die Zusammenfassung des Aufklappelements hat keinen zugänglichen Namen.",
-                    ),
-                )
-                .with_severity(Severity::High)
-                .with_wcag(["4.1.2"])
-                .at(at(n.id())),
+            crate::emit(
+                out,
+                true,
+                "summary/name-missing",
+                pick!(
+                    locale,
+                    "The summary of the disclosure widget has no accessible name.",
+                    "Die Zusammenfassung des Aufklappelements hat keinen zugänglichen Namen.",
+                ),
+                Severity::High,
+                &["4.1.2"],
+                n.id(),
             );
         }
     }

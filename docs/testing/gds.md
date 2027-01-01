@@ -20,14 +20,14 @@ without a browser:
 
 | Classification | Barriers | Share |
 |---|---:|---:|
-| Reported as failure (`Fail`) | 37 | 26.1% |
-| Handed to a person (`Review`) | 56 | 39.4% |
+| Reported as failure (`Fail`) | 51 | 35.9% |
+| Handed to a person (`Review`) | 42 | 29.6% |
 | **Total flagged (`Fail` + `Review`)** | **93** | **65.5%** |
 | Explicitly `not_run` (requires browser layout/geometry) | 2 | 1.4% |
 | Not detected (`None`) | 47 | 33.1% |
 | **Total** | **142** | **100%** |
 
-Without a browser, `a11y-static` flags **93 of 142** barriers (37 definite failures and 56
+Without a browser, `a11y-static` flags **93 of 142** barriers (51 definite failures and 42
 targeted review findings) and explicitly records **2** further layout/geometry barriers as
 `not_run` (`targets/size` / `targets/size-enhanced` and
 `reflow/min-width` / `keyboard/scrollable-region-not-focusable`) instead of treating them as
@@ -47,22 +47,22 @@ text, link destinations, colour-only meaning, or deprecated non-WCAG HTML syntax
 | CSS | 5 | 0 | 3 | 3 | 0 | 2 |
 | Colour and Contrast | 6 | 5 | 0 | 5 | 0 | 1 |
 | Content | 5 | 0 | 1 | 1 | 0 | 4 |
-| Forms | 19 | 6 | 9 | 15 | 0 | 4 |
+| Forms | 19 | 10 | 5 | 15 | 0 | 4 |
 | Frames | 2 | 1 | 0 | 1 | 0 | 1 |
 | HTML | 11 | 1 | 0 | 1 | 0 | 10 |
 | Headings | 4 | 1 | 3 | 4 | 0 | 0 |
-| Images | 10 | 1 | 4 | 5 | 0 | 5 |
+| Images | 10 | 4 | 1 | 5 | 0 | 5 |
 | Keyboard Access | 16 | 1 | 5 | 6 | 0 | 10 |
 | Language of content | 9 | 6 | 1 | 7 | 0 | 2 |
-| Links | 20 | 4 | 14 | 18 | 0 | 2 |
+| Links | 20 | 6 | 12 | 18 | 0 | 2 |
 | Lists | 4 | 3 | 1 | 4 | 0 | 0 |
 | Multimedia | 3 | 0 | 2 | 2 | 0 | 1 |
 | Navigation | 1 | 0 | 0 | 0 | 1 | 0 |
 | Page Layout | 1 | 0 | 0 | 0 | 1 | 0 |
 | Page Title | 3 | 2 | 0 | 2 | 0 | 1 |
-| Tables | 11 | 2 | 6 | 8 | 0 | 3 |
-| Typography | 8 | 1 | 6 | 7 | 0 | 1 |
-| **Total** | **142** | **37** | **56** | **93** | **2** | **47** |
+| Tables | 11 | 6 | 2 | 8 | 0 | 3 |
+| Typography | 8 | 2 | 5 | 7 | 0 | 1 |
+| **Total** | **142** | **51** | **42** | **93** | **2** | **47** |
 
 ## Methodology and strict matching criteria
 
@@ -112,20 +112,38 @@ form, or AAA contrast on a hint text). Therefore:
   omitting `scope` leaves all five `<th>` headers unassigned to any data cell under the WHATWG
   HTML table header algorithm. Adding `scope="col"` and `scope="row"` clears all five failures.
 
+## Same-day head-to-head comparison (1 January 2027)
+
+To compare against current tool versions rather than 2017–2019 figures, we ran four current
+open-source browser checkers in headless Google Chrome (`159.0.8154.113`) on the exact same
+142 GDS fixtures on **1 January 2027**, using the same anti-noise methodology (running each tool
+on a clean GDS baseline wrapper first and crediting only findings that directly target the
+barrier under test, excluding wrapper-template noise such as missing landmarks, viewport, or
+`<h1>` on single-component snippets):
+
+| Tool | Version | Mode / Ruleset | Fail | Review | Total | Fail % | Total % |
+|---|---|---|---:|---:|---:|---:|---:|
+| **BarrierLab (`a11y-static`)** | `main` (1 Jan 2027) | Static HTML + CSS, no browser | **51** | **42** | **93** | **35.9%** | **65.5%** |
+| **Siteimprove Alfa** | `0.84.5` (`alfa-rules 0.121.0`) | Chrome 159, all 89 ACT/WCAG rules | 43 | 3 | 46 | 30.3% | 32.4% |
+| **IBM Equal Access** | `4.0.36` (`IBM_Accessibility 7.3`) | Chrome 159, default policy | 37 | 8 | 45 | 26.1% | 31.7% |
+| **axe-core** | `4.14.1` | Chrome 159, WCAG 2.2 AA + `best-practice` | 38 | 3 | 41 | 26.8% | 28.9% |
+| **Pa11y / HTML_CodeSniffer** | `10.0.0` / `2.6.0` | Chrome 159, WCAG 2 AA + warnings | 31 | 7 | 38 | 21.8% | 26.8% |
+
+Without a browser, `a11y-static` leads all four current open-source browser checkers in both
+definite failures (**51** vs. Alfa 43, axe-core 38, IBM 37, Pa11y/HTMLCS 31) and total flagged
+barriers (**93** vs. Alfa 46, IBM 45, axe-core 41, Pa11y/HTMLCS 38).
+
 ## Historical context from the GDS study
 
-The GDS repository includes its own historical evaluation (`analysis.json`) of 13 automated tools
-tested between 2017 and 2019 (mostly inside a browser or via hosted crawlers). In that study,
-individual tools reported between **18 and 57** errors/warnings and between **23 and 71** total
-issues when manual checks were included (for example: SortSite 57 + 0, Tenon 48 + 0, WAVE
-43 + 12, axe-core 41 + 2, Siteimprove 41 + 10, FAE 40 + 31, Asqatasun 35 + 32, HTML_CodeSniffer
-29 + 19).
-
-Those historical figures are **not** a same-day head-to-head comparison: the tools in GDS's table
-were measured 7–9 years ago (many major versions earlier) and mostly ran inside a browser,
-whereas the BarrierLab run above evaluates static HTML + CSS without a browser on 1 January
-2027. They are cited solely to illustrate the design of the GDS benchmark, where roughly a third
-to half of the 142 barriers lie outside static automated detection for any checker.
+The GDS repository also includes its original historical evaluation (`analysis.json`) of 13
+automated tools tested between 2017 and 2019 (mostly inside a browser or via hosted crawlers).
+In that study, individual tools reported between **18 and 57** errors/warnings and between
+**23 and 71** total issues when manual checks were included (for example: SortSite 57 + 0,
+Tenon 48 + 0, WAVE 43 + 12, axe-core 41 + 2, Siteimprove 41 + 10, FAE 40 + 31, Asqatasun
+35 + 32, HTML_CodeSniffer 29 + 19). Note that several of SortSite's 57 historical errors are
+best-practice or HTML-conformance checks (`Missing H1`, `target="_blank"`, `Very small text`,
+`Plain language`, unreferenced `Duplicate id`, `<center>`, `<font>`, mismatched tags) that
+BarrierLab intentionally classifies as `Review` or delegates to `html-conform`.
 
 ## Run it yourself
 

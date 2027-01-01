@@ -294,7 +294,7 @@ assert!(res.diff_ratio <= 0.001, "Geänderte Bereiche: {:?}", res.clusters);`}
           <tr>
             <th scope="row">Accessibility Tool Audit (142 Barrieren)</th>
             <td>UK Government Digital Service (GDS)</td>
-            <td>Statisch (`a11y-static` 0.8.0 / `a11y-rules` 0.33.0, ohne Browser, 1. Jan. 2027): 93 / 142 erkannt (37 Fehler, 56 Prüfhinweise), 2 explizit `not_run` (Browser-Layout nötig), 47 nicht erkannt.</td>
+            <td>Statisch (`a11y-static`, ohne Browser, 1. Jan. 2027): 93 / 142 erkannt (51 Fehler, 42 Prüfhinweise), 2 explizit `not_run` (Browser-Layout nötig), 47 nicht erkannt.</td>
           </tr>
           <tr>
             <th scope="row">WPT Accessible Name (`accname`)</th>
@@ -333,9 +333,9 @@ assert!(res.diff_ratio <= 0.001, "Geänderte Bereiche: {:?}", res.clusters);`}
     <p class="note">
       Quelloffene Prüfwerkzeuge aus der W3C-ACT-Liste im Vergleich zu eigenen Läufen von BarrierLab (statischer Lauf am 1. Jan. 2027 mit `a11y-static` 0.8.0 / `a11y-rules` 0.33.0 verifiziert; kommerzielle Werkzeuge der W3C-Liste erreichen bis zu 48 Regeln, Stand 29. Dez. 2026).
     </p>
-    <Diagram name="gds-audit" format="svg" lang="de" narrow={{ width: 380, height: 480 }} />
+    <Diagram name="gds-audit" format="svg" lang="de" narrow={{ width: 380, height: 380 }} />
     <p class="note">
-      Unabhängiges UK GDS Accessibility Tool Audit (`alphagov/accessibility-tool-audit`, 142 Barrieren in 19 Kategorien): BarrierLab (`a11y-static` 0.8.0, ohne Browser, 1. Jan. 2027) meldet 93 Barrieren (37 Fehler, 56 zur Prüfung) und 2 weitere als `not_run`. Die historischen Vergleichswerte (2017–2019, überwiegend im Browser) stammen aus der GDS-`analysis.json` zur Einordnung des Korpus, nicht aus tagesgleichen Vergleichsläufen.
+      Tagesgleicher Direktvergleich (1. Jan. 2027) auf allen 142 Barrieren des UK GDS Accessibility Tool Audit (`alphagov/accessibility-tool-audit`): BarrierLab (`a11y-static`, ohne Browser) meldet 93 / 142 (51 Fehler, 42 zur Prüfung, 2 `not_run`) und liegt damit vor aktuellen Open-Source-Browser-Werkzeugen in Chrome 159 auf denselben 142 Testdateien (`Siteimprove Alfa 0.84.5`: 43 + 3, `IBM Equal Access 4.0.36`: 37 + 8, `axe-core 4.14.1`: 38 + 3, `Pa11y 10.0 / HTML_CodeSniffer 2.6`: 31 + 7).
     </p>
   </Section>
 

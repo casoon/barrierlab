@@ -226,20 +226,20 @@ pub(super) fn aria_required_attributes<D: Document>(
         if missing.is_empty() {
             continue;
         }
-        out.push(
-            Finding::fail(
-                "aria/required-attribute-missing",
-                tr!(
-                    locale,
-                    "role=\"{first}\" requires {}, but {} is missing.",
-                    "role=\"{first}\" braucht {}, aber {} fehlt.",
-                    needed.join(", "),
-                    missing.join(", ")
-                ),
-            )
-            .with_severity(Severity::High)
-            .with_wcag(["4.1.2"])
-            .at(at(n.id())),
+        crate::emit(
+            out,
+            true,
+            "aria/required-attribute-missing",
+            &tr!(
+                locale,
+                "role=\"{first}\" requires {}, but {} is missing.",
+                "role=\"{first}\" braucht {}, aber {} fehlt.",
+                needed.join(", "),
+                missing.join(", ")
+            ),
+            Severity::High,
+            &["4.1.2"],
+            n.id(),
         );
     }
 }
@@ -255,32 +255,32 @@ pub(super) fn aria_roles<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Fin
             .any(|r| VALID_ROLES.contains(&r) || MODULE_ROLES.contains(&r));
         for r in role.split_whitespace() {
             if ABSTRACT_ROLES.contains(&r) {
-                out.push(
-                    Finding::fail(
-                        "aria/role-abstract",
-                        tr!(
-                            locale,
-                            "\"{r}\" is an abstract role and must not be used as a value.",
-                            "\"{r}\" ist eine abstrakte Rolle und darf nicht ausgezeichnet werden."
-                        ),
-                    )
-                    .with_severity(Severity::High)
-                    .with_wcag(["4.1.2"])
-                    .at(at(n.id())),
+                crate::emit(
+                    out,
+                    true,
+                    "aria/role-abstract",
+                    &tr!(
+                        locale,
+                        "\"{r}\" is an abstract role and must not be used as a value.",
+                        "\"{r}\" ist eine abstrakte Rolle und darf nicht ausgezeichnet werden."
+                    ),
+                    Severity::High,
+                    &["4.1.2"],
+                    n.id(),
                 );
             } else if !has_valid && !VALID_ROLES.contains(&r) && !MODULE_ROLES.contains(&r) {
-                out.push(
-                    Finding::fail(
-                        "aria/role-invalid",
-                        tr!(
-                            locale,
-                            "\"{r}\" is not a valid ARIA role.",
-                            "\"{r}\" ist keine gültige ARIA-Rolle."
-                        ),
-                    )
-                    .with_severity(Severity::High)
-                    .with_wcag(["4.1.2"])
-                    .at(at(n.id())),
+                crate::emit(
+                    out,
+                    true,
+                    "aria/role-invalid",
+                    &tr!(
+                        locale,
+                        "\"{r}\" is not a valid ARIA role.",
+                        "\"{r}\" ist keine gültige ARIA-Rolle."
+                    ),
+                    Severity::High,
+                    &["4.1.2"],
+                    n.id(),
                 );
             }
         }
@@ -319,18 +319,18 @@ pub(super) fn aria_references<D: Document>(doc: &D, locale: Locale, out: &mut Ve
             // zurück und schadet nicht.
             if v.trim().is_empty() {
                 if matches!(rel, "aria-controls" | "aria-owns" | "aria-activedescendant") {
-                    out.push(
-                        Finding::fail(
-                            "aria/reference-missing",
-                            tr!(
-                                locale,
-                                "{rel} is present but empty.",
-                                "{rel} ist vorhanden, aber leer.",
-                            ),
-                        )
-                        .with_severity(Severity::High)
-                        .with_wcag(["1.3.1", "4.1.2"])
-                        .at(at(n.id())),
+                    crate::emit(
+                        out,
+                        true,
+                        "aria/reference-missing",
+                        &tr!(
+                            locale,
+                            "{rel} is present but empty.",
+                            "{rel} ist vorhanden, aber leer.",
+                        ),
+                        Severity::High,
+                        &["1.3.1", "4.1.2"],
+                        n.id(),
                     );
                 }
                 continue;
@@ -418,18 +418,18 @@ pub(super) fn duplicate_ids<D: Document>(doc: &D, locale: Locale, out: &mut Vec<
         // `REVIEW`: Der Browser löst den Verweis auf das erste Element auf.
         // Ob das das gemeinte ist, zeigt das Markup nicht (auditmysite#779).
         if *count == 2 {
-            out.push(
-                Finding::review(
-                    "ids/duplicate",
-                    tr!(
-                        locale,
-                        "The ID \"{id}\" occurs more than once and is referenced, so the reference is ambiguous.",
-                        "Die ID \"{id}\" kommt mehrfach vor und wird referenziert — der Verweis ist nicht eindeutig.",
-                    ),
-                )
-                .with_severity(Severity::Medium)
-                .with_wcag(["4.1.2"])
-                .at(at(n.id())),
+            crate::emit(
+                out,
+                false,
+                "ids/duplicate",
+                &tr!(
+                    locale,
+                    "The ID \"{id}\" occurs more than once and is referenced, so the reference is ambiguous.",
+                    "Die ID \"{id}\" kommt mehrfach vor und wird referenziert — der Verweis ist nicht eindeutig.",
+                ),
+                Severity::Medium,
+                &["4.1.2"],
+                n.id(),
             );
         }
     }

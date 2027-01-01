@@ -338,6 +338,10 @@ fn image_without_alt_is_fail_suspicious_alt_is_review() {
         .attr("alt", "b.png")
         .close()
         .open("img")
+        .attr("src", "e.png")
+        .attr("alt", "image")
+        .close()
+        .open("img")
         .attr("src", "c.png")
         .attr("alt", "Ein Hund im Schnee")
         .close()
@@ -357,24 +361,30 @@ fn image_without_alt_is_fail_suspicious_alt_is_review() {
         .unwrap();
     assert_eq!(missing.outcome, Outcome::Fail);
 
-    let suspicious = r
+    let suspicious: Vec<_> = r
         .findings
         .iter()
-        .find(|f| f.rule_id == "images/alt-suspicious")
-        .unwrap();
+        .filter(|f| f.rule_id == "images/alt-suspicious")
+        .collect();
+    assert_eq!(suspicious.len(), 2);
     assert_eq!(
-        suspicious.outcome,
+        suspicious[0].outcome,
+        Outcome::Fail,
+        "Dateiname als alt-Text ist F30-Verstoß"
+    );
+    assert_eq!(
+        suspicious[1].outcome,
         Outcome::Review,
-        "heuristische Regeln liefern Review, nicht Fail"
+        "Füllwort bleibt heuristisch (Review)"
     );
 
-    // Genau einmal je Regel: der gute Alt-Text und das leere alt schlagen nicht an.
+    // Der gute Alt-Text und das leere alt schlagen nicht an.
     assert_eq!(
         r.findings
             .iter()
             .filter(|f| f.rule_id.starts_with("images/"))
             .count(),
-        2
+        3
     );
 }
 

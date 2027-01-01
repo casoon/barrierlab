@@ -355,7 +355,7 @@ fn title_and_group_name() -> Vec<Fall> {
         na(TO, r#"<p title="Hint">Text</p>"#, "Kein Feld"),
         na(TO, r#"<div aria-hidden="true"><input title="Search" tabindex="-1"></div>"#, "Nicht im Accessibility-Tree")
             .variant("aria-hidden"),
-        review(GN, r#"<fieldset><label><input type="radio" name="a"> A</label><label><input type="radio" name="a"> B</label></fieldset>"#, "WCAG 1.3.1/3.3.2, H71: fieldset ohne legend; REVIEW nach a11y-rules.md (auditmysite#779)")
+        fail(GN, r#"<fieldset><label><input type="radio" name="a"> A</label><label><input type="radio" name="a"> B</label></fieldset>"#, "WCAG 1.3.1/3.3.2, H71: fieldset ohne legend")
             .count(1),
         review(GN, r#"<div role="group"><label for="d">Day</label><input id="d"><label for="m">Month</label><input id="m"></div>"#, "WCAG 1.3.1, ARIA17: role=group ohne Namen")
             .variant("role=group"),
@@ -435,13 +435,13 @@ fn links() -> Vec<Fall> {
 fn multiple_labels() -> Vec<Fall> {
     const ID: &str = "forms/label-multiple";
     vec![
-        review(
+        fail(
             ID,
             r#"<label for="d">Date of issue</label><p><label for="d">Day</label><input id="d"><label for="m">Month</label><input id="m"></p>"#,
-            "WCAG 3.3.2; HTML-AAM 1.0: beide Texte bilden den Namen; GDS accessibility-tool-audit „Two unique labels, but identical for= attributes“",
+            "WCAG 3.3.2; axe form-field-multiple-labels; GDS accessibility-tool-audit „Two unique labels, but identical for= attributes“",
         )
         .count(1),
-        review(
+        fail(
             ID,
             r#"<label for="d">Ausgestellt</label><label>Tag <input id="d"></label>"#,
             "HTML: umschließendes und verweisendes Label gelten beide",

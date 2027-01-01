@@ -394,15 +394,18 @@ fn generic_link_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Findi
                 name
             )
         };
-        out.push(
-            Finding::review("links/generic-name", message)
-                .with_severity(if context {
-                    Severity::Low
-                } else {
-                    Severity::Medium
-                })
-                .with_wcag(["2.4.4"])
-                .at(at(n.id())),
+        crate::emit(
+            out,
+            false,
+            "links/generic-name",
+            &message,
+            if context {
+                Severity::Low
+            } else {
+                Severity::Medium
+            },
+            &["2.4.4"],
+            n.id(),
         );
     }
 }
@@ -415,19 +418,19 @@ fn url_link_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Finding>)
         if !looks_like_url(&name) || has_context(doc, n) {
             continue;
         }
-        out.push(
-            Finding::review(
-                "links/url-name",
-                tr!(
-                    locale,
-                    "The link text is a bare address: \"{}\".",
-                    "Der Linktext ist eine nackte Adresse: \"{}\".",
-                    name
-                ),
-            )
-            .with_severity(Severity::Low)
-            .with_wcag(["2.4.4"])
-            .at(at(n.id())),
+        crate::emit(
+            out,
+            false,
+            "links/url-name",
+            &tr!(
+                locale,
+                "The link text is a bare address: \"{}\".",
+                "Der Linktext ist eine nackte Adresse: \"{}\".",
+                name
+            ),
+            Severity::Low,
+            &["2.4.4"],
+            n.id(),
         );
     }
 }
@@ -452,19 +455,23 @@ fn single_character_link_names<D: Semantics>(doc: &D, locale: Locale, out: &mut 
         if c.is_ascii_digit() || MEANINGLESS.contains(&key(&name).as_str()) {
             continue;
         }
-        out.push(
-            Finding::review(
-                "links/single-character-name",
-                tr!(
-                    locale,
-                    "The link is named by a single character: \"{}\".",
-                    "Der Link heißt nur \"{}\" — ein einzelnes Zeichen.",
-                    name
-                ),
-            )
-            .with_severity(Severity::Medium)
-            .with_wcag(["2.4.4"])
-            .at(at(n.id())),
+        let punct = matches!(
+            c,
+            '.' | ',' | ';' | ':' | '_' | '|' | '/' | '\\' | '!' | '·' | '•' | '…'
+        );
+        crate::emit(
+            out,
+            punct,
+            "links/single-character-name",
+            &tr!(
+                locale,
+                "The link is named by a single character: \"{}\".",
+                "Der Link heißt nur \"{}\" — ein einzelnes Zeichen.",
+                name
+            ),
+            Severity::Medium,
+            &["2.4.4"],
+            n.id(),
         );
     }
 }
@@ -497,19 +504,19 @@ fn new_window_links<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Finding
             .is_some_and(|t| t.trim().eq_ignore_ascii_case("_blank"))
             && !NEW_WINDOW.iter().any(|h| small.contains(h))
         {
-            out.push(
-                Finding::review(
-                    "links/new-window-unannounced",
-                    tr!(
-                        locale,
-                        "The link \"{}\" opens a new window without saying so.",
-                        "Der Link \"{}\" öffnet ein neues Fenster, ohne es anzukündigen.",
-                        name
-                    ),
-                )
-                .with_severity(Severity::Low)
-                .with_wcag(["3.2.5"])
-                .at(at(n.id())),
+            crate::emit(
+                out,
+                false,
+                "links/new-window-unannounced",
+                &tr!(
+                    locale,
+                    "The link \"{}\" opens a new window without saying so.",
+                    "Der Link \"{}\" öffnet ein neues Fenster, ohne es anzukündigen.",
+                    name
+                ),
+                Severity::Low,
+                &["3.2.5"],
+                n.id(),
             );
         }
         if let Some(href) = n.attr("href") {
@@ -550,19 +557,19 @@ fn purpose_link_only<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Findin
         if !ONLY_LINK_TEXT_VAGUE.contains(&key(&name).as_str()) {
             continue;
         }
-        out.push(
-            Finding::review(
-                "links/purpose-link-only",
-                tr!(
-                    locale,
-                    "The link text \"{}\" does not name its purpose on its own.",
-                    "Der Linktext \"{}\" nennt seinen Zweck nicht für sich allein.",
-                    name
-                ),
-            )
-            .with_severity(Severity::Low)
-            .with_wcag(["2.4.9"])
-            .at(at(n.id())),
+        crate::emit(
+            out,
+            false,
+            "links/purpose-link-only",
+            &tr!(
+                locale,
+                "The link text \"{}\" does not name its purpose on its own.",
+                "Der Linktext \"{}\" nennt seinen Zweck nicht für sich allein.",
+                name
+            ),
+            Severity::Low,
+            &["2.4.9"],
+            n.id(),
         );
     }
 }
@@ -611,18 +618,18 @@ fn ambiguous_link_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Fin
         if targets[name.as_str()].len() < 2 {
             continue;
         }
-        out.push(
-            Finding::review(
-                "links/ambiguous-name",
-                tr!(
-                    locale,
-                    "Several links are named \"{name}\" but point to different targets.",
-                    "Mehrere Links heißen \"{name}\", zeigen aber auf verschiedene Ziele."
-                ),
-            )
-            .with_severity(Severity::Medium)
-            .with_wcag(["2.4.4"])
-            .at(at(*id)),
+        crate::emit(
+            out,
+            false,
+            "links/ambiguous-name",
+            &tr!(
+                locale,
+                "Several links are named \"{name}\" but point to different targets.",
+                "Mehrere Links heißen \"{name}\", zeigen aber auf verschiedene Ziele."
+            ),
+            Severity::Medium,
+            &["2.4.4"],
+            *id,
         );
     }
 }

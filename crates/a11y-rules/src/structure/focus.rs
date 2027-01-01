@@ -17,18 +17,18 @@ pub(super) fn tabindex<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Findi
             // Ein positiver tabindex verletzt 2.4.3 erst, wenn die entstehende
             // Reihenfolge Sinn oder Bedienung bricht (F44) — das zeigt das Markup
             // nicht. Deshalb `REVIEW` (auditmysite#779).
-            out.push(
-                Finding::review(
-                    "keyboard/positive-tabindex",
-                    tr!(
-                        locale,
-                        "tabindex=\"{value}\" breaks the natural tab order.",
-                        "tabindex=\"{value}\" bricht die natürliche Tabreihenfolge."
-                    ),
-                )
-                .with_severity(Severity::High)
-                .with_wcag(["2.4.3"])
-                .at(at(n.id())),
+            crate::emit(
+                out,
+                false,
+                "keyboard/positive-tabindex",
+                &tr!(
+                    locale,
+                    "tabindex=\"{value}\" breaks the natural tab order.",
+                    "tabindex=\"{value}\" bricht die natürliche Tabreihenfolge."
+                ),
+                Severity::High,
+                &["2.4.3"],
+                n.id(),
             );
         }
         if n.attr("accesskey").is_some_and(|v| !v.trim().is_empty()) {

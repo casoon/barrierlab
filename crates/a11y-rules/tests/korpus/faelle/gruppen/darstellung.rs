@@ -264,7 +264,12 @@ fn motion() -> Vec<Fall> {
     let q = "WCAG 2.2 SC 2.2.2: moving content that starts automatically and lasts more than five seconds needs a pause/stop/hide mechanism; REVIEW per docs (heuristic)";
     vec![
         review(id, r#"<div style="animation-iteration-count:infinite">Spinning badge</div>"#, q).count(1),
-        review(id, r#"<marquee>Breaking news</marquee>"#, q).variant("marquee"),
+        fail(
+            id,
+            r#"<marquee>Breaking news</marquee>"#,
+            "WCAG 2.2 SC 2.2.2, F16: <marquee> scrolls endlessly without a user pause mechanism",
+        )
+        .variant("marquee"),
         review(id, r#"<div><span style="--infinite-animation:1">a</span><span style="--infinite-animation:1">b</span></div>"#, q)
             .variant("Gruppe: eine Bewegung")
             .count(1),
@@ -343,6 +348,13 @@ fn only_pointer() -> Vec<Fall> {
     let q = "WCAG 2.2 SC 2.1.1 / 4.1.2: something that looks clickable without role or focusability cannot be operated by keyboard (F54, F59); REVIEW per docs (heuristic)";
     vec![
         review(id, r#"<div style="cursor:pointer">Search</div>"#, q).count(1),
+        fail(
+            id,
+            r#"<img src="go.png" alt="Go" onclick="go()">"#,
+            "WCAG 2.2 SC 2.1.1, F54: inline onclick without keyboard handler, tabindex, or interactive role",
+        )
+        .variant("onclick ohne Tastatur")
+        .count(1),
         review(
             id,
             r#"<div style="cursor:pointer"><span>Search</span> <span>now</span></div>"#,

@@ -477,20 +477,20 @@ pub(crate) fn scroll_area<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<F
         {
             continue;
         }
-        out.push(
-            Finding::fail(
-                "keyboard/scrollable-region-not-focusable",
-                tr!(
-                    locale,
-                    "This region scrolls ({overhang:.0}px of content beyond its box) but neither \
+        crate::emit(
+            out,
+            true,
+            "keyboard/scrollable-region-not-focusable",
+            &tr!(
+                locale,
+                "This region scrolls ({overhang:.0}px of content beyond its box) but neither \
                      it nor anything inside it can take keyboard focus.",
-                    "Dieser Bereich scrollt ({overhang:.0}px Inhalt über den Kasten hinaus), \
+                "Dieser Bereich scrollt ({overhang:.0}px Inhalt über den Kasten hinaus), \
                      aber weder er noch etwas darin kann den Tastaturfokus bekommen."
-                ),
-            )
-            .with_severity(Severity::High)
-            .with_wcag(["2.1.1"])
-            .at(at(n.id())),
+            ),
+            Severity::High,
+            &["2.1.1"],
+            n.id(),
         );
     }
     if !measured {
@@ -554,22 +554,22 @@ pub(crate) fn css_image<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Fin
                     pick!(locale, "as background-image", "als background-image")
                 }
             };
-            out.push(
-                Finding::review(
-                    "images/css-image-text-alternative",
-                    tr!(
-                        locale,
-                        "The stylesheet inserts the image {url} {wo}; an image from CSS has no \
+            crate::emit(
+                out,
+                false,
+                "images/css-image-text-alternative",
+                &tr!(
+                    locale,
+                    "The stylesheet inserts the image {url} {wo}; an image from CSS has no \
                          text alternative. If it carries information, give the element a name \
                          or text; a decorative image needs nothing.",
-                        "Das Stylesheet fügt das Bild {url} {wo} ein; ein Bild aus CSS hat keinen \
+                    "Das Stylesheet fügt das Bild {url} {wo} ein; ein Bild aus CSS hat keinen \
                          Textersatz. Trägt es Information, braucht das Element einen Namen oder \
                          Text; ein Schmuckbild braucht nichts."
-                    ),
-                )
-                .with_severity(Severity::Low)
-                .with_wcag(["1.1.1"])
-                .at(at(n.id())),
+                ),
+                Severity::Low,
+                &["1.1.1"],
+                n.id(),
             );
         }
     }

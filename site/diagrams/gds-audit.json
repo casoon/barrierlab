@@ -5,34 +5,29 @@
   "stack": "normal",
   "patterns": true,
   "title": "BarrierLab on the UK GDS Audit (142 barriers)",
-  "description": "Independent UK Government Digital Service Accessibility Tool Audit (142 barriers, alphagov/accessibility-tool-audit). Reported as failure/error plus handed to a person (manual/review): BarrierLab (a11y-static 0.8.0, no browser, Jan 2027) 37 plus 56 (93), FAE 40 plus 31 (71), Asqatasun 35 plus 32 (67), SortSite 57 plus 0 (57), WAVE 43 plus 12 (55), Siteimprove 41 plus 10 (51), Tenon 48 plus 0 (48), HTML_CodeSniffer 29 plus 19 (48), axe-core 41 plus 2 (43), Google Accessibility DevTools 24 plus 0 (24). Comparison figures come from GDS's published analysis.json (2017–2019, mostly browser-based) and are shown for benchmark context, not as same-day head-to-head runs.",
+  "description": "Same-day head-to-head benchmark (1 January 2027) on all 142 barriers of the UK Government Digital Service Accessibility Tool Audit (alphagov/accessibility-tool-audit). Reported as failure plus handed to a person for review: BarrierLab (a11y-static, no browser) 51 plus 42 (93), Siteimprove Alfa 0.84.5 (Chrome) 43 plus 3 (46), IBM Equal Access 4.0.36 (Chrome) 37 plus 8 (45), axe-core 4.14.1 (WCAG 2.2 AA + best-practice, Chrome) 38 plus 3 (41), Pa11y 10.0 / HTML_CodeSniffer 2.6 (Chrome) 31 plus 7 (38). All tools were run on the same 142 fixtures with identical wrapper-noise filtering.",
   "source": "github.com/alphagov/accessibility-tool-audit",
   "width": 720,
-  "height": 440,
+  "height": 340,
   "showValues": true,
   "valueAxis": {
     "title": "Barriers"
   },
   "categories": [
     "BarrierLab, no browser",
-    "FAE (GDS)",
-    "Asqatasun (GDS)",
-    "SortSite (GDS)",
-    "WAVE (GDS)",
-    "Siteimprove (GDS)",
-    "Tenon (GDS)",
-    "HTML_CodeSniffer (GDS)",
-    "axe-core (GDS)",
-    "Google DevTools (GDS)"
+    "Siteimprove Alfa 0.84",
+    "IBM Equal Access 4.0",
+    "axe-core 4.14",
+    "Pa11y / HTMLCS 2.6"
   ],
   "series": [
     {
       "name": "Reported as a failure",
-      "values": [37, 40, 35, 57, 43, 41, 48, 29, 41, 24]
+      "values": [51, 43, 37, 38, 31]
     },
     {
       "name": "Handed to a person to check",
-      "values": [56, 31, 32, 0, 12, 10, 0, 19, 2, 0]
+      "values": [42, 3, 8, 3, 7]
     }
   ],
   "references": [

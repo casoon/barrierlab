@@ -144,20 +144,20 @@ fn order<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
                 && has_content(k)
         }) && !a_target(n);
         if reversed || reordered {
-            out.push(
-                Finding::review(
-                    "order/visual-mismatch",
-                    pick!(
-                        locale,
-                        "CSS reorders focusable content (flex-direction: *-reverse or order). \
+            crate::emit(
+                out,
+                false,
+                "order/visual-mismatch",
+                pick!(
+                    locale,
+                    "CSS reorders focusable content (flex-direction: *-reverse or order). \
                          Check that the tab order still follows the visual order.",
-                        "CSS ordnet bedienbaren Inhalt um (flex-direction: *-reverse oder \
+                    "CSS ordnet bedienbaren Inhalt um (flex-direction: *-reverse oder \
                          order). Prüfen, ob die Tabreihenfolge der sichtbaren noch folgt.",
-                    ),
-                )
-                .with_severity(Severity::Medium)
-                .with_wcag(["1.3.2", "2.4.3"])
-                .at(at(n.id())),
+                ),
+                Severity::Medium,
+                &["1.3.2", "2.4.3"],
+                n.id(),
             );
         }
     }
@@ -278,17 +278,34 @@ fn moving_content<'d, D: Rendering>(doc: &'d D, locale: Locale, out: &mut Vec<Fi
     }
     let reported = motion_groups(endless_hits, endless);
     for n in &reported {
-        out.push(motion_finding(
-            "motion/infinite-animation",
-            pick!(
-                locale,
-                "An animation repeats endlessly. Check that it can be paused, stopped or \
-                 hidden, or that it ends within five seconds.",
-                "Eine Animation wiederholt sich endlos. Prüfen, ob sie sich anhalten, \
-                 beenden oder ausblenden lässt oder nach fünf Sekunden endet.",
-            ),
-            n.id(),
-        ));
+        let is_marquee = n.is_element("marquee") || n.children().any(|c| c.is_element("marquee"));
+        if is_marquee {
+            crate::emit(
+                out,
+                true,
+                "motion/infinite-animation",
+                pick!(
+                    locale,
+                    "<marquee> scrolls content endlessly without a user pause mechanism (F16).",
+                    "<marquee> bewegt Inhalt endlos ohne Anhalte-Mechanismus für Nutzende (F16).",
+                ),
+                Severity::High,
+                &["2.2.2"],
+                n.id(),
+            );
+        } else {
+            out.push(motion_finding(
+                "motion/infinite-animation",
+                pick!(
+                    locale,
+                    "An animation repeats endlessly. Check that it can be paused, stopped or \
+                     hidden, or that it ends within five seconds.",
+                    "Eine Animation wiederholt sich endlos. Prüfen, ob sie sich anhalten, \
+                     beenden oder ausblenden lässt oder nach fünf Sekunden endet.",
+                ),
+                n.id(),
+            ));
+        }
     }
     let reported: HashSet<NodeId> = reported.iter().map(|n| n.id()).collect();
     for n in motion_groups(long_hits, long) {
@@ -361,20 +378,20 @@ fn reflow<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
         // Ausgegeben als `f64`, wie überall in den Regeln: `f32` zöge das
         // Formatieren ein zweites Mal in `a11y-wasm`.
         let px = f64::from(doc.layout(n).and_then(|l| l.min_width_px).unwrap_or(0.0));
-        out.push(
-            Finding::review(
-                "reflow/min-width",
-                tr!(
-                    locale,
-                    "min-width is {px:.0}px — wider than 320px. Check at 400% zoom that the \
+        crate::emit(
+            out,
+            false,
+            "reflow/min-width",
+            &tr!(
+                locale,
+                "min-width is {px:.0}px — wider than 320px. Check at 400% zoom that the \
                      content reflows without horizontal scrolling.",
-                    "min-width ist {px:.0}px — breiter als 320px. Bei 400 % Zoom prüfen, ob \
+                "min-width ist {px:.0}px — breiter als 320px. Bei 400 % Zoom prüfen, ob \
                      der Inhalt ohne waagerechtes Scrollen umbricht."
-                ),
-            )
-            .with_severity(Severity::Medium)
-            .with_wcag(["1.4.10"])
-            .at(at(n.id())),
+            ),
+            Severity::Medium,
+            &["1.4.10"],
+            n.id(),
         );
     }
 }
@@ -409,21 +426,25 @@ fn only_pointer<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
         let with_content = n.has_attr("onclick")
             || descendants(n).any(|d| d.kind() == NodeKind::Text && !d.text().trim().is_empty());
         if clickable && !inherited && with_content {
-            out.push(
-                Finding::review(
-                    "keyboard/pointer-only",
-                    pick!(
-                        locale,
-                        "The element looks clickable (cursor: pointer or onclick) but has no role \
-                         and no tabindex. If it does something, keyboard users cannot reach it.",
-                        "Das Element sieht anklickbar aus (cursor: pointer oder onclick), hat aber \
-                         weder Rolle noch tabindex. Wenn es etwas auslöst, erreicht die Tastatur \
-                         es nicht.",
-                    ),
-                )
-                .with_severity(Severity::High)
-                .with_wcag(["2.1.1", "4.1.2"])
-                .at(at(n.id())),
+            let onclick_only = n.has_attr("onclick")
+                && !n.has_attr("onkeydown")
+                && !n.has_attr("onkeyup")
+                && !n.has_attr("onkeypress");
+            crate::emit(
+                out,
+                onclick_only,
+                "keyboard/pointer-only",
+                pick!(
+                    locale,
+                    "The element looks clickable (cursor: pointer or onclick) but has no role \
+                     and no tabindex. If it does something, keyboard users cannot reach it.",
+                    "Das Element sieht anklickbar aus (cursor: pointer oder onclick), hat aber \
+                     weder Rolle noch tabindex. Wenn es etwas auslöst, erreicht die Tastatur \
+                     es nicht.",
+                ),
+                Severity::High,
+                &["2.1.1", "4.1.2"],
+                n.id(),
             );
         }
     }
@@ -493,11 +514,14 @@ fn covered<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
         } else {
             continue;
         };
-        out.push(
-            Finding::review("focus/obscured", message)
-                .with_severity(Severity::Medium)
-                .with_wcag(["2.4.11"])
-                .at(at(n.id())),
+        crate::emit(
+            out,
+            false,
+            "focus/obscured",
+            message,
+            Severity::Medium,
+            &["2.4.11"],
+            n.id(),
         );
     }
 }
@@ -781,22 +805,22 @@ fn target_size<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
             out.push(unmeasured_target(locale, "targets/size", "2.5.8", n.id()));
             continue;
         }
-        out.push(
-            Finding::review(
-                "targets/size",
-                tr!(
-                    locale,
-                    "The target is {:.0} × {:.0}px, under 24 × 24px, and too close to another \
+        crate::emit(
+            out,
+            false,
+            "targets/size",
+            &tr!(
+                locale,
+                "The target is {:.0} × {:.0}px, under 24 × 24px, and too close to another \
                      target for the spacing exception.",
-                    "Das Ziel misst {:.0} × {:.0}px, unter 24 × 24px, und liegt für die \
+                "Das Ziel misst {:.0} × {:.0}px, unter 24 × 24px, und liegt für die \
                      Abstandsausnahme zu nah an einem anderen Ziel.",
-                    f64::from(r.width),
-                    f64::from(r.height)
-                ),
-            )
-            .with_severity(Severity::Medium)
-            .with_wcag(["2.5.8"])
-            .at(at(n.id())),
+                f64::from(r.width),
+                f64::from(r.height)
+            ),
+            Severity::Medium,
+            &["2.5.8"],
+            n.id(),
         );
     }
 }
@@ -837,22 +861,22 @@ fn target_size_enhanced<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Fin
             ));
             continue;
         }
-        out.push(
-            Finding::review(
-                "targets/size-enhanced",
-                tr!(
-                    locale,
-                    "The target is {:.0} × {:.0}px; enhanced target size (AAA) asks for \
+        crate::emit(
+            out,
+            false,
+            "targets/size-enhanced",
+            &tr!(
+                locale,
+                "The target is {:.0} × {:.0}px; enhanced target size (AAA) asks for \
                      44 × 44px.",
-                    "Das Ziel misst {:.0} × {:.0}px; die erhöhte Zielgröße (AAA) verlangt \
+                "Das Ziel misst {:.0} × {:.0}px; die erhöhte Zielgröße (AAA) verlangt \
                      44 × 44px.",
-                    f64::from(r.width),
-                    f64::from(r.height)
-                ),
-            )
-            .with_severity(Severity::Low)
-            .with_wcag(["2.5.5"])
-            .at(at(n.id())),
+                f64::from(r.width),
+                f64::from(r.height)
+            ),
+            Severity::Low,
+            &["2.5.5"],
+            n.id(),
         );
     }
 }
@@ -878,37 +902,37 @@ fn focus_visible<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) 
         };
         measured += 1;
         if !visible && !handlers && layout.is_some_and(|l| l.focus_outline_removed == Some(true)) {
-            out.push(
-                Finding::fail(
-                    "focus/indicator-missing",
-                    pick!(
-                        locale,
-                        "The author removed the focus outline and nothing else changes on \
+            crate::emit(
+                out,
+                true,
+                "focus/indicator-missing",
+                pick!(
+                    locale,
+                    "The author removed the focus outline and nothing else changes on \
                          focus: keyboard users cannot see where focus is.",
-                        "Der Autor hat den Fokusrahmen entfernt, und beim Fokussieren ändert \
+                    "Der Autor hat den Fokusrahmen entfernt, und beim Fokussieren ändert \
                          sich sonst nichts: wer mit der Tastatur bedient, sieht nicht, wo der \
                          Fokus steht.",
-                    ),
-                )
-                .with_severity(Severity::High)
-                .with_wcag(["2.4.7"])
-                .at(at(n.id())),
+                ),
+                Severity::High,
+                &["2.4.7"],
+                n.id(),
             );
         } else if !visible {
-            out.push(
-                Finding::review(
-                    "focus/indicator-missing",
-                    pick!(
-                        locale,
-                        "On focus, neither outline, box-shadow, border, background nor text \
+            crate::emit(
+                out,
+                false,
+                "focus/indicator-missing",
+                pick!(
+                    locale,
+                    "On focus, neither outline, box-shadow, border, background nor text \
                          changes. Check that keyboard focus is visible.",
-                        "Beim Fokussieren ändern sich weder outline, box-shadow, Rahmen, \
+                    "Beim Fokussieren ändern sich weder outline, box-shadow, Rahmen, \
                          Hintergrund noch Text. Prüfen, ob der Tastaturfokus sichtbar ist.",
-                    ),
-                )
-                .with_severity(Severity::High)
-                .with_wcag(["2.4.7"])
-                .at(at(n.id())),
+                ),
+                Severity::High,
+                &["2.4.7"],
+                n.id(),
             );
         }
     }
@@ -1027,19 +1051,19 @@ fn visual_heading<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>)
             };
             measured += 1;
             if px >= body * 1.4 || (weight >= body_weight + 200 && px >= body * 1.15) {
-                out.push(
-                    Finding::review(
-                        "headings/visual-only",
-                        pick!(
-                            locale,
-                            "The text looks like a heading but is not marked up as one.",
-                            "Der Text sieht wie eine Überschrift aus, ist aber nicht als solche \
+                crate::emit(
+                    out,
+                    false,
+                    "headings/visual-only",
+                    pick!(
+                        locale,
+                        "The text looks like a heading but is not marked up as one.",
+                        "Der Text sieht wie eine Überschrift aus, ist aber nicht als solche \
                              ausgezeichnet.",
-                        ),
-                    )
-                    .with_severity(Severity::Medium)
-                    .with_wcag(["1.3.1"])
-                    .at(at(n.id())),
+                    ),
+                    Severity::Medium,
+                    &["1.3.1"],
+                    n.id(),
                 );
             }
         }

@@ -162,22 +162,22 @@ pub(crate) fn title_only<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Fin
         if !not_empty(n.attr("title")) || !candidate(n, &label_for) {
             continue;
         }
-        out.push(
-            Finding::review(
-                "names/title-only",
-                pick!(
-                    locale,
-                    "The control is named only by its title attribute; the tooltip appears on \
+        crate::emit(
+            out,
+            false,
+            "names/title-only",
+            pick!(
+                locale,
+                "The control is named only by its title attribute; the tooltip appears on \
                      mouse hover only, not on keyboard focus or touch. Give it visible text or \
                      an aria-label.",
-                    "Das Bedienelement ist nur über sein title-Attribut benannt; der Tooltip \
+                "Das Bedienelement ist nur über sein title-Attribut benannt; der Tooltip \
                      erscheint nur beim Überfahren mit der Maus, nicht bei Tastaturfokus oder \
                      Touch. Sichtbarer Text oder ein aria-label gehört hierher.",
-                ),
-            )
-            .with_severity(Severity::Medium)
-            .with_wcag(["4.1.2"])
-            .at(at(n.id())),
+            ),
+            Severity::Medium,
+            &["4.1.2"],
+            n.id(),
         );
     }
 }
