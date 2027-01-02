@@ -12,13 +12,13 @@ use super::{at, explicit_role, is_phrasing};
 /// Das `role`-Attribut gehoert zu Tier 1: Es steht im Markup und braucht keine
 /// berechnete Semantik. Ohne diese Zeile waere `<div role="list">` fuer die
 /// Regel unsichtbar, obwohl es fuer die Assistenztechnik eine Liste ist.
-pub(super) fn is_list<'a, N: Node<'a>>(n: N) -> bool {
+pub(crate) fn is_list<'a, N: Node<'a>>(n: N) -> bool {
     // `<menu>` ist nach HTML eine Liste aus `<li>` und nach HTML-AAM `list`.
     matches!(n.local_name(), "ul" | "ol" | "menu") || n.attr("role") == Some("list")
 }
 
 /// Ob dieser Knoten als Listeneintrag zaehlt.
-pub(super) fn is_list_item<'a, N: Node<'a>>(n: N) -> bool {
+pub(crate) fn is_list_item<'a, N: Node<'a>>(n: N) -> bool {
     n.local_name() == "li" || n.attr("role") == Some("listitem")
 }
 
@@ -29,7 +29,7 @@ pub(super) fn is_list_item<'a, N: Node<'a>>(n: N) -> bool {
 /// ihm und gilt als Kind der Liste. So baut eine Web-Komponente ihre Liste im
 /// Shadow Root (`<ul><slot></slot></ul>`) und bekommt die Einträge aus dem
 /// Light DOM.
-pub(super) fn list_children<'a, N: Node<'a>>(n: N, out: &mut Vec<N>) {
+pub(crate) fn list_children<'a, N: Node<'a>>(n: N, out: &mut Vec<N>) {
     let mut stack = vec![n];
     while let Some(cur) = stack.pop() {
         let mut elems: Vec<N> = cur

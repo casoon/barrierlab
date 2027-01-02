@@ -26,6 +26,7 @@ pub use focus::per_tab_reachable;
 pub(crate) use headings::{Naming, labelledby};
 pub(crate) use images::{alternative_without_alt, explicitly_decorative};
 pub(crate) use landmarks::is_document_wide;
+pub(crate) use lists::{is_list, is_list_item, list_children};
 
 use aria::{aria_references, aria_required_attributes, aria_roles, duplicate_ids};
 use document::{blink_element, lang, title, viewport};
