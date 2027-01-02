@@ -184,7 +184,7 @@ pub(crate) fn expand(name: &str, value: &str) -> Vec<(String, Expanded)> {
             .map(|(p, _)| (p, set(*wort)))
             .collect();
     }
-    match name {
+    let mut teile = match name {
         "background" => {
             if hat_var {
                 return alle(
@@ -473,8 +473,16 @@ pub(crate) fn expand(name: &str, value: &str) -> Vec<(String, Expanded)> {
                 .map(|(p, w)| (p.to_string(), set(w)))
                 .collect()
         }
-        _ => vec![(name.to_string(), set(v))],
+        _ => return vec![(name.to_string(), set(v))],
+    };
+    // `revert-layer` neben anderen Werten (`border: 1px solid revert-layer`)
+    // ist ungültig und darf nicht als Schlüsselwort wirken.
+    for (_, w) in &mut teile {
+        if matches!(w, Expanded::Set(x) if x.eq_ignore_ascii_case("revert-layer")) {
+            *w = Expanded::Unknown;
+        }
     }
+    teile
 }
 
 #[cfg(test)]

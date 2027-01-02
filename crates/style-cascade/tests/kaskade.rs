@@ -1912,13 +1912,309 @@ fn revert_goes_back_to_the_browser_stylesheet() {
     assert_eq!(c.font_size_px(finde(&d, "b")), Some(16.0));
     let c = kaskade("#a { color: #010203 } #b { color: var(--x, revert) }");
     assert_eq!(farbe(&c, &d, "b"), Some(rgb(1, 2, 3)));
+    // Beide Regeln stehen in derselben (impliziten) Ebene: auch `p` fällt weg.
     let c = kaskade("p { color: #fff } #b { color: revert-layer }");
-    assert_eq!(farbe(&c, &d, "b"), None);
+    assert_eq!(farbe(&c, &d, "b"), Some(rgb(0, 0, 0)));
     let c = kaskade(
         "input:focus { outline-style: none } input:focus-visible { outline-style: revert }",
     );
     let d = seite(r#"<input id="i">"#);
     assert_eq!(c.focus_indicator(finde(&d, "i")), FocusIndicator::Shown);
+}
+
+/// Textfarbe von `#b` in `<div id="a"><p id="b" style="…">`, `#a` ist `#090909`.
+fn zurueckgerollt(style: &str, css: &str) -> Option<Color> {
+    let d = seite(&format!(
+        r#"<div id="a"><p id="b" style="{style}">t</p></div>"#
+    ));
+    farbe(&kaskade(&format!("#a {{ color: #090909 }} {css}")), &d, "b")
+}
+
+const fn g(n: u8) -> Option<Color> {
+    Some(rgb(n, n, n))
+}
+
+// CSS Cascade 5 §7.3.5: die Kaskade ohne die Ebene des Gewinners.
+#[test]
+fn revert_layer_normal() {
+    for (css, soll) in [
+        // Ohne Ebene → oberste Ebene, nicht die schwächere Regel daneben.
+        (
+            "@layer x { p { color: #010101 } } p { color: #020202 } #b { color: revert-layer }",
+            g(1),
+        ),
+        // Ebene → frühere Ebene; die ganze Ebene fällt weg.
+        (
+            "@layer x { p { color: #010101 } } @layer y { p { color: #020202 } #b { color: revert-layer } }",
+            g(1),
+        ),
+        // Mehrfach.
+        (
+            "@layer x { p { color: #010101 } } @layer y { p { color: revert-layer } } p { color: REVERT-LAYER }",
+            g(1),
+        ),
+        // Nichts darunter: vererbt.
+        ("@layer x { p { color: revert-layer } }", g(9)),
+        // Eine spätere Ebene ist nicht „darunter", die Regel gewinnt dort aber nicht.
+        (
+            "@layer x { #b { color: revert-layer } } @layer y { p { color: #020202 } }",
+            g(2),
+        ),
+        // Verschachtelt: die Unterebene liegt unter den Regeln ihrer Ebene …
+        (
+            "@layer x { p { color: #010101 } @layer u { p { color: #020202 } } #b { color: revert-layer } }",
+            g(2),
+        ),
+        // … und rollt selbst hinter die Elternebene zurück.
+        (
+            "@layer w { p { color: #010101 } } @layer x { @layer u { p { color: revert-layer } } }",
+            g(1),
+        ),
+        // Anonyme Ebenen sind je eine eigene.
+        (
+            "@layer { p { color: #010101 } } @layer { p { color: #020202 } #b { color: revert-layer } }",
+            g(1),
+        ),
+    ] {
+        assert_eq!(zurueckgerollt("", css), soll, "{css}");
+    }
+}
+
+#[test]
+fn revert_layer_wichtig_und_style_attribut() {
+    for (style, css, soll) in [
+        // Wichtig in y: normale und wichtige Angaben von y aufwärts fallen weg.
+        (
+            "color: #050505",
+            "@layer x { p { color: #010101 } } @layer y { p { color: #020202 } #b { color: revert-layer !important } } \
+             @layer z { p { color: #030303 !important } } p { color: #040404 }",
+            g(1),
+        ),
+        // Wichtig in der ersten Ebene: darunter liegt nichts mehr.
+        (
+            "",
+            "@layer x { p { color: revert-layer !important } } @layer y { p { color: #020202 !important } }",
+            g(9),
+        ),
+        // Wichtig ohne Ebene: normale Angaben der Ebenen bleiben.
+        (
+            "color: #050505",
+            "@layer x { p { color: #010101 } } p { color: #020202 } #b { color: revert-layer !important }",
+            g(1),
+        ),
+        // Eine wichtige Angabe in einer Ebene schlägt das wichtige ohne Ebene.
+        (
+            "",
+            "@layer x { p { color: #010101 !important } } p { color: revert-layer !important }",
+            g(1),
+        ),
+        // `style` nimmt nur sich selbst zurück.
+        ("color: revert-layer", "p { color: #020202 }", g(2)),
+        (
+            "color: #050505; color: revert-layer",
+            "@layer x { p { color: #010101 } }",
+            g(1),
+        ),
+        // Auch wichtig: wichtige Regeln bleiben, das normale `style` nicht.
+        (
+            "color: revert-layer !important",
+            "p { color: #020202 !important } #b { color: #030303 }",
+            g(2),
+        ),
+        (
+            "color: #050505; color: revert-layer !important",
+            "p { color: #020202 }",
+            g(2),
+        ),
+        // `style` wichtig → Regel wichtig → normale Ebene darunter.
+        (
+            "color: revert-layer !important",
+            "@layer x { p { color: #010101 } } @layer y { p { color: revert-layer !important } } p { color: #020202 }",
+            g(1),
+        ),
+    ] {
+        assert_eq!(zurueckgerollt(style, css), soll, "{style} | {css}");
+    }
+}
+
+#[test]
+fn revert_layer_bleibt_bei_unsicherheit_unbestimmt() {
+    for (style, css) in [
+        // Unlesbarer Selektor und unbekannte Bedingung in der Ebene darunter.
+        (
+            "",
+            "@layer x { p { color: #010101 } p:is(>) { color: #020202 } } p { color: revert-layer }",
+        ),
+        (
+            "",
+            "@layer x { p { color: #010101 } @container (width > 1px) { p { color: #020202 } } } p { color: revert-layer }",
+        ),
+        // Das `revert-layer` selbst ist unsicher.
+        (
+            "",
+            "@layer x { p { color: #010101 } } @container (width > 1px) { p { color: revert-layer } }",
+        ),
+        // Ebene ohne sichere Stelle, auch unter einem wichtigen Gewinner.
+        (
+            "",
+            "@container (width > 1px) { @layer q { p { color: #030303 } } } @layer x { p { color: #010101 } } p { color: revert-layer }",
+        ),
+        (
+            "",
+            "@container (width > 1px) { @layer q { p { color: #030303 } } } @layer x { p { color: #010101 } } \
+             @layer y { p { color: revert-layer !important } }",
+        ),
+        // Unaufgelöstes `@import`.
+        (
+            "color: revert-layer !important",
+            "p { color: #020202 !important }",
+        ),
+    ] {
+        let d = seite(&format!(r#"<p id="b" style="{style}">t</p>"#));
+        let import = if style.is_empty() {
+            ""
+        } else {
+            "@import url(x.css); "
+        };
+        assert_eq!(
+            farbe(&kaskade(&format!("{import}{css}")), &d, "b"),
+            None,
+            "{css}"
+        );
+    }
+    // Gegenfall: Das Unsichere liegt in der entfernten Ebene und verliert dort
+    // gegen den Gewinner; es kann nichts mehr ändern.
+    assert_eq!(
+        zurueckgerollt(
+            "",
+            "@layer x { p { color: #010101 } } @container (width > 1px) { p { color: #020202 } } #b { color: revert-layer }"
+        ),
+        g(1)
+    );
+}
+
+#[test]
+fn revert_layer_durch_var() {
+    for (css, soll) in [
+        (
+            "@layer x { p { color: #010101 } } p { color: var(--x, revert-layer) }",
+            g(1),
+        ),
+        (
+            "@layer x { p { color: #010101 } } @layer y { p { color: var(--x, revert-layer) } } p { color: var(--x, revert-layer) }",
+            g(1),
+        ),
+        // Die eigene Eigenschaft rollt selbst zurück, nicht `color`.
+        (
+            "@layer x { p { --c: #010101; color: #020202 } } p { --c: revert-layer; color: var(--c) }",
+            g(1),
+        ),
+    ] {
+        assert_eq!(zurueckgerollt("", css), soll, "{css}");
+    }
+}
+
+#[test]
+fn revert_layer_hintergrund_und_kurzschreibweise() {
+    let d = seite(r#"<p id="b">t</p>"#);
+    let hg = |css: &str| kaskade(css).effective_background(finde(&d, "b"));
+    for (css, soll) in [
+        (
+            "@layer x { p { background: #010101 } } p { background: url(x.png) } #b { background: revert-layer }",
+            g(1),
+        ),
+        // Kurz zurück, Einzeleigenschaft darunter, und umgekehrt.
+        (
+            "@layer x { p { background-color: #010101 } } p { background: revert-layer }",
+            g(1),
+        ),
+        (
+            "@layer x { p { background: #010101 } } p { background: #020202; background-color: revert-layer }",
+            g(1),
+        ),
+        (
+            "@layer x { p { background: #010101 } } p { background: var(--x, revert-layer) }",
+            g(1),
+        ),
+        // Nicht vererbt: ohne Angabe darunter durchsichtig.
+        (
+            "body { background: #090909 } p { background: #020202 } #b { background: revert-layer }",
+            g(9),
+        ),
+        // Das Bild der unteren Ebene kommt zurück: unbestimmt.
+        (
+            "@layer x { p { background: url(x.png) } } p { background: #020202 } #b { background: revert-layer }",
+            None,
+        ),
+    ] {
+        assert_eq!(hg(css), soll, "{css}");
+    }
+    // Neben anderen Werten ist das Schlüsselwort ungültig und wirkt nicht.
+    let c =
+        kaskade("@layer x { p { border-color: #010101 } } p { border: 1px solid revert-layer }");
+    assert_eq!(
+        c.specified(finde(&d, "b"), "border-top-color"),
+        Specified::Unknown
+    );
+}
+
+#[test]
+fn revert_layer_schriftgroesse_und_gewicht() {
+    let d = seite(r#"<div id="a"><p id="b">t</p><h1 id="h">t</h1></div>"#);
+    let px = |css: &str, id: &str| {
+        kaskade(&format!("#a {{ font-size: 20px }} {css}")).font_size_px(finde(&d, id))
+    };
+    let css =
+        "@layer x { p { font-size: 1.5em } } p { font-size: 50px } #b { font-size: revert-layer }";
+    assert_eq!(px(css, "b"), Some(30.0));
+    let css = "@layer x { p { font: bold 24px serif } } p { font: revert-layer }";
+    assert_eq!(px(css, "b"), Some(24.0));
+    assert_eq!(kaskade(css).font_weight(finde(&d, "b")), Some(700));
+    // Nichts darunter: vererbt, bei `h1` das Browser-Stylesheet (2em).
+    let css = "p, h1 { font-size: 50px } #b, #h { font-size: revert-layer }";
+    assert_eq!(px(css, "b"), Some(20.0));
+    assert_eq!(px(css, "h"), Some(40.0));
+    let css = "@layer x { p { font-size: calc(1vw + 1px) } } p { font-size: revert-layer }";
+    assert_eq!(px(css, "b"), None);
+}
+
+#[test]
+fn revert_layer_faellt_auf_darstellungsattribute_und_browser() {
+    let d = seite(
+        r##"<font id="f" color="#010101">t</font><a id="l" href="#">t</a>
+            <table><tr><td id="t" bgcolor="#020202">t</td></tr></table>"##,
+    );
+    let c = kaskade(
+        "font, a { color: #fff } #f, #l { color: revert-layer } \
+         td { background: #fff } #t { background-color: revert-layer !important }",
+    );
+    assert_eq!(farbe(&c, &d, "f"), g(1));
+    assert_eq!(farbe(&c, &d, "l"), Some(rgb(0, 0, 238)));
+    assert_eq!(
+        c.specified(finde(&d, "t"), "background-color"),
+        Specified::Set("#020202".into())
+    );
+    // `revert` geht im Unterschied dazu hinter das Attribut zurück.
+    let c = kaskade("#f { color: revert }");
+    assert_eq!(farbe(&c, &d, "f"), Some(rgb(0, 0, 0)));
+}
+
+#[test]
+fn revert_layer_bei_svg_fill() {
+    let svg = r##"<svg fill="#090909"><text id="b" fill="#010101">t</text></svg>"##;
+    let ohne = r##"<svg fill="#090909"><text id="b">t</text></svg>"##;
+    let css = "text { fill: #fff } #b { fill: revert-layer }";
+    assert_eq!(text_color(svg, css), g(1));
+    assert_eq!(text_color(ohne, css), g(9));
+    assert_eq!(
+        text_color(
+            svg,
+            "@layer x { text { fill: #020202 } } text { fill: var(--x, revert-layer) }"
+        ),
+        g(2)
+    );
+    let attribut = r#"<svg><text id="b" fill="revert-layer">t</text></svg>"#;
+    assert_eq!(text_color(attribut, ""), None);
 }
 
 #[test]

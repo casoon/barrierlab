@@ -107,6 +107,54 @@ fn weight(
     }
 }
 
+/// Was `revert-layer` aus der Kaskade eines Elements schon entfernt hat (CSS
+/// Cascade 5 §7.3.5). Anfangs nichts; jeder Schritt entfernt mehr.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Rollback {
+    /// Das `style`-Attribut zählt nicht mehr.
+    ohne_inline: bool,
+    /// Von den Regeln zählen nur noch normale Angaben in Ebenen unter dieser
+    /// (`u32::MAX`: unter den Regeln ohne Ebene).
+    unter: Option<u32>,
+    /// Auch das Darstellungsattribut ist verbraucht.
+    am_ende: bool,
+}
+
+impl Rollback {
+    /// Entfernt die Ebene des Gewinners `w`. Höhere Angaben gibt es nicht,
+    /// sonst hätte er nicht gewonnen.
+    fn hinter(&mut self, w: Weight) {
+        if !w.author {
+            self.am_ende = true;
+            return;
+        }
+        // Ein `style`-Attribut nimmt nur sich selbst zurück, auch mit
+        // `!important`: wichtige Regeln bleiben. Eine Regel nimmt alles von
+        // ihrer wichtigen bis zu ihrer normalen Stufe mit, also auch das
+        // normale `style`-Attribut und die Ebenen dazwischen.
+        self.ohne_inline = true;
+        if !w.inline {
+            // `weight` kehrt den Rang für `!important` um; hier zurück.
+            self.unter = Some(if w.important {
+                u32::MAX - w.layer
+            } else {
+                w.layer
+            });
+        }
+    }
+
+    /// Zählt die Angabe einer Regel noch? Eine Ebene ohne sichere Stelle kann
+    /// unter der Grenze liegen und bleibt deshalb (als unsicher) dabei.
+    fn zaehlt(&self, w: &Weight, layer_unsure: bool) -> bool {
+        self.unter
+            .is_none_or(|g| layer_unsure || (!w.important && w.layer < g))
+    }
+}
+
+pub(crate) fn ist_revert_layer(v: &str) -> bool {
+    v.trim().eq_ignore_ascii_case("revert-layer")
+}
+
 pub(crate) enum Declared {
     Value(String),
     /// Kurzschreibweise mit `var()`, erst am Element zerlegbar.
@@ -892,8 +940,9 @@ impl Cascade {
     }
 
     /// Was an `n` gilt: die Angaben der Seite, darunter das Browser-Stylesheet.
-    pub(crate) fn declared<'a, N: Node<'a>>(&self, n: N, prop: &str) -> Declared {
-        match self.authored(n, prop) {
+    /// `stand` wie bei [`Cascade::authored_below`].
+    fn declared<'a, N: Node<'a>>(&self, n: N, prop: &str, stand: &mut Rollback) -> Declared {
+        match self.authored_below(n, prop, stand) {
             Declared::Nothing => ua::declared(n, prop).map_or(Declared::Nothing, Declared::Value),
             d => d,
         }
@@ -902,6 +951,41 @@ impl Cascade {
     /// Die Angabe der Seite an `n` (Regeln, `style`, Darstellungsattribute),
     /// ohne das Browser-Stylesheet.
     pub(crate) fn authored<'a, N: Node<'a>>(&self, n: N, prop: &str) -> Declared {
+        self.authored_below(n, prop, &mut Rollback::default())
+    }
+
+    /// Wie [`Cascade::authored`], aber ohne das, was `stand` schon entfernt
+    /// hat. Ein `revert-layer` ist im Ergebnis aufgelöst. Danach steht `stand`
+    /// hinter der Ebene der gelieferten Angabe: Ergibt erst ihr `var()` ein
+    /// `revert-layer`, liefert der nächste Aufruf die Angabe darunter.
+    pub(crate) fn authored_below<'a, N: Node<'a>>(
+        &self,
+        n: N,
+        prop: &str,
+        stand: &mut Rollback,
+    ) -> Declared {
+        loop {
+            // `revert-layer` in einem Darstellungsattribut: nicht geregelt.
+            if stand.am_ende {
+                return Declared::Unknown;
+            }
+            let (d, w) = self.gewinner(n, prop, *stand);
+            if let Some(w) = w {
+                stand.hinter(w);
+            }
+            if !matches!(&d, Declared::Value(v) if ist_revert_layer(v)) {
+                return d;
+            }
+        }
+    }
+
+    /// Der Gewinner unter den Angaben, die `stand` übrig lässt, mit seinem Rang.
+    fn gewinner<'a, N: Node<'a>>(
+        &self,
+        n: N,
+        prop: &str,
+        stand: Rollback,
+    ) -> (Declared, Option<Weight>) {
         let mut best: Option<(Weight, &Expanded)> = None;
         let mut unsicher: Option<Weight> = None;
         let treffer = self.matched(n);
@@ -916,6 +1000,9 @@ impl Cascade {
                 if r.spec_unsure {
                     w.spec = Specificity(u32::MAX, u32::MAX, u32::MAX);
                 }
+                if !stand.zaehlt(&w, r.layer_unsure) {
+                    continue;
+                }
                 if *m == Match::Yes && !r.spec_unsure {
                     if best.is_none_or(|(b, _)| w > b) {
                         best = Some((w, &d.value));
@@ -928,7 +1015,7 @@ impl Cascade {
         let inline = self.inline(n);
         let inline_best = inline
             .iter()
-            .filter(|d| ist_eigenschaft(&d.prop, prop))
+            .filter(|d| !stand.ohne_inline && ist_eigenschaft(&d.prop, prop))
             .map(|d| {
                 (
                     weight(
@@ -970,19 +1057,20 @@ impl Cascade {
         // Ein unaufgelöstes `@import` kann jede Angabe überstimmen, nur nicht
         // ein `!important` im `style`-Attribut.
         if !self.rs.imports.is_empty() && !best_w.is_some_and(|b| b.important && b.inline) {
-            return Declared::Unknown;
+            return (Declared::Unknown, None);
         }
         if let Some(u) = unsicher
             && best_w.is_none_or(|b| u >= b)
         {
-            return Declared::Unknown;
+            return (Declared::Unknown, None);
         }
-        match best_v {
+        let d = match best_v {
             Some(Expanded::Unknown) => Declared::Unknown,
             Some(Expanded::Set(v)) => Declared::Value(v),
             Some(Expanded::Pending { shorthand, raw }) => Declared::Pending { shorthand, raw },
             None => Declared::Nothing,
-        }
+        };
+        (d, best_w)
     }
 
     /// Der angegebene Wert von `prop` an `n`, mit Vererbung.
@@ -1028,40 +1116,48 @@ impl Cascade {
     }
 
     fn berechne<'a, N: Node<'a>>(&self, n: N, prop: &str) -> Specified {
-        match self.declared(n, prop) {
-            Declared::Unknown => Specified::Unknown,
-            Declared::Nothing => {
-                if vererbt(prop) {
-                    self.vom_eltern(n, prop)
-                } else {
-                    Specified::Unset
+        let mut stand = Rollback::default();
+        loop {
+            let wert = match self.declared(n, prop, &mut stand) {
+                Declared::Unknown => return Specified::Unknown,
+                Declared::Nothing => {
+                    return if vererbt(prop) {
+                        self.vom_eltern(n, prop)
+                    } else {
+                        Specified::Unset
+                    };
                 }
-            }
-            Declared::Pending {
-                shorthand: kurz,
-                raw: roh,
-            } => match self.loese_var(n, &roh, 0) {
-                Err(Fehler::Unbekannt) => Specified::Unknown,
-                Err(Fehler::Ungueltig) => self.unset(n, prop),
-                Ok(w) => match expand(&kurz, &w).into_iter().find(|(p, _)| p == prop) {
-                    Some((_, Expanded::Set(x))) => self.keyword(n, prop, &x),
-                    _ => Specified::Unknown,
+                Declared::Pending {
+                    shorthand: kurz,
+                    raw: roh,
+                } => match self.loese_var(n, &roh, 0) {
+                    Err(Fehler::Unbekannt) => return Specified::Unknown,
+                    Err(Fehler::Ungueltig) => return self.unset(n, prop),
+                    Ok(w) => match expand(&kurz, &w).into_iter().find(|(p, _)| p == prop) {
+                        Some((_, Expanded::Set(x))) => x,
+                        _ => return Specified::Unknown,
+                    },
                 },
-            },
-            Declared::Value(v) if v.to_ascii_lowercase().contains("var(") => {
-                match self.loese_var(n, v.trim(), 0) {
-                    Ok(w) => self.keyword(n, prop, &w),
-                    Err(Fehler::Unbekannt) => Specified::Unknown,
-                    // „Ungültig zur Berechnungszeit": verhält sich wie `unset`.
-                    Err(Fehler::Ungueltig) => self.unset(n, prop),
+                Declared::Value(v) if v.to_ascii_lowercase().contains("var(") => {
+                    match self.loese_var(n, v.trim(), 0) {
+                        Ok(w) => w,
+                        Err(Fehler::Unbekannt) => return Specified::Unknown,
+                        // „Ungültig zur Berechnungszeit": verhält sich wie `unset`.
+                        Err(Fehler::Ungueltig) => return self.unset(n, prop),
+                    }
                 }
+                Declared::Value(v) => v,
+            };
+            // Erst durch `var()` entstanden: eine Ebene tiefer weitersuchen.
+            if !ist_revert_layer(&wert) {
+                return self.keyword(n, prop, &wert);
             }
-            Declared::Value(v) => self.keyword(n, prop, &v),
         }
     }
 
     /// Ein Wert nach dem Einsetzen von `var()`: Ist er genau ein CSS-weites
-    /// Schlüsselwort, wirkt er als dieses (CSS Cascade 5 §7).
+    /// Schlüsselwort, wirkt er als dieses (CSS Cascade 5 §7). `revert-layer`
+    /// hat [`Cascade::berechne`] schon aufgelöst.
     fn keyword<'a, N: Node<'a>>(&self, n: N, prop: &str, value: &str) -> Specified {
         let value = value.trim();
         match value.to_ascii_lowercase().as_str() {
@@ -1078,8 +1174,6 @@ impl Cascade {
                 Some(v) => Specified::Set(v),
                 None => self.unset(n, prop),
             },
-            // Was die früheren Ebenen sagen, hält die Kaskade nicht fest.
-            "revert-layer" => Specified::Unknown,
             _ => Specified::Set(value.to_string()),
         }
     }

@@ -159,7 +159,13 @@ What cannot be determined without layout stays undetermined, never guessed:
   elements it could match, unless a certain rule with higher weight wins anyway. If the selector
   itself cannot be read (or an argument of `:is()`, `:not()`, `:has()`), its specificity is unknown
   too, and only importance or layer order can decide against it.
-- **`revert-layer`** is `Unknown`: the values of earlier layers are not kept.
+- **`revert-layer`** (Cascade 5 §7.3.5) runs the cascade again without the layer of the winning
+  declaration, repeatedly if needed, down to presentational attributes, the browser stylesheet and
+  inheritance. In an `!important` rule it also removes everything between the important and the
+  normal level of that layer; in the `style` attribute it removes only the attribute. It stays
+  `Unknown` where the result depends on an uncertain selector, condition or layer rank or on an
+  unresolved `@import`, and as the value of a presentational attribute. `content` on
+  `::before`/`::after` (`generated_images`) does not resolve it. Animations are not modelled.
 - **Backgrounds.** A background image makes the colour unknown. A gradient gives luminance
   samples (each stop, the midpoints, and the darkest point between two opaque stops where it is
   darker than both), not every pixel. The darkest point is only known for gradients that
