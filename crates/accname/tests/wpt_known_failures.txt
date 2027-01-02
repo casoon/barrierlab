@@ -5,8 +5,8 @@
 # data-expectedlabel in der Datei), danach der Testname als Kommentar.
 #
 # Erzeugen mit `WPT_BLESS=1 cargo test -p accname --test wpt`, erst nachdem
-# jeder neue Eintrag untersucht ist. Bekannte Ursachen: ::before/::after,
-# text-transform und CSS-Zähler, <style>-Blöcke (nur das style-Attribut wird
+# jeder neue Eintrag untersucht ist. Bekannte Ursachen: CSS-Zähler, ::marker,
+# text-transform: capitalize, <style>-Blöcke (nur das style-Attribut wird
 # gelesen), Shadow-DOM aus Skripten, tentative Fälle. Nie von Hand ergänzen, um
 # einen Fehlschlag stummzuschalten.
 # --- entries below, one per line ---
@@ -21,36 +21,13 @@ comp_name_from_content.html#11  link with alt counter on ::before
 comp_name_from_content.html#12  button with multiple alt counters and counter increments
 comp_name_from_content.html#13  heading with multiple alt counters and counter increments
 comp_name_from_content.html#14  link with multiple alt counters and counter increments
-comp_name_from_content.html#15  button name from content with ::before
-comp_name_from_content.html#16  heading name from content with ::before
-comp_name_from_content.html#17  link name from content with ::before
-comp_name_from_content.html#18  button name from content with ::after
-comp_name_from_content.html#19  heading name from content with ::after
-comp_name_from_content.html#20  link name from content with ::after
-comp_name_from_content.html#21  button name from content with ::before and ::after
-comp_name_from_content.html#22  heading name from content with ::before and ::after
-comp_name_from_content.html#23  link name from content with ::before and ::after
-comp_name_from_content.html#24  button name from content no space joiners ::before and ::after
-comp_name_from_content.html#25  heading name from content no space joiners ::before and ::after
-comp_name_from_content.html#26  link name from content no space joiners ::before and ::after
-comp_name_from_content.html#27  button name from content with ::before and ::after in rtl
-comp_name_from_content.html#28  heading name from content with ::before and ::after in rtl
-comp_name_from_content.html#29  link name from content with ::before and ::after in rtl
-comp_name_from_content.html#30  button name from fallback content with ::before and ::after
-comp_name_from_content.html#31  heading name from fallback content with ::before and ::after
-comp_name_from_content.html#32  link name from fallback content with ::before and ::after
-comp_name_from_content.html#33  button name from fallback content mixing attr() and strings with ::before and ::after
-comp_name_from_content.html#34  heading name from fallback content mixing attr() and strings with ::before and ::after
-comp_name_from_content.html#35  link name from fallback content mixing attr() and strings with ::before and ::after
 comp_name_from_content.html#56  button name from content for each child (no space, display:block)
 comp_name_from_content.html#57  heading name from content for each child (no space, display:block)
 comp_name_from_content.html#58  link name from content for each child (no space, display:block)
 comp_name_from_content.html#59  button name from content for each child (no space, display:inline-block)
 comp_name_from_content.html#60  heading name from content for each child (no space, display:inline-block)
 comp_name_from_content.html#61  link name from content for each child (no space, display:inline-block)
-comp_name_from_content.html#63  heading name from content with text-transform:uppercase
 comp_name_from_content.html#64  heading name from content with text-transform:capitalize
-comp_name_from_content.html#65  heading name from content with text-transform:lowercase
 comp_name_from_content.html#9  button with alt counter on ::before
 comp_name_from_content_alt_counter_invalidation.html#0  button with alt counter on ::before
 comp_name_from_content_alt_counter_invalidation.html#1  heading with alt counter on ::before

@@ -283,14 +283,14 @@ assert!(res.diff_ratio <= 0.001, "changed clusters: {:?}", res.clusters);`}
         </thead>
         <tbody>
           <tr>
-            <th scope="row">ACT Rules test cases (52 mapped rules)</th>
+            <th scope="row">ACT Rules test cases (49 mapped rules)</th>
             <td>W3C ACT Rules CG</td>
-            <td>Static (`a11y-static` 0.8.0 / `a11y-rules` 0.33.0, 1 Jan 2027): 42 consistent, 8 partial (626 / 715 right, 86 undecided, 3 wrong). Chrome (`auditmysite` 2.0.2, Nov 2026, 43 rules mapped then): 41 consistent, 2 partial (580 / 611 right, 31 undecided, 0 wrong).</td>
+            <td>Counted with `act-tools` (1 Jan 2027, success criteria included): Static (`a11y-static` 0.8.0 / `main`) 23 consistent, 16 partial (643 / 753 right, 86 undecided, 24 wrong). Chrome (`auditmysite` 2.5.1, built on `a11y-rules` 0.31.12) 22 consistent, 12 partial (608 / 753 right, 123 undecided, 22 wrong).</td>
           </tr>
           <tr>
             <th scope="row">Accessibility Tool Audit (142 barriers)</th>
             <td>UK Government Digital Service (GDS)</td>
-            <td>Static (`a11y-static`, no browser, 1 Jan 2027): 93 / 142 flagged (51 failures, 42 reviews), 2 explicitly `not_run` (requires browser layout), 47 not detected.</td>
+            <td>Static (`a11y-static`, no browser, 1 Jan 2027): 51 / 142 definite failures (35.9%); 93 / 142 (65.5%) including review hints; 2 explicitly `not_run` (requires browser layout), 47 not detected.</td>
           </tr>
           <tr>
             <th scope="row">WPT Accessible Name (`accname`)</th>
@@ -327,11 +327,11 @@ assert!(res.diff_ratio <= 0.001, "changed clusters: {:?}", res.clusters);`}
     </div>
     <Diagram name="act-rules" format="svg" narrow={{ width: 380, height: 420 }} />
     <p class="note">
-      Open-source checkers from the W3C ACT list compared with BarrierLab’s own runs (static run verified 1 Jan 2027 on `a11y-static` 0.8.0 / `a11y-rules` 0.33.0; commercial tools on the W3C list reach up to 48 rules, read 29 Dec 2026).
+      Open-source checkers from the W3C ACT list compared with BarrierLab’s own runs, counted with `act-tools` including success-criterion checks and approved rule versions (1 Jan 2027; static `a11y-static` 0.8.0 / `main` and Chrome `auditmysite` 2.5.1 on `a11y-rules` 0.31.12; commercial tools on the W3C list reach up to 48 rules, read 29 Dec 2026).
     </p>
     <Diagram name="gds-audit" format="svg" narrow={{ width: 380, height: 380 }} />
     <p class="note">
-      Same-day head-to-head benchmark (1 Jan 2027) on all 142 barriers of the UK GDS Accessibility Tool Audit (`alphagov/accessibility-tool-audit`): BarrierLab (`a11y-static`, no browser) flags 93 / 142 (51 failures, 42 review, plus 2 `not_run`), ahead of current open-source browser checkers run in Chrome 159 on the same 142 fixtures (`Siteimprove Alfa 0.84.5`: 43 + 3, `IBM Equal Access 4.0.36`: 37 + 8, `axe-core 4.14.1`: 38 + 3, `Pa11y 10.0 / HTML_CodeSniffer 2.6`: 31 + 7).
+      BarrierLab detected 34% more definite accessibility failures than axe-core 4.14.1 (51 vs. 38 of 142) on the public UK GDS test suite (`alphagov/accessibility-tool-audit`), using static HTML and CSS analysis without a browser (`a11y-static` 0.8.0; axe-core with WCAG 2.2 AA + best-practice in Chrome 159; 1 Jan 2027). Automatic failure rate 51 / 142 (35.9%); including review hints 93 / 142 (65.5%). Other checkers on the same fixtures, failures + review hints: `Siteimprove Alfa 0.84.5` 43 + 3, `IBM Equal Access 4.0.36` 37 + 8, `Pa11y 10.0 / HTML_CodeSniffer 2.6` 31 + 7. Self-run, reproducible benchmark by the BarrierLab authors (<a href="https://github.com/casoon/barrierlab/tree/main/xtask/gds-compare">runner</a>); it measures recall only, false-positive rates are not yet measured (<a href={url('docs/testing/gds/#limitations')}>limitations</a>).
     </p>
   </Section>
 

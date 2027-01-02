@@ -157,6 +157,8 @@ Elemente gegen die Ausnahmen der Norm; `reflow/min-width` ist nur ein statischer
 Host liefert Viewport und Dokument-Scrollbreite am Snapshot und `bounds` der Elemente jenseits des
 Randes; die Regel meldet `NotRun` mit der gemessenen Breite, wenn der Snapshot nicht 320 CSS-px breit
 ist. Offen: Höhenachse 256 px, Ausnahmen für zweidimensionalen Inhalt als Daten oder als Regel.
+Überholt durch die [Entscheidungsvorlage zu #436](host-contracts.md#reflow-1410): Ausgangspunkt ist
+`visual/viewport-overflow`, keine zweite Kennung.
 
 **3. `Decision: wording-dependent heuristics in a11y-rules (page title, handler name hints, transcript links)`** (Zeilen 9, 11 Namenshinweis, 18)
 Drei auditmysite-Prüfungen sind Wortlisten (`untitled`/`home`/`index`, `language`/`go`/`absenden`,

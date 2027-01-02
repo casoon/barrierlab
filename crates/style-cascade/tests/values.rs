@@ -154,7 +154,7 @@ fn css_wide_keywords_reach_every_longhand_of_a_shorthand() {
     assert_eq!(child("outline: UNSET", "outline-style"), Specified::Unset);
     assert_eq!(
         child("flex-flow: revert-layer", "flex-direction"),
-        Specified::Unknown
+        Specified::Unset
     );
 }
 

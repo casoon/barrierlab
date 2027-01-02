@@ -44,7 +44,8 @@
 //!
 //! A host with [`a11y_dom::Rendering`] calls [`name_rendered`] instead: there,
 //! elements with `display: inline` attach directly, and nodes hidden by style are
-//! dropped.
+//! dropped. If the host measures them, the text of `::before`/`::after` and
+//! `text-transform` count as well.
 
 #![forbid(unsafe_code)]
 

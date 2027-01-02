@@ -591,6 +591,14 @@
     </rule>
   </pattern>
 
+  <pattern id="elements-select-first-button-role">
+    <rule context="h:select/h:button[not(preceding-sibling::*)]">
+      <assert id="elements.select-button-no-role" role="error" test="not(@role)">
+        The "role" attribute must not be used on a "button" element that is the first child of a "select" element.
+      </assert>
+    </rule>
+  </pattern>
+
   <pattern id="elements-dt-forbidden-descendants">
     <rule context="h:dt//h:h1">
       <report id="elements.dt-no-h1" role="error" test="true()">
@@ -751,6 +759,15 @@
       <report id="elements.script-language-obsolete" role="warning" test="true()">
         The "language" attribute on the "script" element is obsolete. Use the "type" attribute instead.
       </report>
+    </rule>
+  </pattern>
+
+  <pattern id="elements-script-language-javascript-type">
+    <rule context="h:script[@type and translate(@language, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') = 'javascript']">
+      <assert id="elements.script-language-javascript-type" role="error"
+        test="translate(@type, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') = 'text/javascript'">
+        A "script" element with the "language" attribute set to "JavaScript" must not have a "type" attribute whose value is not "text/javascript".
+      </assert>
     </rule>
   </pattern>
 

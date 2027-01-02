@@ -77,26 +77,58 @@ fn link_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
     }
 }
 
+/// Was die Button-Regel an einem Element feststellt — eine Quelle für die
+/// Befunde und für [`crate::evaluate_full`].
+pub(crate) enum ButtonName {
+    /// Ein Button ohne Namen.
+    Missing,
+    Named {
+        name: String,
+        /// Ob die Namenspflicht gilt. Nicht an `<input type="image">` ohne
+        /// Button-Rolle; dort zählt nur, ob der Name nichtssagend ist.
+        is_button: bool,
+        /// Der Name steht in [`GENERIC_BUTTONS`] oder ist ein Bilddateiname.
+        generic: bool,
+    },
+}
+
+/// `None`, wenn die Button-Regel das Element nicht betrachtet.
+pub(crate) fn button_name<'n, D: Semantics>(doc: &'n D, n: D::N<'n>) -> Option<ButtonName> {
+    if n.is_element("summary") || doc.is_ignored(n) {
+        return None;
+    }
+    let is_img_input = n.is_element("input")
+        && n.attr("type")
+            .is_some_and(|t| t.trim().eq_ignore_ascii_case("image"));
+    // Ein `<button role="none">`, dessen Rolle greift (deaktiviert, ohne
+    // globales ARIA), ist kein Button mehr (WAI-ARIA 1.2,
+    // „Presentational Roles Conflict Resolution"; ACT 97a4e1).
+    let role = doc.role(n);
+    let is_button = role.as_deref() == Some("button")
+        || (n.is_element("button") && !matches!(role.as_deref(), Some("none" | "presentation")));
+    if !is_button && !is_img_input {
+        return None;
+    }
+    if is_button && !named(doc, n) {
+        return Some(ButtonName::Missing);
+    }
+    let name = doc.accessible_name(n)?;
+    let norm = key(&name);
+    let img_ext = is_img_input
+        && [".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".avif"]
+            .iter()
+            .any(|e| norm.ends_with(e));
+    Some(ButtonName::Named {
+        name,
+        is_button,
+        generic: !norm.is_empty() && (GENERIC_BUTTONS.contains(&norm.as_str()) || img_ext),
+    })
+}
+
 fn button_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
     for n in elements(doc) {
-        if n.is_element("summary") || doc.is_ignored(n) {
-            continue;
-        }
-        let is_img_input = n.is_element("input")
-            && n.attr("type")
-                .is_some_and(|t| t.trim().eq_ignore_ascii_case("image"));
-        // Ein `<button role="none">`, dessen Rolle greift (deaktiviert, ohne
-        // globales ARIA), ist kein Button mehr (WAI-ARIA 1.2,
-        // „Presentational Roles Conflict Resolution"; ACT 97a4e1).
-        let role = doc.role(n);
-        let is_button = role.as_deref() == Some("button")
-            || (n.is_element("button")
-                && !matches!(role.as_deref(), Some("none" | "presentation")));
-        if !is_button && !is_img_input {
-            continue;
-        }
-        if is_button && !named(doc, n) {
-            out.push(
+        match button_name(doc, n) {
+            Some(ButtonName::Missing) => out.push(
                 Finding::fail(
                     "buttons/name-missing",
                     pick!(
@@ -108,28 +140,21 @@ fn button_names<D: Semantics>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
                 .with_severity(Severity::Critical)
                 .with_wcag(["4.1.2"])
                 .at(at(n.id())),
-            );
-        } else if let Some(name) = doc.accessible_name(n) {
-            let norm = key(&name);
-            let img_ext = is_img_input
-                && [".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".avif"]
-                    .iter()
-                    .any(|e| norm.ends_with(e));
-            if !norm.is_empty() && (GENERIC_BUTTONS.contains(&norm.as_str()) || img_ext) {
-                crate::emit(
-                    out,
-                    false,
-                    "buttons/generic-name",
-                    pick!(
-                        locale,
-                        "The button name does not describe its action.",
-                        "Der Button-Name beschreibt seine Aktion nicht.",
-                    ),
-                    Severity::Medium,
-                    &["2.4.6", "1.1.1"],
-                    n.id(),
-                );
-            }
+            ),
+            Some(ButtonName::Named { generic: true, .. }) => crate::emit(
+                out,
+                false,
+                "buttons/generic-name",
+                pick!(
+                    locale,
+                    "The button name does not describe its action.",
+                    "Der Button-Name beschreibt seine Aktion nicht.",
+                ),
+                Severity::Medium,
+                &["2.4.6", "1.1.1"],
+                n.id(),
+            ),
+            _ => {}
         }
     }
 }

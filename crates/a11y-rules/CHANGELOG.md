@@ -12,6 +12,7 @@ abweichen, steht je Schritt in
 
 ### Added
 
+- **Auswertung je Ziel:** `evaluate`, `evaluate_with_semantics` und `evaluate_full` liefern auf Wunsch `a11y_report::Evaluations` zu jeder Kennung. Umgestellt sind Seitensprache, Button-Namen, ARIA-Werte und `frames/negative-tabindex-interactive`; alle übrigen Regeln stehen als `untested` mit Grund darin. Die `run_*`-Läufe bleiben unverändert (casoon/barrierlab#434). Details: [a11y-rules](https://casoon.github.io/barrierlab/docs/packages/a11y-rules/#evaluations-per-target).
 - **Bilder:** `images/presentation-with-alt` (Verstoß für `<img>` mit `role="presentation|none"` und nicht-leerem `alt`, WCAG 1.1.1 / ARIA in HTML) und `images/alt-title-mismatch` (Prüfhinweis für voneinander abweichende `alt`- und `title`-Attribute, WCAG 1.1.1).
 - **Bewegung & Medien:** `motion/blink-element` (Verstoß für `<blink>`, WCAG 2.2.2, F47) und `media/audio-transcript-missing` (Prüfhinweis für `<audio>` ohne `<track>`-Textalternative, WCAG 1.2.1; ACT `2eb176` und `e7aa44`).
 - **Sprache & Richtung:** `language/direction-mismatch` (Verstoß für RTL-Sprachtags ohne wirksames `dir="rtl"` bzw. mit ausdrücklichem `dir="ltr"`, WCAG 1.3.2, H56) und `document/lang-content-mismatch` (Prüfhinweis bei erkennbarer Abweichung zwischen `html[lang]` und der Dokumentsprache, WCAG 3.1.1).
@@ -38,6 +39,7 @@ abweichen, steht je Schritt in
 
 ### Fixed
 
+- **WCAG-Zuordnung nach ACT:** `images/input-alt-missing` nennt neben 1.1.1 auch 4.1.2 (ein Grafik-Button ohne Namen ist ein Bedienelement ohne Namen; ACT `59796f` führt beide Kriterien als Anforderung), `keyboard/scrollable-region-not-focusable` neben 2.1.1 auch 2.1.3 (was 2.1.1 verletzt, verletzt auch das strengere 2.1.3; ACT `0ssw9k` führt beide). Das Hauptkriterium (`primary_wcag`) und damit die Stufe bleiben unverändert.
 - **Listen:** `lists/item-outside-list` prüft neben `<li>` auch verwaiste `<dt>`- und `<dd>`-Elemente außerhalb eines `<dl>`.
 - **Links:** `links/ambiguous-name` erfasst auch Elemente mit `role="link"` und SVG-`<a>` (ACT `b20e66`).
 - **Überschriften & Umgehen von Blöcken:** `headings/none` erkennt wiederholte Seitenbereiche in `<aside>`/`complementary` vor dem eigentlichen Seiteninhalt, wenn weder Überschrift noch `<main>` noch Sprunglink vorhanden ist (ACT `cf77f2`).

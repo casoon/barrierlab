@@ -24,6 +24,7 @@ use wasm_bindgen::prelude::*;
 
 pub use arena::{Arena, ArenaNode};
 pub use probes::{
+    GENERATED_SET_APART, GENERATED_TEXT, GENERATED_TRANSFORM_SHIFT, GENERATED_UNDETERMINED,
     PASTE_CANCELLED, PASTE_INSERTED, ProbeColumns, SPACING_AFTER, SPACING_BEFORE, Sparse,
 };
 pub use rendering::{LAYOUT_VERSION, LayoutColumns, RenderArena, RenderingColumns};
@@ -130,7 +131,9 @@ impl Scan {
     /// Stil erfasst, Bit 3 = optisch verborgen (`.sr-only`-Muster); Text darin
     /// bekommt keinen Kontrastbefund. Bit 4 = `display: inline`, Bit 5 =
     /// `display: contents`; ohne die beiden gilt ein dargestelltes Element als
-    /// `block`.
+    /// `block`. Bits 6 und 7 = `text-transform`: 0 `none` oder nicht gemessen,
+    /// 1 `uppercase`, 2 `lowercase`, 3 ein anderer Wert; unter `display: none`
+    /// immer 0.
     #[wasm_bindgen(js_name = withRendering)]
     pub fn with_rendering(
         &mut self,
@@ -297,6 +300,26 @@ impl Scan {
             .probes
             .set_media(n, nodes, &paused, &muted, &duration, &has_audio))
         .map_err(|m| invalid("media", m))
+    }
+
+    /// Messung `generated_text` je Element: der Text aus `content` an
+    /// `::before` oder, mit `after`, an `::after`. Er geht in Namen und
+    /// Beschreibungen ein. `flags`: Bit 0 = es gibt Text, Bit 1 = nicht
+    /// ermittelbar (etwa `counter()`), beide 0 = gemessen, kein Text; Bit 2 =
+    /// abgesetzt (`display` weder `inline` noch `contents`); Bits 3 und 4 =
+    /// `text-transform` wie in `withRendering`, 0 bei Alternativtext. `text`
+    /// ist der Alternativtext, sonst der sichtbare Text.
+    #[wasm_bindgen(js_name = withGeneratedText)]
+    pub fn with_generated_text(
+        &mut self,
+        after: bool,
+        nodes: Vec<u32>,
+        flags: Vec<u8>,
+        text: Vec<String>,
+    ) -> Result<(), JsValue> {
+        let n = self.arena.len();
+        (self.probes.set_generated(n, after, nodes, &flags, text))
+            .map_err(|m| invalid("generated text", m))
     }
 }
 

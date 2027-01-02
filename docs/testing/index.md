@@ -103,26 +103,32 @@ show only what changed.
 BarrierLab is measured against two independent, publicly maintained accessibility benchmarks
 written outside this project:
 
-1. **[W3C ACT Rules test cases](act.md)** (W3C ACT Rules Community Group) — 1,134 test cases
-   across 88 non-deprecated rules; BarrierLab maps 52 rules (715 test cases). On **1 January
-   2027** from the page source alone (`a11y-static` 0.8.0, `a11y-rules` 0.33.0), BarrierLab
-   implements **42 rules consistently** and **8 partially**: 626 cases right, 86 undecided, 3
-   wrong (all three require script execution for a shadow root). Inside Chrome (`auditmysite`
-   2.0.2 on `a11y-rules` 0.30.10, 17 November 2026, across the 611 cases mapped then) it reached
-   **41 consistent** and **2 partial**: 580 right, 31 undecided, 0 wrong. For comparison, the
-   W3C lists axe-core 4.14.1 at 35 consistent and 9 partial (report of 5 December 2026);
-   [other tools](act.md#other-tools) are listed next to it. Those are the W3C's figures and the
-   BarrierLab ones are this repository's own runs, which do not repeat the W3C's check of the
-   success criteria a tool names.
+1. **[W3C ACT Rules test cases](act.md)** (W3C ACT Rules Community Group) — the 1,213 test
+   cases of 87 rules the W3C publishes; BarrierLab maps 49 rules (753 counted test cases).
+   Counted with the W3C's own code (act-tools, success criteria included), on **1 January
+   2027** from the page source alone (`a11y-static` 0.8.0, `a11y-rules` 0.33.0 from `main`)
+   BarrierLab implements **23 rules consistently** (19 approved, 4 proposed) and **16
+   partially**: 643 cases right, 86 undecided, 24 wrong. Inside Chrome (`auditmysite` 2.5.1,
+   built on `a11y-rules` 0.31.12, same day) it reaches **22 consistent** (20 approved, 2
+   proposed) and **12 partial**: 608 cases right, 123 undecided, 22 wrong. For comparison, the W3C lists
+   axe-core 4.14.1 at 35 consistent (30 approved, 5 proposed) and 9 partial; axe-core is ahead.
+   The BarrierLab figures are own runs, not yet on the W3C's list. An earlier own run against
+   the Community Group's current test cases, without the success-criterion check, gave 42
+   consistent and 8 partial rules; [why the two differ](act.md#why-the-earlier-figure-was-higher).
 2. **[UK GDS Accessibility Tool Audit](gds.md)** (UK Government Digital Service,
    `alphagov/accessibility-tool-audit`) — 142 documented accessibility barriers across 19
-   categories. On **1 January 2027** from page source and linked CSS without a browser
-   (`a11y-static`), BarrierLab flags **93 of 142 barriers** (51 failures and 42 review items),
-   marks **2** layout/geometry barriers explicitly as `not_run`, and leads four current
-   open-source browser checkers run on the same day in Chrome 159 (Siteimprove Alfa 0.84.5:
-   43 + 3; IBM Equal Access 4.0.36: 37 + 8; axe-core 4.14.1: 38 + 3; Pa11y 10.0 /
-   HTML_CodeSniffer 2.6: 31 + 7). Every match is strictly scoped to the rule(s) testing that
-   specific barrier.
+   categories. BarrierLab detected **34% more definite accessibility failures than axe-core
+   4.14.1 (51 vs. 38 of 142)**, using static HTML and CSS analysis without a browser
+   (`a11y-static` 0.8.0; axe-core in Chrome 159 with WCAG 2.2 AA + `best-practice`; 1 January
+   2027; self-run, reproducible benchmark:
+   [`xtask/gds-compare`](https://github.com/casoon/barrierlab/tree/main/xtask/gds-compare)).
+   That is an automatic failure rate of **51 / 142 (35.9%)**; including review hints,
+   BarrierLab flags **93 / 142 (65.5%)**, and it marks **2** layout/geometry barriers
+   explicitly as `not_run`. The other browser checkers of the same run (failures + review
+   hints): Siteimprove Alfa 0.84.5: 43 + 3; IBM Equal Access 4.0.36: 37 + 8; Pa11y 10.0 /
+   HTML_CodeSniffer 2.6: 31 + 7. Every match is strictly scoped to the rule(s) testing that
+   specific barrier. This measures recall only: GDS has no corrected counterpart pages, so
+   false-positive rates are not yet measured ([limitations](gds.md#limitations)).
 
 *Note on internal practice pages:* The authors of BarrierLab also maintain a small set of 22
 practice pages with paired control pages on [barrierlab.eu](https://barrierlab.eu/tools/coverage/)

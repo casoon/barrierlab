@@ -94,8 +94,8 @@ expect = "killed"
 id = "buttons/generic-name"
 file = "src/semantics.rs"
 kind = "invert"
-find = '''            if !norm.is_empty() && (GENERIC_BUTTONS.contains(&norm.as_str()) || img_ext) {'''
-replace = '''            if !norm.is_empty() && !(GENERIC_BUTTONS.contains(&norm.as_str()) || img_ext) {'''
+find = '''generic: !norm.is_empty() && (GENERIC_BUTTONS.contains(&norm.as_str()) || img_ext),'''
+replace = '''generic: !norm.is_empty() && !(GENERIC_BUTTONS.contains(&norm.as_str()) || img_ext),'''
 test = "korpus"
 expect = "killed"
 
@@ -130,8 +130,8 @@ expect = "killed"
 id = "frames/negative-tabindex-interactive"
 file = "src/probes.rs"
 kind = "invert"
-find = '''        if !crate::landmarks::tabindex(n).is_some_and(|t| t < 0)'''
-replace = '''        if crate::landmarks::tabindex(n).is_some_and(|t| t < 0)'''
+find = '''        && crate::landmarks::tabindex(n).is_some_and(|t| t < 0)'''
+replace = '''        && !crate::landmarks::tabindex(n).is_some_and(|t| t < 0)'''
 test = "korpus"
 expect = "killed"
 

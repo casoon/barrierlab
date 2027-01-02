@@ -1,93 +1,136 @@
 {
   "cases": {
     "cantTell": 86,
-    "correct": 626,
-    "wrong": 3
+    "correct": 643,
+    "wrong": 24
   },
   "consistency": {
-    "consistent": 42,
-    "not consistent": 2,
-    "partial": 8,
-    "untested": 36
+    "consistent": 23,
+    "not consistent": 10,
+    "partial": 16,
+    "untested": 38
   },
-  "host": "BarrierLab a11y-static",
+  "host": "BarrierLab (a11y-static)",
   "perRule": [
     {
       "act": "047fe0",
+      "approved": false,
       "barrierlab": null,
       "cases": 14,
       "consistency": "untested",
       "deprecated": false,
       "name": "Document has heading for non-repeated content",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "09o5cg",
+      "approved": true,
       "barrierlab": [
         "contrast/text-enhanced",
+        "contrast/text-insufficient",
         "contrast/text-undetermined"
       ],
-      "cases": 29,
+      "cases": 34,
       "consistency": "partial",
       "deprecated": false,
       "name": "Text has enhanced contrast",
+      "wcag": {
+        "allowed": [
+          "1.4.3",
+          "1.4.6"
+        ],
+        "correct": true,
+        "reported": [
+          "1.4.3",
+          "1.4.6"
+        ],
+        "required": [
+          "1.4.6"
+        ]
+      },
       "wrong": [
         {
           "actual": "passed",
           "expected": "failed",
-          "url": "https://act-rules.github.io/testcases/09o5cg/c2dcc599d1d0b741106f0ba63b0de8c77f3ebe54.html"
+          "url": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases/09o5cg/4c47eeaeb5dd826b90c8a9efb081962f04f5d339.html"
         }
       ]
     },
     {
       "act": "0ssw9k",
+      "approved": true,
       "barrierlab": [
         "keyboard/scrollable-region-not-focusable"
       ],
       "cases": 10,
       "consistency": "not consistent",
       "deprecated": false,
-      "name": "Scrollable element is keyboard accessible",
+      "name": "Scrollable content can be reached with sequential focus navigation",
+      "wcag": {
+        "allowed": [
+          "2.1.1",
+          "2.1.3"
+        ],
+        "correct": true,
+        "reported": [
+          "2.1.1",
+          "2.1.3"
+        ],
+        "required": [
+          "2.1.1",
+          "2.1.3"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "0va7u6",
+      "approved": true,
       "barrierlab": null,
-      "cases": 14,
+      "cases": 15,
       "consistency": "untested",
       "deprecated": false,
-      "name": "HTML graphics contain no text",
+      "name": "HTML images contain no text",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "1a02b0",
+      "approved": false,
       "barrierlab": null,
-      "cases": 5,
+      "cases": 9,
       "consistency": "untested",
       "deprecated": false,
       "name": "Audio and visuals of video element have transcript",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "1ea59c",
+      "approved": false,
       "barrierlab": null,
       "cases": 7,
       "consistency": "untested",
       "deprecated": false,
       "name": "Video element visual content has audio description",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "1ec09b",
+      "approved": false,
       "barrierlab": null,
       "cases": 7,
       "consistency": "untested",
       "deprecated": false,
       "name": "Video element visual content has strict accessible alternative",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "23a2a8",
+      "approved": true,
       "barrierlab": [
         "images/alt-missing",
         "images/role-img-name-missing"
@@ -96,21 +139,53 @@
       "consistency": "consistent",
       "deprecated": false,
       "name": "Image has non-empty accessible name",
+      "wcag": {
+        "allowed": [
+          "1.1.1"
+        ],
+        "correct": true,
+        "reported": [
+          "1.1.1"
+        ],
+        "required": [
+          "1.1.1"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "24afc2",
+      "approved": true,
       "barrierlab": [
         "text-spacing/letter-important"
       ],
-      "cases": 16,
-      "consistency": "consistent",
+      "cases": 19,
+      "consistency": "not consistent",
       "deprecated": false,
-      "name": "Letter spacing in style attributes is not !important",
-      "wrong": []
+      "name": "Important letter spacing in style attributes is wide enough",
+      "wcag": {
+        "allowed": [
+          "1.4.12"
+        ],
+        "correct": true,
+        "reported": [
+          "1.4.12"
+        ],
+        "required": [
+          "1.4.12"
+        ]
+      },
+      "wrong": [
+        {
+          "actual": "failed",
+          "expected": "passed",
+          "url": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases/24afc2/d6d5bf7c081939e64d10022dd29f5e31d2153d50.html"
+        }
+      ]
     },
     {
       "act": "2779a5",
+      "approved": true,
       "barrierlab": [
         "document/title-missing",
         "document/title-empty"
@@ -119,10 +194,23 @@
       "consistency": "consistent",
       "deprecated": false,
       "name": "HTML page has non-empty title",
+      "wcag": {
+        "allowed": [
+          "2.4.2"
+        ],
+        "correct": true,
+        "reported": [
+          "2.4.2"
+        ],
+        "required": [
+          "2.4.2"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "2eb176",
+      "approved": false,
       "barrierlab": [
         "media/audio-transcript-missing"
       ],
@@ -130,102 +218,220 @@
       "consistency": "partial",
       "deprecated": false,
       "name": "Audio element content has transcript",
+      "wcag": {
+        "allowed": [],
+        "correct": false,
+        "reported": [
+          "1.2.1"
+        ],
+        "required": []
+      },
       "wrong": []
     },
     {
       "act": "2ee8b8",
+      "approved": false,
       "barrierlab": [
         "label-in-name/mismatch"
       ],
-      "cases": 13,
-      "consistency": "consistent",
+      "cases": 36,
+      "consistency": "not consistent",
       "deprecated": false,
       "name": "Visible label is part of accessible name",
+      "wcag": {
+        "allowed": [
+          "2.5.3"
+        ],
+        "correct": true,
+        "reported": [
+          "2.5.3"
+        ],
+        "required": [
+          "2.5.3"
+        ]
+      },
+      "wrong": [
+        {
+          "actual": "failed",
+          "expected": "passed",
+          "url": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/94a7ce7aea9dbfaa375c459c26d3a5923de84e7a.html"
+        },
+        {
+          "actual": "passed",
+          "expected": "failed",
+          "url": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/b6d8143aab885efb58369d4b86b2e32be5a66cfb.html"
+        },
+        {
+          "actual": "passed",
+          "expected": "failed",
+          "url": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/2d84f4a814eeb0765868126ab9ff8ce678101e01.html"
+        },
+        {
+          "actual": "passed",
+          "expected": "failed",
+          "url": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/717b92a7cf27de3490f81971e714dfb39a1656a5.html"
+        },
+        {
+          "actual": "passed",
+          "expected": "failed",
+          "url": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/48561a6e709e2f866c9d365f930c7055d620549f.html"
+        },
+        {
+          "actual": "passed",
+          "expected": "failed",
+          "url": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/d2054fb7aaf3f6f34ec2b146add8e3cfce3409ff.html"
+        },
+        {
+          "actual": "passed",
+          "expected": "failed",
+          "url": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/8303bfbcf99b4b105928ee3ccd2bb90225cd5361.html"
+        },
+        {
+          "actual": "passed",
+          "expected": "failed",
+          "url": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/dd8d7419bca332d96b15ca14b9ba46e5233ab676.html"
+        },
+        {
+          "actual": "passed",
+          "expected": "failed",
+          "url": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/f5c9811c984987443476760a1c5b91b1067f7e19.html"
+        }
+      ]
+    },
+    {
+      "act": "2t702h",
+      "approved": true,
+      "barrierlab": null,
+      "cases": 12,
+      "consistency": "untested",
+      "deprecated": false,
+      "name": "Summary element has non-empty accessible name",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "307n5z",
+      "approved": true,
       "barrierlab": [
         "aria/presentational-children-focusable"
       ],
       "cases": 7,
-      "consistency": "consistent",
+      "consistency": "partial",
       "deprecated": false,
       "name": "Element with presentational children has no focusable content",
+      "wcag": {
+        "allowed": [
+          "4.1.2"
+        ],
+        "correct": false,
+        "reported": [
+          "1.3.1",
+          "4.1.2"
+        ],
+        "required": [
+          "4.1.2"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "36b590",
+      "approved": false,
       "barrierlab": null,
       "cases": 9,
       "consistency": "untested",
       "deprecated": false,
       "name": "Error message describes invalid form field value",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "3e12e1",
+      "approved": false,
       "barrierlab": null,
       "cases": 8,
       "consistency": "untested",
       "deprecated": false,
       "name": "Block of repeated content is collapsible",
-      "wrong": []
-    },
-    {
-      "act": "3ea0c8",
-      "barrierlab": [
-        "ids/duplicate"
-      ],
-      "cases": 10,
-      "consistency": "partial",
-      "deprecated": false,
-      "name": "Id attribute value is unique",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "46ca7f",
+      "approved": true,
       "barrierlab": [
         "aria/presentation-conflict"
       ],
       "cases": 10,
-      "consistency": "consistent",
+      "consistency": "partial",
       "deprecated": false,
       "name": "Element marked as decorative is not exposed",
+      "wcag": {
+        "allowed": [],
+        "correct": false,
+        "reported": [
+          "1.3.1",
+          "4.1.2"
+        ],
+        "required": []
+      },
       "wrong": []
     },
     {
       "act": "4b1c6c",
+      "approved": false,
       "barrierlab": null,
       "cases": 23,
       "consistency": "untested",
       "deprecated": false,
       "name": "Iframe elements with identical accessible names have equivalent purpose",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "4c31df",
+      "approved": false,
       "barrierlab": null,
       "cases": 11,
       "consistency": "untested",
       "deprecated": false,
       "name": "Audio or video element that plays automatically has a control mechanism",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "4e8ab6",
+      "approved": true,
       "barrierlab": [
         "aria/required-attribute-missing",
         "aria/combobox-popup-missing"
       ],
-      "cases": 8,
-      "consistency": "consistent",
+      "cases": 14,
+      "consistency": "partial",
       "deprecated": false,
       "name": "Element with role attribute has required states and properties",
-      "wrong": []
+      "wcag": {
+        "allowed": [
+          "1.3.1",
+          "4.1.2"
+        ],
+        "correct": true,
+        "reported": [
+          "4.1.2"
+        ],
+        "required": []
+      },
+      "wrong": [
+        {
+          "actual": "passed",
+          "expected": "failed",
+          "url": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases/4e8ab6/80462b7b8c490305d1de7e3136c0bcfaef31789f.html"
+        }
+      ]
     },
     {
       "act": "59796f",
+      "approved": true,
       "barrierlab": [
         "images/input-alt-missing"
       ],
@@ -233,10 +439,26 @@
       "consistency": "consistent",
       "deprecated": false,
       "name": "Image button has non-empty accessible name",
+      "wcag": {
+        "allowed": [
+          "1.1.1",
+          "4.1.2"
+        ],
+        "correct": true,
+        "reported": [
+          "1.1.1",
+          "4.1.2"
+        ],
+        "required": [
+          "1.1.1",
+          "4.1.2"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "59br37",
+      "approved": false,
       "barrierlab": [
         "text/overflow-clipped"
       ],
@@ -244,42 +466,58 @@
       "consistency": "consistent",
       "deprecated": false,
       "name": "Zoomed text node is not clipped with CSS overflow",
-      "wrong": []
-    },
-    {
-      "act": "5b7ae0",
-      "barrierlab": [
-        "document/lang-mismatch"
-      ],
-      "cases": 12,
-      "consistency": "consistent",
-      "deprecated": false,
-      "name": "HTML page lang and xml:lang attributes have matching values",
+      "wcag": {
+        "allowed": [
+          "1.4.4"
+        ],
+        "correct": true,
+        "reported": [
+          "1.4.4"
+        ],
+        "required": [
+          "1.4.4"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "5c01ea",
+      "approved": false,
       "barrierlab": [
         "aria/attribute-not-allowed",
         "aria/attribute-prohibited"
       ],
-      "cases": 15,
+      "cases": 17,
       "consistency": "consistent",
       "deprecated": false,
       "name": "ARIA state or property is permitted",
+      "wcag": {
+        "allowed": [
+          "1.3.1",
+          "4.1.2"
+        ],
+        "correct": true,
+        "reported": [
+          "4.1.2"
+        ],
+        "required": []
+      },
       "wrong": []
     },
     {
       "act": "5effbb",
+      "approved": false,
       "barrierlab": null,
-      "cases": 18,
+      "cases": 20,
       "consistency": "untested",
       "deprecated": false,
       "name": "Link in context is descriptive",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "5f99a7",
+      "approved": true,
       "barrierlab": [
         "aria/attribute-unknown"
       ],
@@ -287,10 +525,22 @@
       "consistency": "consistent",
       "deprecated": false,
       "name": "ARIA attribute is defined in WAI-ARIA",
+      "wcag": {
+        "allowed": [
+          "1.3.1",
+          "4.1.2"
+        ],
+        "correct": true,
+        "reported": [
+          "4.1.2"
+        ],
+        "required": []
+      },
       "wrong": []
     },
     {
       "act": "674b10",
+      "approved": true,
       "barrierlab": [
         "aria/role-invalid"
       ],
@@ -298,63 +548,140 @@
       "consistency": "consistent",
       "deprecated": false,
       "name": "Role attribute has valid value",
+      "wcag": {
+        "allowed": [
+          "1.3.1",
+          "4.1.2"
+        ],
+        "correct": true,
+        "reported": [
+          "4.1.2"
+        ],
+        "required": []
+      },
       "wrong": []
     },
     {
       "act": "6a7281",
+      "approved": true,
       "barrierlab": [
         "aria/attribute-value-invalid"
       ],
-      "cases": 24,
+      "cases": 21,
       "consistency": "consistent",
       "deprecated": false,
       "name": "ARIA state or property has valid value",
+      "wcag": {
+        "allowed": [
+          "1.3.1",
+          "4.1.2"
+        ],
+        "correct": true,
+        "reported": [
+          "4.1.2"
+        ],
+        "required": []
+      },
       "wrong": []
     },
     {
       "act": "6cfa84",
+      "approved": true,
       "barrierlab": [
         "keyboard/hidden-focusable"
       ],
-      "cases": 14,
-      "consistency": "consistent",
+      "cases": 15,
+      "consistency": "partial",
       "deprecated": false,
       "name": "Element with aria-hidden has no content in sequential focus navigation",
+      "wcag": {
+        "allowed": [
+          "4.1.2"
+        ],
+        "correct": false,
+        "reported": [
+          "1.3.1",
+          "4.1.2"
+        ],
+        "required": [
+          "4.1.2"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "73f2c2",
+      "approved": true,
       "barrierlab": [
         "forms/autocomplete-invalid"
       ],
-      "cases": 20,
+      "cases": 28,
       "consistency": "consistent",
       "deprecated": false,
-      "name": "Autocomplete attribute has valid value",
+      "name": "`autocomplete` attribute has valid value",
+      "wcag": {
+        "allowed": [
+          "1.3.5"
+        ],
+        "correct": true,
+        "reported": [
+          "1.3.5"
+        ],
+        "required": [
+          "1.3.5"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "7677a9",
+      "approved": false,
       "barrierlab": null,
       "cases": 6,
       "consistency": "untested",
       "deprecated": false,
       "name": "Device motion based changes to the content can also be created from the user interface",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "78fd32",
+      "approved": true,
       "barrierlab": [
         "text-spacing/line-height-important"
       ],
-      "cases": 21,
-      "consistency": "consistent",
+      "cases": 24,
+      "consistency": "not consistent",
       "deprecated": false,
-      "name": "Line height in style attributes is not !important",
-      "wrong": []
+      "name": "Important line height in style attributes is wide enough",
+      "wcag": {
+        "allowed": [
+          "1.4.12"
+        ],
+        "correct": true,
+        "reported": [
+          "1.4.12"
+        ],
+        "required": [
+          "1.4.12"
+        ]
+      },
+      "wrong": [
+        {
+          "actual": "failed",
+          "expected": "passed",
+          "url": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases/78fd32/78034759a1086c7ffa8037b6e6e2327ece4a19d7.html"
+        },
+        {
+          "actual": "failed",
+          "expected": "passed",
+          "url": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases/78fd32/9280b9961f4e24943080fabb67c041b65036f69c.html"
+        }
+      ]
     },
     {
       "act": "7d6734",
+      "approved": true,
       "barrierlab": [
         "svg/name-missing"
       ],
@@ -362,21 +689,53 @@
       "consistency": "consistent",
       "deprecated": false,
       "name": "SVG element with explicit role has non-empty accessible name",
+      "wcag": {
+        "allowed": [
+          "1.1.1"
+        ],
+        "correct": true,
+        "reported": [
+          "1.1.1"
+        ],
+        "required": [
+          "1.1.1"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "80af7b",
+      "approved": false,
       "barrierlab": [
         "keyboard/blur-trap"
       ],
       "cases": 16,
-      "consistency": "consistent",
+      "consistency": "not consistent",
       "deprecated": false,
       "name": "Focusable element has no keyboard trap",
-      "wrong": []
+      "wcag": {
+        "allowed": [
+          "2.1.2"
+        ],
+        "correct": true,
+        "reported": [
+          "2.1.2"
+        ],
+        "required": [
+          "2.1.2"
+        ]
+      },
+      "wrong": [
+        {
+          "actual": "failed",
+          "expected": "passed",
+          "url": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases/80af7b/d2f5325f3fd5ddde38cd677a5ca36ba0d762fb84.html"
+        }
+      ]
     },
     {
       "act": "80f0bf",
+      "approved": false,
       "barrierlab": [
         "media/audio-autoplay",
         "media/audio-autoplay-measured"
@@ -385,21 +744,53 @@
       "consistency": "not consistent",
       "deprecated": false,
       "name": "Audio or video element avoids automatically playing audio",
+      "wcag": {
+        "allowed": [
+          "1.4.2"
+        ],
+        "correct": true,
+        "reported": [
+          "1.4.2"
+        ],
+        "required": [
+          "1.4.2"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "8fc3b6",
+      "approved": true,
       "barrierlab": [
         "objects/alt-missing"
       ],
-      "cases": 14,
-      "consistency": "consistent",
+      "cases": 18,
+      "consistency": "not consistent",
       "deprecated": false,
       "name": "Object element rendering non-text content has non-empty accessible name",
-      "wrong": []
+      "wcag": {
+        "allowed": [
+          "1.1.1"
+        ],
+        "correct": true,
+        "reported": [
+          "1.1.1"
+        ],
+        "required": [
+          "1.1.1"
+        ]
+      },
+      "wrong": [
+        {
+          "actual": "failed",
+          "expected": "inapplicable",
+          "url": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases/8fc3b6/25b2c00b86322f15c0cbb376b58b342fff916f62.html"
+        }
+      ]
     },
     {
       "act": "97a4e1",
+      "approved": true,
       "barrierlab": [
         "buttons/name-missing"
       ],
@@ -407,50 +798,89 @@
       "consistency": "consistent",
       "deprecated": false,
       "name": "Button has non-empty accessible name",
+      "wcag": {
+        "allowed": [
+          "4.1.2"
+        ],
+        "correct": true,
+        "reported": [
+          "4.1.2"
+        ],
+        "required": [
+          "4.1.2"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "9bd38c",
+      "approved": false,
       "barrierlab": null,
       "cases": 21,
       "consistency": "untested",
       "deprecated": false,
       "name": "Content has alternative for visual reference",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "9e45ec",
+      "approved": true,
       "barrierlab": [
         "text-spacing/word-important"
       ],
-      "cases": 16,
-      "consistency": "consistent",
+      "cases": 19,
+      "consistency": "not consistent",
       "deprecated": false,
-      "name": "Word spacing in style attributes is not !important",
-      "wrong": []
-    },
-    {
-      "act": "9eb3f6",
-      "barrierlab": null,
-      "cases": 15,
-      "consistency": "untested",
-      "deprecated": true,
-      "name": "DEPRECATED — Image filename is accessible name for image",
-      "wrong": []
+      "name": "Important word spacing in style attributes is wide enough",
+      "wcag": {
+        "allowed": [
+          "1.4.12"
+        ],
+        "correct": true,
+        "reported": [
+          "1.4.12"
+        ],
+        "required": [
+          "1.4.12"
+        ]
+      },
+      "wrong": [
+        {
+          "actual": "failed",
+          "expected": "passed",
+          "url": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases/9e45ec/15905a239d6755102be6a60aa152ad963d5b1dbb.html"
+        },
+        {
+          "actual": "failed",
+          "expected": "passed",
+          "url": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases/9e45ec/8d2baed183149375922c23a9a5f42b52b627d713.html"
+        }
+      ]
     },
     {
       "act": "a1b64e",
+      "approved": false,
       "barrierlab": [
         "keyboard/blur-trap"
       ],
-      "cases": 10,
-      "consistency": "consistent",
+      "cases": 11,
+      "consistency": "partial",
       "deprecated": false,
       "name": "Focusable element has no keyboard trap via standard navigation",
+      "wcag": {
+        "allowed": [],
+        "correct": false,
+        "reported": [
+          "2.1.2"
+        ],
+        "required": []
+      },
       "wrong": []
     },
     {
       "act": "a25f45",
+      "approved": true,
       "barrierlab": [
         "tables/headers-attr-invalid"
       ],
@@ -458,84 +888,129 @@
       "consistency": "consistent",
       "deprecated": false,
       "name": "Headers attribute specified on a cell refers to cells in the same table element",
+      "wcag": {
+        "allowed": [
+          "1.3.1"
+        ],
+        "correct": true,
+        "reported": [
+          "1.3.1"
+        ],
+        "required": [
+          "1.3.1"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "aaa1bf",
+      "approved": false,
       "barrierlab": null,
       "cases": 7,
       "consistency": "untested",
       "deprecated": false,
       "name": "Audio or video element that plays automatically has no audio that lasts more than 3 seconds",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "ab4d13",
+      "approved": false,
       "barrierlab": null,
       "cases": 7,
       "consistency": "untested",
       "deprecated": false,
       "name": "Video element content is media alternative for text",
-      "wrong": []
-    },
-    {
-      "act": "ac7dc6",
-      "barrierlab": null,
-      "cases": 5,
-      "consistency": "untested",
-      "deprecated": true,
-      "name": "DEPRECATED — Video element visual-only content has description track",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "afb423",
+      "approved": false,
       "barrierlab": null,
       "cases": 7,
       "consistency": "untested",
       "deprecated": false,
       "name": "Audio element content is media alternative for text",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "afw4f7",
+      "approved": true,
       "barrierlab": [
         "contrast/text-insufficient",
         "contrast/text-undetermined"
       ],
-      "cases": 28,
+      "cases": 32,
       "consistency": "partial",
       "deprecated": false,
       "name": "Text has minimum contrast",
+      "wcag": {
+        "allowed": [
+          "1.4.3",
+          "1.4.6"
+        ],
+        "correct": true,
+        "reported": [
+          "1.4.3"
+        ],
+        "required": [
+          "1.4.3"
+        ]
+      },
       "wrong": [
         {
           "actual": "passed",
           "expected": "failed",
-          "url": "https://act-rules.github.io/testcases/afw4f7/6f8fa71c663ca8e52324a3dddbd4a2d60140dba1.html"
+          "url": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases/afw4f7/b1a65bd18381a1ea4ad3077fd98c50368947012c.html"
         }
       ]
     },
     {
       "act": "aizyf1",
+      "approved": false,
       "barrierlab": null,
       "cases": 12,
       "consistency": "untested",
       "deprecated": false,
       "name": "Link is descriptive",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "akn7bn",
+      "approved": true,
       "barrierlab": [
         "frames/negative-tabindex-interactive"
       ],
-      "cases": 6,
-      "consistency": "consistent",
+      "cases": 9,
+      "consistency": "not consistent",
       "deprecated": false,
-      "name": "Iframe with negative tabindex has no interactive elements",
-      "wrong": []
+      "name": "Iframe with interactive elements is not excluded from tab-order",
+      "wcag": {
+        "allowed": [
+          "2.1.1"
+        ],
+        "correct": true,
+        "reported": [
+          "2.1.1"
+        ],
+        "required": [
+          "2.1.1"
+        ]
+      },
+      "wrong": [
+        {
+          "actual": "failed",
+          "expected": "inapplicable",
+          "url": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases/akn7bn/17a371c470316dc29e424101065ebfe9f7b2e990.html"
+        }
+      ]
     },
     {
       "act": "b20e66",
+      "approved": false,
       "barrierlab": [
         "links/ambiguous-name"
       ],
@@ -543,21 +1018,47 @@
       "consistency": "partial",
       "deprecated": false,
       "name": "Links with identical accessible names have equivalent purpose",
+      "wcag": {
+        "allowed": [
+          "2.4.9"
+        ],
+        "correct": false,
+        "reported": [
+          "2.4.4"
+        ],
+        "required": [
+          "2.4.9"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "b33eff",
+      "approved": true,
       "barrierlab": [
         "orientation/locked"
       ],
-      "cases": 10,
+      "cases": 12,
       "consistency": "consistent",
       "deprecated": false,
-      "name": "Orientation of the page is not restricted using CSS transform property",
+      "name": "Orientation of the page is not restricted using CSS transforms",
+      "wcag": {
+        "allowed": [
+          "1.3.4"
+        ],
+        "correct": true,
+        "reported": [
+          "1.3.4"
+        ],
+        "required": [
+          "1.3.4"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "b40fd1",
+      "approved": false,
       "barrierlab": [
         "landmarks/main-missing"
       ],
@@ -565,19 +1066,31 @@
       "consistency": "partial",
       "deprecated": false,
       "name": "Document has a landmark with non-repeated content",
+      "wcag": {
+        "allowed": [],
+        "correct": false,
+        "reported": [
+          "1.3.1",
+          "2.4.1"
+        ],
+        "required": []
+      },
       "wrong": []
     },
     {
       "act": "b49b2e",
+      "approved": false,
       "barrierlab": null,
-      "cases": 17,
+      "cases": 12,
       "consistency": "untested",
       "deprecated": false,
       "name": "Heading is descriptive",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "b4f0c3",
+      "approved": true,
       "barrierlab": [
         "zoom/viewport-locked"
       ],
@@ -585,10 +1098,23 @@
       "consistency": "consistent",
       "deprecated": false,
       "name": "Meta viewport allows for zoom",
+      "wcag": {
+        "allowed": [
+          "1.4.4"
+        ],
+        "correct": true,
+        "reported": [
+          "1.4.4"
+        ],
+        "required": [
+          "1.4.4"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "b5c3f8",
+      "approved": true,
       "barrierlab": [
         "document/lang-missing"
       ],
@@ -596,21 +1122,59 @@
       "consistency": "consistent",
       "deprecated": false,
       "name": "HTML page has lang attribute",
+      "wcag": {
+        "allowed": [
+          "3.1.1"
+        ],
+        "correct": true,
+        "reported": [
+          "3.1.1"
+        ],
+        "required": [
+          "3.1.1"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "bc4a75",
+      "approved": false,
       "barrierlab": [
         "aria/required-children-missing"
       ],
-      "cases": 19,
-      "consistency": "consistent",
+      "cases": 24,
+      "consistency": "partial",
       "deprecated": false,
       "name": "ARIA required owned elements",
-      "wrong": []
+      "wcag": {
+        "allowed": [
+          "1.3.1"
+        ],
+        "correct": false,
+        "reported": [
+          "1.3.1",
+          "4.1.2"
+        ],
+        "required": [
+          "1.3.1"
+        ]
+      },
+      "wrong": [
+        {
+          "actual": "passed",
+          "expected": "failed",
+          "url": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases/bc4a75/52c725e462af074a3559cf4bf4d4dd2386168938.html"
+        },
+        {
+          "actual": "passed",
+          "expected": "failed",
+          "url": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases/bc4a75/8b65672c9aefc4957b09a338eb85ad7dff6e53de.html"
+        }
+      ]
     },
     {
       "act": "bc659a",
+      "approved": true,
       "barrierlab": [
         "timing/meta-refresh"
       ],
@@ -618,100 +1182,192 @@
       "consistency": "consistent",
       "deprecated": false,
       "name": "Meta element has no refresh delay",
+      "wcag": {
+        "allowed": [
+          "2.2.1",
+          "2.2.4",
+          "3.2.5"
+        ],
+        "correct": true,
+        "reported": [
+          "2.2.1"
+        ],
+        "required": [
+          "2.2.1"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "bf051a",
+      "approved": true,
       "barrierlab": [
         "document/lang-invalid"
       ],
       "cases": 7,
       "consistency": "consistent",
       "deprecated": false,
-      "name": "HTML page lang attribute has valid language tag",
+      "name": "HTML page `lang` attribute has valid language tag",
+      "wcag": {
+        "allowed": [
+          "3.1.1"
+        ],
+        "correct": true,
+        "reported": [
+          "3.1.1"
+        ],
+        "required": [
+          "3.1.1"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "bisz58",
+      "approved": true,
       "barrierlab": [
         "timing/meta-refresh-enhanced"
       ],
-      "cases": 14,
+      "cases": 13,
       "consistency": "consistent",
       "deprecated": false,
       "name": "Meta element has no refresh delay (no exception)",
+      "wcag": {
+        "allowed": [
+          "2.2.1",
+          "2.2.4",
+          "3.2.5"
+        ],
+        "correct": true,
+        "reported": [
+          "2.2.4",
+          "3.2.5"
+        ],
+        "required": [
+          "2.2.4",
+          "3.2.5"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "c249d5",
+      "approved": false,
       "barrierlab": null,
       "cases": 5,
       "consistency": "untested",
       "deprecated": false,
       "name": "Device motion based changes to the content can be disabled",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "c3232f",
+      "approved": false,
       "barrierlab": null,
       "cases": 9,
       "consistency": "untested",
       "deprecated": false,
       "name": "Video element visual-only content has accessible alternative",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "c487ae",
+      "approved": true,
       "barrierlab": [
         "links/name-missing",
         "images/area-alt-missing"
       ],
       "cases": 28,
-      "consistency": "consistent",
+      "consistency": "partial",
       "deprecated": false,
       "name": "Link has non-empty accessible name",
+      "wcag": {
+        "allowed": [
+          "2.4.4",
+          "2.4.9",
+          "4.1.2"
+        ],
+        "correct": false,
+        "reported": [
+          "1.1.1",
+          "2.4.4",
+          "4.1.2"
+        ],
+        "required": [
+          "2.4.4",
+          "4.1.2"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "c4a8a4",
+      "approved": true,
       "barrierlab": null,
-      "cases": 6,
+      "cases": 7,
       "consistency": "untested",
       "deprecated": false,
       "name": "HTML page title is descriptive",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "c5a4ea",
+      "approved": false,
       "barrierlab": null,
       "cases": 9,
       "consistency": "untested",
       "deprecated": false,
       "name": "Video element visual content has accessible alternative",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "cae760",
+      "approved": false,
       "barrierlab": [
         "frames/name-missing"
       ],
-      "cases": 10,
-      "consistency": "consistent",
+      "cases": 11,
+      "consistency": "not consistent",
       "deprecated": false,
       "name": "Iframe element has non-empty accessible name",
-      "wrong": []
+      "wcag": {
+        "allowed": [
+          "4.1.2"
+        ],
+        "correct": true,
+        "reported": [
+          "4.1.2"
+        ],
+        "required": [
+          "4.1.2"
+        ]
+      },
+      "wrong": [
+        {
+          "actual": "failed",
+          "expected": "inapplicable",
+          "url": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases/cae760/058668cee446d08989bf24d5ce3413dc2cda9975.html"
+        }
+      ]
     },
     {
       "act": "cc0f0a",
+      "approved": false,
       "barrierlab": null,
-      "cases": 14,
+      "cases": 16,
       "consistency": "untested",
       "deprecated": false,
       "name": "Form field label is descriptive",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "cf77f2",
+      "approved": false,
       "barrierlab": [
         "headings/none"
       ],
@@ -719,10 +1375,23 @@
       "consistency": "consistent",
       "deprecated": false,
       "name": "Bypass Blocks of Repeated Content",
+      "wcag": {
+        "allowed": [
+          "2.4.1"
+        ],
+        "correct": true,
+        "reported": [
+          "2.4.1"
+        ],
+        "required": [
+          "2.4.1"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "d0f69e",
+      "approved": false,
       "barrierlab": [
         "tables/header-without-data"
       ],
@@ -730,19 +1399,34 @@
       "consistency": "consistent",
       "deprecated": false,
       "name": "Table header cell has assigned cells",
+      "wcag": {
+        "allowed": [
+          "1.3.1"
+        ],
+        "correct": true,
+        "reported": [
+          "1.3.1"
+        ],
+        "required": [
+          "1.3.1"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "d7ba54",
+      "approved": false,
       "barrierlab": null,
       "cases": 5,
       "consistency": "untested",
       "deprecated": false,
       "name": "Video element visual-only content has audio track alternative",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "de46e4",
+      "approved": true,
       "barrierlab": [
         "language/part-invalid"
       ],
@@ -750,33 +1434,50 @@
       "consistency": "consistent",
       "deprecated": false,
       "name": "Element with lang attribute has valid language tag",
+      "wcag": {
+        "allowed": [
+          "3.1.2"
+        ],
+        "correct": true,
+        "reported": [
+          "3.1.2"
+        ],
+        "required": [
+          "3.1.2"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "e086e5",
+      "approved": true,
       "barrierlab": [
         "forms/label-missing",
         "names/required-missing"
       ],
-      "cases": 17,
-      "consistency": "consistent",
+      "cases": 19,
+      "consistency": "partial",
       "deprecated": false,
       "name": "Form field has non-empty accessible name",
-      "wrong": []
-    },
-    {
-      "act": "e6952f",
-      "barrierlab": [
-        "markup/duplicate-attribute"
-      ],
-      "cases": 10,
-      "consistency": "consistent",
-      "deprecated": false,
-      "name": "Attribute is not duplicated",
+      "wcag": {
+        "allowed": [
+          "4.1.2"
+        ],
+        "correct": false,
+        "reported": [
+          "1.3.1",
+          "3.3.2",
+          "4.1.2"
+        ],
+        "required": [
+          "4.1.2"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "e7aa44",
+      "approved": false,
       "barrierlab": [
         "media/audio-transcript-missing"
       ],
@@ -784,91 +1485,111 @@
       "consistency": "partial",
       "deprecated": false,
       "name": "Audio element content has text alternative",
+      "wcag": {
+        "allowed": [
+          "1.2.1"
+        ],
+        "correct": true,
+        "reported": [
+          "1.2.1"
+        ],
+        "required": [
+          "1.2.1"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "e88epe",
+      "approved": false,
       "barrierlab": null,
       "cases": 20,
       "consistency": "untested",
       "deprecated": false,
       "name": "Image not in the accessibility tree is decorative",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "eac66b",
+      "approved": false,
       "barrierlab": null,
       "cases": 6,
       "consistency": "untested",
       "deprecated": false,
       "name": "Video element auditory content has accessible alternative",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "ebe86a",
+      "approved": false,
       "barrierlab": null,
       "cases": 7,
       "consistency": "untested",
       "deprecated": false,
       "name": "Focusable element has no keyboard trap via non-standard navigation",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "ee13b5",
+      "approved": false,
       "barrierlab": null,
       "cases": 8,
       "consistency": "untested",
       "deprecated": false,
       "name": "Video element visual-only content has transcript",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "efbfc7",
+      "approved": false,
       "barrierlab": null,
       "cases": 11,
       "consistency": "untested",
       "deprecated": false,
       "name": "Text content that changes automatically can be paused, stopped or hidden",
-      "wrong": []
-    },
-    {
-      "act": "f196ce",
-      "barrierlab": null,
-      "cases": 5,
-      "consistency": "untested",
-      "deprecated": true,
-      "name": "DEPRECATED — Video element visual content has description track",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "f51b46",
+      "approved": false,
       "barrierlab": null,
       "cases": 8,
       "consistency": "untested",
       "deprecated": false,
       "name": "Video element auditory content has captions",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "fd26cf",
+      "approved": false,
       "barrierlab": null,
       "cases": 7,
       "consistency": "untested",
       "deprecated": false,
       "name": "Video element visual-only content is media alternative for text",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "fd3a94",
+      "approved": false,
       "barrierlab": null,
-      "cases": 19,
+      "cases": 24,
       "consistency": "untested",
       "deprecated": false,
       "name": "Links with identical accessible names and same context serve equivalent purpose",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "ff89c9",
+      "approved": false,
       "barrierlab": [
         "aria/required-parent-missing"
       ],
@@ -876,36 +1597,73 @@
       "consistency": "partial",
       "deprecated": false,
       "name": "ARIA required context role",
+      "wcag": {
+        "allowed": [
+          "1.3.1"
+        ],
+        "correct": false,
+        "reported": [
+          "1.3.1",
+          "4.1.2"
+        ],
+        "required": [
+          "1.3.1"
+        ]
+      },
       "wrong": [
         {
           "actual": "passed",
           "expected": "failed",
-          "url": "https://act-rules.github.io/testcases/ff89c9/289c7bc0b1fb7ac0bfe22337f428db57d50bc599.html"
+          "url": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases/ff89c9/f8e3dbe601969ab54954447e04ae384eb52d7082.html"
         }
       ]
     },
     {
       "act": "ffbc54",
+      "approved": false,
       "barrierlab": null,
       "cases": 10,
       "consistency": "untested",
       "deprecated": false,
       "name": "No keyboard shortcut uses only printable characters",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "ffd0e9",
+      "approved": false,
       "barrierlab": [
         "headings/empty"
       ],
       "cases": 15,
-      "consistency": "consistent",
+      "consistency": "partial",
       "deprecated": false,
       "name": "Heading has non-empty accessible name",
+      "wcag": {
+        "allowed": [],
+        "correct": false,
+        "reported": [
+          "1.3.1",
+          "2.4.6"
+        ],
+        "required": []
+      },
+      "wrong": []
+    },
+    {
+      "act": "kb1m8s",
+      "approved": false,
+      "barrierlab": null,
+      "cases": 9,
+      "consistency": "untested",
+      "deprecated": false,
+      "name": "ARIA global properties not used where prohibited",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "m6b1q3",
+      "approved": true,
       "barrierlab": [
         "names/required-missing"
       ],
@@ -913,58 +1671,105 @@
       "consistency": "consistent",
       "deprecated": false,
       "name": "Menuitem has non-empty accessible name",
+      "wcag": {
+        "allowed": [
+          "4.1.2"
+        ],
+        "correct": true,
+        "reported": [
+          "4.1.2"
+        ],
+        "required": [
+          "4.1.2"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "off6ek",
+      "approved": false,
       "barrierlab": null,
       "cases": 14,
       "consistency": "untested",
       "deprecated": false,
       "name": "HTML element language subtag matches language",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "oj04fd",
+      "approved": true,
       "barrierlab": [
         "focus/outline-removed",
         "focus/indicator-missing"
       ],
-      "cases": 9,
+      "cases": 7,
       "consistency": "consistent",
       "deprecated": false,
       "name": "Element in sequential focus order has visible focus",
+      "wcag": {
+        "allowed": [
+          "2.4.7"
+        ],
+        "correct": true,
+        "reported": [
+          "2.4.7"
+        ],
+        "required": [
+          "2.4.7"
+        ]
+      },
       "wrong": []
     },
     {
       "act": "qt1vmo",
+      "approved": true,
       "barrierlab": null,
       "cases": 16,
       "consistency": "untested",
       "deprecated": false,
       "name": "Image accessible name is descriptive",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "ucwvc8",
+      "approved": false,
       "barrierlab": null,
       "cases": 15,
       "consistency": "untested",
       "deprecated": false,
       "name": "HTML page language subtag matches default language",
+      "wcag": null,
       "wrong": []
     },
     {
       "act": "ye5d6e",
+      "approved": false,
       "barrierlab": null,
       "cases": 12,
       "consistency": "untested",
       "deprecated": false,
       "name": "Document has an instrument to move focus to non-repeated content",
+      "wcag": null,
       "wrong": []
     }
   ],
-  "rules": 88,
-  "source": "https://act-rules.github.io/testcases.json",
-  "testcases": 1134
+  "rules": 87,
+  "source": "https://www.w3.org/WAI/content-assets/wcag-act-rules/testcases.json",
+  "testcases": 1213,
+  "w3c": {
+    "approvedRules": {
+      "complete": 19,
+      "inconsistent": 6,
+      "partial": 8,
+      "untested": 4
+    },
+    "proposedRules": {
+      "complete": 4,
+      "inconsistent": 4,
+      "partial": 8,
+      "untested": 34
+    }
+  }
 }

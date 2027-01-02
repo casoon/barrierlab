@@ -7,16 +7,33 @@ use crate::locale::{Locale, pick, tr};
 
 use super::at;
 
-pub(super) fn lang<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
-    let root = doc.root();
+/// Was das `lang` der Wurzel nennt — eine Quelle für die Befunde und für
+/// [`crate::evaluate`].
+pub(crate) enum PageLang<'a> {
+    Missing,
+    Invalid(&'a str),
+    Plausible(&'a str),
+}
+
+/// `None`, wenn die Wurzel kein `<html>` ist.
+pub(crate) fn page_lang<'a, N: Node<'a>>(root: N) -> Option<PageLang<'a>> {
     if !root.is_element("html") {
-        return;
+        return None;
     }
     // Ein leeres oder nur aus Leerraum bestehendes `lang` nennt keine Sprache:
     // ACT b5c3f8 verlangt einen nicht leeren Wert, ACT bf051a (gültiger Wert)
     // gilt erst für nicht leere. Deshalb `lang-missing`, nicht `lang-invalid`.
     match root.attr("lang").filter(|l| !l.trim().is_empty()) {
-        None => crate::emit(
+        None => Some(PageLang::Missing),
+        Some(l) if !is_plausible_lang(l) => Some(PageLang::Invalid(l)),
+        Some(l) => Some(PageLang::Plausible(l)),
+    }
+}
+
+pub(super) fn lang<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
+    let root = doc.root();
+    match page_lang(root) {
+        Some(PageLang::Missing) => crate::emit(
             out,
             true,
             "document/lang-missing",
@@ -29,7 +46,7 @@ pub(super) fn lang<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>)
             &["3.1.1"],
             root.id(),
         ),
-        Some(l) if !is_plausible_lang(l) => crate::emit(
+        Some(PageLang::Invalid(l)) => crate::emit(
             out,
             true,
             "document/lang-invalid",
@@ -120,6 +137,12 @@ pub(crate) fn is_plausible_lang(l: &str) -> bool {
     }
     // BCP 47 (RFC 5646, 2.1): jedes weitere Untertag hat 1 bis 8 Zeichen.
     parts.all(|p| (1..=8).contains(&p.len()) && p.chars().all(|c| c.is_ascii_alphanumeric()))
+}
+
+/// Ob [`is_plausible_lang`] die Primärkennung nur der Form nach gelten ließ:
+/// Dreibuchstabige Kennungen gleicht dieses Crate nicht mit der Registry ab.
+pub(crate) fn primary_subtag_unverified(l: &str) -> bool {
+    l.trim().split('-').next().is_some_and(|p| p.len() == 3)
 }
 
 pub(super) fn title<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {

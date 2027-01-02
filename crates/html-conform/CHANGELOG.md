@@ -6,6 +6,15 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+### Fixed
+
+- **ARIA:** `aria-label`, `aria-labelledby` and `aria-braillelabel` on a `legend` are reported as
+  errors (casoon/barrierlab#431).
+- **Scripts:** `<script language="JavaScript">` with a `type` other than `text/javascript` is reported
+  as an error, in addition to the warning about the obsolete attribute (casoon/barrierlab#432).
+- **ARIA:** a `role` on a `button` that is the first child of a `select` is reported as an error
+  (casoon/barrierlab#433).
+
 ## [0.11.0] - 2026-12-31
 
 ### Breaking

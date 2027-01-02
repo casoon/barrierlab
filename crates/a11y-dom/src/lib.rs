@@ -72,8 +72,8 @@ pub use html5::Html5Node;
 pub use tiers::Interaction;
 pub use tiers::{
     Backdrop, BoxTransform, Caps, Color, ColorPairs, ComputedStyle, FocusCover, GeneratedImage,
-    GeneratedImageSource, Layout, MediaPlayback, NameSource, PasteProbe, Rect, Rendering,
-    Semantics, SpacingClip, Tier,
+    GeneratedImageSource, GeneratedText, Layout, MediaPlayback, NameSource, PasteProbe,
+    PseudoElement, Rect, Rendering, Semantics, SpacingClip, TextTransform, Tier,
 };
 pub use tree::{
     Document, Node, NodeId, NodeKind, ScopedId, TreeScope, ancestors, closest, descendants,

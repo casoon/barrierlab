@@ -112,10 +112,11 @@ A host that has computed styles can call `name_rendered` and
 ### Where it was checked
 
 `tests/wpt.rs` runs the web-platform-tests cases `accname/name/*.html`
-(19 files, 489 cases): 418 pass, 71 are listed with their test names in
+(19 files, 489 cases): 441 pass, 48 are listed with their test names in
 `tests/wpt_known_failures.txt`. That run calls `name_rendered` with a test host
-that knows `display` and `visibility` from the `style` attribute and user-agent
-defaults. It therefore says nothing about `name` on raw HTML, and the corpus
+that knows `display`, `visibility` and `text-transform` from the `style` attribute,
+user-agent defaults, and the `::before`/`::after` rules of one file, transcribed by
+hand. It therefore says nothing about `name` on raw HTML, and the corpus
 does not check `description` or `role`.
 
 ## Limit without rendering

@@ -4,8 +4,8 @@
   "orientation": "horizontal",
   "stack": "normal",
   "patterns": true,
-  "title": "BarrierLab on the UK GDS Audit (142 barriers)",
-  "description": "Same-day head-to-head benchmark (1 January 2027) on all 142 barriers of the UK Government Digital Service Accessibility Tool Audit (alphagov/accessibility-tool-audit). Reported as failure plus handed to a person for review: BarrierLab (a11y-static, no browser) 51 plus 42 (93), Siteimprove Alfa 0.84.5 (Chrome) 43 plus 3 (46), IBM Equal Access 4.0.36 (Chrome) 37 plus 8 (45), axe-core 4.14.1 (WCAG 2.2 AA + best-practice, Chrome) 38 plus 3 (41), Pa11y 10.0 / HTML_CodeSniffer 2.6 (Chrome) 31 plus 7 (38). All tools were run on the same 142 fixtures with identical wrapper-noise filtering.",
+  "title": "Definite failures on the UK GDS Audit (142 barriers)",
+  "description": "BarrierLab detected 34% more definite accessibility failures than axe-core 4.14.1 (51 vs. 38 of 142) on the public UK Government Digital Service Accessibility Tool Audit (alphagov/accessibility-tool-audit), using static HTML and CSS analysis without a browser. Self-run, reproducible benchmark of 1 January 2027 (xtask/gds-compare). Definite failures plus review hints: BarrierLab (a11y-static 0.8.0, no browser) 51 plus 42 (93, i.e. 35.9% automatic failures and 65.5% including review hints), Siteimprove Alfa 0.84.5 (Chrome) 43 plus 3 (46), axe-core 4.14.1 (WCAG 2.2 AA + best-practice, Chrome) 38 plus 3 (41), IBM Equal Access 4.0.36 (Chrome) 37 plus 8 (45), Pa11y 10.0 / HTML_CodeSniffer 2.6 (Chrome) 31 plus 7 (38). All tools ran on the same 142 fixtures with the same per-barrier rule mapping and wrapper-noise filtering. Recall only: false-positive rates are not measured.",
   "source": "github.com/alphagov/accessibility-tool-audit",
   "width": 720,
   "height": 340,
@@ -16,18 +16,18 @@
   "categories": [
     "BarrierLab, no browser",
     "Siteimprove Alfa 0.84",
-    "IBM Equal Access 4.0",
     "axe-core 4.14",
+    "IBM Equal Access 4.0",
     "Pa11y / HTMLCS 2.6"
   ],
   "series": [
     {
       "name": "Reported as a failure",
-      "values": [51, 43, 37, 38, 31]
+      "values": [51, 43, 38, 37, 31]
     },
     {
-      "name": "Handed to a person to check",
-      "values": [42, 3, 8, 3, 7]
+      "name": "Review hint",
+      "values": [42, 3, 3, 8, 7]
     }
   ],
   "references": [

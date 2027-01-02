@@ -1,0 +1,4766 @@
+{
+  "benchmark": "UK GDS Accessibility Tool Audit (alphagov/accessibility-tool-audit)",
+  "runner": "xtask/gds-compare (self-run by the BarrierLab authors)",
+  "measuredOn": "2027-01-01",
+  "gdsCommit": "e9e46115caf55f07a9302a5ee187687870510a09",
+  "gdsCommitDate": "2019-05-22T10:14:01Z",
+  "browser": "Chrome 159.0.8154.113 (headless)",
+  "totalBarriers": 142,
+  "classification": "fail = a mapped rule reported a definite failure; review = no mapped failure, but a mapped rule asked for review; total = fail + review. Only rules listed for a barrier in src/score.mjs count. Recall only: GDS has no corrected counterpart pages, so false positives are not measured.",
+  "tools": [
+    {
+      "id": "barrierlab-a11y-static",
+      "name": "BarrierLab a11y-static (static HTML + CSS, no browser)",
+      "version": "a11y-static 0.8.0 / a11y-rules 0.33.0",
+      "mode": "xtask/gds (copied from xtask/gds/results.json)",
+      "fail": 51,
+      "review": 42,
+      "total": 93,
+      "failPct": 35.9,
+      "totalPct": 65.5
+    },
+    {
+      "id": "axe-core-wcag22aa-bp",
+      "name": "axe-core",
+      "version": "4.14.1",
+      "mode": "WCAG 2.2 AA + best-practice tags [\"wcag2a\",\"wcag2aa\",\"wcag21a\",\"wcag21aa\",\"wcag22aa\",\"best-practice\"]",
+      "fail": 38,
+      "review": 3,
+      "total": 41,
+      "failPct": 26.8,
+      "totalPct": 28.9,
+      "pageErrors": 0,
+      "baselineRules": [
+        "region"
+      ],
+      "baselineOverridesApplied": [],
+      "withoutBaselineOverrides": {
+        "fail": 38,
+        "review": 3
+      }
+    },
+    {
+      "id": "axe-core-default",
+      "name": "axe-core (default)",
+      "version": "4.14.1",
+      "mode": "Default axe.run() (default-enabled rules; target-size is off by default)",
+      "fail": 37,
+      "review": 3,
+      "total": 40,
+      "failPct": 26.1,
+      "totalPct": 28.2,
+      "pageErrors": 0,
+      "baselineRules": [
+        "region"
+      ],
+      "baselineOverridesApplied": [],
+      "withoutBaselineOverrides": {
+        "fail": 37,
+        "review": 3
+      }
+    },
+    {
+      "id": "axe-core-wcag22aaa-bp",
+      "name": "axe-core (WCAG 2.2 AAA + best-practice)",
+      "version": "4.14.1",
+      "mode": "WCAG 2.2 A/AA/AAA + best-practice tags [\"wcag2a\",\"wcag2aa\",\"wcag21a\",\"wcag21aa\",\"wcag22aa\",\"wcag2aaa\",\"best-practice\"]",
+      "fail": 38,
+      "review": 4,
+      "total": 42,
+      "failPct": 26.8,
+      "totalPct": 29.6,
+      "pageErrors": 0,
+      "baselineRules": [
+        "region"
+      ],
+      "baselineOverridesApplied": [],
+      "withoutBaselineOverrides": {
+        "fail": 38,
+        "review": 4
+      }
+    },
+    {
+      "id": "pa11y-htmlcs",
+      "name": "Pa11y (HTML_CodeSniffer)",
+      "version": "pa11y 10.0.0 / @pa11y/html_codesniffer 2.6.0",
+      "mode": "runner htmlcs, standard WCAG2AA, warnings included, notices excluded",
+      "fail": 31,
+      "review": 7,
+      "total": 38,
+      "failPct": 21.8,
+      "totalPct": 26.8,
+      "pageErrors": 0,
+      "baselineRules": [],
+      "baselineOverridesApplied": [],
+      "withoutBaselineOverrides": {
+        "fail": 31,
+        "review": 7
+      }
+    },
+    {
+      "id": "ibm-equal-access",
+      "name": "IBM Equal Access (accessibility-checker)",
+      "version": "4.0.36",
+      "mode": "policy IBM_Accessibility, rule archive 13July2026",
+      "fail": 37,
+      "review": 8,
+      "total": 45,
+      "failPct": 26.1,
+      "totalPct": 31.7,
+      "pageErrors": 0,
+      "baselineRules": [
+        "aria_content_in_landmark",
+        "style_color_misuse",
+        "style_highcontrast_visible"
+      ],
+      "baselineOverridesApplied": [],
+      "withoutBaselineOverrides": {
+        "fail": 37,
+        "review": 8
+      }
+    },
+    {
+      "id": "siteimprove-alfa",
+      "name": "Siteimprove Alfa",
+      "version": "@siteimprove/alfa-cli 0.84.5 / @siteimprove/alfa-rules 0.121.0",
+      "mode": "all 89 rules via @siteimprove/alfa-puppeteer",
+      "fail": 43,
+      "review": 3,
+      "total": 46,
+      "failPct": 30.3,
+      "totalPct": 32.4,
+      "pageErrors": 0,
+      "baselineRules": [
+        "sia-r57",
+        "sia-r73",
+        "sia-r87"
+      ],
+      "baselineOverridesApplied": [
+        {
+          "case": "Typography::Inadequate line height used",
+          "rule": "sia-r73",
+          "reason": "sia-r73 flags the baseline paragraph because the wrapper keeps the browser default line-height (about 1.15 < 1.5). On this fixture it flags the example paragraph <p class=\"line-height\">, which tests.css sets to line-height: 90% - the barrier itself. The paragraph fails either way, so the credit is not attributable to the barrier alone; results.json reports the count without this override as well."
+        }
+      ],
+      "withoutBaselineOverrides": {
+        "fail": 42,
+        "review": 3
+      }
+    },
+    {
+      "id": "auditmysite-aa",
+      "name": "auditmysite (BarrierLab rules in Chrome, WCAG 2.2 AA)",
+      "version": "2.5.1",
+      "mode": "--modules a11y -l aa",
+      "fail": 36,
+      "review": 19,
+      "total": 55,
+      "failPct": 25.4,
+      "totalPct": 38.7,
+      "pageErrors": 0,
+      "baselineRules": [
+        "focus-visible",
+        "landmarks/banner-missing",
+        "landmarks/content-outside",
+        "landmarks/contentinfo-missing",
+        "landmarks/navigation-missing",
+        "screen_reader.wcag_1_3_6",
+        "zoom/viewport-missing"
+      ],
+      "baselineOverridesApplied": [],
+      "withoutBaselineOverrides": {
+        "fail": 36,
+        "review": 19
+      }
+    },
+    {
+      "id": "auditmysite-aaa",
+      "name": "auditmysite (BarrierLab rules in Chrome, WCAG 2.2 AAA)",
+      "version": "2.5.1",
+      "mode": "--modules a11y -l aaa",
+      "fail": 36,
+      "review": 24,
+      "total": 60,
+      "failPct": 25.4,
+      "totalPct": 42.3,
+      "pageErrors": 0,
+      "baselineRules": [
+        "focus-visible",
+        "landmarks/banner-missing",
+        "landmarks/content-outside",
+        "landmarks/contentinfo-missing",
+        "landmarks/navigation-missing",
+        "screen_reader.wcag_1_3_6",
+        "zoom/viewport-missing"
+      ],
+      "baselineOverridesApplied": [],
+      "withoutBaselineOverrides": {
+        "fail": 36,
+        "review": 24
+      }
+    }
+  ],
+  "perCategory": {
+    "Content": {
+      "total": 5,
+      "tools": {
+        "barrierlab-a11y-static": {
+          "fail": 0,
+          "review": 1
+        },
+        "axe-core-wcag22aa-bp": {
+          "fail": 0,
+          "review": 0
+        },
+        "axe-core-default": {
+          "fail": 0,
+          "review": 0
+        },
+        "axe-core-wcag22aaa-bp": {
+          "fail": 0,
+          "review": 0
+        },
+        "pa11y-htmlcs": {
+          "fail": 0,
+          "review": 0
+        },
+        "ibm-equal-access": {
+          "fail": 0,
+          "review": 1
+        },
+        "siteimprove-alfa": {
+          "fail": 0,
+          "review": 0
+        },
+        "auditmysite-aa": {
+          "fail": 0,
+          "review": 0
+        },
+        "auditmysite-aaa": {
+          "fail": 0,
+          "review": 1
+        }
+      }
+    },
+    "Page Layout": {
+      "total": 1,
+      "tools": {
+        "barrierlab-a11y-static": {
+          "fail": 0,
+          "review": 0
+        },
+        "axe-core-wcag22aa-bp": {
+          "fail": 1,
+          "review": 0
+        },
+        "axe-core-default": {
+          "fail": 1,
+          "review": 0
+        },
+        "axe-core-wcag22aaa-bp": {
+          "fail": 1,
+          "review": 0
+        },
+        "pa11y-htmlcs": {
+          "fail": 0,
+          "review": 0
+        },
+        "ibm-equal-access": {
+          "fail": 0,
+          "review": 0
+        },
+        "siteimprove-alfa": {
+          "fail": 0,
+          "review": 0
+        },
+        "auditmysite-aa": {
+          "fail": 1,
+          "review": 0
+        },
+        "auditmysite-aaa": {
+          "fail": 1,
+          "review": 0
+        }
+      }
+    },
+    "Colour and Contrast": {
+      "total": 6,
+      "tools": {
+        "barrierlab-a11y-static": {
+          "fail": 5,
+          "review": 0
+        },
+        "axe-core-wcag22aa-bp": {
+          "fail": 4,
+          "review": 0
+        },
+        "axe-core-default": {
+          "fail": 4,
+          "review": 0
+        },
+        "axe-core-wcag22aaa-bp": {
+          "fail": 4,
+          "review": 0
+        },
+        "pa11y-htmlcs": {
+          "fail": 0,
+          "review": 0
+        },
+        "ibm-equal-access": {
+          "fail": 4,
+          "review": 0
+        },
+        "siteimprove-alfa": {
+          "fail": 4,
+          "review": 0
+        },
+        "auditmysite-aa": {
+          "fail": 4,
+          "review": 0
+        },
+        "auditmysite-aaa": {
+          "fail": 4,
+          "review": 0
+        }
+      }
+    },
+    "Typography": {
+      "total": 8,
+      "tools": {
+        "barrierlab-a11y-static": {
+          "fail": 2,
+          "review": 5
+        },
+        "axe-core-wcag22aa-bp": {
+          "fail": 2,
+          "review": 0
+        },
+        "axe-core-default": {
+          "fail": 2,
+          "review": 0
+        },
+        "axe-core-wcag22aaa-bp": {
+          "fail": 2,
+          "review": 0
+        },
+        "pa11y-htmlcs": {
+          "fail": 1,
+          "review": 0
+        },
+        "ibm-equal-access": {
+          "fail": 2,
+          "review": 0
+        },
+        "siteimprove-alfa": {
+          "fail": 7,
+          "review": 0
+        },
+        "auditmysite-aa": {
+          "fail": 0,
+          "review": 1
+        },
+        "auditmysite-aaa": {
+          "fail": 0,
+          "review": 3
+        }
+      }
+    },
+    "Language of content": {
+      "total": 9,
+      "tools": {
+        "barrierlab-a11y-static": {
+          "fail": 6,
+          "review": 1
+        },
+        "axe-core-wcag22aa-bp": {
+          "fail": 4,
+          "review": 0
+        },
+        "axe-core-default": {
+          "fail": 4,
+          "review": 0
+        },
+        "axe-core-wcag22aaa-bp": {
+          "fail": 4,
+          "review": 0
+        },
+        "pa11y-htmlcs": {
+          "fail": 2,
+          "review": 0
+        },
+        "ibm-equal-access": {
+          "fail": 4,
+          "review": 0
+        },
+        "siteimprove-alfa": {
+          "fail": 4,
+          "review": 0
+        },
+        "auditmysite-aa": {
+          "fail": 4,
+          "review": 0
+        },
+        "auditmysite-aaa": {
+          "fail": 4,
+          "review": 0
+        }
+      }
+    },
+    "Page Title": {
+      "total": 3,
+      "tools": {
+        "barrierlab-a11y-static": {
+          "fail": 2,
+          "review": 0
+        },
+        "axe-core-wcag22aa-bp": {
+          "fail": 2,
+          "review": 0
+        },
+        "axe-core-default": {
+          "fail": 2,
+          "review": 0
+        },
+        "axe-core-wcag22aaa-bp": {
+          "fail": 2,
+          "review": 0
+        },
+        "pa11y-htmlcs": {
+          "fail": 2,
+          "review": 0
+        },
+        "ibm-equal-access": {
+          "fail": 2,
+          "review": 0
+        },
+        "siteimprove-alfa": {
+          "fail": 2,
+          "review": 0
+        },
+        "auditmysite-aa": {
+          "fail": 2,
+          "review": 0
+        },
+        "auditmysite-aaa": {
+          "fail": 2,
+          "review": 0
+        }
+      }
+    },
+    "Headings": {
+      "total": 4,
+      "tools": {
+        "barrierlab-a11y-static": {
+          "fail": 1,
+          "review": 3
+        },
+        "axe-core-wcag22aa-bp": {
+          "fail": 3,
+          "review": 0
+        },
+        "axe-core-default": {
+          "fail": 3,
+          "review": 0
+        },
+        "axe-core-wcag22aaa-bp": {
+          "fail": 3,
+          "review": 0
+        },
+        "pa11y-htmlcs": {
+          "fail": 1,
+          "review": 2
+        },
+        "ibm-equal-access": {
+          "fail": 0,
+          "review": 1
+        },
+        "siteimprove-alfa": {
+          "fail": 3,
+          "review": 0
+        },
+        "auditmysite-aa": {
+          "fail": 3,
+          "review": 0
+        },
+        "auditmysite-aaa": {
+          "fail": 3,
+          "review": 0
+        }
+      }
+    },
+    "Lists": {
+      "total": 4,
+      "tools": {
+        "barrierlab-a11y-static": {
+          "fail": 3,
+          "review": 1
+        },
+        "axe-core-wcag22aa-bp": {
+          "fail": 3,
+          "review": 0
+        },
+        "axe-core-default": {
+          "fail": 3,
+          "review": 0
+        },
+        "axe-core-wcag22aaa-bp": {
+          "fail": 3,
+          "review": 0
+        },
+        "pa11y-htmlcs": {
+          "fail": 0,
+          "review": 0
+        },
+        "ibm-equal-access": {
+          "fail": 0,
+          "review": 1
+        },
+        "siteimprove-alfa": {
+          "fail": 1,
+          "review": 0
+        },
+        "auditmysite-aa": {
+          "fail": 2,
+          "review": 0
+        },
+        "auditmysite-aaa": {
+          "fail": 2,
+          "review": 0
+        }
+      }
+    },
+    "Tables": {
+      "total": 11,
+      "tools": {
+        "barrierlab-a11y-static": {
+          "fail": 6,
+          "review": 2
+        },
+        "axe-core-wcag22aa-bp": {
+          "fail": 1,
+          "review": 1
+        },
+        "axe-core-default": {
+          "fail": 1,
+          "review": 1
+        },
+        "axe-core-wcag22aaa-bp": {
+          "fail": 1,
+          "review": 1
+        },
+        "pa11y-htmlcs": {
+          "fail": 5,
+          "review": 1
+        },
+        "ibm-equal-access": {
+          "fail": 4,
+          "review": 0
+        },
+        "siteimprove-alfa": {
+          "fail": 2,
+          "review": 0
+        },
+        "auditmysite-aa": {
+          "fail": 2,
+          "review": 2
+        },
+        "auditmysite-aaa": {
+          "fail": 2,
+          "review": 2
+        }
+      }
+    },
+    "Images": {
+      "total": 10,
+      "tools": {
+        "barrierlab-a11y-static": {
+          "fail": 4,
+          "review": 1
+        },
+        "axe-core-wcag22aa-bp": {
+          "fail": 2,
+          "review": 0
+        },
+        "axe-core-default": {
+          "fail": 2,
+          "review": 0
+        },
+        "axe-core-wcag22aaa-bp": {
+          "fail": 2,
+          "review": 0
+        },
+        "pa11y-htmlcs": {
+          "fail": 2,
+          "review": 1
+        },
+        "ibm-equal-access": {
+          "fail": 3,
+          "review": 1
+        },
+        "siteimprove-alfa": {
+          "fail": 2,
+          "review": 1
+        },
+        "auditmysite-aa": {
+          "fail": 1,
+          "review": 1
+        },
+        "auditmysite-aaa": {
+          "fail": 1,
+          "review": 1
+        }
+      }
+    },
+    "Multimedia": {
+      "total": 3,
+      "tools": {
+        "barrierlab-a11y-static": {
+          "fail": 0,
+          "review": 2
+        },
+        "axe-core-wcag22aa-bp": {
+          "fail": 0,
+          "review": 1
+        },
+        "axe-core-default": {
+          "fail": 0,
+          "review": 1
+        },
+        "axe-core-wcag22aaa-bp": {
+          "fail": 0,
+          "review": 1
+        },
+        "pa11y-htmlcs": {
+          "fail": 0,
+          "review": 0
+        },
+        "ibm-equal-access": {
+          "fail": 0,
+          "review": 1
+        },
+        "siteimprove-alfa": {
+          "fail": 0,
+          "review": 0
+        },
+        "auditmysite-aa": {
+          "fail": 0,
+          "review": 1
+        },
+        "auditmysite-aaa": {
+          "fail": 0,
+          "review": 1
+        }
+      }
+    },
+    "Links": {
+      "total": 20,
+      "tools": {
+        "barrierlab-a11y-static": {
+          "fail": 6,
+          "review": 12
+        },
+        "axe-core-wcag22aa-bp": {
+          "fail": 3,
+          "review": 0
+        },
+        "axe-core-default": {
+          "fail": 3,
+          "review": 0
+        },
+        "axe-core-wcag22aaa-bp": {
+          "fail": 3,
+          "review": 1
+        },
+        "pa11y-htmlcs": {
+          "fail": 2,
+          "review": 0
+        },
+        "ibm-equal-access": {
+          "fail": 3,
+          "review": 0
+        },
+        "siteimprove-alfa": {
+          "fail": 2,
+          "review": 1
+        },
+        "auditmysite-aa": {
+          "fail": 5,
+          "review": 1
+        },
+        "auditmysite-aaa": {
+          "fail": 5,
+          "review": 3
+        }
+      }
+    },
+    "Buttons": {
+      "total": 4,
+      "tools": {
+        "barrierlab-a11y-static": {
+          "fail": 3,
+          "review": 1
+        },
+        "axe-core-wcag22aa-bp": {
+          "fail": 3,
+          "review": 0
+        },
+        "axe-core-default": {
+          "fail": 3,
+          "review": 0
+        },
+        "axe-core-wcag22aaa-bp": {
+          "fail": 3,
+          "review": 0
+        },
+        "pa11y-htmlcs": {
+          "fail": 3,
+          "review": 0
+        },
+        "ibm-equal-access": {
+          "fail": 3,
+          "review": 0
+        },
+        "siteimprove-alfa": {
+          "fail": 3,
+          "review": 0
+        },
+        "auditmysite-aa": {
+          "fail": 3,
+          "review": 0
+        },
+        "auditmysite-aaa": {
+          "fail": 3,
+          "review": 0
+        }
+      }
+    },
+    "Forms": {
+      "total": 19,
+      "tools": {
+        "barrierlab-a11y-static": {
+          "fail": 10,
+          "review": 5
+        },
+        "axe-core-wcag22aa-bp": {
+          "fail": 6,
+          "review": 1
+        },
+        "axe-core-default": {
+          "fail": 6,
+          "review": 1
+        },
+        "axe-core-wcag22aaa-bp": {
+          "fail": 6,
+          "review": 1
+        },
+        "pa11y-htmlcs": {
+          "fail": 9,
+          "review": 2
+        },
+        "ibm-equal-access": {
+          "fail": 9,
+          "review": 2
+        },
+        "siteimprove-alfa": {
+          "fail": 6,
+          "review": 0
+        },
+        "auditmysite-aa": {
+          "fail": 6,
+          "review": 7
+        },
+        "auditmysite-aaa": {
+          "fail": 6,
+          "review": 7
+        }
+      }
+    },
+    "Navigation": {
+      "total": 1,
+      "tools": {
+        "barrierlab-a11y-static": {
+          "fail": 0,
+          "review": 0
+        },
+        "axe-core-wcag22aa-bp": {
+          "fail": 1,
+          "review": 0
+        },
+        "axe-core-default": {
+          "fail": 0,
+          "review": 0
+        },
+        "axe-core-wcag22aaa-bp": {
+          "fail": 1,
+          "review": 0
+        },
+        "pa11y-htmlcs": {
+          "fail": 0,
+          "review": 0
+        },
+        "ibm-equal-access": {
+          "fail": 0,
+          "review": 0
+        },
+        "siteimprove-alfa": {
+          "fail": 1,
+          "review": 0
+        },
+        "auditmysite-aa": {
+          "fail": 0,
+          "review": 1
+        },
+        "auditmysite-aaa": {
+          "fail": 0,
+          "review": 1
+        }
+      }
+    },
+    "Keyboard Access": {
+      "total": 16,
+      "tools": {
+        "barrierlab-a11y-static": {
+          "fail": 1,
+          "review": 5
+        },
+        "axe-core-wcag22aa-bp": {
+          "fail": 1,
+          "review": 0
+        },
+        "axe-core-default": {
+          "fail": 1,
+          "review": 0
+        },
+        "axe-core-wcag22aaa-bp": {
+          "fail": 1,
+          "review": 0
+        },
+        "pa11y-htmlcs": {
+          "fail": 0,
+          "review": 0
+        },
+        "ibm-equal-access": {
+          "fail": 1,
+          "review": 0
+        },
+        "siteimprove-alfa": {
+          "fail": 0,
+          "review": 1
+        },
+        "auditmysite-aa": {
+          "fail": 1,
+          "review": 3
+        },
+        "auditmysite-aaa": {
+          "fail": 1,
+          "review": 3
+        }
+      }
+    },
+    "Frames": {
+      "total": 2,
+      "tools": {
+        "barrierlab-a11y-static": {
+          "fail": 1,
+          "review": 0
+        },
+        "axe-core-wcag22aa-bp": {
+          "fail": 1,
+          "review": 0
+        },
+        "axe-core-default": {
+          "fail": 1,
+          "review": 0
+        },
+        "axe-core-wcag22aaa-bp": {
+          "fail": 1,
+          "review": 0
+        },
+        "pa11y-htmlcs": {
+          "fail": 1,
+          "review": 0
+        },
+        "ibm-equal-access": {
+          "fail": 1,
+          "review": 0
+        },
+        "siteimprove-alfa": {
+          "fail": 1,
+          "review": 0
+        },
+        "auditmysite-aa": {
+          "fail": 1,
+          "review": 0
+        },
+        "auditmysite-aaa": {
+          "fail": 1,
+          "review": 0
+        }
+      }
+    },
+    "CSS": {
+      "total": 5,
+      "tools": {
+        "barrierlab-a11y-static": {
+          "fail": 0,
+          "review": 3
+        },
+        "axe-core-wcag22aa-bp": {
+          "fail": 0,
+          "review": 0
+        },
+        "axe-core-default": {
+          "fail": 0,
+          "review": 0
+        },
+        "axe-core-wcag22aaa-bp": {
+          "fail": 0,
+          "review": 0
+        },
+        "pa11y-htmlcs": {
+          "fail": 0,
+          "review": 0
+        },
+        "ibm-equal-access": {
+          "fail": 0,
+          "review": 0
+        },
+        "siteimprove-alfa": {
+          "fail": 1,
+          "review": 0
+        },
+        "auditmysite-aa": {
+          "fail": 0,
+          "review": 2
+        },
+        "auditmysite-aaa": {
+          "fail": 0,
+          "review": 2
+        }
+      }
+    },
+    "HTML": {
+      "total": 11,
+      "tools": {
+        "barrierlab-a11y-static": {
+          "fail": 1,
+          "review": 0
+        },
+        "axe-core-wcag22aa-bp": {
+          "fail": 1,
+          "review": 0
+        },
+        "axe-core-default": {
+          "fail": 1,
+          "review": 0
+        },
+        "axe-core-wcag22aaa-bp": {
+          "fail": 1,
+          "review": 0
+        },
+        "pa11y-htmlcs": {
+          "fail": 3,
+          "review": 1
+        },
+        "ibm-equal-access": {
+          "fail": 1,
+          "review": 1
+        },
+        "siteimprove-alfa": {
+          "fail": 4,
+          "review": 0
+        },
+        "auditmysite-aa": {
+          "fail": 1,
+          "review": 0
+        },
+        "auditmysite-aaa": {
+          "fail": 1,
+          "review": 0
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "Content::Content identified by location",
+      "fixture": "tests/content-content-identified-by-location.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "review",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "ibm-equal-access": [
+          "text_sensory_misuse"
+        ]
+      }
+    },
+    {
+      "id": "Content::Plain language is not used",
+      "fixture": "tests/content-plain-language-is-not-used.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Content::Content is not in correct reading order in source code",
+      "fixture": "tests/content-content-is-not-in-correct-reading-order-in-source-code.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Content::Content is not organised into well-defined groups or chunks, using headings, lists, and other visual mechanisms",
+      "fixture": "example-pages/unorganised_content.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Content::First instance of abbreviation not expanded",
+      "fixture": "tests/content-first-instance-of-abbreviation-not-expanded.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "review"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "language/abbreviation-unexpanded"
+        ],
+        "auditmysite-aaa": [
+          "language/abbreviation-unexpanded"
+        ]
+      }
+    },
+    {
+      "id": "Page Layout::Wide page forces users to scroll horizontally",
+      "fixture": "tests/page-layout-wide-page-forces-users-to-scroll-horizontally.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "axe-core-wcag22aa-bp": [
+          "scrollable-region-focusable"
+        ],
+        "axe-core-default": [
+          "scrollable-region-focusable"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "scrollable-region-focusable"
+        ],
+        "auditmysite-aa": [
+          "keyboard/scrollable-region-not-focusable"
+        ],
+        "auditmysite-aaa": [
+          "keyboard/scrollable-region-not-focusable"
+        ]
+      }
+    },
+    {
+      "id": "Colour and Contrast::Colour alone is used to convey content",
+      "fixture": "tests/colour-and-contrast-colour-alone-is-used-to-convey-content.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Colour and Contrast::Small text does not have a contrast ratio of at least 4.5:1 so does not meet AA",
+      "fixture": "tests/colour-and-contrast-small-text-does-not-have-a-contrast-ratio-of-at-least-45-1-so-does-not-meet-aa.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "contrast/text-insufficient"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "color-contrast"
+        ],
+        "axe-core-default": [
+          "color-contrast"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "color-contrast"
+        ],
+        "ibm-equal-access": [
+          "text_contrast_sufficient"
+        ],
+        "siteimprove-alfa": [
+          "sia-r66",
+          "sia-r69"
+        ],
+        "auditmysite-aa": [
+          "contrast/text-insufficient"
+        ],
+        "auditmysite-aaa": [
+          "contrast/text-insufficient"
+        ]
+      }
+    },
+    {
+      "id": "Colour and Contrast::Large text does not have a contrast ratio of at least 3:1 so does not meet AA",
+      "fixture": "tests/colour-and-contrast-large-text-does-not-have-a-contrast-ratio-of-at-least-31-so-does-not-meet-aa.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "contrast/text-insufficient"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "color-contrast"
+        ],
+        "axe-core-default": [
+          "color-contrast"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "color-contrast"
+        ],
+        "ibm-equal-access": [
+          "text_contrast_sufficient"
+        ],
+        "siteimprove-alfa": [
+          "sia-r66",
+          "sia-r69"
+        ],
+        "auditmysite-aa": [
+          "contrast/text-insufficient"
+        ],
+        "auditmysite-aaa": [
+          "contrast/text-insufficient"
+        ]
+      }
+    },
+    {
+      "id": "Colour and Contrast::Small text does not have a contrast ratio of at least 7:1 so does not meet AAA",
+      "fixture": "tests/colour-and-contrast-small-text-does-not-have-a-contrast-ratio-of-at-least-71-so-does-not-meet-aaa.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "contrast/text-insufficient"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "color-contrast"
+        ],
+        "axe-core-default": [
+          "color-contrast"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "color-contrast"
+        ],
+        "ibm-equal-access": [
+          "text_contrast_sufficient"
+        ],
+        "siteimprove-alfa": [
+          "sia-r66",
+          "sia-r69"
+        ],
+        "auditmysite-aa": [
+          "contrast/text-insufficient"
+        ],
+        "auditmysite-aaa": [
+          "contrast/text-insufficient"
+        ]
+      }
+    },
+    {
+      "id": "Colour and Contrast::Large text does not have a contrast ratio of at least 4.5:1 so does not meet AAA",
+      "fixture": "tests/colour-and-contrast-large-text-does-not-have-a-contrast-ratio-of-at-least-45-1-so-does-not-meet-aaa.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "contrast/text-insufficient"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "color-contrast"
+        ],
+        "axe-core-default": [
+          "color-contrast"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "color-contrast"
+        ],
+        "ibm-equal-access": [
+          "text_contrast_sufficient"
+        ],
+        "siteimprove-alfa": [
+          "sia-r66",
+          "sia-r69"
+        ],
+        "auditmysite-aa": [
+          "contrast/text-insufficient"
+        ],
+        "auditmysite-aaa": [
+          "contrast/text-insufficient"
+        ]
+      }
+    },
+    {
+      "id": "Colour and Contrast::Focus not visible",
+      "fixture": "tests/colour-and-contrast-focus-not-visible.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "focus/indicator-missing"
+        ]
+      }
+    },
+    {
+      "id": "Typography::Inadequate line height used",
+      "fixture": "tests/typography-inadequate-line-height-used.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "review"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "text/line-height-tight"
+        ],
+        "siteimprove-alfa": [
+          "sia-r73"
+        ],
+        "auditmysite-aaa": [
+          "text/line-height-tight"
+        ]
+      }
+    },
+    {
+      "id": "Typography::All caps text found",
+      "fixture": "tests/typography-all-caps-text-found.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "text/all-caps"
+        ],
+        "siteimprove-alfa": [
+          "sia-r72"
+        ]
+      }
+    },
+    {
+      "id": "Typography::Blink element found",
+      "fixture": "tests/typography-blink-element-found.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "motion/blink-element"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "blink"
+        ],
+        "axe-core-default": [
+          "blink"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "blink"
+        ],
+        "pa11y-htmlcs": [
+          "2_2_2.F47"
+        ],
+        "ibm-equal-access": [
+          "blink_elem_deprecated"
+        ],
+        "siteimprove-alfa": [
+          "sia-r70"
+        ]
+      }
+    },
+    {
+      "id": "Typography::Italics used on long sections of text",
+      "fixture": "tests/typography-italics-used-on-long-sections-of-text.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "text/italic-long"
+        ],
+        "siteimprove-alfa": [
+          "sia-r85"
+        ]
+      }
+    },
+    {
+      "id": "Typography::Marquee element found",
+      "fixture": "tests/typography-marquee-element-found.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "review",
+        "auditmysite-aaa": "review"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "motion/infinite-animation"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "marquee"
+        ],
+        "axe-core-default": [
+          "marquee"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "marquee"
+        ],
+        "ibm-equal-access": [
+          "marquee_elem_avoid"
+        ],
+        "siteimprove-alfa": [
+          "sia-r70"
+        ],
+        "auditmysite-aa": [
+          "motion/infinite-animation"
+        ],
+        "auditmysite-aaa": [
+          "motion/infinite-animation"
+        ]
+      }
+    },
+    {
+      "id": "Typography::Long lines of text",
+      "fixture": "tests/typography-long-lines-of-text.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Typography::Very small text found",
+      "fixture": "tests/typography-very-small-text-found.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "text/small-font"
+        ],
+        "siteimprove-alfa": [
+          "sia-r74",
+          "sia-r75"
+        ]
+      }
+    },
+    {
+      "id": "Typography::Justified text found",
+      "fixture": "tests/typography-justified-text-found.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "review"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "text/justified"
+        ],
+        "siteimprove-alfa": [
+          "sia-r71"
+        ],
+        "auditmysite-aaa": [
+          "text/justified"
+        ]
+      }
+    },
+    {
+      "id": "Language of content::Text language changed without required change in direction",
+      "fixture": "tests/language-of-content-text-language-changed-without-required-change-in-direction.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "language/direction-mismatch"
+        ]
+      }
+    },
+    {
+      "id": "Language of content::html element has an empty lang attribute",
+      "fixture": "example-pages/empty.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "document/lang-missing"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "html-has-lang"
+        ],
+        "axe-core-default": [
+          "html-has-lang"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "html-has-lang"
+        ],
+        "pa11y-htmlcs": [
+          "3_1_1.H57.3.Lang"
+        ],
+        "ibm-equal-access": [
+          "html_lang_valid",
+          "html_lang_exists"
+        ],
+        "siteimprove-alfa": [
+          "sia-r4"
+        ],
+        "auditmysite-aa": [
+          "document/lang-missing"
+        ],
+        "auditmysite-aaa": [
+          "document/lang-missing"
+        ]
+      }
+    },
+    {
+      "id": "Language of content::lang attribute not used to identify change of language",
+      "fixture": "tests/language-of-content-lang-attribute-not-used-to-identify-change-of-language.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Language of content::Text language is in the wrong direction",
+      "fixture": "tests/language-of-content-text-language-is-in-the-wrong-direction.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "language/direction-mismatch"
+        ]
+      }
+    },
+    {
+      "id": "Language of content::html element has an invalid value in the lang attribute",
+      "fixture": "example-pages/invalid.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "document/lang-invalid"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "html-lang-valid"
+        ],
+        "axe-core-default": [
+          "html-lang-valid"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "html-lang-valid"
+        ],
+        "ibm-equal-access": [
+          "html_lang_valid"
+        ],
+        "siteimprove-alfa": [
+          "sia-r5"
+        ],
+        "auditmysite-aa": [
+          "document/lang-invalid"
+        ],
+        "auditmysite-aaa": [
+          "document/lang-invalid"
+        ]
+      }
+    },
+    {
+      "id": "Language of content::lang attribute used to identify change of language, but with invalid value",
+      "fixture": "tests/language-of-content-lang-attribute-used-to-identify-change-of-language-but-with-invalid-value.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "language/part-invalid"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "valid-lang"
+        ],
+        "axe-core-default": [
+          "valid-lang"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "valid-lang"
+        ],
+        "ibm-equal-access": [
+          "element_lang_valid"
+        ],
+        "siteimprove-alfa": [
+          "sia-r7"
+        ],
+        "auditmysite-aa": [
+          "language/part-invalid"
+        ],
+        "auditmysite-aaa": [
+          "language/part-invalid"
+        ]
+      }
+    },
+    {
+      "id": "Language of content::html element is missing a lang attribute",
+      "fixture": "example-pages/missing.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "document/lang-missing"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "html-has-lang"
+        ],
+        "axe-core-default": [
+          "html-has-lang"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "html-has-lang"
+        ],
+        "pa11y-htmlcs": [
+          "3_1_1.H57.2"
+        ],
+        "ibm-equal-access": [
+          "html_lang_exists"
+        ],
+        "siteimprove-alfa": [
+          "sia-r4"
+        ],
+        "auditmysite-aa": [
+          "document/lang-missing"
+        ],
+        "auditmysite-aaa": [
+          "document/lang-missing"
+        ]
+      }
+    },
+    {
+      "id": "Language of content::html element has lang attribute set to wrong language",
+      "fixture": "example-pages/inappropriate.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "document/lang-content-mismatch"
+        ]
+      }
+    },
+    {
+      "id": "Language of content::lang attribute used to identify change of language, but with wrong language",
+      "fixture": "tests/language-of-content-lang-attribute-used-to-identify-change-of-language-but-with-wrong-language.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Page Title::Inappropriate page title",
+      "fixture": "example-pages/inappropriate.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Page Title::Empty page title",
+      "fixture": "example-pages/empty.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "document/title-empty"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "document-title"
+        ],
+        "axe-core-default": [
+          "document-title"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "document-title"
+        ],
+        "pa11y-htmlcs": [
+          "2_4_2.H25.1.EmptyTitle"
+        ],
+        "ibm-equal-access": [
+          "page_title_exists"
+        ],
+        "siteimprove-alfa": [
+          "sia-r1"
+        ],
+        "auditmysite-aa": [
+          "document/title-empty"
+        ],
+        "auditmysite-aaa": [
+          "document/title-empty"
+        ]
+      }
+    },
+    {
+      "id": "Page Title::Missing page title",
+      "fixture": "example-pages/missing.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "document/title-missing"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "document-title"
+        ],
+        "axe-core-default": [
+          "document-title"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "document-title"
+        ],
+        "pa11y-htmlcs": [
+          "2_4_2.H25.1.NoTitleEl"
+        ],
+        "ibm-equal-access": [
+          "page_title_exists"
+        ],
+        "siteimprove-alfa": [
+          "sia-r1"
+        ],
+        "auditmysite-aa": [
+          "document/title-missing"
+        ],
+        "auditmysite-aaa": [
+          "document/title-missing"
+        ]
+      }
+    },
+    {
+      "id": "Headings::Empty heading",
+      "fixture": "tests/headings-empty-heading.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "headings/empty"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "empty-heading"
+        ],
+        "axe-core-default": [
+          "empty-heading"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "empty-heading"
+        ],
+        "pa11y-htmlcs": [
+          "1_3_1.H42.2"
+        ],
+        "siteimprove-alfa": [
+          "sia-r64"
+        ],
+        "auditmysite-aa": [
+          "headings/empty"
+        ],
+        "auditmysite-aaa": [
+          "headings/empty"
+        ]
+      }
+    },
+    {
+      "id": "Headings::Missing H1",
+      "fixture": "example-pages/missing.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "review",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "headings/h1-missing"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "page-has-heading-one"
+        ],
+        "axe-core-default": [
+          "page-has-heading-one"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "page-has-heading-one"
+        ],
+        "pa11y-htmlcs": [
+          "1_3_1_A.G141"
+        ],
+        "siteimprove-alfa": [
+          "sia-r61"
+        ],
+        "auditmysite-aa": [
+          "a11y_journey.heading_missing_h1"
+        ],
+        "auditmysite-aaa": [
+          "a11y_journey.heading_missing_h1"
+        ]
+      }
+    },
+    {
+      "id": "Headings::Text formatting used instead of an actual heading",
+      "fixture": "tests/headings-text-formatting-used-instead-of-an-actual-heading.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "review",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "headings/visual-only"
+        ],
+        "ibm-equal-access": [
+          "text_block_heading"
+        ]
+      }
+    },
+    {
+      "id": "Headings::Headings not structured in a hierarchical manner",
+      "fixture": "tests/headings-headings-not-structured-in-a-hierarchical-manner.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "review",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "headings/skip-level"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "heading-order"
+        ],
+        "axe-core-default": [
+          "heading-order"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "heading-order"
+        ],
+        "pa11y-htmlcs": [
+          "1_3_1_A.G141"
+        ],
+        "siteimprove-alfa": [
+          "sia-r53"
+        ],
+        "auditmysite-aa": [
+          "a11y_journey.heading_level_skip"
+        ],
+        "auditmysite-aaa": [
+          "a11y_journey.heading_level_skip"
+        ]
+      }
+    },
+    {
+      "id": "Lists::LI element with no parent",
+      "fixture": "tests/lists-li-element-with-no-parent.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "lists/item-outside-list"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "listitem"
+        ],
+        "axe-core-default": [
+          "listitem"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "listitem"
+        ],
+        "auditmysite-aa": [
+          "lists/item-outside-list"
+        ],
+        "auditmysite-aaa": [
+          "lists/item-outside-list"
+        ]
+      }
+    },
+    {
+      "id": "Lists::List not marked up as a list",
+      "fixture": "tests/lists-list-not-marked-up-as-a-list.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "review",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "lists/visual-only"
+        ],
+        "ibm-equal-access": [
+          "list_markup_review"
+        ]
+      }
+    },
+    {
+      "id": "Lists::DT or DD elements that are not contained within a DL element",
+      "fixture": "tests/lists-dt-or-dd-elements-that-are-not-contained-within-a-dl-element.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "lists/item-outside-list"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "dlitem"
+        ],
+        "axe-core-default": [
+          "dlitem"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "dlitem"
+        ]
+      }
+    },
+    {
+      "id": "Lists::Improperly nested lists",
+      "fixture": "tests/lists-improperly-nested-lists.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "lists/invalid-structure"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "list"
+        ],
+        "axe-core-default": [
+          "list"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "list"
+        ],
+        "siteimprove-alfa": [
+          "sia-r68"
+        ],
+        "auditmysite-aa": [
+          "lists/invalid-structure"
+        ],
+        "auditmysite-aaa": [
+          "lists/invalid-structure"
+        ]
+      }
+    },
+    {
+      "id": "Tables::Table with column headers and double row headers",
+      "fixture": "tests/tables-table-with-column-headers-and-double-row-headers.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "tables/complex-headers-unassociated"
+        ],
+        "pa11y-htmlcs": [
+          "1_3_1.H43.HeadersRequired"
+        ],
+        "ibm-equal-access": [
+          "table_headers_related"
+        ]
+      }
+    },
+    {
+      "id": "Tables::Table has no scope attributes",
+      "fixture": "tests/tables-table-has-no-scope-attributes.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "tables/header-without-data"
+        ],
+        "pa11y-htmlcs": [
+          "1_3_1.H43,H63"
+        ],
+        "ibm-equal-access": [
+          "table_headers_related"
+        ],
+        "auditmysite-aa": [
+          "tables/header-without-data"
+        ],
+        "auditmysite-aaa": [
+          "tables/header-without-data"
+        ]
+      }
+    },
+    {
+      "id": "Tables::Table nested within table header",
+      "fixture": "tests/tables-table-nested-within-table-header.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "tables/nested"
+        ]
+      }
+    },
+    {
+      "id": "Tables::Table nested within table",
+      "fixture": "tests/tables-table-nested-within-table.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "tables/nested"
+        ]
+      }
+    },
+    {
+      "id": "Tables::Table has no table headings",
+      "fixture": "tests/tables-table-has-no-table-headings.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "review",
+        "auditmysite-aaa": "review"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "tables/header-missing"
+        ],
+        "pa11y-htmlcs": [
+          "1_3_1.H39.3.LayoutTable"
+        ],
+        "ibm-equal-access": [
+          "table_headers_exists"
+        ],
+        "auditmysite-aa": [
+          "tables/header-missing"
+        ],
+        "auditmysite-aaa": [
+          "tables/header-missing"
+        ]
+      }
+    },
+    {
+      "id": "Tables::Table with inconsistent numbers of columns in rows",
+      "fixture": "tests/tables-table-with-inconsistent-numbers-of-columns-in-rows.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "pa11y-htmlcs": [
+          "1_3_1.H43.MissingHeaderIds"
+        ],
+        "ibm-equal-access": [
+          "table_headers_related"
+        ],
+        "siteimprove-alfa": [
+          "sia-r76"
+        ]
+      }
+    },
+    {
+      "id": "Tables::Table that only has TH elements in it",
+      "fixture": "tests/tables-table-that-only-has-th-elements-in-it.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "review",
+        "axe-core-default": "review",
+        "axe-core-wcag22aaa-bp": "review",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "tables/header-without-data"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "th-has-data-cells"
+        ],
+        "axe-core-default": [
+          "th-has-data-cells"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "th-has-data-cells"
+        ],
+        "siteimprove-alfa": [
+          "sia-r46"
+        ],
+        "auditmysite-aa": [
+          "tables/header-without-data"
+        ],
+        "auditmysite-aaa": [
+          "tables/header-without-data"
+        ]
+      }
+    },
+    {
+      "id": "Tables::Table is missing a caption",
+      "fixture": "tests/tables-table-is-missing-a-caption.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "review",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "review",
+        "auditmysite-aaa": "review"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "tables/name-missing"
+        ],
+        "pa11y-htmlcs": [
+          "1_3_1.H39.3.NoCaption"
+        ],
+        "auditmysite-aa": [
+          "tables/name-missing"
+        ],
+        "auditmysite-aaa": [
+          "tables/name-missing"
+        ]
+      }
+    },
+    {
+      "id": "Tables::Table used for layout",
+      "fixture": "tests/tables-table-used-for-layout.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Tables::Table has an empty table header",
+      "fixture": "tests/tables-table-has-an-empty-table-header.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "tables/header-empty"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "empty-table-header"
+        ],
+        "axe-core-default": [
+          "empty-table-header"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "empty-table-header"
+        ],
+        "pa11y-htmlcs": [
+          "1_3_1.H63.1"
+        ]
+      }
+    },
+    {
+      "id": "Tables::Table with some empty cells",
+      "fixture": "tests/tables-table-with-some-empty-cells.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Images::Image has alt and title that are different",
+      "fixture": "tests/images-image-has-alt-and-title-that-are-different.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "images/alt-title-mismatch"
+        ]
+      }
+    },
+    {
+      "id": "Images::Image with presentation role has non-empty alt",
+      "fixture": "tests/images-image-with-presentation-role-has-non-empty-alt.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "images/presentation-with-alt"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "aria-allowed-role"
+        ],
+        "axe-core-default": [
+          "aria-allowed-role"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "aria-allowed-role"
+        ],
+        "ibm-equal-access": [
+          "img_alt_decorative",
+          "aria_role_valid"
+        ]
+      }
+    },
+    {
+      "id": "Images::Image with no alt attribute",
+      "fixture": "tests/images-image-with-no-alt-attribute.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "images/alt-missing"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "image-alt"
+        ],
+        "axe-core-default": [
+          "image-alt"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "image-alt"
+        ],
+        "pa11y-htmlcs": [
+          "1_1_1.H37"
+        ],
+        "ibm-equal-access": [
+          "img_alt_valid"
+        ],
+        "siteimprove-alfa": [
+          "sia-r2"
+        ],
+        "auditmysite-aa": [
+          "images/alt-missing"
+        ],
+        "auditmysite-aaa": [
+          "images/alt-missing"
+        ]
+      }
+    },
+    {
+      "id": "Images::Background image that conveys information does not have a text alternative",
+      "fixture": "tests/images-background-image-that-conveys-information-does-not-have-a-text-alternative.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Images::Image has empty alt and non-empty title",
+      "fixture": "tests/images-image-has-empty-alt-and-non-empty-title.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "images/alt-empty-with-title"
+        ],
+        "pa11y-htmlcs": [
+          "1_1_1.H67.1"
+        ],
+        "ibm-equal-access": [
+          "img_alt_null"
+        ],
+        "siteimprove-alfa": [
+          "sia-r67",
+          "sia-r86"
+        ]
+      }
+    },
+    {
+      "id": "Images::A distraction is present, an animated gif",
+      "fixture": "tests/images-a-distraction-is-present-an-animated-gif.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Images::Image that conveys information has an empty alt attribute",
+      "fixture": "tests/images-image-that-conveys-information-has-an-empty-alt-attribute.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "review",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "pa11y-htmlcs": [
+          "1_1_1.H67.2"
+        ]
+      }
+    },
+    {
+      "id": "Images::Image that conveys information has inappropriate alt text",
+      "fixture": "tests/images-image-that-conveys-information-has-inappropriate-alt-text.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Images::Image alt attribute contains image file name",
+      "fixture": "tests/images-image-alt-attribute-contains-image-file-name.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "review",
+        "siteimprove-alfa": "review",
+        "auditmysite-aa": "review",
+        "auditmysite-aaa": "review"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "images/alt-suspicious"
+        ],
+        "ibm-equal-access": [
+          "img_alt_misuse"
+        ],
+        "siteimprove-alfa": [
+          "sia-r39"
+        ],
+        "auditmysite-aa": [
+          "images/alt-suspicious"
+        ],
+        "auditmysite-aaa": [
+          "images/alt-suspicious"
+        ]
+      }
+    },
+    {
+      "id": "Images::Image with partial text alternative",
+      "fixture": "tests/images-image-with-partial-text-alternative.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Multimedia::Embedded video file is missing text alternative",
+      "fixture": "tests/multimedia-embedded-video-file-is-missing-text-alternative.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "review",
+        "axe-core-default": "review",
+        "axe-core-wcag22aaa-bp": "review",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "review",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "review",
+        "auditmysite-aaa": "review"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "media/video-captions-missing"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "video-caption"
+        ],
+        "axe-core-default": [
+          "video-caption"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "video-caption"
+        ],
+        "ibm-equal-access": [
+          "caption_track_exists"
+        ],
+        "auditmysite-aa": [
+          "media/video-captions-missing"
+        ],
+        "auditmysite-aaa": [
+          "media/video-captions-missing"
+        ]
+      }
+    },
+    {
+      "id": "Multimedia::Flashing content doesn't have warning",
+      "fixture": "tests/multimedia-flashing-content-doesnt-have-warning.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Multimedia::Embedded audio file is missing text alternative",
+      "fixture": "tests/multimedia-embedded-audio-file-is-missing-text-alternative.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "media/audio-transcript-missing"
+        ]
+      }
+    },
+    {
+      "id": "Links::Image link with no alternative text",
+      "fixture": "tests/links-image-link-with-no-alternative-text.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "links/name-missing"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "link-name"
+        ],
+        "axe-core-default": [
+          "link-name"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "link-name"
+        ],
+        "pa11y-htmlcs": [
+          "1_1_1.H30.2"
+        ],
+        "ibm-equal-access": [
+          "a_text_purpose"
+        ],
+        "siteimprove-alfa": [
+          "sia-r11"
+        ],
+        "auditmysite-aa": [
+          "links/name-missing"
+        ],
+        "auditmysite-aaa": [
+          "links/name-missing"
+        ]
+      }
+    },
+    {
+      "id": "Links::Link to javascript, invalid hypertext reference",
+      "fixture": "tests/links-link-to-javascript-invalid-hypertext-reference.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "links/invalid-href"
+        ]
+      }
+    },
+    {
+      "id": "Links::Uninformative link text",
+      "fixture": "tests/links-uninformative-link-text.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "links/generic-name",
+          "links/purpose-link-only"
+        ],
+        "auditmysite-aa": [
+          "a11y_journey.link_text_generic"
+        ],
+        "auditmysite-aaa": [
+          "a11y_journey.link_text_generic"
+        ]
+      }
+    },
+    {
+      "id": "Links::Link launches new window with no warning",
+      "fixture": "tests/links-link-launches-new-window-with-no-warning.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "review"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "links/new-window-unannounced"
+        ],
+        "auditmysite-aaa": [
+          "links/new-window-unannounced"
+        ]
+      }
+    },
+    {
+      "id": "Links::Links not separated by printable characters",
+      "fixture": "tests/links-links-not-separated-by-printable-characters.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Links::Link text with identical title",
+      "fixture": "tests/links-link-text-with-identical-title.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "names/description-duplicates-name"
+        ]
+      }
+    },
+    {
+      "id": "Links::Links to a sound file, no transcript",
+      "fixture": "tests/links-links-to-a-sound-file-no-transcript.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "links/file-format-unannounced"
+        ]
+      }
+    },
+    {
+      "id": "Links::Identifying links by colour alone",
+      "fixture": "tests/links-identifying-links-by-colour-alone.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Links::Link to PDF does not include information on file format and file size",
+      "fixture": "tests/links-link-to-pdf-does-not-include-information-on-file-format-and-file-size.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "links/file-format-unannounced"
+        ]
+      }
+    },
+    {
+      "id": "Links::Link to #, invalid hypertext reference",
+      "fixture": "tests/links-link-to-,-invalid-hypertext-reference.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "links/invalid-href"
+        ]
+      }
+    },
+    {
+      "id": "Links::Blank link text",
+      "fixture": "tests/links-blank-link-text.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "links/name-missing"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "link-name"
+        ],
+        "axe-core-default": [
+          "link-name"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "link-name"
+        ],
+        "pa11y-htmlcs": [
+          "4_1_2.H91.A.NoContent"
+        ],
+        "ibm-equal-access": [
+          "a_text_purpose"
+        ],
+        "siteimprove-alfa": [
+          "sia-r11"
+        ],
+        "auditmysite-aa": [
+          "links/name-missing"
+        ],
+        "auditmysite-aaa": [
+          "links/name-missing"
+        ]
+      }
+    },
+    {
+      "id": "Links::Links with the same text go to different pages",
+      "fixture": "tests/links-links-with-the-same-text-go-to-different-pages.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "review",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "review",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "links/ambiguous-name"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "identical-links-same-purpose"
+        ],
+        "siteimprove-alfa": [
+          "sia-r41",
+          "sia-r81"
+        ]
+      }
+    },
+    {
+      "id": "Links::Link text does not make sense out of context",
+      "fixture": "tests/links-link-text-does-not-make-sense-out-of-context.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "review"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "links/purpose-link-only"
+        ],
+        "auditmysite-aaa": [
+          "links/purpose-link-only"
+        ]
+      }
+    },
+    {
+      "id": "Links::Adjacent links going to the same destination",
+      "fixture": "tests/links-adjacent-links-going-to-the-same-destination.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "links/adjacent-same-href"
+        ]
+      }
+    },
+    {
+      "id": "Links::Link contains only a full stop",
+      "fixture": "tests/links-link-contains-only-a-full-stop.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "review",
+        "auditmysite-aaa": "review"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "links/single-character-name"
+        ],
+        "auditmysite-aa": [
+          "links/single-character-name"
+        ],
+        "auditmysite-aaa": [
+          "links/single-character-name"
+        ]
+      }
+    },
+    {
+      "id": "Links::Image link alt text repeats text in the link",
+      "fixture": "tests/links-image-link-alt-text-repeats-text-in-the-link.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "links/image-alt-duplicates-text"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "image-redundant-alt"
+        ],
+        "axe-core-default": [
+          "image-redundant-alt"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "image-redundant-alt"
+        ],
+        "ibm-equal-access": [
+          "img_alt_redundant"
+        ]
+      }
+    },
+    {
+      "id": "Links::Link not clearly identifiable and distinguishable from surrounding text",
+      "fixture": "tests/links-link-not-clearly-identifiable-and-distinguishable-from-surrounding-text.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "color/link-indistinct"
+        ],
+        "auditmysite-aa": [
+          "color/link-indistinct"
+        ],
+        "auditmysite-aaa": [
+          "color/link-indistinct"
+        ]
+      }
+    },
+    {
+      "id": "Links::Link to a multimedia file, no transcript",
+      "fixture": "tests/links-link-to-a-multimedia-file-no-transcript.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "links/file-format-unannounced"
+        ]
+      }
+    },
+    {
+      "id": "Links::Non-specific link text",
+      "fixture": "tests/links-non-specific-link-text.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "links/generic-name",
+          "links/purpose-link-only"
+        ],
+        "auditmysite-aa": [
+          "a11y_journey.link_text_generic"
+        ],
+        "auditmysite-aaa": [
+          "a11y_journey.link_text_generic"
+        ]
+      }
+    },
+    {
+      "id": "Links::Link to an image, no text alternative",
+      "fixture": "tests/links-link-to-an-image-no-text-alternative.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "links/file-format-unannounced"
+        ]
+      }
+    },
+    {
+      "id": "Buttons::Image button has no alt attribute",
+      "fixture": "tests/buttons-image-button-has-no-alt-attribute.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "images/input-alt-missing"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "input-image-alt"
+        ],
+        "axe-core-default": [
+          "input-image-alt"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "input-image-alt"
+        ],
+        "pa11y-htmlcs": [
+          "1_1_1.H36",
+          "4_1_2.H91.InputImage.Name"
+        ],
+        "ibm-equal-access": [
+          "imagebutton_alt_exists"
+        ],
+        "siteimprove-alfa": [
+          "sia-r28"
+        ],
+        "auditmysite-aa": [
+          "images/input-alt-missing"
+        ],
+        "auditmysite-aaa": [
+          "images/input-alt-missing"
+        ]
+      }
+    },
+    {
+      "id": "Buttons::Empty button",
+      "fixture": "tests/buttons-empty-button.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "buttons/name-missing"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "button-name"
+        ],
+        "axe-core-default": [
+          "button-name"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "button-name"
+        ],
+        "pa11y-htmlcs": [
+          "4_1_2.H91.Button.Name"
+        ],
+        "ibm-equal-access": [
+          "input_label_exists"
+        ],
+        "siteimprove-alfa": [
+          "sia-r12"
+        ],
+        "auditmysite-aa": [
+          "buttons/name-missing"
+        ],
+        "auditmysite-aaa": [
+          "buttons/name-missing"
+        ]
+      }
+    },
+    {
+      "id": "Buttons::Uninformative alt attribute value on image button",
+      "fixture": "tests/buttons-uninformative-alt-attribute-value-on-image-button.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "buttons/generic-name"
+        ]
+      }
+    },
+    {
+      "id": "Buttons::Empty alt attribute on image button",
+      "fixture": "tests/buttons-empty-alt-attribute-on-image-button.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "images/input-alt-missing",
+          "buttons/name-missing"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "input-image-alt"
+        ],
+        "axe-core-default": [
+          "input-image-alt"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "input-image-alt"
+        ],
+        "pa11y-htmlcs": [
+          "1_1_1.H36",
+          "4_1_2.H91.InputImage.Name"
+        ],
+        "ibm-equal-access": [
+          "imagebutton_alt_exists"
+        ],
+        "siteimprove-alfa": [
+          "sia-r28"
+        ],
+        "auditmysite-aa": [
+          "images/input-alt-missing"
+        ],
+        "auditmysite-aaa": [
+          "images/input-alt-missing"
+        ]
+      }
+    },
+    {
+      "id": "Forms::Errors identified by colour only",
+      "fixture": "tests/forms-errors-identified-by-colour-only.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Forms::Labels missing when they would look clumsy for some form controls",
+      "fixture": "tests/forms-labels-missing-when-they-would-look-clumsy-for-some-form-controls.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "forms/label-missing"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "label"
+        ],
+        "axe-core-default": [
+          "label"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "label"
+        ],
+        "pa11y-htmlcs": [
+          "4_1_2.H91.InputText.Name",
+          "1_3_1.F68"
+        ],
+        "ibm-equal-access": [
+          "input_label_exists"
+        ],
+        "siteimprove-alfa": [
+          "sia-r8"
+        ],
+        "auditmysite-aa": [
+          "forms/label-missing"
+        ],
+        "auditmysite-aaa": [
+          "forms/label-missing"
+        ]
+      }
+    },
+    {
+      "id": "Forms::Error messages - no suggestion for corrections given, e.g. required format",
+      "fixture": "tests/forms-error-messages-no-suggestion-for-corrections-given-e.g.-required-format.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "review",
+        "auditmysite-aaa": "review"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "forms/instructions-missing"
+        ],
+        "auditmysite-aa": [
+          "forms/instructions-missing"
+        ],
+        "auditmysite-aaa": [
+          "forms/instructions-missing"
+        ]
+      }
+    },
+    {
+      "id": "Forms::Left aligned form labels with too much white space",
+      "fixture": "tests/forms-left-aligned-form-labels-with-too-much-white-space.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Forms::Group of radio buttons not enclosed in a fieldset",
+      "fixture": "tests/forms-group-of-radio-buttons-not-enclosed-in-a-fieldset.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "review",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "review",
+        "auditmysite-aaa": "review"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "forms/group-missing"
+        ],
+        "pa11y-htmlcs": [
+          "1_3_1.H71.SameName"
+        ],
+        "ibm-equal-access": [
+          "input_checkboxes_grouped"
+        ],
+        "auditmysite-aa": [
+          "forms/group-missing"
+        ],
+        "auditmysite-aaa": [
+          "forms/group-missing"
+        ]
+      }
+    },
+    {
+      "id": "Forms::Form element has no label",
+      "fixture": "tests/forms-form-element-has-no-label.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "forms/label-missing"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "label"
+        ],
+        "axe-core-default": [
+          "label"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "label"
+        ],
+        "pa11y-htmlcs": [
+          "4_1_2.H91.InputText.Name",
+          "1_3_1.F68"
+        ],
+        "ibm-equal-access": [
+          "input_label_exists"
+        ],
+        "siteimprove-alfa": [
+          "sia-r8"
+        ],
+        "auditmysite-aa": [
+          "forms/label-missing"
+        ],
+        "auditmysite-aaa": [
+          "forms/label-missing"
+        ]
+      }
+    },
+    {
+      "id": "Forms::Fieldset without a legend",
+      "fixture": "tests/forms-fieldset-without-a-legend.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "review",
+        "auditmysite-aaa": "review"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "forms/group-name-missing"
+        ],
+        "pa11y-htmlcs": [
+          "4_1_2.H91.Fieldset.Name",
+          "1_3_1.H71.NoLegend"
+        ],
+        "auditmysite-aa": [
+          "forms/group-name-missing"
+        ],
+        "auditmysite-aaa": [
+          "forms/group-name-missing"
+        ]
+      }
+    },
+    {
+      "id": "Forms::Empty legend",
+      "fixture": "tests/forms-empty-legend.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "review",
+        "auditmysite-aaa": "review"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "forms/group-name-missing"
+        ],
+        "pa11y-htmlcs": [
+          "4_1_2.H91.Fieldset.Name"
+        ],
+        "auditmysite-aa": [
+          "forms/group-name-missing"
+        ],
+        "auditmysite-aaa": [
+          "forms/group-name-missing"
+        ]
+      }
+    },
+    {
+      "id": "Forms::Label element with for= attribute but not matching id= attribute of form control",
+      "fixture": "tests/forms-label-element-with-for-attribute-but-not-matching-id=-attribute-of-form-control.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "forms/label-missing"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "label"
+        ],
+        "axe-core-default": [
+          "label"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "label"
+        ],
+        "pa11y-htmlcs": [
+          "4_1_2.H91.InputCheckbox.Name",
+          "1_3_1.F68"
+        ],
+        "ibm-equal-access": [
+          "input_label_exists"
+        ],
+        "siteimprove-alfa": [
+          "sia-r8"
+        ],
+        "auditmysite-aa": [
+          "forms/label-missing"
+        ],
+        "auditmysite-aaa": [
+          "forms/label-missing"
+        ]
+      }
+    },
+    {
+      "id": "Forms::Group of check boxes not enclosed in a fieldset",
+      "fixture": "tests/forms-group-of-check-boxes-not-enclosed-in-a-fieldset.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "review",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "review",
+        "auditmysite-aaa": "review"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "forms/group-missing"
+        ],
+        "pa11y-htmlcs": [
+          "1_3_1.H71.SameName"
+        ],
+        "ibm-equal-access": [
+          "input_checkboxes_grouped"
+        ],
+        "auditmysite-aa": [
+          "forms/group-missing"
+        ],
+        "auditmysite-aaa": [
+          "forms/group-missing"
+        ]
+      }
+    },
+    {
+      "id": "Forms::Empty label found",
+      "fixture": "tests/forms-empty-label-found.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "names/required-missing"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "label"
+        ],
+        "axe-core-default": [
+          "label"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "label"
+        ],
+        "ibm-equal-access": [
+          "label_content_exists",
+          "input_label_exists"
+        ],
+        "siteimprove-alfa": [
+          "sia-r8"
+        ],
+        "auditmysite-aa": [
+          "names/required-missing"
+        ],
+        "auditmysite-aaa": [
+          "names/required-missing"
+        ]
+      }
+    },
+    {
+      "id": "Forms::Two unique labels, but identical for= attributes",
+      "fixture": "tests/forms-two-unique-labels-but-identical-for=-attributes.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "review",
+        "axe-core-default": "review",
+        "axe-core-wcag22aaa-bp": "review",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "forms/label-multiple"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "form-field-multiple-labels"
+        ],
+        "axe-core-default": [
+          "form-field-multiple-labels"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "form-field-multiple-labels"
+        ],
+        "ibm-equal-access": [
+          "form_label_unique"
+        ]
+      }
+    },
+    {
+      "id": "Forms::Errors identified with a poor colour contrast",
+      "fixture": "tests/forms-errors-identified-with-a-poor-colour-contrast.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "contrast/text-insufficient"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "color-contrast"
+        ],
+        "axe-core-default": [
+          "color-contrast"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "color-contrast"
+        ],
+        "pa11y-htmlcs": [
+          "1_4_3.G18.Fail"
+        ],
+        "ibm-equal-access": [
+          "text_contrast_sufficient"
+        ],
+        "siteimprove-alfa": [
+          "sia-r66",
+          "sia-r69"
+        ],
+        "auditmysite-aa": [
+          "contrast/text-insufficient"
+        ],
+        "auditmysite-aaa": [
+          "contrast/text-insufficient"
+        ]
+      }
+    },
+    {
+      "id": "Forms::Non-unique field label found",
+      "fixture": "tests/forms-non-unique-field-label-found.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "forms/duplicate-label"
+        ]
+      }
+    },
+    {
+      "id": "Forms::Missing labels in checkboxes",
+      "fixture": "tests/forms-missing-labels-in-checkboxes.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "forms/label-missing"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "label"
+        ],
+        "axe-core-default": [
+          "label"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "label"
+        ],
+        "pa11y-htmlcs": [
+          "4_1_2.H91.InputCheckbox.Name",
+          "1_3_1.F68"
+        ],
+        "ibm-equal-access": [
+          "input_label_exists"
+        ],
+        "siteimprove-alfa": [
+          "sia-r8"
+        ],
+        "auditmysite-aa": [
+          "forms/label-missing"
+        ],
+        "auditmysite-aaa": [
+          "forms/label-missing"
+        ]
+      }
+    },
+    {
+      "id": "Forms::Field hint not associated with input",
+      "fixture": "tests/forms-field-hint-not-associated-with-input.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Forms::Placeholder no label",
+      "fixture": "tests/forms-placeholder-no-label.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "review",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "review",
+        "auditmysite-aaa": "review"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "forms/placeholder-as-label"
+        ],
+        "pa11y-htmlcs": [
+          "4_1_2.H91.InputSearch.Name"
+        ],
+        "ibm-equal-access": [
+          "input_label_visible"
+        ],
+        "auditmysite-aa": [
+          "forms/placeholder-as-label"
+        ],
+        "auditmysite-aaa": [
+          "forms/placeholder-as-label"
+        ]
+      }
+    },
+    {
+      "id": "Forms::Errors are not identified",
+      "fixture": "tests/forms-errors-are-not-identified.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Forms::Form control that changes context without warning",
+      "fixture": "tests/forms-form-control-that-changes-context-without-warning.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "review",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "review",
+        "auditmysite-aaa": "review"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "forms/no-submit"
+        ],
+        "pa11y-htmlcs": [
+          "3_2_2.H32.2"
+        ],
+        "ibm-equal-access": [
+          "form_submit_button_exists"
+        ],
+        "auditmysite-aa": [
+          "forms/no-submit",
+          "context/on-input"
+        ],
+        "auditmysite-aaa": [
+          "forms/no-submit",
+          "context/on-input"
+        ]
+      }
+    },
+    {
+      "id": "Navigation::Inadequately-sized clickable targets found",
+      "fixture": "tests/navigation-inadequately-sized-clickable-targets-found.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "review",
+        "auditmysite-aaa": "review"
+      },
+      "rules": {
+        "axe-core-wcag22aa-bp": [
+          "target-size"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "target-size"
+        ],
+        "siteimprove-alfa": [
+          "sia-r111",
+          "sia-r113"
+        ],
+        "auditmysite-aa": [
+          "targets/size"
+        ],
+        "auditmysite-aaa": [
+          "targets/size"
+        ]
+      }
+    },
+    {
+      "id": "Keyboard Access::Alert shows for a short time",
+      "fixture": "tests/keyboard-access-alert-shows-for-a-short-time.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Keyboard Access::Lightbox - close button doesn't receive focus",
+      "fixture": "tests/keyboard-access-lightbox-close-button-doesnt-receive-focus.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Keyboard Access::Focus order in wrong order",
+      "fixture": "tests/keyboard-access-focus-order-in-wrong-order.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Keyboard Access::Tabindex greater than 0",
+      "fixture": "tests/keyboard-access-tabindex-greater-than-0.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "review",
+        "auditmysite-aaa": "review"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "keyboard/positive-tabindex"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "tabindex"
+        ],
+        "axe-core-default": [
+          "tabindex"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "tabindex"
+        ],
+        "auditmysite-aa": [
+          "keyboard/positive-tabindex"
+        ],
+        "auditmysite-aaa": [
+          "keyboard/positive-tabindex"
+        ]
+      }
+    },
+    {
+      "id": "Keyboard Access::Keyboard focus is not indicated visually",
+      "fixture": "tests/keyboard-access-keyboard-focus-is-not-indicated-visually.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "review",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "focus/indicator-missing"
+        ],
+        "siteimprove-alfa": [
+          "sia-r65"
+        ],
+        "auditmysite-aa": [
+          "a11y_journey.focus_indicator_not_detected"
+        ],
+        "auditmysite-aaa": [
+          "a11y_journey.focus_indicator_not_detected"
+        ]
+      }
+    },
+    {
+      "id": "Keyboard Access::Keyboard focus assigned to a non focusable element using tabindex=0",
+      "fixture": "tests/keyboard-access-keyboard-focus-assigned-to-a-non-focusable-element-using-tabindex0.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "review",
+        "auditmysite-aaa": "review"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "keyboard/focusable-no-role"
+        ],
+        "ibm-equal-access": [
+          "element_tabbable_role_valid"
+        ],
+        "auditmysite-aa": [
+          "keyboard/focusable-no-role"
+        ],
+        "auditmysite-aaa": [
+          "keyboard/focusable-no-role"
+        ]
+      }
+    },
+    {
+      "id": "Keyboard Access::Concertina items don't get keyboard focus",
+      "fixture": "tests/keyboard-access-concertina-items-dont-get-keyboard-focus.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Keyboard Access::Keyboard trap",
+      "fixture": "example-pages/keyboardtrap.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Keyboard Access::Dropdown navigation - only the top level items receive focus",
+      "fixture": "tests/keyboard-access-dropdown-navigation-only-the-top-level-items-receive-focus.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Keyboard Access::Lightbox - ESC key doesn't close the lightbox",
+      "fixture": "tests/keyboard-access-lightbox-esc-key-doesnt-close-the-lightbox.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Keyboard Access::Link with a role=button does not work with space bar",
+      "fixture": "tests/keyboard-access-link-with-a-rolebutton-does-not-work-with-space-bar.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "links/role-button"
+        ]
+      }
+    },
+    {
+      "id": "Keyboard Access::Tooltips don't receive keyboard focus",
+      "fixture": "tests/keyboard-access-tooltips-dont-receive-keyboard-focus.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Keyboard Access::Accesskey attribute used",
+      "fixture": "tests/keyboard-access-accesskey-attribute-used.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "keyboard/accesskey-used"
+        ]
+      }
+    },
+    {
+      "id": "Keyboard Access::Lightbox - focus is not moved immediately to lightbox",
+      "fixture": "tests/keyboard-access-lightbox-focus-is-not-moved-immediately-to-lightbox.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Keyboard Access::Lightbox - focus is not retained within the lightbox",
+      "fixture": "tests/keyboard-access-lightbox-focus-is-not-retained-within-the-lightbox.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "Keyboard Access::Fake button is not keyboard accessible",
+      "fixture": "tests/keyboard-access-fake-button-is-not-keyboard-accessible.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "review",
+        "auditmysite-aaa": "review"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "keyboard/pointer-only"
+        ],
+        "auditmysite-aa": [
+          "keyboard/pointer-only"
+        ],
+        "auditmysite-aaa": [
+          "keyboard/pointer-only"
+        ]
+      }
+    },
+    {
+      "id": "Frames::iframe is missing a title attribute",
+      "fixture": "tests/frames-iframe-is-missing-a-title-attribute.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "frames/name-missing"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "frame-title"
+        ],
+        "axe-core-default": [
+          "frame-title"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "frame-title"
+        ],
+        "pa11y-htmlcs": [
+          "2_4_1.H64.1"
+        ],
+        "ibm-equal-access": [
+          "frame_title_exists"
+        ],
+        "siteimprove-alfa": [
+          "sia-r13"
+        ],
+        "auditmysite-aa": [
+          "frames/name-missing"
+        ],
+        "auditmysite-aaa": [
+          "frames/name-missing"
+        ]
+      }
+    },
+    {
+      "id": "Frames::iframe title attribute does not describe the content or purpose of the iframe",
+      "fixture": "tests/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "CSS::Content is not readable and functional when text is increased",
+      "fixture": "tests/css-content-is-not-readable-and-functional-when-text-is-increased.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "review",
+        "auditmysite-aaa": "review"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "text/overflow-clipped"
+        ],
+        "siteimprove-alfa": [
+          "sia-r80"
+        ],
+        "auditmysite-aa": [
+          "text-spacing/clipped"
+        ],
+        "auditmysite-aaa": [
+          "text-spacing/clipped"
+        ]
+      }
+    },
+    {
+      "id": "CSS::Non-decorative content inserted using CSS",
+      "fixture": "tests/css-non-decorative-content-inserted-using-css.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "css/generated-content"
+        ]
+      }
+    },
+    {
+      "id": "CSS::visibility:hidden used to visually hide content when it should be available to screenreader",
+      "fixture": "tests/css-visibilityhidden-used-to-visually-hide-content-when-it-should-be-available-to-screenreader.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "CSS::display:none used to visually hide content when it should be available to screenreader",
+      "fixture": "tests/css-displaynone-used-to-visually-hide-content-when-it-should-be-available-to-screenreader.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "CSS::Page zoom - boxes that don't expand with the text",
+      "fixture": "tests/css-page-zoom-boxes-that-dont-expand-with-the-text.html",
+      "status": {
+        "barrierlab-a11y-static": "review",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "review",
+        "auditmysite-aaa": "review"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "text/overflow-clipped"
+        ],
+        "auditmysite-aa": [
+          "text-spacing/clipped"
+        ],
+        "auditmysite-aaa": [
+          "text-spacing/clipped"
+        ]
+      }
+    },
+    {
+      "id": "HTML::Duplicate id",
+      "fixture": "tests/html-duplicate-id.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "review",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "pa11y-htmlcs": [
+          "4_1_1.F77"
+        ],
+        "ibm-equal-access": [
+          "element_id_unique"
+        ]
+      }
+    },
+    {
+      "id": "HTML::Article element used to mark-up an element that's not an article/blog post etc.",
+      "fixture": "tests/html-article-element-used-to-mark-up-an-element-thats-not-an-article-blog-post-etc..html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "HTML::Empty paragraph",
+      "fixture": "tests/html-empty-paragraph.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "HTML::Deprecated center element",
+      "fixture": "tests/html-deprecated-center-element.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "pa11y-htmlcs": [
+          "1_3_1.H49.Center"
+        ],
+        "siteimprove-alfa": [
+          "sia-r70"
+        ]
+      }
+    },
+    {
+      "id": "HTML::Invalid ARIA role names",
+      "fixture": "tests/html-invalid-aria-role-names.html",
+      "status": {
+        "barrierlab-a11y-static": "fail",
+        "axe-core-wcag22aa-bp": "fail",
+        "axe-core-default": "fail",
+        "axe-core-wcag22aaa-bp": "fail",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "fail",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "fail",
+        "auditmysite-aaa": "fail"
+      },
+      "rules": {
+        "barrierlab-a11y-static": [
+          "aria/role-invalid"
+        ],
+        "axe-core-wcag22aa-bp": [
+          "aria-roles"
+        ],
+        "axe-core-default": [
+          "aria-roles"
+        ],
+        "axe-core-wcag22aaa-bp": [
+          "aria-roles"
+        ],
+        "ibm-equal-access": [
+          "aria_role_allowed"
+        ],
+        "siteimprove-alfa": [
+          "sia-r110",
+          "sia-r21"
+        ],
+        "auditmysite-aa": [
+          "aria/role-invalid"
+        ],
+        "auditmysite-aaa": [
+          "aria/role-invalid"
+        ]
+      }
+    },
+    {
+      "id": "HTML::Object not embedded accessibly - wmode parameter not set to window",
+      "fixture": "tests/html-object-not-embedded-accessibly-wmode-parameter-not-set-to-window.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "HTML::Spacer image found",
+      "fixture": "tests/html-spacer-image-found.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "HTML::Inline style adds colour",
+      "fixture": "tests/html-inline-style-adds-colour.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "review",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "pa11y-htmlcs": [
+          "1_4_3_F24.F24.FGColour"
+        ]
+      }
+    },
+    {
+      "id": "HTML::Start and close tags don't match",
+      "fixture": "tests/html-start-and-close-tags-dont-match.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "none",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {}
+    },
+    {
+      "id": "HTML::PRE element without CODE element inside it",
+      "fixture": "tests/html-pre-element-without-code-element-inside-it.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "none",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "siteimprove-alfa": [
+          "sia-r79"
+        ]
+      }
+    },
+    {
+      "id": "HTML::Deprecated font element",
+      "fixture": "tests/html-deprecated-font-element.html",
+      "status": {
+        "barrierlab-a11y-static": "none",
+        "axe-core-wcag22aa-bp": "none",
+        "axe-core-default": "none",
+        "axe-core-wcag22aaa-bp": "none",
+        "pa11y-htmlcs": "fail",
+        "ibm-equal-access": "none",
+        "siteimprove-alfa": "fail",
+        "auditmysite-aa": "none",
+        "auditmysite-aaa": "none"
+      },
+      "rules": {
+        "pa11y-htmlcs": [
+          "1_3_1.H49.Font"
+        ],
+        "siteimprove-alfa": [
+          "sia-r70"
+        ]
+      }
+    }
+  ]
+}

@@ -196,6 +196,8 @@ export function scan(
             // Erst nach allen Messungen übergeben: Ein Abbruch lässt die Arena unberührt.
             arena.withRendering(r.color, r.background, r.fontSizePx, r.fontWeight, r.flags);
             arena.withLayout(LAYOUT_VERSION, r.layoutFlags, r.order, r.minWidthPx, r.bounds);
+            arena.withGeneratedText(false, r.before.nodes, r.before.flags, r.before.text);
+            arena.withGeneratedText(true, r.after.nodes, r.after.flags, r.after.text);
             applyProbes(arena, gemessen.columns);
             probes = gemessen.report;
           } catch (fehler) {

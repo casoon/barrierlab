@@ -13,8 +13,8 @@ expect = "killed"
 id = "aria/attribute-value-invalid"
 file = "src/aria.rs"
 kind = "invert"
-find = 'if v.is_empty() || value_valid(&ty, v) {'
-replace = 'if v.is_empty() || !value_valid(&ty, v) {'
+find = 'valid: value_valid(&ty, v),'
+replace = 'valid: !value_valid(&ty, v),'
 test = "korpus"
 expect = "killed"
 

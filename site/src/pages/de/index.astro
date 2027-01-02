@@ -287,14 +287,14 @@ assert!(res.diff_ratio <= 0.001, "Geänderte Bereiche: {:?}", res.clusters);`}
         </thead>
         <tbody>
           <tr>
-            <th scope="row">ACT Rules Testfälle (52 zugeordnete Regeln)</th>
+            <th scope="row">ACT Rules Testfälle (49 zugeordnete Regeln)</th>
             <td>W3C ACT Rules CG</td>
-            <td>Statisch (`a11y-static` 0.8.0 / `a11y-rules` 0.33.0, 1. Jan. 2027): 42 konsistent, 8 teilweise (626 / 715 richtig, 86 unentschieden, 3 falsch). Chrome (`auditmysite` 2.0.2, Nov. 2026, damals 43 Regeln): 41 konsistent, 2 teilweise (580 / 611 richtig, 31 unentschieden, 0 falsch).</td>
+            <td>Mit `act-tools` gezählt (1. Jan. 2027, inkl. Erfolgskriterien): Statisch (`a11y-static` 0.8.0 / `main`) 23 konsistent, 16 teilweise (643 / 753 richtig, 86 unentschieden, 24 falsch). Chrome (`auditmysite` 2.5.1, Basis `a11y-rules` 0.31.12) 22 konsistent, 12 teilweise (608 / 753 richtig, 123 unentschieden, 22 falsch).</td>
           </tr>
           <tr>
             <th scope="row">Accessibility Tool Audit (142 Barrieren)</th>
             <td>UK Government Digital Service (GDS)</td>
-            <td>Statisch (`a11y-static`, ohne Browser, 1. Jan. 2027): 93 / 142 erkannt (51 Fehler, 42 Prüfhinweise), 2 explizit `not_run` (Browser-Layout nötig), 47 nicht erkannt.</td>
+            <td>Statisch (`a11y-static`, ohne Browser, 1. Jan. 2027): 51 / 142 eindeutige Fehler (35,9 %); 93 / 142 (65,5 %) einschließlich Prüfhinweisen; 2 explizit `not_run` (Browser-Layout nötig), 47 nicht erkannt.</td>
           </tr>
           <tr>
             <th scope="row">WPT Accessible Name (`accname`)</th>
@@ -331,11 +331,11 @@ assert!(res.diff_ratio <= 0.001, "Geänderte Bereiche: {:?}", res.clusters);`}
     </div>
     <Diagram name="act-rules" format="svg" lang="de" narrow={{ width: 380, height: 420 }} />
     <p class="note">
-      Quelloffene Prüfwerkzeuge aus der W3C-ACT-Liste im Vergleich zu eigenen Läufen von BarrierLab (statischer Lauf am 1. Jan. 2027 mit `a11y-static` 0.8.0 / `a11y-rules` 0.33.0 verifiziert; kommerzielle Werkzeuge der W3C-Liste erreichen bis zu 48 Regeln, Stand 29. Dez. 2026).
+      Quelloffene Prüfwerkzeuge aus der W3C-ACT-Liste im Vergleich zu eigenen Läufen von BarrierLab, gezählt mit `act-tools` inkl. Erfolgskriterienprüfung und freigegebener Regelversionen (1. Jan. 2027; statisch `a11y-static` 0.8.0 / `main` und Chrome `auditmysite` 2.5.1 auf `a11y-rules` 0.31.12; kommerzielle Werkzeuge der W3C-Liste erreichen bis zu 48 Regeln, Stand 29. Dez. 2026).
     </p>
     <Diagram name="gds-audit" format="svg" lang="de" narrow={{ width: 380, height: 380 }} />
     <p class="note">
-      Tagesgleicher Direktvergleich (1. Jan. 2027) auf allen 142 Barrieren des UK GDS Accessibility Tool Audit (`alphagov/accessibility-tool-audit`): BarrierLab (`a11y-static`, ohne Browser) meldet 93 / 142 (51 Fehler, 42 zur Prüfung, 2 `not_run`) und liegt damit vor aktuellen Open-Source-Browser-Werkzeugen in Chrome 159 auf denselben 142 Testdateien (`Siteimprove Alfa 0.84.5`: 43 + 3, `IBM Equal Access 4.0.36`: 37 + 8, `axe-core 4.14.1`: 38 + 3, `Pa11y 10.0 / HTML_CodeSniffer 2.6`: 31 + 7).
+      BarrierLab erkannte 34 % mehr eindeutige Barrierefreiheitsfehler als axe-core 4.14.1 (51 gegenüber 38 von 142) in der öffentlichen Testsuite des UK GDS (`alphagov/accessibility-tool-audit`), mit statischer HTML- und CSS-Analyse ohne Browser (`a11y-static` 0.8.0; axe-core mit WCAG 2.2 AA + best-practice in Chrome 159; 1. Jan. 2027). Automatische Fehlerquote 51 / 142 (35,9 %); einschließlich Prüfhinweisen 93 / 142 (65,5 %). Weitere Werkzeuge auf denselben Testdateien, Fehler + Prüfhinweise: `Siteimprove Alfa 0.84.5` 43 + 3, `IBM Equal Access 4.0.36` 37 + 8, `Pa11y 10.0 / HTML_CodeSniffer 2.6` 31 + 7. Selbst durchgeführter, reproduzierbarer Vergleich der BarrierLab-Autoren (<a href="https://github.com/casoon/barrierlab/tree/main/xtask/gds-compare">Runner</a>); gemessen wird nur die Trefferquote, Fehlalarmraten sind noch nicht gemessen (<a href={url('docs/testing/gds/#limitations')}>Einschränkungen, englisch</a>).
     </p>
   </Section>
 

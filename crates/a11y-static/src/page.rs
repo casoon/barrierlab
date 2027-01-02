@@ -1,9 +1,10 @@
 use std::collections::HashMap;
 
 use a11y_dom::{Node, NodeKind, ancestors, elements};
-use a11y_report::{InputKind, InputNote, Report, SourcePosition};
-use a11y_rules::Locale;
+use a11y_report::{Evaluations, InputKind, InputNote, Location, Report, SourcePosition};
+use a11y_rules::{Locale, Scope, meta_for};
 use style_cascade::{Environment, ExpandedImports, Resolution, expand_imports, wrap_media};
+use stylesheet_parse::Stylesheet;
 
 use crate::help::rule_help_url;
 use crate::host::Host;
@@ -219,6 +220,60 @@ impl Page {
     /// stylesheets that could be read, in document order; its lines start at
     /// the block's content.
     pub fn audit(&self, sheets: &[Sheet], env: Environment, locale: Locale) -> Report {
+        let inputs = self.inputs(sheets);
+        let host = self.host(&inputs, env);
+        let report = a11y_rules::run_full_in(&host, locale);
+        let mut report = a11y_rules::run_stylesheets_in(report, &host, &inputs.parsed, locale);
+        for note in inputs.notes(&host) {
+            report.note_input(note);
+        }
+        self.fill_positions(report.findings.iter_mut().map(|f| &mut f.location));
+        for f in &mut report.findings {
+            if f.help_url.is_none() {
+                f.help_url = rule_help_url(&f.rule_id);
+            }
+        }
+        report
+    }
+
+    /// Evaluates the page per target: passed, failed, inapplicable, can't
+    /// tell or untested, for every rule id, with a reason or evidence.
+    ///
+    /// This is a separate, opt-in run over the same inputs as
+    /// [`Page::audit`]; the report of `audit` does not change. Only a few
+    /// rules report outcomes per target so far (see
+    /// [`a11y_rules::evaluate_full`]), every other id is `untested`. Sum up
+    /// per rule with [`Evaluations::summaries`].
+    ///
+    /// While a stylesheet is missing or an `@import` is unresolved, it is not
+    /// known which elements are rendered: rules that only look at rendered
+    /// content then keep their failures, but do not pass and are not
+    /// inapplicable. Element targets get `Location::position` and
+    /// `Location::end` like findings do.
+    pub fn evaluate(&self, sheets: &[Sheet], env: Environment, locale: Locale) -> Evaluations {
+        let inputs = self.inputs(sheets);
+        let host = self.host(&inputs, env);
+        let mut out = a11y_rules::evaluate_full(&host, locale);
+        for note in inputs.notes(&host) {
+            out.note_input(note, |id| {
+                meta_for(id).is_none_or(|m| m.scope != Scope::Markup)
+            });
+        }
+        self.fill_positions(out.evaluations.iter_mut().map(|e| &mut e.target.location));
+        out
+    }
+
+    fn host(&self, inputs: &Inputs, env: Environment) -> Host<'_> {
+        Host::new(
+            &self.doc,
+            &inputs.parsed,
+            env,
+            !inputs.missing.is_empty(),
+            &self.duplicate_attrs,
+        )
+    }
+
+    fn inputs(&self, sheets: &[Sheet]) -> Inputs {
         let mut parsed = Vec::new();
         let mut missing: Vec<(Option<String>, String)> = Vec::new();
         let mut import_failures: Vec<(String, String)> = Vec::new();
@@ -253,51 +308,21 @@ impl Page {
                 }
             }
         }
-        let host = Host::new(
-            &self.doc,
-            &parsed,
-            env,
-            !missing.is_empty(),
-            &self.duplicate_attrs,
-        );
-        let report = a11y_rules::run_full_in(&host, locale);
-        let mut report = a11y_rules::run_stylesheets_in(report, &host, &parsed, locale);
-        for (href, detail) in missing {
-            let mut note = InputNote::new(InputKind::StylesheetUnavailable).with_detail(detail);
-            if let Some(href) = href {
-                note = note.with_subject(href);
-            }
-            report.note_input(note);
+        Inputs {
+            parsed,
+            missing,
+            import_failures,
         }
-        for prelude in host.unresolved_imports() {
-            let detail = import_failures
-                .iter()
-                .find(|(p, _)| p == prelude)
-                .map(|(_, d)| d.as_str())
-                .unwrap_or("@import is not resolved; styles that depend on it are undetermined");
-            report.note_input(
-                InputNote::new(InputKind::StylesheetUnresolved)
-                    .with_subject(prelude.clone())
-                    .with_detail(detail),
-            );
-        }
-        self.fill_positions(&mut report);
-        for f in &mut report.findings {
-            if f.help_url.is_none() {
-                f.help_url = rule_help_url(&f.rule_id);
-            }
-        }
-        report
     }
 
-    /// Sets `Location::position` and `Location::end` on every finding that
+    /// Sets `Location::position` and `Location::end` on every location that
     /// names a node, from the parser's source offsets. `end` is the end of
     /// the start tag (exclusive), not of the whole element, and stays empty
     /// for nodes without a start tag (text). A node the parser synthesized
     /// (implied `<tbody>`, `<html>`, `<head>`, `<body>`) takes the position
     /// and end of its nearest ancestor that comes from the source; without
     /// one both stay empty. Nothing is invented.
-    fn fill_positions(&self, report: &mut Report) {
+    fn fill_positions<'l>(&self, locations: impl Iterator<Item = &'l mut Location>) {
         type Span = (SourcePosition, Option<SourcePosition>);
         let to_pos =
             |p: html5_parser::Position| SourcePosition::new(p.line, p.column, p.byte_offset);
@@ -314,21 +339,57 @@ impl Page {
             }
             stack.extend(self.doc.children(id).map(|c| (c, here)));
         }
-        for f in &mut report.findings {
-            if f.location.position.is_some() {
+        for location in locations {
+            if location.position.is_some() {
                 continue;
             }
-            let span = f
-                .location
+            let span = location
                 .node
                 .as_deref()
                 .and_then(|n| n.parse::<u32>().ok())
                 .and_then(|n| spans.get(&n).copied());
             if let Some((start, end)) = span {
-                f.location.position = Some(start);
-                f.location.end = end;
+                location.position = Some(start);
+                location.end = end;
             }
         }
+    }
+}
+
+/// The stylesheets of one run and what was missing.
+struct Inputs {
+    parsed: Vec<Stylesheet>,
+    /// `href` (if any) and reason per `<link>` without a usable sheet.
+    missing: Vec<(Option<String>, String)>,
+    /// Prelude and reason per `@import` the host could not load.
+    import_failures: Vec<(String, String)>,
+}
+
+impl Inputs {
+    fn notes(&self, host: &Host<'_>) -> Vec<InputNote> {
+        let mut notes = Vec::new();
+        for (href, detail) in &self.missing {
+            let mut note =
+                InputNote::new(InputKind::StylesheetUnavailable).with_detail(detail.as_str());
+            if let Some(href) = href {
+                note = note.with_subject(href.as_str());
+            }
+            notes.push(note);
+        }
+        for prelude in host.unresolved_imports() {
+            let detail = self
+                .import_failures
+                .iter()
+                .find(|(p, _)| p == prelude)
+                .map(|(_, d)| d.as_str())
+                .unwrap_or("@import is not resolved; styles that depend on it are undetermined");
+            notes.push(
+                InputNote::new(InputKind::StylesheetUnresolved)
+                    .with_subject(prelude.clone())
+                    .with_detail(detail),
+            );
+        }
+        notes
     }
 }
 
