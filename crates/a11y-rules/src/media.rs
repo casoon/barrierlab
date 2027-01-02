@@ -55,6 +55,7 @@ fn aria_naming<'a, N: Node<'a>>(n: N, ids: &HashMap<ScopedId<'a>, N>) -> Naming 
 fn unnamed(
     naming: Naming,
     id: &str,
+    wcag: &[&str],
     fail: &'static str,
     unknown: &'static str,
     at_node: NodeId,
@@ -66,7 +67,7 @@ fn unnamed(
     };
     Some(
         f.with_severity(Severity::High)
-            .with_wcag(["1.1.1"])
+            .with_wcag(wcag.iter().copied())
             .at(at(at_node)),
     )
 }
@@ -105,7 +106,8 @@ pub(crate) fn area_alt<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Findi
 
 // --- images/input-alt-missing -----------------------------------------------
 
-/// 1.1.1: Ein Grafik-Button `<input type="image">` ohne `alt`. Die
+/// 1.1.1 und 4.1.2: Ein Grafik-Button `<input type="image">` ohne `alt`
+/// ist ein Bedienelement ohne Namen (ACT 59796f nennt beide Kriterien). Die
 /// Namensberechnung fällt dann auf einen Ersatztext des Browsers zurück
 /// („Submit Query"), der nichts über die Aktion sagt — deshalb meldet
 /// `buttons/name-missing` ihn nicht.
@@ -125,6 +127,7 @@ pub(crate) fn input_alt<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Find
         out.extend(unnamed(
             aria_naming(n, &ids),
             "images/input-alt-missing",
+            &["1.1.1", "4.1.2"],
             pick!(
                 locale,
                 "This image button has no alt text describing its action.",
@@ -203,6 +206,7 @@ pub(crate) fn object_alt<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Fin
         out.extend(unnamed(
             aria_naming(n, &ids),
             "objects/alt-missing",
+            &["1.1.1"],
             pick!(
                 locale,
                 "This <object> has no text alternative: no fallback content, aria-label or title.",
