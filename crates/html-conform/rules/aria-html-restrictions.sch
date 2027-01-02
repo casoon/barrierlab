@@ -33,6 +33,9 @@
     `html-aria/name-computation-general/603.html`/`604.html`
     (`<a href="..." aria-labelledby="...">`/`aria-label="..."`, both
     expected clean).
+
+    `legend` is listed as well: html-aria prohibits naming it
+    (html-aria/misc/aria-label-legend-novalid.html and its siblings).
   -->
   <pattern id="naming-prohibited">
     <!--
@@ -48,7 +51,7 @@
       standard elements below contain a hyphen, so there is no overlap
       to worry about.
     -->
-    <rule context="*[self::h:a[not(@href)] or self::h:abbr or self::h:area[not(@href)] or self::h:b or self::h:bdi or self::h:bdo or self::h:caption or self::h:cite or self::h:code or self::h:data or self::h:del or self::h:div or self::h:em or self::h:figcaption or self::h:i or self::h:ins or self::h:kbd or self::h:mark or self::h:p or self::h:pre or self::h:q or self::h:s or self::h:samp or self::h:small or self::h:span or self::h:strong or self::h:sub or self::h:sup or self::h:time or self::h:u or self::h:var or contains(local-name(), '-')]
+    <rule context="*[self::h:a[not(@href)] or self::h:abbr or self::h:area[not(@href)] or self::h:b or self::h:bdi or self::h:bdo or self::h:caption or self::h:cite or self::h:code or self::h:data or self::h:del or self::h:div or self::h:em or self::h:figcaption or self::h:i or self::h:ins or self::h:kbd or self::h:legend or self::h:mark or self::h:p or self::h:pre or self::h:q or self::h:s or self::h:samp or self::h:small or self::h:span or self::h:strong or self::h:sub or self::h:sup or self::h:time or self::h:u or self::h:var or contains(local-name(), '-')]
                 [not(@role) or @role = 'caption' or @role = 'code' or @role = 'deletion' or @role = 'emphasis' or @role = 'generic' or @role = 'insertion' or @role = 'paragraph' or @role = 'presentation' or @role = 'strong' or @role = 'subscript' or @role = 'superscript']">
       <assert id="naming-prohibited.no-aria-label" role="error" test="not(@aria-label)">
         The "aria-label" attribute must not be specified on this element unless it has a "role" value other than the naming-prohibited roles.

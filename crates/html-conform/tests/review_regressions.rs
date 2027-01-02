@@ -244,6 +244,65 @@ fn javascript_types_are_compared_case_insensitively() {
 }
 
 #[test]
+fn legend_must_not_be_named() {
+    for attribute in ["aria-label", "aria-labelledby", "aria-braillelabel"] {
+        let body = format!("<p id=a>b</p><fieldset><legend {attribute}=a>Name</legend></fieldset>");
+        let rule = format!("assertion.naming-prohibited.no-{attribute}");
+        assert_eq!(count(&body, &rule), 1, "{attribute}: {:?}", ids(&body));
+    }
+    assert_eq!(
+        ids("<fieldset><legend>Name</legend></fieldset>"),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn script_language_javascript_needs_a_matching_type() {
+    let error = "assertion.elements.script-language-javascript-type";
+    let obsolete = "assertion.elements.script-language-obsolete";
+    for (attributes, errors) in [
+        ("language=JavaScript type=text/plain", 1),
+        ("language=jAvAsCrIpT type=Text/Plain", 1),
+        ("language=JavaScript type=module", 1),
+        ("language=JavaScript type=\"\"", 1),
+        ("language=JavaScript", 0),
+        ("language=JavaScript type=text/javascript", 0),
+        ("language=JAVASCRIPT type=Text/JavaScript", 0),
+        ("language=vbscript type=text/plain", 0),
+    ] {
+        let body = format!("<script {attributes}></script>");
+        assert_eq!(
+            count(&body, error),
+            errors,
+            "{attributes}: {:?}",
+            ids(&body)
+        );
+        assert_eq!(count(&body, obsolete), 1, "{attributes}: {:?}", ids(&body));
+    }
+    assert_eq!(count("<script type=text/plain></script>", error), 0);
+}
+
+#[test]
+fn first_button_child_of_select_must_not_have_a_role() {
+    let error = "assertion.elements.select-button-no-role";
+    let unnecessary = "assertion.roles.unnecessary-button";
+
+    let body = "<select><button role=button>Pick one</button><option>Alpha</option></select>";
+    assert_eq!(count(body, error), 1, "{:?}", ids(body));
+    assert_eq!(count(body, unnecessary), 1, "{:?}", ids(body));
+
+    // The `aria-label` finding does not hide the one for `role`.
+    let body = "<select><button role=button aria-label=a>b</button><option>Alpha</option></select>";
+    assert_eq!(count(body, error), 1, "{:?}", ids(body));
+
+    assert_eq!(
+        ids("<select><button>Pick one</button><option>Alpha</option></select>"),
+        Vec::<String>::new()
+    );
+    assert_eq!(ids("<button role=button>a</button>"), [unnecessary]);
+}
+
+#[test]
 fn heading_skip_uses_computed_levels() {
     let rule = "assertion.headings.skip-level-h1-to-h3";
     assert_eq!(count("<h1>a</h1><h3>b</h3>", rule), 1);
