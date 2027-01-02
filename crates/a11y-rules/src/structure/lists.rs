@@ -30,14 +30,19 @@ pub(super) fn is_list_item<'a, N: Node<'a>>(n: N) -> bool {
 /// Shadow Root (`<ul><slot></slot></ul>`) und bekommt die Einträge aus dem
 /// Light DOM.
 pub(super) fn list_children<'a, N: Node<'a>>(n: N, out: &mut Vec<N>) {
-    for c in n.children() {
-        if c.kind() != a11y_dom::NodeKind::Element {
-            continue;
-        }
-        if c.local_name() == "slot" {
-            list_children(c, out);
-        } else {
-            out.push(c);
+    let mut stack = vec![n];
+    while let Some(cur) = stack.pop() {
+        let mut elems: Vec<N> = cur
+            .children()
+            .filter(|c| c.kind() == a11y_dom::NodeKind::Element)
+            .collect();
+        elems.reverse();
+        for c in elems {
+            if c.local_name() == "slot" {
+                stack.push(c);
+            } else {
+                out.push(c);
+            }
         }
     }
 }

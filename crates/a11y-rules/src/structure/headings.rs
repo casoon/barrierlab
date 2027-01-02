@@ -83,15 +83,26 @@ pub(crate) fn labelledby<'a, N: Node<'a>>(n: N, ids: &HashMap<ScopedId<'a>, N>) 
 /// Text, ein benanntes Kind oder ein Bild mit `alt`. Ein Kind mit einem
 /// Verweis, der nicht aufzulösen ist, zählt als benannt.
 pub(super) fn content_names<'a, N: Node<'a>>(n: N, ids: &HashMap<ScopedId<'a>, N>) -> bool {
-    n.children().any(|c| match c.kind() {
-        a11y_dom::NodeKind::Text => !c.text().trim().is_empty(),
-        a11y_dom::NodeKind::Element => {
-            c.attr("aria-label").is_some_and(|v| !v.trim().is_empty())
-                || labelledby(c, ids) != Naming::Empty
-                || (c.attr("alt").is_some_and(|v| !v.trim().is_empty()) && !presentational(c))
-                || content_names(c, ids)
+    let mut stack: Vec<N> = n.children().collect();
+    while let Some(c) = stack.pop() {
+        match c.kind() {
+            a11y_dom::NodeKind::Text => {
+                if !c.text().trim().is_empty() {
+                    return true;
+                }
+            }
+            a11y_dom::NodeKind::Element => {
+                if c.attr("aria-label").is_some_and(|v| !v.trim().is_empty())
+                    || labelledby(c, ids) != Naming::Empty
+                    || (c.attr("alt").is_some_and(|v| !v.trim().is_empty()) && !presentational(c))
+                {
+                    return true;
+                }
+                stack.extend(c.children());
+            }
         }
-    })
+    }
+    false
 }
 
 /// Die Überschriftenebene: `h1`–`h6` nach HTML-AAM, `role="heading"` mit
