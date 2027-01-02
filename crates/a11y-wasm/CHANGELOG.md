@@ -4,6 +4,11 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **`withGeneratedText`:** nimmt den Text aus `::before`/`::after` entgegen; er geht in Namen und Beschreibungen ein. Ohne den Aufruf ändert sich nichts.
+- **`withRendering`:** Bits 6 und 7 der `flags` tragen `text-transform`; `uppercase` und `lowercase` wirken auf Namen und Beschreibungen.
+
 ## [0.20.0] - 2026-12-31
 
 ### Breaking

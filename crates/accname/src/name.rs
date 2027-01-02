@@ -10,7 +10,10 @@
 
 use std::collections::HashSet;
 
-use a11y_dom::{ComputedStyle, Node, NodeId, NodeKind, Rendering, ancestors, descendants};
+use a11y_dom::{
+    ComputedStyle, GeneratedText, Node, NodeId, NodeKind, PseudoElement, Rendering, TextTransform,
+    ancestors, descendants,
+};
 
 use crate::index::IdIndex;
 use crate::role::{allows_name_from_content, name_is_prohibited, role};
@@ -25,11 +28,35 @@ enum Ziel {
     Beschreibung,
 }
 
+/// What the computation reads from a host's [`Rendering`], independent of the
+/// host type.
+trait Darstellung<N> {
+    fn stil(&self, node: N) -> Option<ComputedStyle>;
+    fn umwandlung(&self, node: N) -> Option<TextTransform>;
+    fn pseudo(&self, node: N, pseudo: PseudoElement) -> Option<GeneratedText>;
+}
+
+struct Gerendert<'n, D>(&'n D);
+
+impl<'n, D: Rendering> Darstellung<D::N<'n>> for Gerendert<'n, D> {
+    fn stil(&self, node: D::N<'n>) -> Option<ComputedStyle> {
+        self.0.computed_style(node)
+    }
+
+    fn umwandlung(&self, node: D::N<'n>) -> Option<TextTransform> {
+        self.0.text_transform(node)
+    }
+
+    fn pseudo(&self, node: D::N<'n>, pseudo: PseudoElement) -> Option<GeneratedText> {
+        self.0.generated_text(node, pseudo)
+    }
+}
+
 /// Computed style per element, as far as the host knows it (tier 3). `None` if
 /// the host has no rendering data; then the behaviour without layout applies:
 /// every child is set apart, and only what is hidden by attribute counts as
 /// hidden.
-type Stil<'s, N> = Option<&'s dyn Fn(N) -> Option<ComputedStyle>>;
+type Stil<'s, N> = Option<&'s dyn Darstellung<N>>;
 
 struct Ctx<'i, 'a, N: Node<'a>> {
     ids: &'i IdIndex<'a, N>,
@@ -56,7 +83,7 @@ pub fn name<'a, N: Node<'a>>(node: N, ids: &IdIndex<'a, N>) -> Option<String> {
 
 /// Computes the accessible name using the host's computed styles.
 ///
-/// Two places of the specification depend on layout, and only here are they
+/// Some places of the specification depend on rendering, and only here are they
 /// decided rather than approximated:
 ///
 /// - **Separators in the content walk (2F):** a child with `display: inline`
@@ -65,16 +92,21 @@ pub fn name<'a, N: Node<'a>>(node: N, ids: &IdIndex<'a, N>) -> Option<String> {
 ///   (`img`, `svg`, `br`, …) stay set apart.
 /// - **Hidden (2A):** `display: none` on the node or an ancestor, and
 ///   `visibility: hidden`/`collapse` on the node.
+/// - **Generated content (2F):** the text of `::before` and `::after` from
+///   [`Rendering::generated_text`], without an added space unless the
+///   pseudo-element is not inline.
+/// - **`text-transform`:** `uppercase` and `lowercase` from
+///   [`Rendering::text_transform`], as browsers do. Other values and languages
+///   with casing rules of their own leave the text as it is in the source.
 ///
 /// Where the host provides no style for an element, the behaviour of [`name`]
-/// applies to that element.
+/// applies to that element; generated text it cannot determine is left out.
 pub fn name_rendered<'n, D: Rendering>(
     doc: &'n D,
     node: D::N<'n>,
     ids: &IdIndex<'n, D::N<'n>>,
 ) -> Option<String> {
-    let stil = |n: D::N<'n>| doc.computed_style(n);
-    name_mit_stil(node, ids, Some(&stil))
+    name_mit_stil(node, ids, Some(&Gerendert(doc)))
 }
 
 fn name_mit_stil<'a, N: Node<'a>>(
@@ -106,8 +138,7 @@ pub fn description_rendered<'n, D: Rendering>(
     node: D::N<'n>,
     ids: &IdIndex<'n, D::N<'n>>,
 ) -> Option<String> {
-    let stil = |n: D::N<'n>| doc.computed_style(n);
-    description_mit_stil(node, ids, Some(&stil))
+    description_mit_stil(node, ids, Some(&Gerendert(doc)))
 }
 
 fn description_mit_stil<'a, N: Node<'a>>(
@@ -260,7 +291,7 @@ fn berechne<'a, N: Node<'a>>(
 
                 if node.kind() == NodeKind::Text {
                     // Step 2G
-                    action = Action::Return(node.text().to_string());
+                    action = Action::Return(textknoten(ctx.stil, node));
                     continue;
                 }
 
@@ -509,10 +540,8 @@ fn berechne<'a, N: Node<'a>>(
                             rekursion: true,
                             via_verweis: false,
                         };
-                    } else if !out.trim().is_empty() {
-                        action = Action::Return(out);
                     } else {
-                        action = step_2i(ctx, node);
+                        action = inhalt_fertig(ctx, node, out);
                     }
                 }
             },
@@ -638,16 +667,17 @@ fn step_2e_to_2i<'a, N: Node<'a>>(
     // walk anyway.
     let aus_inhalt = rolle.is_some_and(allows_name_from_content) || via_verweis || rekursion;
     if aus_inhalt {
+        let mut out = String::new();
+        pseudo_anhaengen(ctx.stil, &mut out, node, PseudoElement::Before);
         let mut kids: Vec<N> = node.children().collect();
-        if !kids.is_empty() {
-            kids.reverse();
-            let first = kids.pop().unwrap();
+        kids.reverse();
+        if let Some(first) = kids.pop() {
             let sep = abgesetzt(ctx.stil, first);
             let is_br = first.is_element("br");
             frames.push(Frame::Content {
                 node,
                 remaining: kids,
-                out: String::new(),
+                out,
                 pending_abgesetzt: sep,
                 pending_is_br: is_br,
             });
@@ -657,9 +687,82 @@ fn step_2e_to_2i<'a, N: Node<'a>>(
                 via_verweis: false,
             };
         }
+        return inhalt_fertig(ctx, node, out);
     }
 
     step_2i(ctx, node)
+}
+
+/// The end of step 2F: `::after` follows the last child; without any text the
+/// computation goes on with step 2I.
+fn inhalt_fertig<'a, N: Node<'a>>(ctx: &mut Ctx<'_, 'a, N>, node: N, mut out: String) -> Action<N> {
+    pseudo_anhaengen(ctx.stil, &mut out, node, PseudoElement::After);
+    if !out.trim().is_empty() {
+        Action::Return(out)
+    } else {
+        step_2i(ctx, node)
+    }
+}
+
+/// Generated content (accname 1.2, "Name From Generated Content"). What the
+/// host did not measure or cannot determine contributes nothing.
+fn pseudo_anhaengen<'a, N: Node<'a>>(
+    stil: Stil<'_, N>,
+    out: &mut String,
+    node: N,
+    pseudo: PseudoElement,
+) {
+    if let Some(GeneratedText::Text {
+        text,
+        transform,
+        set_apart,
+    }) = stil.and_then(|s| s.pseudo(node, pseudo))
+    {
+        anhaengen(out, &umgewandelt(node, &text, transform), set_apart);
+    }
+}
+
+/// The text of a text node, with the `text-transform` of its parent.
+fn textknoten<'a, N: Node<'a>>(stil: Stil<'_, N>, node: N) -> String {
+    let transform = stil
+        .zip(node.parent())
+        .and_then(|(s, p)| Some((p, s.umwandlung(p)?)));
+    match transform {
+        Some((eltern, t)) => umgewandelt(eltern, node.text(), t),
+        None => node.text().to_string(),
+    }
+}
+
+/// Languages whose upper or lower case differs from the Unicode default
+/// mapping, or may do so depending on the browser.
+const EIGENE_SCHREIBUNG: &[&str] = &["az", "ba", "crh", "el", "ga", "hy", "lt", "tr", "tt"];
+
+/// `text-transform` where the result is certain, otherwise the text unchanged:
+/// not for other values than `uppercase` and `lowercase`, not in
+/// [`EIGENE_SCHREIBUNG`], and not for a Σ in lower case, whose form depends on
+/// its position in the word. Without `lang` the default mapping applies.
+fn umgewandelt<'a, N: Node<'a>>(element: N, text: &str, transform: TextTransform) -> String {
+    let gross = match transform {
+        TextTransform::Uppercase => true,
+        TextTransform::Lowercase if !text.contains('Σ') => false,
+        _ => return text.to_string(),
+    };
+    let sprache = std::iter::once(element)
+        .chain(ancestors(element))
+        .find_map(|n| n.attr("lang").or_else(|| n.attr("xml:lang")))
+        .and_then(|l| l.trim().split('-').next())
+        .unwrap_or_default();
+    if EIGENE_SCHREIBUNG
+        .iter()
+        .any(|s| s.eq_ignore_ascii_case(sprache))
+    {
+        return text.to_string();
+    }
+    if gross {
+        text.chars().flat_map(char::to_uppercase).collect()
+    } else {
+        text.chars().flat_map(char::to_lowercase).collect()
+    }
 }
 
 fn step_2i<'a, N: Node<'a>>(ctx: &mut Ctx<'_, 'a, N>, node: N) -> Action<N> {
@@ -686,7 +789,7 @@ fn abgesetzt<'a, N: Node<'a>>(stil: Stil<'_, N>, kind: N) -> bool {
     if ist_ersetztes_element(kind.local_name()) {
         return true;
     }
-    match stil(kind).and_then(|s| s.display) {
+    match stil.stil(kind).and_then(|s| s.display) {
         Some(display) => !matches!(display.as_str(), "inline" | "contents"),
         None => true,
     }
@@ -722,7 +825,7 @@ fn per_stil_versteckt<'a, N: Node<'a>>(stil: Stil<'_, N>, node: N, mit_vorfahren
     let Some(stil) = stil else {
         return false;
     };
-    let eigen = stil(node);
+    let eigen = stil.stil(node);
     let unsichtbar = eigen
         .as_ref()
         .and_then(|s| s.visibility.as_deref())
@@ -731,7 +834,7 @@ fn per_stil_versteckt<'a, N: Node<'a>>(stil: Stil<'_, N>, node: N, mit_vorfahren
         |s: Option<ComputedStyle>| s.and_then(|s| s.display).as_deref() == Some("none");
     unsichtbar
         || ohne_anzeige(eigen)
-        || (mit_vorfahren && ancestors(node).any(|a| ohne_anzeige(stil(a))))
+        || (mit_vorfahren && ancestors(node).any(|a| ohne_anzeige(stil.stil(a))))
 }
 
 /// Without rendering data only explicit hiding can be detected:
@@ -875,8 +978,13 @@ fn erstes_kind_mit_tag<'a, N: Node<'a>>(node: N, tag: &str) -> Option<N> {
 fn teilbaum_text<'a, N: Node<'a>>(stil: Stil<'_, N>, wurzel: N) -> String {
     enum Step<N> {
         Enter(N),
-        Exit { abgesetzt: bool, is_br: bool },
+        Exit { kind: N, abgesetzt: bool },
     }
+    let davor = |n: N| {
+        let mut out = String::new();
+        pseudo_anhaengen(stil, &mut out, n, PseudoElement::Before);
+        out
+    };
     let mut stack: Vec<Step<N>> = wurzel
         .children()
         .collect::<Vec<_>>()
@@ -884,22 +992,21 @@ fn teilbaum_text<'a, N: Node<'a>>(stil: Stil<'_, N>, wurzel: N) -> String {
         .rev()
         .map(Step::Enter)
         .collect();
-    let mut buffers: Vec<String> = vec![String::new()];
+    let mut buffers: Vec<String> = vec![davor(wurzel)];
     while let Some(step) = stack.pop() {
         match step {
             Step::Enter(kind) => match kind.kind() {
                 NodeKind::Text => {
                     let out = buffers.last_mut().unwrap();
-                    anhaengen(out, kind.text(), abgesetzt(stil, kind));
+                    anhaengen(out, &textknoten(stil, kind), abgesetzt(stil, kind));
                 }
                 NodeKind::Element if per_stil_versteckt(stil, kind, false) => {}
                 NodeKind::Element => {
                     let sep = abgesetzt(stil, kind);
-                    let is_br = kind.is_element("br");
-                    buffers.push(String::new());
+                    buffers.push(davor(kind));
                     stack.push(Step::Exit {
+                        kind,
                         abgesetzt: sep,
-                        is_br,
                     });
                     let kids: Vec<N> = kind.children().collect();
                     for k in kids.into_iter().rev() {
@@ -907,17 +1014,20 @@ fn teilbaum_text<'a, N: Node<'a>>(stil: Stil<'_, N>, wurzel: N) -> String {
                     }
                 }
             },
-            Step::Exit { abgesetzt, is_br } => {
-                let innen = buffers.pop().unwrap();
+            Step::Exit { kind, abgesetzt } => {
+                let mut innen = buffers.pop().unwrap();
+                pseudo_anhaengen(stil, &mut innen, kind, PseudoElement::After);
                 let out = buffers.last_mut().unwrap();
                 anhaengen(out, &innen, abgesetzt);
-                if is_br {
+                if kind.is_element("br") {
                     out.push(' ');
                 }
             }
         }
     }
-    flatten(&buffers.pop().unwrap())
+    let mut out = buffers.pop().unwrap();
+    pseudo_anhaengen(stil, &mut out, wurzel, PseudoElement::After);
+    flatten(&out)
 }
 
 fn subtree_plain<'a, N: Node<'a>>(node: N) -> String {

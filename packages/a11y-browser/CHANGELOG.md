@@ -5,6 +5,14 @@ All notable changes to `@casoon/a11y-browser` are listed here. The format follow
 
 ## [Unreleased]
 
+### Added
+
+- **Rendering columns:** with `rendering: true` the scan reads the text of `::before` and `::after` (`before`, `after`) where it can enter a name or description, and `text-transform` (`flags` bits 6 and 7). Names then match the rendered text; a button named only by `::before` text is no longer reported as unnamed.
+
+### Changed
+
+- **Dependencies:** needs a `@casoon/a11y-wasm` with `withGeneratedText`.
+
 ## [0.3.0] - 2026-12-31
 
 ### Changed

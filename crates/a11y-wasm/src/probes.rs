@@ -1,10 +1,10 @@
 //! Messungen an der laufenden Seite, die der Collector je Knoten liefern kann:
 //! Rahmen, Drehung der Wurzel, Einfügen, Fokusabdeckung, Textabstand,
 //! Wiedergabe von Medien
-//! (casoon/barrierlab#130). Sie erreichen `a11y-dom` über die
-//! [`Rendering`](a11y_dom::Rendering)-Methoden `frame_reachable`,
-//! `box_transform`, `paste_probe`, `focus_cover`, `text_spacing_clip` und
-//! `media_playback`.
+//! (casoon/barrierlab#130), Text aus `::before`/`::after`. Sie erreichen
+//! `a11y-dom` über die [`Rendering`](a11y_dom::Rendering)-Methoden
+//! `frame_reachable`, `box_transform`, `paste_probe`, `focus_cover`,
+//! `text_spacing_clip`, `media_playback` und `generated_text`.
 //!
 //! **Fehlt eine Spalte, ist die Messung nicht gemacht** (`None`), und die Regel
 //! erscheint als nicht gelaufen. Ist sie da, gilt sie als gemessen — an den
@@ -13,7 +13,10 @@
 //! paralleles Array. Die Proben berühren nur wenige Knoten (Rahmen, Felder,
 //! Bedienelemente), eine Spalte je Knoten wäre überwiegend leer.
 
-use a11y_dom::{BoxTransform, FocusCover, MediaPlayback, NodeId, PasteProbe, SpacingClip};
+use a11y_dom::{
+    BoxTransform, FocusCover, GeneratedText, MediaPlayback, NodeId, PasteProbe, PseudoElement,
+    SpacingClip, TextTransform,
+};
 
 /// Bit 0 der Einfüge-Spalte: das Ereignis wurde abgebrochen.
 pub const PASTE_CANCELLED: u8 = 1;
@@ -23,6 +26,27 @@ pub const PASTE_INSERTED: u8 = 2;
 pub const SPACING_BEFORE: u8 = 1;
 /// Bit 1 der Textabstands-Spalte: mit überschriebenem Textabstand abgeschnitten.
 pub const SPACING_AFTER: u8 = 2;
+/// Bit 0 der Spalte für erzeugten Text: Es gibt Text. Ohne Bit 0 und 1:
+/// gemessen, keiner.
+pub const GENERATED_TEXT: u8 = 1;
+/// Bit 1: Das Pseudo-Element ist da, sein Text nicht ermittelbar.
+pub const GENERATED_UNDETERMINED: u8 = 2;
+/// Bit 2: Der Text wird abgesetzt (`display` weder `inline` noch `contents`).
+pub const GENERATED_SET_APART: u8 = 4;
+/// Ab diesem Bit stehen zwei Bits für `text-transform`, siehe
+/// [`text_transform`].
+pub const GENERATED_TRANSFORM_SHIFT: u8 = 3;
+
+/// Die zwei Bits für `text-transform`: 0 = `none`, 1 = `uppercase`, 2 =
+/// `lowercase`, 3 = ein anderer Wert.
+pub(crate) fn text_transform(bits: u8) -> TextTransform {
+    match bits & 3 {
+        0 => TextTransform::None,
+        1 => TextTransform::Uppercase,
+        2 => TextTransform::Lowercase,
+        _ => TextTransform::Other,
+    }
+}
 
 /// Eine dünn besetzte Spalte: Werte für einige Knoten, nach Index sortiert.
 pub struct Sparse<T> {
@@ -102,6 +126,8 @@ pub struct ProbeColumns {
     pub focus: Option<Sparse<FocusCover>>,
     pub spacing: Option<Sparse<SpacingClip>>,
     pub media: Option<Sparse<MediaPlayback>>,
+    pub before: Option<Sparse<GeneratedText>>,
+    pub after: Option<Sparse<GeneratedText>>,
 }
 
 impl ProbeColumns {
@@ -293,6 +319,62 @@ impl ProbeColumns {
             .collect();
         self.media = Some(Sparse { nodes, values });
         Ok(())
+    }
+
+    /// `generated_text` je Element, für `::before` oder (`after`) `::after`:
+    /// Bits `GENERATED_*`, `text` nur mit [`GENERATED_TEXT`] gelesen.
+    pub fn set_generated(
+        &mut self,
+        node_count: usize,
+        after: bool,
+        nodes: Vec<u32>,
+        flags: &[u8],
+        text: Vec<String>,
+    ) -> Result<(), String> {
+        check(
+            "generated",
+            node_count,
+            &nodes,
+            &[("flags", flags.len()), ("text", text.len())],
+        )?;
+        check_bits("generated", "flags", flags, 0b1_1111)?;
+        let values = flags
+            .iter()
+            .zip(text)
+            .map(|(&f, text)| {
+                if f & GENERATED_UNDETERMINED != 0 {
+                    GeneratedText::Undetermined
+                } else if f & GENERATED_TEXT != 0 {
+                    GeneratedText::Text {
+                        text,
+                        transform: text_transform(f >> GENERATED_TRANSFORM_SHIFT),
+                        set_apart: f & GENERATED_SET_APART != 0,
+                    }
+                } else {
+                    GeneratedText::Absent
+                }
+            })
+            .collect();
+        let column = Some(Sparse { nodes, values });
+        if after {
+            self.after = column;
+        } else {
+            self.before = column;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn generated_of(
+        &self,
+        node: NodeId,
+        pseudo: PseudoElement,
+    ) -> Option<GeneratedText> {
+        let column = match pseudo {
+            PseudoElement::Before => &self.before,
+            PseudoElement::After => &self.after,
+            _ => return None,
+        };
+        column.as_ref()?.get(node).cloned()
     }
 
     pub(crate) fn frame(&self, node: NodeId) -> Option<bool> {

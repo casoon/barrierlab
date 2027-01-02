@@ -13,8 +13,9 @@ name.
 On [crates.io](https://crates.io/crates/accname), versioned in lockstep with the other three
 a11y crates. Checked differentially against Chrome: auditmysite has
 `accname-diff` for this; on the first corpus 381 of 395 names matched, and
-the deviations all came from `contents` — the dominant cause is CSS
-`text-transform`, which Chrome applies to the name and `accname` does not.
+the deviations all came from `contents` — the dominant cause was CSS
+`text-transform`, which Chrome applies to the name. `name_rendered` applies it since #435
+if the host measures it; that comparison has not been repeated.
 
 ## Structure
 
@@ -97,10 +98,11 @@ A host that has computed styles can call `name_rendered` instead of `name`.
 ### Where it was checked
 
 `tests/wpt.rs` runs the web-platform-tests cases `accname/name/*.html`
-(19 files, 489 cases): 418 pass, 71 are listed with their test names in
+(19 files, 489 cases): 441 pass, 48 are listed with their test names in
 `tests/wpt_known_failures.txt`. That run calls `name_rendered` with a test host
-that knows `display` and `visibility` from the `style` attribute and user-agent
-defaults. It therefore says nothing about `name` on raw HTML, and the corpus
+that knows `display`, `visibility` and `text-transform` from the `style` attribute,
+user-agent defaults, and the `::before`/`::after` rules of one file, transcribed by
+hand. It therefore says nothing about `name` on raw HTML, and the corpus
 does not check `description` or `role`.
 
 ## Public surface
@@ -117,8 +119,7 @@ The web-platform-tests cases `accname/name/*.html` are vendored under
 `crates/accname/tests/corpus/wpt` (`xtask/vendor-wpt-accname.sh`, BSD-3-Clause,
 origin in `UPSTREAM.md`) and run by `tests/wpt.rs`: every element with
 `data-expectedlabel` is one case. Failures from documented gaps
-(`::before`/`::after`, CSS counters, `text-transform`, `<style>` blocks,
-values set by script, shadow DOM built by script) are listed in
+(CSS counters, `::marker`, `text-transform: capitalize`, `<style>` blocks, values set by script, shadow DOM built by script) are listed in
 `tests/wpt_known_failures.txt`; the test fails both for an unlisted failure and
 for a listed case that now passes (`WPT_BLESS=1` regenerates the list).
 
@@ -131,8 +132,7 @@ presentational-role conflict). Each entry names its killer in `killed_by`: the u
 tests (`lib:`), `test:wpt`, `test:rendered` or `test:steps` (the step-by-step cases in
 `tests/steps.rs`); entries that change nothing observable are `equivalent` with a reason.
 `xtask/mutate.py crates/accname` runs them. Not part of CI; run it before changing the
-step sequence. `text-transform` and `::before`/`::after` are not modeled, so they have no
-mutation either.
+step sequence.
 
 ## Dependencies
 
@@ -159,7 +159,25 @@ also no longer names its field — except for an explicit
 reference via `aria-labelledby`. The host must supply the whitespace text nodes
 — CDP `DOM.getDocument` omits them, `DOMSnapshot` does not. In the
 auditmysite corpus (35 pages) this leaves one real deviation pattern instead of
-six. `text-transform` and `::before`/`::after` remain out of scope there as well.
+six.
+
+Two more host measurements are optional; without them names stay as described above:
+
+- **Generated text** (`Rendering::generated_text`): the text of `::before` and `::after`
+  joins the content of its element, without an added space unless the pseudo-element is
+  not inline. The alternative text of `content: … / "…"` replaces the visible text; images
+  without one contribute nothing. What the host reports as undetermined is left out, not
+  guessed.
+- **`text-transform`** (`Rendering::text_transform`): `uppercase` and `lowercase` change
+  the text as browsers do; alternative text is not transformed. The text stays as in the
+  source where the result is not certain: other values such as `capitalize`, languages
+  with casing rules of their own (`az`, `ba`, `crh`, `el`, `ga`, `hy`, `lt`, `tr`, `tt`),
+  and a `Σ` in lower case. Without `lang` the Unicode default mapping applies.
+
+Below `display: none` there is neither, so a hidden `aria-labelledby` target gives its
+source text. Still open: CSS counters and quotes in `content`, and `::marker`.
+Whether meaningful text belongs in `content` at all is a different question, which
+`css/generated-content` in `a11y-rules` raises.
 
 The content of a `<label>` is computed like any name from content, so image
 alternatives, `aria-label` and embedded control values count and hidden content

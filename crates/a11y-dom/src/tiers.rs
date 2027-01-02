@@ -491,6 +491,51 @@ pub struct GeneratedImage {
     pub url: String,
 }
 
+/// Das Pseudo-Element, dessen Text [`Rendering::generated_text`] erfragt.
+/// `::marker` gehört noch nicht dazu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum PseudoElement {
+    Before,
+    After,
+}
+
+/// Berechnetes `text-transform`, soweit `accname` es unterscheidet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum TextTransform {
+    None,
+    Uppercase,
+    Lowercase,
+    /// Jeder andere Wert (`capitalize`, `full-width`, Kombinationen): Der
+    /// Text wird umgewandelt, das Ergebnis berechnet `accname` nicht.
+    Other,
+}
+
+/// Der Text, den `content` an einem Pseudo-Element erzeugt.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum GeneratedText {
+    /// Gemessen: kein Text. Kein Pseudo-Element, ein verstecktes, ein leerer
+    /// Text oder nur Bilder (`url(…)`) ohne Alternativtext.
+    Absent,
+    /// Das Pseudo-Element ist da, sein Text aber nicht ermittelbar, etwa bei
+    /// `counter()` oder einem unbekannten Wert.
+    Undetermined,
+    Text {
+        /// Der Alternativtext (`content: … / "…"`), wenn es einen gibt, sonst
+        /// der sichtbare Text. Escapes und `attr()` aufgelöst, vor
+        /// `text-transform`, Leerraum unverändert.
+        text: String,
+        /// `text-transform` des Pseudo-Elements; `None` für Alternativtext,
+        /// der nicht dargestellt wird.
+        transform: TextTransform,
+        /// Das Pseudo-Element ist nicht `inline` (oder `contents`), sein Text
+        /// wird im Namen durch Leerzeichen abgesetzt.
+        set_apart: bool,
+    },
+}
+
 /// **Tier 3** — berechnete Stile und Geometrie.
 ///
 /// Statische HTML-Analyse kann das nicht; Kontrast-, Target-Size- und
@@ -568,6 +613,28 @@ pub trait Rendering: Document {
     /// Eine leere Liste heißt: gemessen, keine. Vorgabe `None`: Der Host kennt
     /// die Stylesheets nicht — dann bleibt die Prüfung ungelaufen.
     fn generated_images<'n>(&'n self, _node: Self::N<'n>) -> Option<Vec<GeneratedImage>> {
+        None
+    }
+
+    /// Der Text, den das Stylesheet über `content` an `::before` oder `::after`
+    /// des Elements einfügt (siehe [`GeneratedText`]). Nur an dargestellten
+    /// Elementen: Unter `display: none` gibt es keine Pseudo-Elemente, der Host
+    /// liefert dort `None`. Dasselbe gilt für Elemente, an denen der Browser
+    /// keine darstellt (`<img>`, `<input>` und andere ersetzte Elemente), auch
+    /// wenn `getComputedStyle` dort ein `content` nennt. Vorgabe `None`: nicht
+    /// gemessen.
+    fn generated_text<'n>(
+        &'n self,
+        _node: Self::N<'n>,
+        _pseudo: PseudoElement,
+    ) -> Option<GeneratedText> {
+        None
+    }
+
+    /// Berechnetes `text-transform` des Elements; es gilt für seine eigenen
+    /// Textknoten. Unter `display: none` wird nichts umgewandelt, der Host
+    /// liefert dort `None`. Vorgabe `None`: nicht gemessen.
+    fn text_transform<'n>(&'n self, _node: Self::N<'n>) -> Option<TextTransform> {
         None
     }
 

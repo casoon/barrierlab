@@ -10,6 +10,7 @@ Repository `casoon/a11y-core`.
 ### Added
 
 - **Host-Haken:** `Document::duplicate_attributes` (Standard `None`) für gemeldete doppelte HTML-Attribute und `Rendering::frame_has_focusable` (Standard `None`) zur Prüfung fokussierbarer Inhalte in eingebetteten Frames.
+- **Gerenderter Text:** `Rendering::generated_text` (`GeneratedText`, `PseudoElement`) und `Rendering::text_transform` (`TextTransform`), beide mit Vorgabe `None` = nicht gemessen. „Kein Text“ (`Absent`) und „nicht ermittelbar“ (`Undetermined`) sind getrennte Werte.
 
 ## [0.33.0] - 2026-12-31
 

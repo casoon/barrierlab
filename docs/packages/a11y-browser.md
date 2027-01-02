@@ -65,6 +65,12 @@ Runtime: `@casoon/a11y-wasm`. Optional: `@casoon/visual-wasm`. Upward: LiveAudit
 - Geometry is measured only where a rule reads it: tab stops, pointer targets, open modals and
   images inside targets. All boxes are document coordinates; scroll containers inside the page are
   not unrolled.
+- `::before` and `::after` are read only with `rendering: true` and only where their text can enter
+  a name or description: in links, buttons, headings, labels, legends, captions, `<th>`, elements
+  with a role named from content, and targets of `aria-labelledby`/`aria-describedby`. Each such
+  element costs two more `getComputedStyle` calls. Data cells and rows are not measured, nor are
+  form fields and replaced elements. `counter()`, quotes and unknown `content` values are passed on
+  as "cannot be determined"; `::marker` is not read.
 - The focus measurement (`focus: true`) and the focus probe move the focus and run the page's
   `focus` and `blur` handlers; they are off by default.
 - The visual check compares what a screenshot of the window shows. Pixel rules say nothing about
