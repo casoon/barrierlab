@@ -33,8 +33,7 @@ pub const GENERATED_TEXT: u8 = 1;
 pub const GENERATED_UNDETERMINED: u8 = 2;
 /// Bit 2: Der Text wird abgesetzt (`display` weder `inline` noch `contents`).
 pub const GENERATED_SET_APART: u8 = 4;
-/// Ab diesem Bit stehen zwei Bits für `text-transform`, siehe
-/// [`text_transform`].
+/// Ab diesem Bit stehen zwei Bits für `text-transform` (`text_transform`).
 pub const GENERATED_TRANSFORM_SHIFT: u8 = 3;
 
 /// Die zwei Bits für `text-transform`: 0 = `none`, 1 = `uppercase`, 2 =
