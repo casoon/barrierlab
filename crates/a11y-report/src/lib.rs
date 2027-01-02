@@ -81,6 +81,7 @@
 #[doc = include_str!("../README.md")]
 struct ReadmeDoctests;
 
+mod evaluation;
 mod extra;
 mod finding;
 mod identity;
@@ -89,6 +90,9 @@ mod report;
 #[cfg(feature = "sarif")]
 pub mod sarif;
 
+pub use evaluation::{
+    Evaluation, EvaluationOutcome, EvaluationSummary, EvaluationTarget, Evaluations, TargetKind,
+};
 pub use extra::Extra;
 pub use finding::{Evidence, Finding, Location, SourcePosition};
 pub use identity::{

@@ -44,12 +44,15 @@ flowchart LR
 | `FindingId`, `RootCauseId`, `normalize_selector` | stable identifier of a finding (rule + element pattern) and of a cause, the same across pages and across runs |
 | `CauseConfidence`, `ImpactArea`, `EvidenceBasis` | how well a shared cause and an impact are supported |
 | `CriterionState` | state of an assessment criterion; "not detected" is not "not met" |
+| `Evaluation`, `EvaluationTarget`, `TargetKind`, `EvaluationOutcome` | opt-in: what a rule established at one target, see [Evaluations per target](#evaluations-per-target) |
+| `Evaluations`, `EvaluationSummary` | all evaluations of a run with its input notes, and the result per rule and viewport |
 | `sarif::SarifBuilder` with `Level`, `RuleMetadata`, `Notification`, `Artifact`, `ColumnKind` | SARIF 2.1.0 log from findings and reports (feature `sarif`) |
 
 ### Extensibility decisions
 
 - `Report`, `Finding`, `RuleRun`, `Summary`, `Evidence`, `Location`, `InputNote`, `NotRun` (and `Meta` in `a11y-rules`) are `#[non_exhaustive]`: the crate produces them, hosts only read or build them through constructors, so new fields are not breaking.
 - `Outcome`, `Severity` and `WcagLevel` stay exhaustive: they are closed vocabularies, and a new member would change what a verdict means, so a `match` that breaks is the intended signal.
+- The evaluation types, including `EvaluationOutcome` and `TargetKind`, are `#[non_exhaustive]` while the model is being rolled out.
 - The host-input types `ComputedStyle`, `Layout`, `Rect`, `Color` and `Backdrop` stay exhaustive: hosts fill them completely, and a field added silently would be left at a default instead of being supplied.
 - `sarif::RuleMetadata`, `Notification`, `Artifact` and `ColumnKind` are `#[non_exhaustive]`; `sarif::Level` is exhaustive, its three members are the levels the export writes.
 - `SourcePosition` stays exhaustive: line, column and byte offset are the complete position a parser reports, and the producer fills all three.
@@ -61,6 +64,49 @@ flowchart LR
 start position, else it stands for the whole page. Node ids never enter it, so
 findings of one rule that set only `Location::node` share one id. A host that
 needs one id per element fills `Location::selector` before calling `id()`.
+
+## Evaluations per target
+
+A `Report` is a diagnosis: a rule that ran with zero findings does not say whether there was
+anything to check, or whether the expectation was evaluated. An `Evaluation` says so, for one
+rule id and one target (the document, or an element with the same `Location` as a finding).
+Evaluations are a separate result a host asks for; they are not part of `Report`, and its JSON,
+the SARIF export and the scoring do not change.
+
+| `EvaluationOutcome` | JSON | EARL (`as_earl`) | Established when |
+|---|---|---|---|
+| `Passed` | `passed` | `earl:passed` | the rule applies to the target, its expectation was evaluated and holds |
+| `Failed` | `failed` | `earl:failed` | the expectation is violated; corresponds to a `Fail` finding |
+| `Inapplicable` | `inapplicable` | `earl:inapplicable` | applicability was fully evaluated and there is no target |
+| `CantTell` | `cantTell` | `earl:cantTell` | evaluated, but not decidable by machine; a `Review` finding is always this |
+| `Untested` | `untested` | `earl:untested` | not evaluated, or not completely |
+
+Passed and failed carry evidence, the other three a reason. `not_run` keeps the `NotRun` cause
+of an untested rule. A `NotRun` note never establishes `inapplicable`, not even
+`NotRun::NotApplicable`. `Evaluation::id()` equals `Finding::id()` for the same rule and place,
+with the same limit: a location with only `node` does not tell elements apart.
+
+**Aggregation.** `Evaluations::summaries()` gives one result per rule id and viewport, with the
+count of each outcome. The first line that applies decides:
+
+1. `failed`, if any target failed;
+2. `cantTell`, if any target could not be decided;
+3. `untested`, if any target was not tested, so partial coverage stays visible;
+4. `passed`, if at least one target passed;
+5. `inapplicable`, if nothing else was established.
+
+No evaluation at all is `untested`. `EvaluationOutcome::aggregate` applies the same order to any
+set of outcomes. A rule that passed establishes neither a success criterion nor the conformance
+of a page.
+
+**Runs that are not complete.** `set_not_run` replaces everything known about a rule the host
+switched off or that aborted by `untested`. `note_input` records an incomplete input and turns
+`passed` and `inapplicable` of the affected rules into `untested`; failures stay, as the
+findings do.
+
+Not there yet: an ACT/EARL exporter (only the names are mapped), a benchmark adapter and a
+binding in `a11y-wasm`. Aggregation for composite rules is not defined beyond
+`EvaluationOutcome::aggregate`; no rule is composite today.
 
 ## SARIF export
 

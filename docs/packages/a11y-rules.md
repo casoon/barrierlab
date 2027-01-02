@@ -39,6 +39,7 @@ flowchart LR
 |---|---|
 | `run`, `run_with_semantics`, `run_with_rendering`, `run_full` | one run, depending on the available tiers |
 | `run_stylesheets` | extends a report with the rules over stylesheets (`stylesheet-parse`) |
+| `evaluate`, `evaluate_with_semantics`, `evaluate_full` | opt-in: outcomes per target instead of findings, see [Evaluations per target](#evaluations-per-target) |
 | `structure_rules`, `semantics_rules`, `rendering_rules` | the rules individually, when a host orchestrates itself |
 | `structure_metas`, `semantics_metas`, `rendering_metas`, `stylesheet_metas` | all identifiers up front, without running — for coverage reports |
 | `catalogue`, `meta_for` | all declarations in one stable list (tier 1, 2, 3, stylesheets) and the lookup by finding ID; with the feature `serde`, `Meta` and `Scope` are `Serialize` |
@@ -64,6 +65,32 @@ findings remain only where a result concerns one element or the page:
 `contrast/text-undetermined`, `contrast/control-undetermined`,
 `tables/data-undetermined`, `targets/size` (target still animating),
 `frames/cross-origin`, `language/part-undetermined` and the `manual/*` items.
+
+## Evaluations per target
+
+`evaluate*` returns `a11y_report::Evaluations` ([model and aggregation](a11y-report.md#evaluations-per-target)):
+passed, failed, inapplicable, can't tell or untested. It is a separate run; `run_*` neither
+calls it nor pays for it. The result has at least one evaluation for every declared identifier.
+These rules report real outcomes so far, using the predicates their findings use:
+
+| ID | Target | Not a plain pass or fail |
+|---|---|---|
+| `document/lang-missing` | the `<html>` element | inapplicable if the root is not `<html>` |
+| `document/lang-invalid` | the `<html>` element with a non-empty `lang` | `cantTell` for a three-letter code that is not known to be wrong: it is not checked against the registry, and there is no finding |
+| `aria/attribute-value-invalid` | each non-empty ARIA attribute whose value type the rule checks, and a required `aria-controls`; the evidence names the attribute | `untested` for `aria-current` and `aria-invalid`, which the rule does not judge |
+| `buttons/name-missing` | each button | |
+| `buttons/generic-name` | each button or image input with a name | `cantTell` for a name on the list, otherwise `untested`: not being on the list does not prove a descriptive name. Never `passed` |
+| `frames/negative-tabindex-interactive` | each visible `<iframe>` with a negative `tabindex` | `untested` for each frame the host did not inspect (`Rendering::frame_has_focusable` is `None`) |
+
+Every other identifier is `untested`: with `NotRun::CapabilityMissing` if the entry point lacks
+its tier, otherwise because the rule does not report outcomes per target yet. Zero findings are
+never turned into `passed` or `inapplicable`. Moving a rule over means extracting its predicate,
+using it in both places and adding the identifier to the corpus test
+`evaluations_agree_with_findings`.
+
+Applicability is that of the rule and its [`Scope`](#scope), with the same limits: without
+styles, content hidden by CSS counts as a target, and a `visibility: visible` descendant of a
+hidden element does not. It is not the applicability of an ACT rule.
 
 ## Moving content (2.2.2)
 

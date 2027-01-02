@@ -51,6 +51,7 @@ mod best_practice;
 mod catalogue;
 mod checklist;
 mod document;
+mod evaluation;
 mod forms;
 mod heuristics;
 mod landmarks;
@@ -73,6 +74,7 @@ mod viz;
 
 pub use best_practice::{BEST_PRACTICE_RULES, BestPracticeRule, best_practice_rule};
 pub use catalogue::{catalogue, meta_for, primary_wcag_of, wcag_level_of};
+pub use evaluation::{evaluate, evaluate_full, evaluate_with_semantics};
 pub use locale::Locale;
 use locale::pick;
 use registry::RunMeta;
