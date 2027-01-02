@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an `style-cascade` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.7.0] - 2027-01-02
+
 ### Changed
 
 - **Kaskade:** `revert-layer` wird aufgelöst (CSS Cascade 5 §7.3.5), statt immer unbestimmt zu sein: Die Kaskade gilt ohne die Ebene der gewinnenden Angabe, auch für `!important`, das `style`-Attribut, Kurzschreibweisen und `var()`. Hängt das Ergebnis an einem unsicheren Selektor, einer unsicheren Bedingung oder Ebene oder einem offenen `@import`, bleibt es unbestimmt (casoon/barrierlab#438).

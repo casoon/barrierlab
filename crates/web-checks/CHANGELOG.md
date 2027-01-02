@@ -5,6 +5,12 @@ Alle nennenswerten Änderungen an `web-checks` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.15.2] - 2027-01-02
+
+### Fixed
+
+- **structured_data:** `resolve_value_at_level` meldet bei erreichtem `MAX_REFERENCE_DEPTH` nun ausdrücklich `budget_exhausted`, `unresolved_count`, `truncated` und `UNRESOLVED_BUDGET_KEY` statt still zu überspringen (casoon/barrierlab#440).
+
 ## [0.15.1] - 2026-12-31
 
 ### Added

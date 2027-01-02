@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [0.11.1] - 2027-01-02
+
 ### Fixed
 
 - **ARIA:** `aria-label`, `aria-labelledby` and `aria-braillelabel` on a `legend` are reported as

@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an `a11y-static` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [0.9.0] - 2027-01-02
+
 ### Added
 
 - **Auswertung je Ziel:** `Page::evaluate` liefert auf Wunsch `a11y_report::Evaluations` mit Quelltextstellen. Fehlt ein Stylesheet, gilt keine Regel über dargestellten Inhalt als bestanden oder nicht anwendbar. `Page::audit` bleibt unverändert (casoon/barrierlab#434). Details: [a11y-static](https://casoon.github.io/barrierlab/docs/packages/a11y-static/#evaluations-per-target).

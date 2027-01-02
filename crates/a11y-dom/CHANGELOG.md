@@ -7,6 +7,8 @@ Repository `casoon/a11y-core`.
 
 ## [Unreleased]
 
+## [0.34.0] - 2027-01-02
+
 ### Added
 
 - **Host-Haken:** `Document::duplicate_attributes` (Standard `None`) für gemeldete doppelte HTML-Attribute und `Rendering::frame_has_focusable` (Standard `None`) zur Prüfung fokussierbarer Inhalte in eingebetteten Frames.

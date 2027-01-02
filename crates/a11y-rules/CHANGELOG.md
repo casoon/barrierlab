@@ -10,6 +10,12 @@ abweichen, steht je Schritt in
 
 ## [Unreleased]
 
+## [0.34.0] - 2027-01-02
+
+### Fixed
+
+- Rekursive DOM-Traversierungen in `presentation::block_texts`, `structure::headings::content_names` und `structure::lists::list_children` auf iterative Stacks umgestellt; `stylesheet_rules::short_name` prüft `n.is_finite() && n >= 0.0` (casoon/barrierlab#440).
+
 ### Added
 
 - **Auswertung je Ziel:** `evaluate`, `evaluate_with_semantics` und `evaluate_full` liefern auf Wunsch `a11y_report::Evaluations` zu jeder Kennung. Umgestellt sind Seitensprache, Button-Namen, ARIA-Werte und `frames/negative-tabindex-interactive`; alle übrigen Regeln stehen als `untested` mit Grund darin. Die `run_*`-Läufe bleiben unverändert (casoon/barrierlab#434). Details: [a11y-rules](https://casoon.github.io/barrierlab/docs/packages/a11y-rules/#evaluations-per-target).

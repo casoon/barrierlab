@@ -7,6 +7,8 @@ Repository `casoon/a11y-core`.
 
 ## [Unreleased]
 
+## [0.34.0] - 2027-01-02
+
 ### Added
 
 - **Gerenderter Text:** `name_rendered` und `description_rendered` beziehen den Text aus `::before`/`::after` samt Alternativtext (`content: … / "…"`) und `text-transform: uppercase|lowercase` ein, wenn der Host `Rendering::generated_text` und `Rendering::text_transform` liefert. Ohne diese Messungen und bei `name`/`description` ändert sich nichts. Offen bleiben CSS-Zähler, `::marker` und `capitalize` ([Grenzen](https://casoon.github.io/barrierlab/docs/packages/accname/#limits)).

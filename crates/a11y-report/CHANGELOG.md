@@ -7,6 +7,8 @@ Repository `casoon/a11y-core`.
 
 ## [Unreleased]
 
+## [0.34.0] - 2027-01-02
+
 ### Added
 
 - **Auswertung je Ziel:** `Evaluation` hält je Regel und Ziel fest, ob die Prüfung bestanden, verletzt, nicht anwendbar, nicht entscheidbar oder ungeprüft ist, mit Beleg oder Grund; `Evaluations::summaries` fasst je Regel und Durchgang zusammen, `EvaluationOutcome::as_earl` nennt den EARL-Bezeichner. `Report` und sein JSON bleiben unverändert (casoon/barrierlab#434). Details: [a11y-report](https://casoon.github.io/barrierlab/docs/packages/a11y-report/#evaluations-per-target).

@@ -4,6 +4,8 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unreleased]
 
+## [0.21.0] - 2027-01-02
+
 ### Added
 
 - **`withGeneratedText`:** nimmt den Text aus `::before`/`::after` entgegen; er geht in Namen und Beschreibungen ein. Ohne den Aufruf ändert sich nichts.
