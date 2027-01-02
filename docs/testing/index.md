@@ -109,7 +109,8 @@ written outside this project:
    2027** from the page source alone (`a11y-static` 0.8.0, `a11y-rules` 0.33.0 from `main`)
    BarrierLab implements **23 rules consistently** (19 approved, 4 proposed) and **16
    partially**: 643 cases right, 86 undecided, 24 wrong. Inside Chrome (`auditmysite` 2.5.1,
-   built on `a11y-rules` 0.31.12, same day) it reaches AM_INDEX. For comparison, the W3C lists
+   built on `a11y-rules` 0.31.12, same day) it reaches **22 consistent** (20 approved, 2
+   proposed) and **12 partial**: 608 cases right, 123 undecided, 22 wrong. For comparison, the W3C lists
    axe-core 4.14.1 at 35 consistent (30 approved, 5 proposed) and 9 partial; axe-core is ahead.
    The BarrierLab figures are own runs, not yet on the W3C's list. An earlier own run against
    the Community Group's current test cases, without the success-criterion check, gave 42

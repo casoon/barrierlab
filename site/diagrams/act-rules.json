@@ -3,7 +3,7 @@
   "type": "bar",
   "orientation": "horizontal",
   "title": "W3C ACT rules implemented consistently",
-  "description": "BarrierLab from page source (a11y-static 0.8.0 / a11y-rules 0.33.0, 1 Jan 2027) 42, BarrierLab in Chrome (auditmysite 2.0.2, Nov 2026) 41, axe-core 4.14.1 35, QualWeb 3.0.0 32, Alfa 0.118.0 30, IBM Equal Access 3.1.42 23. The BarrierLab figures are its own runs, the others are the W3C's, read on 29 December 2026; WCAG rules and proposed rules added up.",
+  "description": "Counted with act-tools (including success-criterion checks and approved rule versions): axe-core 4.14.1 35, QualWeb 3.0.0 32, Alfa 0.118.0 30, BarrierLab from page source (a11y-static 0.8.0 / main, 1 Jan 2027) 23, IBM Equal Access 3.1.42 23, BarrierLab in Chrome (auditmysite 2.5.1, built on a11y-rules 0.31.12, 1 Jan 2027) 22. The BarrierLab figures are own runs, not yet on the W3C's list; the others are the W3C's, read on 29 December 2026.",
   "source": "w3.org/WAI/standards-guidelines/act/implementations/",
   "width": 720,
   "height": 340,
@@ -12,16 +12,6 @@
     "title": "ACT rules"
   },
   "data": [
-    {
-      "label": "BarrierLab, page source",
-      "value": 42,
-      "group": "BarrierLab, own run"
-    },
-    {
-      "label": "BarrierLab in Chrome",
-      "value": 41,
-      "group": "BarrierLab, own run"
-    },
     {
       "label": "axe-core 4.14.1",
       "value": 35,
@@ -38,9 +28,19 @@
       "group": "W3C report"
     },
     {
+      "label": "BarrierLab, page source",
+      "value": 23,
+      "group": "BarrierLab, own run"
+    },
+    {
       "label": "IBM Equal Access 3.1.42",
       "value": 23,
       "group": "W3C report"
+    },
+    {
+      "label": "BarrierLab in Chrome",
+      "value": 22,
+      "group": "BarrierLab, own run"
     }
   ]
 }

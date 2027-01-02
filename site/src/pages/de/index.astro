@@ -287,9 +287,9 @@ assert!(res.diff_ratio <= 0.001, "Geänderte Bereiche: {:?}", res.clusters);`}
         </thead>
         <tbody>
           <tr>
-            <th scope="row">ACT Rules Testfälle (52 zugeordnete Regeln)</th>
+            <th scope="row">ACT Rules Testfälle (49 zugeordnete Regeln)</th>
             <td>W3C ACT Rules CG</td>
-            <td>Statisch (`a11y-static` 0.8.0 / `a11y-rules` 0.33.0, 1. Jan. 2027): 42 konsistent, 8 teilweise (626 / 715 richtig, 86 unentschieden, 3 falsch). Chrome (`auditmysite` 2.0.2, Nov. 2026, damals 43 Regeln): 41 konsistent, 2 teilweise (580 / 611 richtig, 31 unentschieden, 0 falsch).</td>
+            <td>Mit `act-tools` gezählt (1. Jan. 2027, inkl. Erfolgskriterien): Statisch (`a11y-static` 0.8.0 / `main`) 23 konsistent, 16 teilweise (643 / 753 richtig, 86 unentschieden, 24 falsch). Chrome (`auditmysite` 2.5.1, Basis `a11y-rules` 0.31.12) 22 konsistent, 12 teilweise (608 / 753 richtig, 123 unentschieden, 22 falsch).</td>
           </tr>
           <tr>
             <th scope="row">Accessibility Tool Audit (142 Barrieren)</th>
@@ -331,7 +331,7 @@ assert!(res.diff_ratio <= 0.001, "Geänderte Bereiche: {:?}", res.clusters);`}
     </div>
     <Diagram name="act-rules" format="svg" lang="de" narrow={{ width: 380, height: 420 }} />
     <p class="note">
-      Quelloffene Prüfwerkzeuge aus der W3C-ACT-Liste im Vergleich zu eigenen Läufen von BarrierLab (statischer Lauf am 1. Jan. 2027 mit `a11y-static` 0.8.0 / `a11y-rules` 0.33.0 verifiziert; kommerzielle Werkzeuge der W3C-Liste erreichen bis zu 48 Regeln, Stand 29. Dez. 2026).
+      Quelloffene Prüfwerkzeuge aus der W3C-ACT-Liste im Vergleich zu eigenen Läufen von BarrierLab, gezählt mit `act-tools` inkl. Erfolgskriterienprüfung und freigegebener Regelversionen (1. Jan. 2027; statisch `a11y-static` 0.8.0 / `main` und Chrome `auditmysite` 2.5.1 auf `a11y-rules` 0.31.12; kommerzielle Werkzeuge der W3C-Liste erreichen bis zu 48 Regeln, Stand 29. Dez. 2026).
     </p>
     <Diagram name="gds-audit" format="svg" lang="de" narrow={{ width: 380, height: 380 }} />
     <p class="note">

@@ -68,21 +68,23 @@ Every wrong case is listed in [Wrong cases](#wrong-cases).
 The same rules run inside a browser when a host hands them the rendered page.
 [auditmysite](https://github.com/casoon/auditmysite) does that in Chrome: computed styles,
 layout, scroll extents, the colours text is drawn with, the playback of autoplaying media. Run
-of **1 January 2027** with auditmysite 2.5.1 across the AM_URLS test case pages of the mapped
+of **1 January 2027** with auditmysite 2.5.1 across the 782 test case pages of the mapped
 rules, `--level aaa` so that the AAA rules run too, counted the same way:
 
 | | BarrierLab, page source | BarrierLab in auditmysite 2.5.1 | axe-core 4.14.1 (W3C report) |
 |---|---|---|---|
-| WCAG (approved) rules: consistent / partial / inconsistent | 19 / 8 / 6 | AM_APPROVED | 30 / 0 / 2 |
-| Proposed rules: consistent / partial / inconsistent | 4 / 8 / 4 | AM_PROPOSED | 5 / 9 / 4 |
-| **Together: consistent / partial** | **23 / 16** | **AM_TOTAL** | **35 / 9** |
-| test cases right / undecided / wrong | 643 / 86 / 24 | AM_CASES | — |
+| WCAG (approved) rules: consistent / partial / inconsistent | 19 / 8 / 6 | 20 / 7 / 6 | 30 / 0 / 2 |
+| Proposed rules: consistent / partial / inconsistent | 4 / 8 / 4 | 2 / 5 / 9 | 5 / 9 / 4 |
+| **Together: consistent / partial** | **23 / 16** | **22 / 12** | **35 / 9** |
+| test cases right / undecided / wrong | 643 / 86 / 24 | 608 / 123 / 22 | — |
 
 auditmysite 2.5.1 is built with `a11y-rules` 0.31.12 and `style-cascade` 0.4.5, not with the
 rule set measured above: the rules added or corrected since (among them `keyboard/blur-trap`,
 `frames/negative-tabindex-interactive`, `text/overflow-clipped`, `markup/duplicate-attribute`
 and the two success-criterion corrections) reach it with its next release. A rule it has not
-taken up yet is undecided in this run. AM_NOTES
+taken up yet is undecided in this run. Because it runs in Chrome, it turns `09o5cg` and `afw4f7`
+(contrast, including script-built shadow roots) into consistent rules, while `97a4e1` (older
+SC set) and the unshipped rules stay partial or inconsistent.
 
 The previous browser run (17 November 2026, auditmysite 2.0.2 on `a11y-rules` 0.30.10, against
 the Community Group's test cases and without the success-criterion check) gave 41 consistent and
@@ -117,8 +119,9 @@ rules they implement consistently, with the two BarrierLab runs next to them:
 | axe-core 4.14.1 | 30 | 5 | 35 |
 | QualWeb 3.0.0 | 23 | 9 | 32 |
 | Alfa 0.118.0 | 27 | 3 | 30 |
-AM_OTHER_ROWS
+| *BarrierLab, page source (`a11y-static` 0.8.0 / `main`, own run)* | *19* | *4* | *23* |
 | IBM Equal Access Accessibility Checker 3.1.42-rc.0 | 21 | 2 | 23 |
+| *BarrierLab in auditmysite 2.5.1 (own run)* | *20* | *2* | *22* |
 | @accesslint/core 0.21.0 | 5 | 0 | 5 |
 
 The BarrierLab rows are computed with the W3C's code from the published EARL reports, but they

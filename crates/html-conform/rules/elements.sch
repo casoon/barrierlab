@@ -591,11 +591,6 @@
     </rule>
   </pattern>
 
-  <!--
-    html-aria, `button`: no role on the first child button of a select
-    (html/elements/select/button-with-role-novalid.html). Own pattern, so
-    an `aria-label` on the same button does not shadow it.
-  -->
   <pattern id="elements-select-first-button-role">
     <rule context="h:select/h:button[not(preceding-sibling::*)]">
       <assert id="elements.select-button-no-role" role="error" test="not(@role)">
@@ -767,11 +762,6 @@
     </rule>
   </pattern>
 
-  <!--
-    Exact values, no whitespace trimming: HTML asks for an ASCII
-    case-insensitive match (html/elements/script/language-javascript-with-
-    wrong-type-novalid.html, language-with-wrong-type-novalid.html).
-  -->
   <pattern id="elements-script-language-javascript-type">
     <rule context="h:script[@type and translate(@language, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') = 'javascript']">
       <assert id="elements.script-language-javascript-type" role="error"
