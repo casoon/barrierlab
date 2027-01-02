@@ -5,6 +5,10 @@ Alle nennenswerten Änderungen an `style-cascade` stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Changed
+
+- **Kaskade:** `revert-layer` wird aufgelöst (CSS Cascade 5 §7.3.5), statt immer unbestimmt zu sein: Die Kaskade gilt ohne die Ebene der gewinnenden Angabe, auch für `!important`, das `style`-Attribut, Kurzschreibweisen und `var()`. Hängt das Ergebnis an einem unsicheren Selektor, einer unsicheren Bedingung oder Ebene oder einem offenen `@import`, bleibt es unbestimmt (casoon/barrierlab#438).
+
 ### Fixed
 
 - **Fokusindikator:** `focus_indicator` erkennt als fehlende Fokusänderung, wenn `:focus` einen bestehenden Rahmen lediglich geometrie- und farbgleich in Rahmen plus `outline` ohne Versatz aufteilt (`border_outline_identical`).

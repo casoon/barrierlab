@@ -7,7 +7,7 @@
 
 use a11y_dom::{Color, ColorPairs, ComputedStyle, Node, NodeKind, ancestors};
 
-use crate::cascade::{Cascade, Declared, Fehler, Specified, uncached};
+use crate::cascade::{Cascade, Declared, Fehler, Rollback, Specified, ist_revert_layer, uncached};
 use crate::color::{parse_color, teile_oberste_ebene};
 use crate::pairs::{PaintLayer, compose_color_pairs, gradient_stops, mit_mitten, shadow_tokens};
 use crate::value::{font_size_min_px, font_size_px, font_weight, laenge, tokens};
@@ -234,31 +234,39 @@ impl Cascade {
     /// schwächste, aber näher als jede geerbte Angabe), sonst weiter zum
     /// Elternelement. `Some(None)`: nicht bestimmbar; `None`: Anfangswert.
     fn svg_paint<'a, N: Node<'a>>(&self, n: N, prop: &str) -> Option<Option<String>> {
-        for a in std::iter::once(n)
+        'kette: for a in std::iter::once(n)
             .chain(ancestors(n))
             .filter(|a| a.kind() == NodeKind::Element)
         {
-            let wert = match self.authored(a, prop) {
-                Declared::Unknown | Declared::Pending { .. } => return Some(None),
-                Declared::Value(v) if v.to_ascii_lowercase().contains("var(") => {
-                    match self.loese_var(a, &v, 0) {
-                        Ok(w) => w,
-                        // „Ungültig zur Berechnungszeit": wie `unset`.
-                        Err(Fehler::Ungueltig) => continue,
-                        Err(Fehler::Unbekannt) => return Some(None),
+            let mut stand = Rollback::default();
+            let wert = loop {
+                let w = match self.authored_below(a, prop, &mut stand) {
+                    Declared::Unknown | Declared::Pending { .. } => return Some(None),
+                    Declared::Value(v) if v.to_ascii_lowercase().contains("var(") => {
+                        match self.loese_var(a, &v, 0) {
+                            Ok(w) => w,
+                            // „Ungültig zur Berechnungszeit": wie `unset`.
+                            Err(Fehler::Ungueltig) => continue 'kette,
+                            Err(Fehler::Unbekannt) => return Some(None),
+                        }
                     }
+                    Declared::Value(v) => v,
+                    Declared::Nothing => match a.attr(prop) {
+                        Some(v) => break v.to_string(),
+                        None => continue 'kette,
+                    },
+                };
+                // Erst durch `var()` entstanden: eine Ebene tiefer weitersuchen.
+                if !ist_revert_layer(&w) {
+                    break w;
                 }
-                Declared::Value(v) => v,
-                Declared::Nothing => match a.attr(prop) {
-                    Some(v) => v.to_string(),
-                    None => continue,
-                },
             };
             match wert.trim().to_ascii_lowercase().as_str() {
                 // Präsentationsattribute gehören zur Autorenherkunft: `revert`
                 // geht dahinter zurück, also zum geerbten Wert.
                 "inherit" | "unset" | "revert" => {}
                 "initial" => return None,
+                // Nur noch aus dem Präsentationsattribut selbst.
                 "revert-layer" => return Some(None),
                 v => return Some(Some(v.to_string())),
             }
