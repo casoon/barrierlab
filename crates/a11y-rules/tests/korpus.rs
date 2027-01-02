@@ -234,6 +234,105 @@ fn gate_mutation_catalog_covers_every_id() {
     );
 }
 
+/// Auswertung je Ziel und Befunde über den ganzen Korpus (casoon/barrierlab#434):
+/// `failed` genau dort, wo ein `Fail`-Befund steht, und jeder `Review`-Befund
+/// ist ein `cantTell`. Umgekehrt darf nur `document/lang-invalid` ein
+/// `cantTell` ohne Befund haben. Alle nicht umgestellten Kennungen bleiben
+/// ungeprüft.
+#[test]
+fn evaluations_agree_with_findings() {
+    use a11y_report::EvaluationOutcome;
+    use a11y_rules::{Locale, evaluate_full, evaluate_with_semantics};
+
+    const MIGRATED: &[&str] = &[
+        "document/lang-missing",
+        "document/lang-invalid",
+        "aria/attribute-value-invalid",
+        "buttons/name-missing",
+        "buttons/generic-name",
+        "frames/negative-tabindex-interactive",
+    ];
+    let mut seen = BTreeSet::new();
+    for fall in all() {
+        let (doc, dups) = korpus::host::document_with_duplicates(fall.html);
+        let host = Host::with_duplicates(&doc, dups);
+        let (evaluations, migrated) = match fall.mode {
+            Mode::Full => (evaluate_full(&host, Locale::En), MIGRATED),
+            Mode::Semantics => (evaluate_with_semantics(&host, Locale::En), &MIGRATED[..5]),
+        };
+        let r = report(&fall);
+        let evaluated = |id: &str, o: EvaluationOutcome| {
+            let mut nodes: Vec<_> = evaluations
+                .evaluations
+                .iter()
+                .filter(|e| e.rule_id == id && e.outcome == o)
+                .map(|e| e.target.location.node.clone())
+                .collect();
+            nodes.sort();
+            nodes
+        };
+        let found = |id: &str, o: Outcome| {
+            let mut nodes: Vec<_> = r
+                .findings
+                .iter()
+                .filter(|f| f.rule_id == id && f.outcome == o)
+                .map(|f| f.location.node.clone())
+                .collect();
+            nodes.sort();
+            nodes
+        };
+        for id in migrated {
+            let context = format!("{id}: {}", fall.html);
+            assert_eq!(
+                evaluated(id, EvaluationOutcome::Failed),
+                found(id, Outcome::Fail),
+                "{context}"
+            );
+            if *id == "document/lang-invalid" {
+                assert!(found(id, Outcome::Review).is_empty(), "{context}");
+            } else {
+                assert_eq!(
+                    evaluated(id, EvaluationOutcome::CantTell),
+                    found(id, Outcome::Review),
+                    "{context}"
+                );
+            }
+        }
+        let summaries = evaluations.summaries();
+        let ids: BTreeSet<&str> = summaries.iter().map(|s| s.rule_id.as_str()).collect();
+        assert_eq!(ids, all_ids());
+        for s in &summaries {
+            if migrated.contains(&s.rule_id.as_str()) {
+                seen.insert((s.rule_id.clone(), s.outcome.as_str()));
+            } else {
+                assert_eq!(s.outcome, EvaluationOutcome::Untested, "{}", s.rule_id);
+            }
+        }
+        for e in &evaluations.evaluations {
+            assert!(
+                e.reason.is_some() || !e.evidence.is_empty(),
+                "{}: weder Grund noch Beleg",
+                e.rule_id
+            );
+        }
+    }
+    // Der Vergleich darf nicht leer laufen.
+    for id in MIGRATED {
+        assert!(seen.contains(&(id.to_string(), "inapplicable")), "{id}");
+        let verdict = if *id == "buttons/generic-name" {
+            "cantTell"
+        } else {
+            "failed"
+        };
+        assert!(seen.contains(&(id.to_string(), verdict)), "{id}");
+        assert_eq!(
+            seen.contains(&(id.to_string(), "passed")),
+            *id != "buttons/generic-name",
+            "{id}"
+        );
+    }
+}
+
 /// Empfehlungen sind eine eigene Klasse am Befund: `Review` mit
 /// `Basis::BestPractice`, nie `Fail` mit Schlagwort. Die Darstellungskonvention
 /// (`viz/*`, `display/*`) ist ausgenommen — sie hängt am Kriterium.

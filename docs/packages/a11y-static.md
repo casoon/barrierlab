@@ -36,6 +36,7 @@ flowchart LR
 | `Page::parse(html)` | the parsed document |
 | `Page::stylesheet_refs()` | `StylesheetRef::Link { href, media }` and `Inline { css, media }`, in document order |
 | `Page::audit(sheets, env, locale)` | runs all rule tiers and the stylesheet rules, adds input notes |
+| `Page::evaluate(sheets, env, locale)` | opt-in: outcomes per target, see [Evaluations per target](#evaluations-per-target) |
 | `Sheet::new(source, css)` | a fetched sheet; `source` is the `href` of the link, verbatim |
 | `Sheet::failed(source, reason)` | a sheet the host could not fetch; `reason` becomes the note detail |
 | `Sheet::inert(source)` | a sheet the host declares as without effect on styles (a web-font stylesheet); an `@import` it answers is dropped, nothing stays undetermined |
@@ -81,6 +82,32 @@ flowchart LR
 - **Not rendered.** `aria-hidden="true"` and `inert` (node or ancestor) make a node ignored;
   `display: none` (including the `hidden` attribute through the UA rules), `visibility: hidden`
   and `collapse` make it not rendered.
+
+## Evaluations per target
+
+`Page::evaluate` takes the same inputs as `Page::audit` and returns `a11y_report::Evaluations`
+from `a11y_rules::evaluate_full`: passed, failed, inapplicable, can't tell or untested per target.
+Which rules report outcomes so far is listed under
+[a11y-rules](a11y-rules.md#evaluations-per-target); all others are `untested`. It is a separate
+run, so a host that wants both pays for both; `audit` is unchanged.
+
+```rust
+use a11y_static::{Environment, Locale, Page};
+
+let page = Page::parse("<html lang=en><button>Save</button></html>");
+let result = page.evaluate(&[], Environment::default(), Locale::default());
+for rule in result.summaries() {
+    println!("{}: {}", rule.rule_id, rule.outcome.as_str());
+}
+```
+
+- A missing stylesheet or unresolved `@import` leaves open what is rendered. Rules whose scope is
+  not the whole markup then neither pass nor are inapplicable; they become `untested` with the
+  note as reason. Failures stay. The document language is not affected.
+- Frames are inspected through `srcdoc` only; an `<iframe src>` that the rule targets is `untested`.
+- A host that knows its HTML is cut off adds that itself:
+  `result.note_input(InputNote::new(InputKind::DocumentIncomplete), |_| true)`.
+- Element targets get source positions like findings.
 
 ## Source positions
 

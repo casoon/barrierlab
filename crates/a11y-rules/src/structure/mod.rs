@@ -21,7 +21,7 @@ use crate::registry::{Meta, StructureRule};
 use crate::visibility::Scope;
 
 pub(crate) use aria::VALID_ROLES;
-pub(crate) use document::is_plausible_lang;
+pub(crate) use document::{PageLang, is_plausible_lang, page_lang, primary_subtag_unverified};
 pub use focus::per_tab_reachable;
 pub(crate) use headings::{Naming, labelledby};
 pub(crate) use landmarks::is_document_wide;

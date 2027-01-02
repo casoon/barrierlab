@@ -23,18 +23,8 @@ expect = "killed"
 id = "buttons/name-missing"
 file = "src/semantics.rs"
 kind = "invert"
-find = '''
-        if is_button && !named(doc, n) {
-            out.push(
-                Finding::fail(
-                    "buttons/name-missing",
-'''
-replace = '''
-        if is_button && named(doc, n) {
-            out.push(
-                Finding::fail(
-                    "buttons/name-missing",
-'''
+find = 'if is_button && !named(doc, n) {'
+replace = 'if is_button && named(doc, n) {'
 test = "korpus"
 expect = "killed"
 
@@ -419,8 +409,8 @@ expect = "killed"
 id = "buttons/name-missing"
 file = "src/semantics.rs"
 kind = "drop-exception"
-find = '&& !matches!(role.as_deref(), Some("none" | "presentation")));'
-replace = '&& true);'
+find = '(n.is_element("button") && !matches!(role.as_deref(), Some("none" | "presentation")));'
+replace = 'n.is_element("button");'
 test = "korpus"
 expect = "killed"
 

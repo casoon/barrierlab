@@ -319,6 +319,34 @@ fn value_valid(ty: &ValueType, v: &str) -> bool {
     }
 }
 
+/// Attribute mit festen Werten, über die [`value_type`] bewusst nicht urteilt.
+pub(crate) const UNJUDGED_VALUES: &[&str] = &["aria-current", "aria-invalid"];
+
+/// Ein nicht leerer Wert, dessen Typ [`attribute_values`] prüft.
+pub(crate) struct CheckedValue<'v> {
+    valid: bool,
+    ty: ValueType,
+    value: &'v str,
+}
+
+impl CheckedValue<'_> {
+    pub(crate) fn is_valid(&self) -> bool {
+        self.valid
+    }
+}
+
+/// `None`, wenn die Regel über dieses Attribut nicht urteilt: kein
+/// ARIA-Attribut, kein geprüfter Werttyp oder leer.
+pub(crate) fn checked_value<'v>(name: &str, value: &'v str) -> Option<CheckedValue<'v>> {
+    let ty = attribute_index(name).and_then(|i| value_type(ATTRIBUTE[i]))?;
+    let v = value.trim();
+    (!v.is_empty()).then(|| CheckedValue {
+        valid: value_valid(&ty, v),
+        ty,
+        value: v,
+    })
+}
+
 /// Ein Wert außerhalb des Wertebereichs. Browser fallen dann auf die Vorgabe
 /// zurück — `aria-expanded="yes"` wird zu „nicht aufklappbar", der Zustand ist
 /// verloren. Ein leerer Wert gilt nach ARIA wie ein fehlendes Attribut und
@@ -327,13 +355,14 @@ fn value_valid(ty: &ValueType, v: &str) -> bool {
 pub(crate) fn attribute_values<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
     for n in elements(doc) {
         for (name, value) in n.attributes() {
-            let Some(ty) = attribute_index(name).and_then(|i| value_type(ATTRIBUTE[i])) else {
+            let Some(CheckedValue {
+                valid: false,
+                ty,
+                value: v,
+            }) = checked_value(name, value)
+            else {
                 continue;
             };
-            let v = value.trim();
-            if v.is_empty() || value_valid(&ty, v) {
-                continue;
-            }
             let expects = match ty {
                 ValueType::One(l) | ValueType::List(l) => l.join(", "),
                 ValueType::Integer => pick!(locale, "an integer", "eine ganze Zahl").to_string(),
@@ -372,24 +401,29 @@ pub(crate) fn attribute_values<D: Document>(doc: &D, locale: Locale, out: &mut V
     }
 }
 
-/// Ob ein erforderlicher ID-Verweis auf kein vorhandenes Element zeigt:
-/// `aria-controls` ist an `scrollbar` und `combobox` erforderlich (WAI-ARIA
-/// 1.2), ein Verweis ins Leere ist dann kein gültiger Wert (ACT 6a7281). Eine
-/// eingeklappte Combobox darf auf ein Popup zeigen, das erst beim Öffnen
-/// entsteht (ACT 4e8ab6, wie `aria/reference-missing`).
-pub(crate) fn required_reference_missing<'n, D: Document>(doc: &'n D, n: D::N<'n>) -> bool {
+/// Ob das Element ein nicht leeres `aria-controls` trägt, das seine Rolle
+/// verlangt: an `scrollbar` und `combobox` (WAI-ARIA 1.2). Eine eingeklappte
+/// Combobox darf auf ein Popup zeigen, das erst beim Öffnen entsteht (ACT
+/// 4e8ab6, wie `aria/reference-missing`).
+pub(crate) fn has_required_reference<'a, N: Node<'a>>(n: N) -> bool {
     let required = match explicit_role(n) {
         Some("scrollbar") => true,
         Some("combobox") => n.attr("aria-expanded") != Some("false"),
         _ => false,
     };
-    required
+    required && not_empty(n.attr("aria-controls"))
+}
+
+/// Ob ein erforderlicher ID-Verweis ([`has_required_reference`]) auf kein
+/// vorhandenes Element zeigt: Ein Verweis ins Leere ist dann kein gültiger
+/// Wert (ACT 6a7281).
+pub(crate) fn required_reference_missing<'n, D: Document>(doc: &'n D, n: D::N<'n>) -> bool {
+    has_required_reference(n)
         && n.attr("aria-controls").is_some_and(|v| {
-            !v.trim().is_empty()
-                && v.split_whitespace().all(|id| {
-                    !elements(doc)
-                        .any(|el| el.attr("id") == Some(id) && el.tree_scope() == n.tree_scope())
-                })
+            v.split_whitespace().all(|id| {
+                !elements(doc)
+                    .any(|el| el.attr("id") == Some(id) && el.tree_scope() == n.tree_scope())
+            })
         })
 }
 

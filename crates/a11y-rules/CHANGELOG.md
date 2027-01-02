@@ -12,6 +12,7 @@ abweichen, steht je Schritt in
 
 ### Added
 
+- **Auswertung je Ziel:** `evaluate`, `evaluate_with_semantics` und `evaluate_full` liefern auf Wunsch `a11y_report::Evaluations` zu jeder Kennung. Umgestellt sind Seitensprache, Button-Namen, ARIA-Werte und `frames/negative-tabindex-interactive`; alle übrigen Regeln stehen als `untested` mit Grund darin. Die `run_*`-Läufe bleiben unverändert (casoon/barrierlab#434). Details: [a11y-rules](https://casoon.github.io/barrierlab/docs/packages/a11y-rules/#evaluations-per-target).
 - **Bilder:** `images/presentation-with-alt` (Verstoß für `<img>` mit `role="presentation|none"` und nicht-leerem `alt`, WCAG 1.1.1 / ARIA in HTML) und `images/alt-title-mismatch` (Prüfhinweis für voneinander abweichende `alt`- und `title`-Attribute, WCAG 1.1.1).
 - **Bewegung & Medien:** `motion/blink-element` (Verstoß für `<blink>`, WCAG 2.2.2, F47) und `media/audio-transcript-missing` (Prüfhinweis für `<audio>` ohne `<track>`-Textalternative, WCAG 1.2.1; ACT `2eb176` und `e7aa44`).
 - **Sprache & Richtung:** `language/direction-mismatch` (Verstoß für RTL-Sprachtags ohne wirksames `dir="rtl"` bzw. mit ausdrücklichem `dir="ltr"`, WCAG 1.3.2, H56) und `document/lang-content-mismatch` (Prüfhinweis bei erkennbarer Abweichung zwischen `html[lang]` und der Dokumentsprache, WCAG 3.1.1).

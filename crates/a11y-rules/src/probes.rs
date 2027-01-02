@@ -103,19 +103,22 @@ fn frames<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
 
 // --- frames/negative-tabindex-interactive -----------------------------------
 
+/// Ob [`negative_tabindex_iframe`] auf dieses Element zielt; gemeinsam mit
+/// [`crate::evaluate_full`].
+pub(crate) fn negative_tabindex_target<'a, D: Rendering>(doc: &'a D, n: D::N<'a>) -> bool {
+    n.is_element("iframe")
+        && crate::landmarks::tabindex(n).is_some_and(|t| t < 0)
+        && !crate::media::invisible_frame(n)
+        && frame_in_scope(doc, n)
+}
+
 /// 2.1.1 (ACT akn7bn): Ein sichtbares `<iframe>` mit negativem `tabindex`
 /// darf keine interaktiven, per Tab erreichbaren Elemente enthalten — Nutzer
 /// können sonst nicht per Tastatur in den Rahmen gelangen.
 fn negative_tabindex_iframe<D: Rendering>(doc: &D, locale: Locale, out: &mut Vec<Finding>) {
     let mut candidates = false;
     let mut measured = false;
-    for n in elements(doc).filter(|n| n.is_element("iframe")) {
-        if !crate::landmarks::tabindex(n).is_some_and(|t| t < 0)
-            || crate::media::invisible_frame(n)
-            || !frame_in_scope(doc, n)
-        {
-            continue;
-        }
+    for n in elements(doc).filter(|n| negative_tabindex_target(doc, *n)) {
         candidates = true;
         match doc.frame_has_focusable(n) {
             None => {}
