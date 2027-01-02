@@ -8,7 +8,7 @@
 
 use std::collections::HashSet;
 
-use a11y_dom::{Document, Node, NodeId, Rendering, Semantics, elements};
+use a11y_dom::{Document, Node, NodeId, Rendering, Semantics, ancestors, elements, subtree_text};
 use a11y_report::{Evaluation, EvaluationTarget, Evaluations, Evidence, NotRun};
 
 use crate::aria::{
@@ -18,11 +18,18 @@ use crate::locale::{Locale, pick};
 use crate::probes::negative_tabindex_target;
 use crate::registry::Meta;
 use crate::semantics::{ButtonName, button_name};
-use crate::structure::{PageLang, page_lang, primary_subtag_unverified};
+use crate::structure::{
+    PageLang, alternative_without_alt, explicitly_decorative, page_lang, presentational,
+    primary_subtag_unverified,
+};
 use crate::visibility::{Hidden, Scope, Visibility};
 
 const LANG_MISSING: &str = "document/lang-missing";
 const LANG_INVALID: &str = "document/lang-invalid";
+const TITLE_MISSING: &str = "document/title-missing";
+const TITLE_EMPTY: &str = "document/title-empty";
+const IMAGE_ALT: &str = "images/alt-missing";
+const IMAGE_PRESENTATION_ALT: &str = "images/presentation-with-alt";
 const ARIA_VALUE: &str = "aria/attribute-value-invalid";
 const BUTTON_NAME: &str = "buttons/name-missing";
 const BUTTON_GENERIC: &str = "buttons/generic-name";
@@ -133,7 +140,120 @@ fn attribute(name: &str, value: Option<&str>) -> Evidence {
 
 fn structure<D: Document>(doc: &D, hidden: &Hidden, locale: Locale, out: &mut Vec<Evaluation>) {
     document_language(&view(doc, hidden, LANG_MISSING), locale, out);
+    document_title(&view(doc, hidden, TITLE_MISSING), locale, out);
+    images_alt(&view(doc, hidden, IMAGE_ALT), locale, out);
     aria_values(&view(doc, hidden, ARIA_VALUE), locale, out);
+}
+
+/// Ziel ist das HTML-`<title>` (außerhalb von `<svg>`). `title-empty` setzt
+/// ein vorhandenes `<title>` voraus.
+fn document_title<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Evaluation>) {
+    let root = doc.root();
+    if !root.is_element("html") {
+        let reason = pick!(
+            locale,
+            "the root element is not <html>",
+            "Das Wurzelelement ist kein <html>",
+        );
+        out.push(Evaluation::inapplicable(TITLE_MISSING, reason));
+        out.push(Evaluation::inapplicable(TITLE_EMPTY, reason));
+        return;
+    }
+    let html_title = elements(doc)
+        .find(|n| n.is_element("title") && !ancestors(*n).any(|a| a.is_element("svg")));
+    match html_title {
+        None => {
+            out.push(Evaluation::failed(
+                TITLE_MISSING,
+                EvaluationTarget::document(),
+                Evidence::dom_attribute("title", None),
+            ));
+            out.push(Evaluation::inapplicable(
+                TITLE_EMPTY,
+                pick!(
+                    locale,
+                    "the document has no <title> element",
+                    "Das Dokument hat kein <title>-Element",
+                ),
+            ));
+        }
+        Some(t) => {
+            let text = subtree_text(t);
+            let evidence = || Evidence::dom_attribute("title", Some(text.clone()));
+            out.push(Evaluation::passed(
+                TITLE_MISSING,
+                element(t.id()),
+                evidence(),
+            ));
+            if text.trim().is_empty() {
+                out.push(Evaluation::failed(TITLE_EMPTY, element(t.id()), evidence()));
+            } else {
+                out.push(Evaluation::passed(TITLE_EMPTY, element(t.id()), evidence()));
+            }
+        }
+    }
+}
+
+/// `images/alt-missing` zielt auf nicht ausdrücklich dekorative `<img>`;
+/// `images/presentation-with-alt` auf präsentationale `<img>`.
+fn images_alt<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Evaluation>) {
+    let (mut alt_count, mut pres_count) = (0usize, 0usize);
+    for n in elements(doc).filter(|n| n.is_element("img")) {
+        let evidence = || attribute("alt", n.attr("alt"));
+        if explicitly_decorative(n) {
+            if presentational(n) {
+                pres_count += 1;
+                if n.attr("alt").is_some_and(|a| !a.trim().is_empty()) {
+                    out.push(Evaluation::failed(
+                        IMAGE_PRESENTATION_ALT,
+                        element(n.id()),
+                        evidence(),
+                    ));
+                } else {
+                    out.push(Evaluation::passed(
+                        IMAGE_PRESENTATION_ALT,
+                        element(n.id()),
+                        evidence(),
+                    ));
+                }
+            }
+            continue;
+        }
+        alt_count += 1;
+        match n.attr("alt") {
+            None if !alternative_without_alt(n) => {
+                out.push(Evaluation::failed(IMAGE_ALT, element(n.id()), evidence()));
+            }
+            Some(alt)
+                if !alt.is_empty() && alt.trim().is_empty() && !alternative_without_alt(n) =>
+            {
+                out.push(Evaluation::failed(IMAGE_ALT, element(n.id()), evidence()));
+            }
+            _ => {
+                out.push(Evaluation::passed(IMAGE_ALT, element(n.id()), evidence()));
+            }
+        }
+    }
+    if alt_count == 0 {
+        out.push(Evaluation::inapplicable(
+            IMAGE_ALT,
+            pick!(
+                locale,
+                "no non-decorative <img> element",
+                "Kein nicht-dekoratives <img>-Element",
+            ),
+        ));
+    }
+    if pres_count == 0 {
+        out.push(Evaluation::inapplicable(
+            IMAGE_PRESENTATION_ALT,
+            pick!(
+                locale,
+                "no presentational <img> element",
+                "Kein präsentationales <img>-Element",
+            ),
+        ));
+    }
 }
 
 /// Ziel ist das `<html>`-Element. `lang-invalid` setzt ein nicht leeres `lang`

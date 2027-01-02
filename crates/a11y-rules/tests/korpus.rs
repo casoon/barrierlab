@@ -247,6 +247,10 @@ fn evaluations_agree_with_findings() {
     const MIGRATED: &[&str] = &[
         "document/lang-missing",
         "document/lang-invalid",
+        "document/title-missing",
+        "document/title-empty",
+        "images/alt-missing",
+        "images/presentation-with-alt",
         "aria/attribute-value-invalid",
         "buttons/name-missing",
         "buttons/generic-name",
@@ -258,7 +262,10 @@ fn evaluations_agree_with_findings() {
         let host = Host::with_duplicates(&doc, dups);
         let (evaluations, migrated) = match fall.mode {
             Mode::Full => (evaluate_full(&host, Locale::En), MIGRATED),
-            Mode::Semantics => (evaluate_with_semantics(&host, Locale::En), &MIGRATED[..5]),
+            Mode::Semantics => (
+                evaluate_with_semantics(&host, Locale::En),
+                &MIGRATED[..MIGRATED.len() - 1],
+            ),
         };
         let r = report(&fall);
         let evaluated = |id: &str, o: EvaluationOutcome| {

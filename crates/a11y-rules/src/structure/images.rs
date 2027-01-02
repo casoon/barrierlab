@@ -16,14 +16,14 @@ use super::presentational;
 ///
 /// Die Rolle wirkt nur, wenn der Browser sie nicht verwirft
 /// ([`presentational`]): Ein fokussierbares Bild bleibt ein Bild.
-pub(super) fn explicitly_decorative<'a, N: Node<'a>>(n: N) -> bool {
+pub(crate) fn explicitly_decorative<'a, N: Node<'a>>(n: N) -> bool {
     n.attr("aria-hidden") == Some("true") || presentational(n)
 }
 
 /// Ob ein `<img>` ohne `alt` seine Textalternative anders bekommt:
 /// `aria-label`, `aria-labelledby` oder `title` sind nach ARIA6, ARIA10 und
 /// H67 hinreichende Techniken, und die Namensberechnung zieht sie heran.
-pub(super) fn alternative_without_alt<'a, N: Node<'a>>(n: N) -> bool {
+pub(crate) fn alternative_without_alt<'a, N: Node<'a>>(n: N) -> bool {
     ["aria-label", "aria-labelledby", "title"]
         .iter()
         .any(|a| n.attr(a).is_some_and(|v| !v.trim().is_empty()))

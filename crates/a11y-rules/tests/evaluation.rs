@@ -9,6 +9,10 @@ use a11y_rules::{Locale, evaluate};
 
 const LANG_MISSING: &str = "document/lang-missing";
 const LANG_INVALID: &str = "document/lang-invalid";
+const TITLE_MISSING: &str = "document/title-missing";
+const TITLE_EMPTY: &str = "document/title-empty";
+const IMAGE_ALT: &str = "images/alt-missing";
+const IMAGE_PRESENTATION_ALT: &str = "images/presentation-with-alt";
 const ARIA_VALUE: &str = "aria/attribute-value-invalid";
 
 fn outcome(e: &Evaluations, id: &str) -> EvaluationOutcome {
@@ -107,10 +111,81 @@ fn a_missing_tier_is_untested_with_a_reason() {
         assert!(of_rule[0].reason.is_some());
     }
     // Eine noch nicht umgestellte Regel lief womöglich, belegt hier aber nichts.
-    let title = e
+    let forms = e
         .evaluations
         .iter()
-        .find(|e| e.rule_id == "document/title-missing")
+        .find(|e| e.rule_id == "forms/label-missing")
         .unwrap();
-    assert_eq!((title.outcome, title.not_run), (Untested, None));
+    assert_eq!((forms.outcome, forms.not_run), (Untested, None));
+}
+
+#[test]
+fn document_title_and_images_alt() {
+    let missing_title = Arena::builder().open("html").close().build();
+    let e = evaluate(&missing_title, Locale::En);
+    assert_eq!(outcome(&e, TITLE_MISSING), Failed);
+    assert_eq!(outcome(&e, TITLE_EMPTY), Inapplicable);
+    assert_eq!(outcome(&e, IMAGE_ALT), Inapplicable);
+    assert_eq!(outcome(&e, IMAGE_PRESENTATION_ALT), Inapplicable);
+
+    let empty_title = Arena::builder()
+        .open("html")
+        .open("head")
+        .open("title")
+        .text("  ")
+        .close()
+        .close()
+        .close()
+        .build();
+    let e = evaluate(&empty_title, Locale::En);
+    assert_eq!(outcome(&e, TITLE_MISSING), Passed);
+    assert_eq!(outcome(&e, TITLE_EMPTY), Failed);
+
+    let images = Arena::builder()
+        .open("html")
+        .open("head")
+        .open("title")
+        .text("Home")
+        .close()
+        .close()
+        .open("body")
+        .open("img")
+        .attr("src", "a.png")
+        .attr("alt", "Logo")
+        .close()
+        .open("img")
+        .attr("src", "b.png")
+        .close()
+        .open("img")
+        .attr("src", "c.png")
+        .attr("role", "presentation")
+        .attr("alt", "Oops")
+        .close()
+        .close()
+        .close()
+        .build();
+    let e = evaluate(&images, Locale::En);
+    assert_eq!(outcome(&e, TITLE_MISSING), Passed);
+    assert_eq!(outcome(&e, TITLE_EMPTY), Passed);
+    assert_eq!(outcome(&e, IMAGE_ALT), Failed);
+    assert_eq!(outcome(&e, IMAGE_PRESENTATION_ALT), Failed);
+
+    let clean = Arena::builder()
+        .open("html")
+        .open("body")
+        .open("img")
+        .attr("src", "a.png")
+        .attr("alt", "Logo")
+        .close()
+        .open("img")
+        .attr("src", "b.png")
+        .attr("role", "none")
+        .attr("alt", "")
+        .close()
+        .close()
+        .close()
+        .build();
+    let e = evaluate(&clean, Locale::En);
+    assert_eq!(outcome(&e, IMAGE_ALT), Passed);
+    assert_eq!(outcome(&e, IMAGE_PRESENTATION_ALT), Passed);
 }

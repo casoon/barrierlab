@@ -24,6 +24,7 @@ pub(crate) use aria::VALID_ROLES;
 pub(crate) use document::{PageLang, is_plausible_lang, page_lang, primary_subtag_unverified};
 pub use focus::per_tab_reachable;
 pub(crate) use headings::{Naming, labelledby};
+pub(crate) use images::{alternative_without_alt, explicitly_decorative};
 pub(crate) use landmarks::is_document_wide;
 
 use aria::{aria_references, aria_required_attributes, aria_roles, duplicate_ids};
