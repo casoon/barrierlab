@@ -19,7 +19,9 @@ appear on this site:
 [consumers](https://github.com/casoon/barrierlab/blob/main/docs/consumers.md),
 [releases](https://github.com/casoon/barrierlab/blob/main/docs/releasing.md) and
 [project state](https://github.com/casoon/barrierlab/blob/main/docs/project-state.md), plus
-the [inventory of page-dependent rules](https://github.com/casoon/barrierlab/blob/main/docs/page-dependent-rules-inventory.md).
+the [inventory of page-dependent rules](https://github.com/casoon/barrierlab/blob/main/docs/page-dependent-rules-inventory.md)
+and the [decision paper on host contracts](https://github.com/casoon/barrierlab/blob/main/docs/host-contracts.md)
+for reflow and interaction.
 These are written in German.
 
 Diagrams in the text are Mermaid blocks. GitHub renders them directly; this site turns them
