@@ -243,7 +243,9 @@ fn short_name(single: &str) -> Option<String> {
         }
         if is_function(tl) || (!timing_function && TIMING_FUNCTIONS.contains(&tl)) {
             timing_function = true;
-        } else if !count && (tl == "infinite" || tl.parse::<f64>().is_ok()) {
+        } else if !count
+            && (tl == "infinite" || tl.parse::<f64>().is_ok_and(|n| n.is_finite() && n >= 0.0))
+        {
             count = true;
         } else if !direction
             && matches!(tl, "normal" | "reverse" | "alternate" | "alternate-reverse")

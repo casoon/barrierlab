@@ -520,12 +520,19 @@ fn resolve_value_at_level<'a>(
             if object.contains_key(UNRESOLVED_BUDGET_KEY) {
                 return;
             }
-            let target = object
+            let raw_target = object
                 .get("@id")
                 .and_then(Value::as_str)
-                .filter(|id| seen.len() < MAX_REFERENCE_DEPTH && !seen.contains(id))
+                .filter(|id| !seen.contains(id))
                 .and_then(|id| lookup_id(state.index, id));
-            if let Some((id, target, target_cost)) = target {
+            if let Some((id, target, target_cost)) = raw_target {
+                if seen.len() >= MAX_REFERENCE_DEPTH {
+                    state.budget_exhausted = true;
+                    state.unresolved_count += 1;
+                    *truncated = true;
+                    object.insert(UNRESOLVED_BUDGET_KEY.to_string(), Value::Bool(true));
+                    return;
+                }
                 if depth < target_depth {
                     seen.push(id);
                     resolve_children_at_level(

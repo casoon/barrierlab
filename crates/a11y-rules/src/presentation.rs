@@ -151,60 +151,55 @@ fn block_texts<'d, D: Rendering>(doc: &'d D, link: D::N<'d>) -> Option<(String, 
     let (mut other, mut widget) = (String::new(), String::new());
     // 0 vor dem Link, 1 danach, 2 Abschnitt zu Ende.
     let mut state = 0u8;
-    fn walk<'d, D: Rendering>(
-        doc: &'d D,
-        n: D::N<'d>,
-        link_id: NodeId,
-        other: &mut String,
-        widget: &mut String,
-        state: &mut u8,
-    ) {
-        for kind in n.children() {
-            if *state == 2 {
-                return;
-            }
-            if kind.kind() == NodeKind::Text {
-                other.push_str(kind.text());
-                continue;
-            }
-            match kind.local_name() {
-                "br" | "hr" => {
-                    if *state == 0 {
-                        other.clear();
-                        widget.clear();
-                    } else {
-                        *state = 2;
-                    }
-                    continue;
-                }
-                "script" | "style" | "template" | "noscript" => continue,
-                _ => {}
-            }
-            if kind.id() == link_id {
-                *state = 1;
-                widget.push(' ');
-                widget.push_str(&subtree_text(kind));
-                continue;
-            }
-            let style = doc.computed_style(kind);
-            if style.as_ref().is_some_and(|s| {
-                s.display.as_deref() == Some("none")
-                    || matches!(s.visibility.as_deref(), Some("hidden" | "collapse"))
-            }) {
-                continue;
-            }
-            if is_widget(kind) {
-                widget.push(' ');
-                widget.push_str(&subtree_text(kind));
-                continue;
-            }
-            if is_block(kind, style.as_ref()) {
-                continue;
-            }
-            walk(doc, kind, link_id, other, widget, state);
+    let link_id = link.id();
+    let mut stack: Vec<D::N<'d>> = block.children().collect();
+    stack.reverse();
+    while let Some(kind) = stack.pop() {
+        if state == 2 {
+            break;
         }
+        if kind.kind() == NodeKind::Text {
+            other.push_str(kind.text());
+            continue;
+        }
+        match kind.local_name() {
+            "br" | "hr" => {
+                if state == 0 {
+                    other.clear();
+                    widget.clear();
+                } else {
+                    state = 2;
+                }
+                continue;
+            }
+            "script" | "style" | "template" | "noscript" => continue,
+            _ => {}
+        }
+        if kind.id() == link_id {
+            state = 1;
+            widget.push(' ');
+            widget.push_str(&subtree_text(kind));
+            continue;
+        }
+        let style = doc.computed_style(kind);
+        if style.as_ref().is_some_and(|s| {
+            s.display.as_deref() == Some("none")
+                || matches!(s.visibility.as_deref(), Some("hidden" | "collapse"))
+        }) {
+            continue;
+        }
+        if is_widget(kind) {
+            widget.push(' ');
+            widget.push_str(&subtree_text(kind));
+            continue;
+        }
+        if is_block(kind, style.as_ref()) {
+            continue;
+        }
+        let start = stack.len();
+        stack.extend(kind.children());
+        stack[start..].reverse();
     }
-    walk(doc, block, link.id(), &mut other, &mut widget, &mut state);
     Some((clean(&other), clean(&widget)))
 }
 
