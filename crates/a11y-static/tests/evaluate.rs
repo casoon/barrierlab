@@ -150,8 +150,8 @@ fn rules_without_outcomes_per_target_are_untested() {
     let report = Page::parse(&html).audit(&[], Environment::default(), Locale::default());
     let e = evaluate(&html, &[]);
     for id in [
-        "document/title-missing",
-        "images/alt-missing",
+        "forms/label-missing",
+        "headings/empty",
         "focus/outline-removed",
     ] {
         assert!(report.findings.iter().all(|f| f.rule_id != id));
