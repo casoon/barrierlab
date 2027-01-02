@@ -33,7 +33,8 @@ export const UNBESTIMMT: PackedColor = 0;
 /**
  * Bit 0: `display: none`. Bit 1: `visibility: hidden`. Bit 2: Stil erfasst.
  * Bit 3: optisch verborgen (`.sr-only`-Muster), siehe `istOptischVerborgen`.
- * Bit 4: `display: inline`. Bit 5: `display: contents`.
+ * Bit 4: `display: inline`. Bit 5: `display: contents`. Bit 6 und 7:
+ * `text-transform`, siehe `umwandlung`.
  */
 export const FLAG_DISPLAY_NONE = 1;
 export const FLAG_VISIBILITY_HIDDEN = 2;
@@ -41,6 +42,13 @@ export const FLAG_ERFASST = 4;
 export const FLAG_OPTISCH_VERBORGEN = 8;
 export const FLAG_INLINE = 16;
 export const FLAG_CONTENTS = 32;
+const FLAG_TEXT_TRANSFORM_SHIFT = 6;
+
+/** Bits der Spalte für erzeugten Text, passend zu `GENERATED_*` in `a11y-wasm`. */
+const GENERATED_TEXT = 1;
+const GENERATED_UNDETERMINED = 2;
+const GENERATED_SET_APART = 4;
+const GENERATED_TRANSFORM_SHIFT = 3;
 
 /**
  * Formatversion der Layout-Spalte für `withLayout` (`@casoon/a11y-wasm` ab 0.18).
@@ -74,6 +82,127 @@ export interface RenderingColumns {
    * `NaN` = nicht erhoben.
    */
   bounds: Float32Array;
+  /** Text aus `content` an `::before` und `::after`, siehe `imNamen`. */
+  before: GeneratedColumn;
+  after: GeneratedColumn;
+}
+
+/** Erzeugter Text je gemessenem Element; ein Element, das fehlt, ist nicht gemessen. */
+export interface GeneratedColumn {
+  nodes: Uint32Array;
+  flags: Uint8Array;
+  text: string[];
+}
+
+/** `text-transform` als Zahl: 0 `none`, 1 `uppercase`, 2 `lowercase`, 3 ein anderer Wert. */
+function umwandlung(wert: string): number {
+  if (wert === "none" || wert === "") return 0;
+  return wert === "uppercase" ? 1 : wert === "lowercase" ? 2 : 3;
+}
+
+/**
+ * Elemente und Rollen, deren Inhalt einen Namen ergibt. Zellen und Zeilen
+ * fehlen: An einer Layouttabelle hinge sonst die ganze Seite.
+ */
+const NAME_AUS_INHALT = new Set(
+  "a button summary h1 h2 h3 h4 h5 h6 label legend caption figcaption th".split(" "),
+);
+const ROLLEN_MIT_NAME_AUS_INHALT = new Set(
+  (
+    "button checkbox columnheader heading link menuitem menuitemcheckbox menuitemradio option " +
+    "radio rowheader sectionhead switch tab tooltip treeitem"
+  ).split(" "),
+);
+
+/** Elemente, an denen `::before` und `::after` nicht dargestellt werden oder nicht zum Namen zählen. */
+const OHNE_PSEUDO = new Set(
+  (
+    "input textarea select option optgroup img br wbr video audio canvas iframe frame object " +
+    "embed meter progress"
+  ).split(" "),
+);
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function verweisziele(elemente: Iterable<Element>): Set<string> {
+  const ids = new Set<string>();
+  for (const el of elemente) {
+    for (const name of ["aria-labelledby", "aria-describedby"]) {
+      for (const id of el.getAttribute(name)?.split(/\s+/) ?? []) ids.add(id);
+    }
+  }
+  return ids;
+}
+
+/** Ob hier ein Name aus Inhalt beginnt; die Nachfahren gehören dann dazu. */
+function beginntNamen(el: Element, ziele: Set<string>): boolean {
+  return (
+    NAME_AUS_INHALT.has(el.localName) ||
+    (el.id !== "" && ziele.has(el.id)) ||
+    (el.getAttribute("role")?.split(/\s+/) ?? []).some((r) => ROLLEN_MIT_NAME_AUS_INHALT.has(r))
+  );
+}
+
+/**
+ * Der Text eines berechneten `content`: der Alternativtext hinter `/`, sonst
+ * die Zeichenketten und `attr()`. Bilder (`url()`) tragen nichts bei. `null`,
+ * wenn etwas dabei ist, dessen Text der Browser nicht verrät (`counter()`,
+ * `open-quote`, unbekannte Werte).
+ */
+export function inhaltstext(content: string, el: Element): { text: string; alt: boolean } | null {
+  let text = "";
+  let alt = false;
+  let unklar = false;
+  let tiefe = 0;
+  const teile = content.matchAll(
+    /"((?:[^"\\]|\\[^])*)"|attr\(\s*([\w-]+)\s*\)|url\((?:"(?:[^"\\]|\\[^])*"|[^")]*)\)|\S/g,
+  );
+  for (const [teil, zeichenkette, attribut] of teile) {
+    if (zeichenkette !== undefined) {
+      text += zeichenkette.replace(/\\(?:([0-9a-f]{1,6})\s?|([^]))/gi, (_, hex, zeichen) =>
+        hex === undefined ? zeichen : String.fromCodePoint(Number.parseInt(hex, 16)),
+      );
+    } else if (attribut !== undefined) {
+      text += el.getAttribute(attribut) ?? "";
+    } else if (teil === "/" && tiefe === 0) {
+      // Ab hier zählt nur noch der Alternativtext.
+      text = "";
+      alt = true;
+      unklar = false;
+    } else if (!teil.startsWith("url(")) {
+      unklar = true;
+      if (teil === "(") tiefe++;
+      if (teil === ")") tiefe--;
+    }
+  }
+  return unklar ? null : { text, alt };
+}
+
+/** Misst ein Pseudo-Element; ohne lesbares `content` (jsdom) bleibt es ungemessen. */
+function missPseudo(
+  el: Element,
+  pseudo: "::before" | "::after",
+  win: Window,
+): { flags: number; text: string } | null {
+  const stil = win.getComputedStyle(el, pseudo);
+  const content = stil.content;
+  if (content === "") return null;
+  if (
+    content === "none" ||
+    content === "normal" ||
+    stil.display === "none" ||
+    stil.visibility === "hidden" ||
+    stil.visibility === "collapse"
+  ) {
+    return { flags: 0, text: "" };
+  }
+  const inhalt = inhaltstext(content, el);
+  if (inhalt === null) return { flags: GENERATED_UNDETERMINED, text: "" };
+  if (inhalt.text === "") return { flags: 0, text: "" };
+  let flags = GENERATED_TEXT;
+  if (stil.display !== "inline" && stil.display !== "contents") flags |= GENERATED_SET_APART;
+  // Alternativtext wird nicht dargestellt und deshalb nicht umgewandelt.
+  if (!inhalt.alt) flags |= umwandlung(stil.textTransform) << GENERATED_TRANSFORM_SHIFT;
+  return { flags, text: inhalt.text };
 }
 
 const FORMULARFELDER = new Set(["button", "input", "select", "textarea"]);
@@ -493,11 +622,29 @@ export function collectRendering(
   const unterlagen: Element[] = [];
   const verborgen = new Set<Element>();
 
+  // `getComputedStyle` je Pseudo-Element wären zwei weitere Aufrufe je Element.
+  // Gemessen wird nur, wo der Text in einen Namen oder eine Beschreibung eingeht.
+  const ziele = verweisziele(idToElement.values());
+  const imNamen = new Set<Element>();
+  // Unter `display: none` nennt `getComputedStyle` weiter Werte, dargestellt wird nichts.
+  const ohneAnzeige = new Set<Element>();
+  const pseudos = {
+    before: { nodes: [] as number[], flags: [] as number[], text: [] as string[] },
+    after: { nodes: [] as number[], flags: [] as number[], text: [] as string[] },
+  };
+
   for (const [id, el] of idToElement) {
     if (id >= nodes) continue;
     const stil = win.getComputedStyle(el);
 
+    const eltern = flatParent(el);
+    if (stil.display === "none" || (eltern !== null && ohneAnzeige.has(eltern))) {
+      ohneAnzeige.add(el);
+    }
+    if ((eltern !== null && imNamen.has(eltern)) || beginntNamen(el, ziele)) imNamen.add(el);
+
     let f = FLAG_ERFASST;
+    if (!ohneAnzeige.has(el)) f |= umwandlung(stil.textTransform) << FLAG_TEXT_TRANSFORM_SHIFT;
     if (stil.display === "none") f |= FLAG_DISPLAY_NONE;
     if (stil.visibility === "hidden" || stil.visibility === "collapse") {
       f |= FLAG_VISIBILITY_HIDDEN;
@@ -516,6 +663,21 @@ export function collectRendering(
     // Unsichtbares kostet keinen Hintergrund-Aufstieg — das ist der billigste
     // Weg, die Zahl der Aufrufe zu senken, auf die es laut Messung ankommt.
     if ((f & (FLAG_DISPLAY_NONE | FLAG_VISIBILITY_HIDDEN)) !== 0) continue;
+
+    if (
+      imNamen.has(el) &&
+      !ohneAnzeige.has(el) &&
+      !OHNE_PSEUDO.has(el.localName) &&
+      el.namespaceURI !== SVG_NS
+    ) {
+      for (const name of ["before", "after"] as const) {
+        const gemessen = missPseudo(el, `::${name}`, win);
+        if (gemessen === null) continue;
+        pseudos[name].nodes.push(id);
+        pseudos[name].flags.push(gemessen.flags);
+        pseudos[name].text.push(gemessen.text);
+      }
+    }
 
     // `-webkit-text-fill-color` überschreibt `color` beim Malen; fehlt es, ist
     // es dasselbe. Durchsichtig heißt hier: nicht bestimmbar, nicht unsichtbar.
@@ -554,7 +716,14 @@ export function collectRendering(
   markiereLeisten(leisten, layoutFlags, win);
   if (unterlagen.length > 0) markiereUnterlagen(idToElement, nodes, unterlagen, background);
 
+  const spalte = (p: (typeof pseudos)["before"]): GeneratedColumn => ({
+    nodes: Uint32Array.from(p.nodes),
+    flags: Uint8Array.from(p.flags),
+    text: p.text,
+  });
   return {
+    before: spalte(pseudos.before),
+    after: spalte(pseudos.after),
     color,
     background,
     fontSizePx,

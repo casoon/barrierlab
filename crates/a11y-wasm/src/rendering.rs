@@ -13,27 +13,33 @@
 //! kostet laut derselben Messung so viel wie der ganze Collector.
 
 #[cfg(feature = "probes")]
-use a11y_dom::{BoxTransform, FocusCover, MediaPlayback, PasteProbe, SpacingClip};
+use a11y_dom::{
+    BoxTransform, FocusCover, GeneratedText, MediaPlayback, PasteProbe, PseudoElement, SpacingClip,
+};
 use a11y_dom::{
     Color, ComputedStyle, Document, Layout, NameSource, Node, Rect, Rendering, Semantics,
+    TextTransform,
 };
 
 use crate::arena::{Arena, ArenaNode};
 #[cfg(feature = "probes")]
 use crate::probes::ProbeColumns;
+use crate::probes::text_transform;
 use crate::semantics::SemanticArena;
 
 /// Bit 0: `display: none`. Bit 1: `visibility: hidden`. Bit 2: Stil erfasst.
 /// Bit 3: optisch verborgen (`.sr-only`-Muster), siehe
 /// `Rendering::visually_hidden`. Bit 4: `display: inline`. Bit 5:
 /// `display: contents`. Ohne die beiden gilt jedes dargestellte Element als
-/// `block`.
+/// `block`. Bit 6 und 7: `text-transform`, siehe [`text_transform`]; 0 setzt
+/// auch ein Collector, der es nicht misst.
 const FLAG_DISPLAY_NONE: u8 = 1;
 const FLAG_VISIBILITY_HIDDEN: u8 = 2;
 const FLAG_ERFASST: u8 = 4;
 const FLAG_VISUELL_VERBORGEN: u8 = 8;
 const FLAG_INLINE: u8 = 16;
 const FLAG_CONTENTS: u8 = 32;
+const FLAG_TEXT_TRANSFORM_SHIFT: u8 = 6;
 
 /// Ein Farbwert aus dem Collector, gepackt als `0xRRGGBBAA`. `0` heißt
 /// „nicht bestimmbar" — nicht „schwarz und durchsichtig".
@@ -330,6 +336,22 @@ impl Rendering for RenderArena<'_> {
         })
     }
 
+    /// Bits 6 und 7. `none` und „nicht gemessen" sehen in den Bits gleich aus;
+    /// beides ist hier `None`.
+    fn text_transform<'n>(&'n self, node: Self::N<'n>) -> Option<TextTransform> {
+        let bits = self.spalten.flags.get(node.id().0 as usize)? >> FLAG_TEXT_TRANSFORM_SHIFT;
+        (bits != 0).then(|| text_transform(bits))
+    }
+
+    #[cfg(feature = "probes")]
+    fn generated_text<'n>(
+        &'n self,
+        node: Self::N<'n>,
+        pseudo: PseudoElement,
+    ) -> Option<GeneratedText> {
+        self.probes?.generated_of(node.id(), pseudo)
+    }
+
     #[cfg(feature = "probes")]
     fn frame_reachable<'n>(&'n self, node: Self::N<'n>) -> Option<bool> {
         self.probes?.frame(node.id())
@@ -444,6 +466,82 @@ mod tests {
         assert_eq!(name(FLAG_CONTENTS).as_deref(), Some("Barriere"));
         // Ein Aufrufer ohne die Bits bekommt wie bisher `block`.
         assert_eq!(name(0).as_deref(), Some("Bar riere"));
+    }
+
+    /// Bits 6 und 7 und die Spalten für erzeugten Text erreichen den Namen.
+    #[cfg(feature = "probes")]
+    #[test]
+    fn erzeugter_text_und_text_transform_erreichen_den_namen() {
+        use crate::probes::{GENERATED_TEXT, GENERATED_UNDETERMINED};
+        let arena = build(|b| {
+            b.open("body").open("button").text("Senden").close().close();
+        });
+        let i = elements_mit_tag(&arena, "button");
+        let button = a11y_dom::elements(&arena)
+            .find(|n| n.local_name() == "button")
+            .unwrap();
+        let mut s = spalten(arena.len(), 0, 0);
+        let mut p = ProbeColumns::default();
+        let name = |s: &RenderingColumns, p: &ProbeColumns| {
+            RenderArena::new(&arena, s)
+                .with_probes(p)
+                .accessible_name(button)
+        };
+        assert_eq!(name(&s, &p).as_deref(), Some("Senden"));
+
+        let n = arena.len();
+        let node = vec![i as u32];
+        p.set_generated(
+            n,
+            false,
+            node.clone(),
+            &[GENERATED_TEXT],
+            vec!["jetzt ".into()],
+        )
+        .unwrap();
+        p.set_generated(
+            n,
+            true,
+            node.clone(),
+            &[GENERATED_UNDETERMINED],
+            vec!["geraten".into()],
+        )
+        .unwrap();
+        assert_eq!(name(&s, &p).as_deref(), Some("jetzt Senden"));
+        let host = RenderArena::new(&arena, &s).with_probes(&p);
+        assert_eq!(
+            host.generated_text(button, PseudoElement::After),
+            Some(GeneratedText::Undetermined)
+        );
+        assert_eq!(
+            host.generated_text(host.root(), PseudoElement::After),
+            None,
+            "nicht genannt heißt nicht gemessen"
+        );
+
+        // Bit 3 der Spalte: uppercase nur am Pseudo-Element.
+        p.set_generated(
+            n,
+            true,
+            node.clone(),
+            &[GENERATED_TEXT | 1 << 3],
+            vec![" neu".into()],
+        )
+        .unwrap();
+        // Ohne Bit 0 und 1: gemessen, kein Text.
+        p.set_generated(n, false, node.clone(), &[0], vec![String::new()])
+            .unwrap();
+        assert_eq!(name(&s, &p).as_deref(), Some("Senden NEU"));
+        s.flags[i] |= 1 << FLAG_TEXT_TRANSFORM_SHIFT;
+        assert_eq!(name(&s, &p).as_deref(), Some("SENDEN NEU"));
+
+        let falsch = |flags: &[u8], text| {
+            ProbeColumns::default()
+                .set_generated(n, false, node.clone(), flags, text)
+                .is_err()
+        };
+        assert!(falsch(&[32], vec![String::new()]));
+        assert!(falsch(&[1], vec![]));
     }
 
     /// HTML, „The inert attribute": Was inert ist, steht nicht im

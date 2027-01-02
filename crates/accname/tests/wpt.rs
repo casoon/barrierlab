@@ -1,9 +1,11 @@
 //! Der WPT-Korpus `accname/name/*.html` (vendort nach `tests/corpus/wpt`, siehe
 //! dort `UPSTREAM.md`): Jedes Element mit `data-expectedlabel` ist ein Fall.
 //!
-//! Der Test-Host kennt vom Stil nur `display` und `visibility` aus dem
-//! `style`-Attribut und die UA-Vorgabe für `hidden` und Kopf-Elemente —
-//! `<style>`-Blöcke, `::before`/`::after`, `text-transform`, Shadow-DOM aus
+//! Der Test-Host kennt vom Stil nur `display`, `visibility` und
+//! `text-transform` aus dem `style`-Attribut, die UA-Vorgabe für `hidden` und
+//! Kopf-Elemente und die `::before`/`::after`-Regeln aus
+//! `comp_name_from_content.html`, von Hand übertragen (`pseudo_regel`) —
+//! `<style>`-Blöcke, CSS-Zähler, `::marker`, Shadow-DOM aus
 //! Skripten und anderes CSS sind nicht modelliert. Die daran scheiternden
 //! Fälle stehen in `tests/wpt_known_failures.txt`. Der Test prüft in beide
 //! Richtungen: ein unbekannter Fehlschlag und ein Eintrag, der inzwischen
@@ -15,7 +17,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use a11y_dom::{
-    Arena, ArenaBuilder, ArenaNode, ComputedStyle, Document, Node, Rect, Rendering, elements,
+    Arena, ArenaBuilder, ArenaNode, ComputedStyle, Document, GeneratedText, Node, PseudoElement,
+    Rect, Rendering, TextTransform, closest, elements,
 };
 use accname::{IdIndex, name_rendered};
 use html5_parser::NodeKind as H;
@@ -71,6 +74,70 @@ impl Rendering for Host<'_> {
 
     fn bounds<'n>(&'n self, _node: Self::N<'n>) -> Option<Rect> {
         None
+    }
+
+    fn generated_text<'n>(
+        &'n self,
+        node: Self::N<'n>,
+        pseudo: PseudoElement,
+    ) -> Option<GeneratedText> {
+        // An einem Feld gibt es nach dem Vertrag keine Messung.
+        if node.is_element("input") {
+            return None;
+        }
+        Some(pseudo_regel(node, pseudo == PseudoElement::Before))
+    }
+
+    fn text_transform<'n>(&'n self, node: Self::N<'n>) -> Option<TextTransform> {
+        Some(match inline_style(node, "text-transform").as_deref() {
+            None | Some("none") => TextTransform::None,
+            Some("uppercase") => TextTransform::Uppercase,
+            Some("lowercase") => TextTransform::Lowercase,
+            Some(_) => TextTransform::Other,
+        })
+    }
+}
+
+/// Die `content`-Regeln des `<style>`-Blocks von `comp_name_from_content.html`,
+/// so wie ein Browser sie dem Host nennen würde. Zähler sind nicht ermittelbar.
+fn pseudo_regel(n: ArenaNode<'_>, before: bool) -> GeneratedText {
+    let klasse = |k: &str| {
+        n.attr("class")
+            .is_some_and(|c| c.split_whitespace().any(|t| t == k))
+    };
+    let attr = |k: &str| n.attr(k).unwrap_or_default();
+    let rtl = closest(n, "div").and_then(|d| d.attr("dir")) == Some("rtl");
+    let text = if klasse("no-space") {
+        "nospace".to_string()
+    } else if before {
+        let im_zaehler = n.is_element("span")
+            && n.parent()
+                .and_then(|p| p.attr("class"))
+                .is_some_and(|c| c.contains("multi-alt-counter"));
+        if klasse("alt-counter") || im_zaehler {
+            return GeneratedText::Undetermined;
+        } else if klasse("simple-before") {
+            (if rtl { " من قبل " } else { " before " }).to_string()
+        } else if klasse("fallback-before") {
+            " alt-before ".to_string()
+        } else if klasse("fallback-before-mixed") {
+            format!(" start {} end ", attr("data-alt-text-before"))
+        } else {
+            return GeneratedText::Absent;
+        }
+    } else if klasse("simple-after") {
+        (if rtl { " بعد " } else { " after " }).to_string()
+    } else if klasse("fallback-after") {
+        " alt-after ".to_string()
+    } else if klasse("fallback-after-mixed") {
+        format!(" start {} end ", attr("data-alt-text-after"))
+    } else {
+        return GeneratedText::Absent;
+    };
+    GeneratedText::Text {
+        text,
+        transform: TextTransform::None,
+        set_apart: false,
     }
 }
 

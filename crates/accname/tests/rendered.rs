@@ -3,9 +3,17 @@
 //! Der Test-Host liest `display` und `visibility` aus `data-display` /
 //! `data-visibility`; ohne Angabe ist ein Element `inline`. `data-kein-stil`
 //! simuliert ein Element, für das der Host keinen Stil kennt.
+//!
+//! Erzeugter Text steht in `data-before` und `data-after` (`?`: nicht
+//! ermittelbar), abgesetzt mit `data-pseudo-block`, als Alternativtext mit
+//! `data-alt`. `data-transform` ist `text-transform` und gilt auch für die
+//! Pseudo-Elemente des Elements. Unter `display: none` misst der Host beides nicht.
 
-use a11y_dom::{Arena, ArenaNode, ComputedStyle, Document, Node, Rect, Rendering, elements};
-use accname::{IdIndex, name, name_rendered};
+use a11y_dom::{
+    Arena, ArenaNode, ComputedStyle, Document, GeneratedText, Node, PseudoElement, Rect, Rendering,
+    TextTransform, ancestors, elements,
+};
+use accname::{IdIndex, description_rendered, name, name_rendered};
 
 struct Gestylt<'d>(&'d Arena);
 
@@ -43,6 +51,51 @@ impl Rendering for Gestylt<'_> {
     fn bounds<'n>(&'n self, _node: Self::N<'n>) -> Option<Rect> {
         None
     }
+
+    fn generated_text<'n>(
+        &'n self,
+        node: Self::N<'n>,
+        pseudo: PseudoElement,
+    ) -> Option<GeneratedText> {
+        if nicht_dargestellt(node) {
+            return None;
+        }
+        let attribut = match pseudo {
+            PseudoElement::Before => "data-before",
+            _ => "data-after",
+        };
+        Some(match node.attr(attribut) {
+            None => GeneratedText::Absent,
+            Some("?") => GeneratedText::Undetermined,
+            Some(text) => {
+                let alt = node.has_attr("data-alt");
+                let transform = self.text_transform(node).filter(|_| !alt);
+                GeneratedText::Text {
+                    text: text.to_string(),
+                    transform: transform.unwrap_or(TextTransform::None),
+                    set_apart: node.has_attr("data-pseudo-block"),
+                }
+            }
+        })
+    }
+
+    fn text_transform<'n>(&'n self, node: Self::N<'n>) -> Option<TextTransform> {
+        if nicht_dargestellt(node) {
+            return None;
+        }
+        Some(match node.attr("data-transform") {
+            None => TextTransform::None,
+            Some("uppercase") => TextTransform::Uppercase,
+            Some("lowercase") => TextTransform::Lowercase,
+            Some(_) => TextTransform::Other,
+        })
+    }
+}
+
+fn nicht_dargestellt(node: ArenaNode<'_>) -> bool {
+    std::iter::once(node)
+        .chain(ancestors(node))
+        .any(|n| n.attr("data-display") == Some("none"))
 }
 
 fn finde<'a>(doc: &'a Arena, tag: &str) -> ArenaNode<'a> {
@@ -53,6 +106,184 @@ fn gerendert(doc: &Arena, tag: &str) -> Option<String> {
     let host = Gestylt(doc);
     let ids = IdIndex::build(doc.root());
     name_rendered(&host, finde(doc, tag), &ids)
+}
+
+/// Ein Element mit Attributen und einem Text.
+fn mit(tag: &str, attribute: &[(&str, &str)], text: &str) -> Arena {
+    let mut b = Arena::builder().open(tag);
+    for (k, v) in attribute {
+        b = b.attr(k, v);
+    }
+    b.text(text).close().build()
+}
+
+#[test]
+fn erzeugter_text_umschliesst_den_inhalt_ohne_leerzeichen() {
+    let inline = [("data-before", "vor"), ("data-after", "nach")];
+    let doc = mit("button", &inline, "Text");
+    assert_eq!(gerendert(&doc, "button").as_deref(), Some("vorTextnach"));
+    // Ohne Darstellung bleibt der Name, wie er ist.
+    let ids = IdIndex::build(doc.root());
+    assert_eq!(name(finde(&doc, "button"), &ids).as_deref(), Some("Text"));
+
+    let leer = Arena::builder()
+        .open("button")
+        .attr("data-before", "Schließen")
+        .attr("title", "Fenster")
+        .close()
+        .build();
+    assert_eq!(gerendert(&leer, "button").as_deref(), Some("Schließen"));
+}
+
+#[test]
+fn nicht_inline_gesetztes_pseudo_element_wird_abgesetzt() {
+    let block = [
+        ("data-before", "vor"),
+        ("data-after", "nach"),
+        ("data-pseudo-block", ""),
+    ];
+    let doc = mit("button", &block, "Text");
+    assert_eq!(gerendert(&doc, "button").as_deref(), Some("vor Text nach"));
+}
+
+#[test]
+fn nicht_ermittelbarer_text_wird_nicht_erfunden() {
+    let doc = mit("button", &[("data-before", "?")], "Text");
+    assert_eq!(gerendert(&doc, "button").as_deref(), Some("Text"));
+    // Der Rückfall auf `title` bleibt.
+    let leer = mit(
+        "button",
+        &[("data-before", "?"), ("data-after", " "), ("title", "Zu")],
+        "",
+    );
+    assert_eq!(gerendert(&leer, "button").as_deref(), Some("Zu"));
+}
+
+#[test]
+fn aria_label_und_rollen_ohne_namen_lassen_erzeugten_text_aus() {
+    let doc = mit(
+        "button",
+        &[
+            ("aria-label", "Zu"),
+            ("data-before", "x"),
+            ("data-transform", "uppercase"),
+        ],
+        "Text",
+    );
+    assert_eq!(gerendert(&doc, "button").as_deref(), Some("Zu"));
+    let doc = mit("p", &[("data-before", "x")], "Text");
+    assert_eq!(gerendert(&doc, "p"), None);
+}
+
+#[test]
+fn label_legende_und_beschreibung_tragen_erzeugten_text() {
+    let doc = Arena::builder()
+        .open("form")
+        .open("fieldset")
+        .open("legend")
+        .attr("data-before", "1. ")
+        .open("span")
+        .attr("data-transform", "uppercase")
+        .attr("data-after", "!")
+        .text("Daten")
+        .close()
+        .attr("data-after", ":")
+        .close()
+        .open("label")
+        .attr("for", "f")
+        .attr("id", "l")
+        .attr("data-after", " *")
+        .text("Name")
+        .close()
+        .open("input")
+        .attr("id", "f")
+        .attr("aria-describedby", "l")
+        .close()
+        .close()
+        .close()
+        .build();
+    assert_eq!(gerendert(&doc, "input").as_deref(), Some("Name *"));
+    assert_eq!(gerendert(&doc, "fieldset").as_deref(), Some("1. DATEN!:"));
+    let ids = IdIndex::build(doc.root());
+    assert_eq!(
+        description_rendered(&Gestylt(&doc), finde(&doc, "input"), &ids).as_deref(),
+        Some("Name *")
+    );
+}
+
+#[test]
+fn versteckter_verweis_liefert_den_quelltext() {
+    // Unter `display: none` wird weder umgewandelt noch etwas erzeugt.
+    let baum = |display: &str| {
+        Arena::builder()
+            .open("div")
+            .open("span")
+            .attr("id", "l")
+            .attr("data-display", display)
+            .attr("data-before", "x ")
+            .attr("data-transform", "uppercase")
+            .text("Suche")
+            .close()
+            .open("input")
+            .attr("aria-labelledby", "l")
+            .close()
+            .close()
+            .build()
+    };
+    assert_eq!(gerendert(&baum("none"), "input").as_deref(), Some("Suche"));
+    assert_eq!(
+        gerendert(&baum("inline"), "input").as_deref(),
+        Some("X SUCHE")
+    );
+}
+
+#[test]
+fn text_transform_wandelt_nur_wo_das_ergebnis_sicher_ist() {
+    let fall = |wert: &str, lang: &str, text: &str| {
+        let doc = mit("h1", &[("data-transform", wert), ("lang", lang)], text);
+        gerendert(&doc, "h1").unwrap()
+    };
+    assert_eq!(fall("uppercase", "de", "Straße über"), "STRASSE ÜBER");
+    assert_eq!(fall("lowercase", "en", "CALL Us"), "call us");
+    assert_eq!(fall("uppercase", "", "Call us"), "CALL US");
+    // Eigene Regeln der Sprache, andere Werte und Σ: unverändert.
+    assert_eq!(fall("uppercase", "tr-TR", "izmir"), "izmir");
+    assert_eq!(fall("uppercase", "EL", "άλφα"), "άλφα");
+    assert_eq!(fall("lowercase", "", "ΟΔΟΣ"), "ΟΔΟΣ");
+    assert_eq!(fall("capitalize", "en", "call us"), "call us");
+}
+
+#[test]
+fn die_naechste_sprachangabe_gilt() {
+    let doc = Arena::builder()
+        .open("div")
+        .attr("lang", "tr")
+        .open("h1")
+        .attr("data-transform", "uppercase")
+        .text("izmir ")
+        .open("span")
+        .attr("lang", "en")
+        .attr("data-transform", "uppercase")
+        .text("city")
+        .close()
+        .close()
+        .close()
+        .build();
+    assert_eq!(gerendert(&doc, "h1").as_deref(), Some("izmir CITY"));
+}
+
+#[test]
+fn alternativtext_wird_nicht_umgewandelt() {
+    let doc = mit(
+        "button",
+        &[
+            ("data-before", "weiter "),
+            ("data-alt", ""),
+            ("data-transform", "uppercase"),
+        ],
+        "Text",
+    );
+    assert_eq!(gerendert(&doc, "button").as_deref(), Some("weiter TEXT"));
 }
 
 #[test]

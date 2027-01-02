@@ -64,7 +64,10 @@ the two groups below.
 
 The `flags` of `withRendering` are: bit 0 `display: none`, bit 1 `visibility: hidden`,
 bit 2 style captured, bit 3 visually hidden, bit 4 `display: inline`, bit 5
-`display: contents`. Without bits 4 and 5 a rendered element counts as `block`.
+`display: contents`. Without bits 4 and 5 a rendered element counts as `block`. Bits 6
+and 7 hold `text-transform` as a number: 0 `none` or not measured, 1 `uppercase`, 2
+`lowercase`, 3 any other value. They must be 0 below `display: none`, where nothing is
+transformed.
 `bounds` are document coordinates.
 
 Semantics ignores what the `inert` attribute removes from the accessibility tree. An open
@@ -117,6 +120,15 @@ together with `withRendering`, like `withLayout`.
 | `withFocusCover(nodes: Uint32Array, points: Uint32Array, covered: Uint32Array, blocker: Int32Array)` | `focus/obscured`, `focus/obscured-enhanced` | sample points, covered points (at most `points`), node index of the topmost blocker or `-1` |
 | `withTextSpacing(nodes: Uint32Array, flags: Uint8Array)` | `text-spacing/clipped` | `flags`: bit 0 clipped before, bit 1 clipped after the text-spacing override |
 | `withMedia(nodes: Uint32Array, paused: Int8Array, muted: Int8Array, duration: Float64Array, has_audio: Int8Array)` | `media/audio-autoplay-measured` | per `<audio autoplay>`/`<video autoplay>`; `paused`, `muted`, `has_audio`: `1` yes, `0` no, `-1` not determined; `duration` in seconds, `Infinity` for a stream, `NaN` not determined |
+
+One more column feeds names and descriptions instead of a rule:
+`withGeneratedText(after: boolean, nodes: Uint32Array, flags: Uint8Array, text: string[])`
+carries the `generated_text` of `::before` (`after` = `false`) or `::after` (`true`), one
+call each. `flags`: bit 0 there is text, bit 1 the text cannot be determined (`counter()`),
+neither = measured, no text; bit 2 set apart by spaces (`display` is neither `inline` nor
+`contents`); bits 3 and 4 `text-transform`, numbered as in `withRendering`. `text` is the
+alternative text of `content` if it has one (bits 3 and 4 are then 0), otherwise the
+visible text. Without the call, or for a node it does not list, names stay as before.
 
 Calling a method again replaces its column. Validation throws an `Error`
 (`invalid <column> columns: …`) for unequal lengths, node indices that are not
