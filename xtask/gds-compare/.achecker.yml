@@ -1,0 +1,18 @@
+policies:
+  - IBM_Accessibility
+# Pinned instead of "latest" so a rerun uses the same rules as the published
+# 2027-01-01 run: accessibility-checker 4.0.36 resolved "latest" to the
+# "13 July 2026 Deployment (IBM 7.3)" archive (accessibility-checker-engine 4.0.27).
+ruleArchive: "13July2026"
+failLevels:
+  - violation
+  - potentialviolation
+reportLevels:
+  - violation
+  - potentialviolation
+  - recommendation
+  - potentialrecommendation
+  - manual
+outputFormat:
+  - json
+outputFolder: ../../target/gds-compare/ibm-results
