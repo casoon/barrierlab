@@ -251,6 +251,7 @@ fn evaluations_agree_with_findings() {
         "document/title-empty",
         "images/alt-missing",
         "images/presentation-with-alt",
+        "lists/invalid-structure",
         "aria/attribute-value-invalid",
         "buttons/name-missing",
         "buttons/generic-name",

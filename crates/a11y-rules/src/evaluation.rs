@@ -19,8 +19,8 @@ use crate::probes::negative_tabindex_target;
 use crate::registry::Meta;
 use crate::semantics::{ButtonName, button_name};
 use crate::structure::{
-    PageLang, alternative_without_alt, explicitly_decorative, page_lang, presentational,
-    primary_subtag_unverified,
+    PageLang, alternative_without_alt, explicit_role, explicitly_decorative, is_list, is_list_item,
+    list_children, page_lang, presentational, primary_subtag_unverified,
 };
 use crate::visibility::{Hidden, Scope, Visibility};
 
@@ -30,6 +30,7 @@ const TITLE_MISSING: &str = "document/title-missing";
 const TITLE_EMPTY: &str = "document/title-empty";
 const IMAGE_ALT: &str = "images/alt-missing";
 const IMAGE_PRESENTATION_ALT: &str = "images/presentation-with-alt";
+const LIST_STRUCTURE: &str = "lists/invalid-structure";
 const ARIA_VALUE: &str = "aria/attribute-value-invalid";
 const BUTTON_NAME: &str = "buttons/name-missing";
 const BUTTON_GENERIC: &str = "buttons/generic-name";
@@ -142,7 +143,37 @@ fn structure<D: Document>(doc: &D, hidden: &Hidden, locale: Locale, out: &mut Ve
     document_language(&view(doc, hidden, LANG_MISSING), locale, out);
     document_title(&view(doc, hidden, TITLE_MISSING), locale, out);
     images_alt(&view(doc, hidden, IMAGE_ALT), locale, out);
+    lists_structure(&view(doc, hidden, LIST_STRUCTURE), locale, out);
     aria_values(&view(doc, hidden, ARIA_VALUE), locale, out);
+}
+
+/// Ziel ist jede Liste (`ul`, `ol`, `menu` oder `role="list"`), sofern sie
+/// keine andere explizite Rolle trägt.
+fn lists_structure<D: Document>(doc: &D, locale: Locale, out: &mut Vec<Evaluation>) {
+    let before = out.len();
+    for n in elements(doc) {
+        if !is_list(n) || explicit_role(n).is_some_and(|r| r != "list") {
+            continue;
+        }
+        let mut children = Vec::new();
+        list_children(n, &mut children);
+        let foreign = children.iter().any(|c| {
+            let entry = is_list_item(*c) && explicit_role(*c).is_none_or(|r| r == "listitem");
+            !entry && !matches!(c.local_name(), "script" | "template")
+        });
+        let evidence = Evidence::dom_attribute("tag", Some(n.local_name().to_string()));
+        out.push(if foreign {
+            Evaluation::failed(LIST_STRUCTURE, element(n.id()), evidence)
+        } else {
+            Evaluation::passed(LIST_STRUCTURE, element(n.id()), evidence)
+        });
+    }
+    if out.len() == before {
+        out.push(Evaluation::inapplicable(
+            LIST_STRUCTURE,
+            pick!(locale, "no list element", "Kein Listenelement"),
+        ));
+    }
 }
 
 /// Ziel ist das HTML-`<title>` (außerhalb von `<svg>`). `title-empty` setzt
