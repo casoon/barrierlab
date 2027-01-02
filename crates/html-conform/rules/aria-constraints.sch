@@ -71,7 +71,7 @@
   <pattern id="img-role-needs-accessible-name">
     <rule context="h:img[@role]">
       <assert id="img-role-needs-accessible-name.has-name" role="error"
-        test="normalize-space(@alt) != '' or @aria-label or @aria-labelledby">
+        test="normalize-space(@alt) != '' or @aria-label or @aria-labelledby or (@alt and normalize-space(@alt) = '' and (normalize-space(@role) = 'presentation' or normalize-space(@role) = 'none'))">
         An "img" element with a "role" attribute must also have an accessible name (e.g., an "alt" attribute).
       </assert>
     </rule>

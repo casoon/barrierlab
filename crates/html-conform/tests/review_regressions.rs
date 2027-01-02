@@ -371,3 +371,29 @@ fn language_extension_singletons_and_subtags_are_alphanumeric() {
     assert_eq!(lang("en-a-$$"), 1);
     assert_eq!(lang("en-a-foo"), 0);
 }
+
+#[test]
+fn decorative_img_with_presentation_or_none_role_and_empty_alt_needs_no_name() {
+    let rule = "assertion.img-role-needs-accessible-name.has-name";
+    assert_eq!(
+        count(
+            "<img id=\"pic\" src=\"icon.png\" role=\"presentation\" alt=\"\">",
+            rule
+        ),
+        0
+    );
+    assert_eq!(
+        count(
+            "<img id=\"pic\" src=\"icon.png\" role=\"none\" alt=\"\">",
+            rule
+        ),
+        0
+    );
+    assert_eq!(
+        count(
+            "<img id=\"pic\" src=\"icon.png\" role=\"img\" alt=\"\">",
+            rule
+        ),
+        1
+    );
+}
